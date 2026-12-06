@@ -118,11 +118,11 @@ export async function listSiteJournals(filters: JournalListFilters = {}): Promis
   if (!supabase) return unconfiguredList();
   const session = await getAuthContext();
   let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(80);
+  // Only your own journals include drafts and unlisted ones. Listing someone
+  // else's by ownerId used to reveal their unlisted (link-only) journals.
   if (!filters.includeUnpublished) {
     query = query.eq("status", "published").eq("visibility", "public");
-  } else if (filters.ownerId) {
-    query = query.eq("owner_id", filters.ownerId);
-  } else if (session.userId) {
+  } else if (session.userId && (!filters.ownerId || filters.ownerId === session.userId)) {
     query = query.eq("owner_id", session.userId);
   } else {
     query = query.eq("status", "published").eq("visibility", "public");

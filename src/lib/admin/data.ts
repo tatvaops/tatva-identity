@@ -326,8 +326,17 @@ export async function listAdminVendorContacts() {
     ids.length
       ? admin.from("conversation_members").select("conversation_id, profile_id").in("conversation_id", ids)
       : Promise.resolve({ data: [] as { conversation_id: string; profile_id: string }[] }),
+    // Only the vendor notes people send through "Contact this brand" / "Request
+    // this vendor" (submitVendorContact prefixes them). The rest of the thread is
+    // private between the member and the organisation.
     ids.length
-      ? admin.from("messages").select("conversation_id, body, created_at, sender_id").in("conversation_id", ids).order("created_at", { ascending: false })
+      ? admin
+          .from("messages")
+          .select("conversation_id, body, created_at, sender_id")
+          .in("conversation_id", ids)
+          .or("body.like.Vendor request: %,body.like.Contact: %")
+          .order("created_at", { ascending: false })
+          .limit(400)
       : Promise.resolve({ data: [] as { conversation_id: string; body: string; created_at: string; sender_id: string }[] }),
     orgIds.length ? admin.from("organisations").select("id, name, slug").in("id", orgIds) : Promise.resolve({ data: [] as { id: string; name: string; slug: string }[] }),
   ]);
