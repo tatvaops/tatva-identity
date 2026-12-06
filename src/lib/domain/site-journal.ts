@@ -26,6 +26,9 @@ export const ENTRY_TYPES = [
 ] as const;
 export type JournalEntryType = (typeof ENTRY_TYPES)[number];
 
+/** Entry types a member may choose. "AI Observation" is reserved for operator-published, labelled AI text. */
+export const MEMBER_ENTRY_TYPES = ENTRY_TYPES.filter((type) => type !== "AI Observation") as Exclude<JournalEntryType, "AI Observation">[];
+
 export const RISK_LEVELS = ["low", "medium", "high"] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
 
@@ -72,7 +75,7 @@ export const createSiteJournalSchema = z.object({
 
 export const createSiteJournalEntrySchema = z.object({
   week_number: z.coerce.number().int().min(1).max(500),
-  entry_type: z.enum(ENTRY_TYPES),
+  entry_type: z.enum(MEMBER_ENTRY_TYPES as [Exclude<JournalEntryType, "AI Observation">, ...Exclude<JournalEntryType, "AI Observation">[]]),
   title: z.string().trim().min(3).max(300),
   content: z.string().trim().min(3).max(20000),
   media: z.array(journalMediaSchema).max(12).optional(),
@@ -154,7 +157,10 @@ export type SiteJournalProject = {
   featured: boolean;
   ownerId: string;
   aiRiskPulse: string;
+  /** Operator-published AI-assisted summary only. Empty when none has been published. */
   aiSummary: string;
+  /** The owner's own description, never shown under an AI label. */
+  description: string;
   procurementSignal: string;
   executionStatus: string;
   weatherRisk: string;
@@ -303,8 +309,10 @@ export function toSiteJournalProject(input: {
     visibility: journal.visibility,
     featured: journal.featured,
     ownerId: journal.owner_id,
-    aiRiskPulse: highRisk?.aiInsight || journal.ai_summary || (health === "risk" ? "Delay risk on the latest field update." : "Stable on current evidence."),
-    aiSummary: journal.ai_summary || journal.description || "",
+    // Factual: the latest entry its author marked high risk. No generated wording.
+    aiRiskPulse: highRisk ? `Week ${highRisk.weekNumber}: ${highRisk.title}` : "No weekly entry is marked high risk.",
+    aiSummary: journal.ai_summary || "",
+    description: journal.description ?? "",
     procurementSignal: procurement?.title || "No procurement update yet.",
     executionStatus: execution?.title || timelineEntries[0]?.title || "No weekly entry yet.",
     weatherRisk: timelineEntries.some((entry) => entry.tags.some((tag) => /weather|rain|monsoon/i.test(tag)))

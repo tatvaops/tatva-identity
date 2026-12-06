@@ -35,7 +35,7 @@ export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject 
           </p>
           <p className="text-sm text-text-secondary">{journal.updatePreview || "No weekly entry yet."}</p>
           <p className="text-xs text-muted-foreground">
-            Week {journal.timeline.week} · {journal.timeline.progressPercent}% · {journal.timeline.stage}
+            Week {journal.timeline.week} · {journal.health} · Execution diary
           </p>
         </div>
       </Card>

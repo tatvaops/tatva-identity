@@ -37,7 +37,7 @@ export function SiteJournalView({
       <PageHeader
         eyebrow="Site journal"
         title={journal.title}
-        body={[journal.city, journal.region, journal.budgetRange].filter(Boolean).join(" · ") || journal.aiSummary}
+        body={[journal.city, journal.region, journal.budgetRange].filter(Boolean).join(" · ") || journal.description}
         action={
           owner && journal.status === "draft" ? <SubmitJournalButton slug={journal.slug} /> : null
         }
@@ -47,8 +47,11 @@ export function SiteJournalView({
         <Badge variant="outline">{journal.status.replaceAll("_", " ")}</Badge>
         {journal.projectType ? <Badge variant="outline">{journal.projectType}</Badge> : null}
         <Badge variant="muted">Week {journal.timeline.week}</Badge>
-        <Badge variant="muted">{journal.timeline.progressPercent}%</Badge>
+        <Badge variant="outline">Execution diary · not a verified project</Badge>
       </div>
+      {journal.description ? (
+        <p className="max-w-3xl text-sm leading-6 text-text-secondary">{journal.description}</p>
+      ) : null}
       {journal.mediaCover ? (
         <PhotoFrame src={journal.mediaCover} alt={`${journal.title} site journal cover`} className="h-64 md:h-80" />
       ) : null}
@@ -69,7 +72,7 @@ export function SiteJournalView({
           <p className="mt-2">{journal.executionStatus}</p>
         </Card>
         <Card className="p-4 text-sm">
-          <p className="type-micro text-muted-foreground">Risk pulse</p>
+          <p className="type-micro text-muted-foreground">Latest high-risk entry</p>
           <p className="mt-2">{journal.aiRiskPulse}</p>
         </Card>
       </div>

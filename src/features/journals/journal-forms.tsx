@@ -14,7 +14,7 @@ import {
   deleteFieldNoteAction,
   submitSiteJournalAction,
 } from "@/lib/actions/site-journals";
-import { ENTRY_TYPES, type FieldNoteView } from "@/lib/domain/site-journal";
+import { MEMBER_ENTRY_TYPES, type FieldNoteView } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
 
 function formValue(form: FormData, name: string, fallback = "") {
@@ -156,7 +156,7 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
       >
         <Input name="week_number" type="number" min={1} max={500} required placeholder="Week number" aria-label="Week number" />
         <select name="entry_type" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Entry type" defaultValue="Execution Update">
-          {ENTRY_TYPES.map((type) => (
+          {MEMBER_ENTRY_TYPES.map((type) => (
             <option key={type} value={type}>
               {type}
             </option>

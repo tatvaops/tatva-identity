@@ -90,7 +90,8 @@ export async function addSiteJournalEntryAction(slug: string, input: unknown): P
     location_area: loc?.area ?? null,
     risk_level: parsed.data.risk_level ?? "low",
     tags: parsed.data.tags ?? [],
-    ai_insight: parsed.data.ai_insight || null,
+    // AI-labelled text is written by operators only (Admin → Site journals).
+    ai_insight: null,
     related_discussion_ids: parsed.data.related_discussion_ids ?? [],
     created_by: auth.ctx.userId,
   });
