@@ -3,10 +3,12 @@ import { AdminHeader } from "@/features/admin/admin-chrome";
 import { AdminForumLinkForm } from "@/features/admin/admin-forms";
 import { Card } from "@/components/ui/card";
 import { listAdminForumLinks } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Forums" };
 
 export default async function AdminForumsPage() {
+  await requireOperatorPage("/admin/forums");
   const links = await listAdminForumLinks();
   return (
     <div>

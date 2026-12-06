@@ -6,10 +6,12 @@ import { countAdminViews, listAdminVerifications, loadAdminStats } from "@/lib/a
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Operations overview" };
 
 export default async function AdminOverviewPage() {
+  await requireOperatorPage("/admin");
   const [stats, views, pending] = await Promise.all([
     loadAdminStats(),
     countAdminViews(),

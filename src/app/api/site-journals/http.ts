@@ -22,6 +22,31 @@ export async function readJsonBody(request: Request): Promise<JsonBody> {
   }
 }
 
+/**
+ * Cross-site check for write requests. Browsers send Origin on every
+ * cross-origin POST / DELETE; a request whose Origin (or, failing that,
+ * Sec-Fetch-Site) says it came from another site is refused. Requests without
+ * either header (server-to-server clients) pass and still need a session.
+ */
+export function isCrossSiteWrite(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin) {
+    try {
+      return new URL(origin).host !== new URL(request.url).host;
+    } catch {
+      return true;
+    }
+  }
+  const site = request.headers.get("sec-fetch-site");
+  return site === "cross-site";
+}
+
+/** JSON writes must say so: a form post from another site cannot set this type without a preflight. */
+export function isJsonRequest(request: Request): boolean {
+  const type = request.headers.get("content-type") ?? "";
+  return type.split(";")[0]?.trim().toLowerCase() === "application/json";
+}
+
 const RISK_FILTERS = ["stable", "watch", "risk", "all"] as const;
 type RiskFilter = (typeof RISK_FILTERS)[number];
 

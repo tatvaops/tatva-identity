@@ -17,8 +17,10 @@ import {
   createSiteJournalAction,
   deleteFieldNoteAction,
   submitSiteJournalAction,
+  updateSiteJournalEntryAction,
 } from "@/lib/actions/site-journals";
-import { MEMBER_ENTRY_TYPES, type FieldNoteView } from "@/lib/domain/site-journal";
+import { JournalMediaPicker } from "@/features/journals/journal-media-picker";
+import { MEMBER_ENTRY_TYPES, type FieldNoteView, type JournalMedia, type RiskLevel } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
@@ -224,111 +226,228 @@ export function SiteJournalCreateForm() {
   );
 }
 
-export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
-  const router = useRouter();
+/** Values an entry form starts from (empty when composing a new entry). */
+export type EntryFormDefaults = {
+  weekNumber?: number;
+  entryType?: string;
+  title?: string;
+  content?: string;
+  riskLevel?: RiskLevel;
+  tags?: string[];
+  city?: string;
+  region?: string;
+  media?: JournalMedia[];
+};
+
+function isMemberEntryType(value: string | undefined): value is (typeof MEMBER_ENTRY_TYPES)[number] {
+  return (MEMBER_ENTRY_TYPES as readonly string[]).includes(value ?? "");
+}
+
+/**
+ * The weekly entry form, used to compose a new entry and to correct one.
+ * `onSave` receives the payload the entry actions accept.
+ */
+function SiteJournalEntryForm({
+  defaults,
+  submitLabel,
+  savedMessage,
+  resetAfterSave,
+  onSave,
+  onCancel,
+}: Readonly<{
+  defaults?: EntryFormDefaults;
+  submitLabel: string;
+  savedMessage: string;
+  resetAfterSave: boolean;
+  onSave: (payload: Record<string, unknown>) => Promise<{ ok: true } | { ok: false; error: string }>;
+  onCancel?: () => void;
+}>) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const [posted, setPosted] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [media, setMedia] = useState<JournalMedia[]>(defaults?.media ?? []);
+  const [uploading, setUploading] = useState(false);
+  const busy = pending || uploading;
+  let buttonLabel = submitLabel;
+  if (pending) buttonLabel = "Saving…";
+  else if (uploading) buttonLabel = "Uploading…";
+  return (
+    <form
+      className="grid gap-4 md:grid-cols-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (uploading) return;
+        const formElement = event.currentTarget;
+        const form = new FormData(formElement);
+        setSaved(false);
+        start(async () => {
+          const result = await onSave({
+            week_number: formValue(form, "week_number"),
+            entry_type: formValue(form, "entry_type"),
+            title: formValue(form, "title"),
+            content: formValue(form, "content"),
+            risk_level: formValue(form, "risk_level", "low"),
+            tags: formValue(form, "tags")
+              .split(",")
+              .map((item) => item.trim())
+              .filter(Boolean),
+            location_context: {
+              city: formValue(form, "location_city"),
+              region: formValue(form, "location_region"),
+            },
+            media: media.map((item) => ({ type: item.type, url: item.url, caption: item.caption?.trim() || undefined })),
+          });
+          if (!result.ok) setError(result.error);
+          else {
+            setError(null);
+            setSaved(true);
+            if (resetAfterSave) {
+              formElement.reset();
+              setMedia([]);
+            }
+          }
+        });
+      }}
+    >
+      <Field label="Week number">
+        {({ id }) => (
+          <Input
+            id={id}
+            name="week_number"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={500}
+            required
+            defaultValue={defaults?.weekNumber}
+            className={CONTROL}
+          />
+        )}
+      </Field>
+      <Field label="Entry type">
+        {({ id }) => (
+          <select
+            id={id}
+            name="entry_type"
+            className={SELECT_CLASS}
+            defaultValue={isMemberEntryType(defaults?.entryType) ? defaults?.entryType : "Execution Update"}
+          >
+            {MEMBER_ENTRY_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label="What changed this week" className="md:col-span-2">
+        {({ id }) => <Input id={id} name="title" required maxLength={300} defaultValue={defaults?.title} className={CONTROL} />}
+      </Field>
+      <Field label="Detail" className="md:col-span-2">
+        {({ id }) => (
+          <Textarea
+            id={id}
+            name="content"
+            required
+            maxLength={20000}
+            defaultValue={defaults?.content}
+            placeholder="Procurement, labour, milestone or risk detail"
+            className="min-h-32"
+          />
+        )}
+      </Field>
+      <Field label="Risk level">
+        {({ id }) => (
+          <select id={id} name="risk_level" className={SELECT_CLASS} defaultValue={defaults?.riskLevel ?? "low"}>
+            <option value="low">Low risk</option>
+            <option value="medium">Medium risk</option>
+            <option value="high">High risk</option>
+          </select>
+        )}
+      </Field>
+      <Field label="Tags" optional hint="Comma separated.">
+        {({ id, describedBy }) => (
+          <Input id={id} name="tags" defaultValue={defaults?.tags?.join(", ")} aria-describedby={describedBy} className={CONTROL} />
+        )}
+      </Field>
+      <Field label="Site city" optional>
+        {({ id }) => <Input id={id} name="location_city" maxLength={80} defaultValue={defaults?.city} className={CONTROL} />}
+      </Field>
+      <Field label="Site region" optional>
+        {({ id }) => <Input id={id} name="location_region" maxLength={80} defaultValue={defaults?.region} className={CONTROL} />}
+      </Field>
+      <div className="md:col-span-2">
+        <JournalMediaPicker value={media} onChange={setMedia} onBusyChange={setUploading} />
+      </div>
+      <div className="space-y-3 border-t border-border pt-4 md:col-span-2">
+        <FormError error={error} />
+        {saved && !error ? (
+          <p className="text-sm text-success" role="status">
+            {savedMessage}
+          </p>
+        ) : null}
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button type="submit" disabled={busy} aria-busy={busy} className="h-11 w-full sm:h-10 sm:w-auto sm:px-5">
+            {buttonLabel}
+          </Button>
+          {onCancel ? (
+            <Button type="button" variant="outline" disabled={pending} onClick={onCancel} className="h-11 w-full sm:h-10 sm:w-auto">
+              Cancel
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    </form>
+  );
+}
+
+export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
+  const router = useRouter();
   return (
     <Card className="p-5 sm:p-6">
       <h2 className="type-section">Add a weekly entry</h2>
-      <p className="mt-1 text-sm leading-6 text-muted-foreground">
-        One entry per update. Be specific about what changed on site this week.
+      <p className="mt-1 mb-5 text-sm leading-6 text-muted-foreground">
+        One entry per update. Be specific about what changed on site this week. You can correct or remove your entry
+        later.
       </p>
-      <form
-        className="mt-5 grid gap-4 md:grid-cols-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const formElement = event.currentTarget;
-          const form = new FormData(formElement);
-          setPosted(false);
-          start(async () => {
-            const result = await addSiteJournalEntryAction(slug, {
-              week_number: formValue(form, "week_number"),
-              entry_type: formValue(form, "entry_type"),
-              title: formValue(form, "title"),
-              content: formValue(form, "content"),
-              risk_level: formValue(form, "risk_level", "low"),
-              tags: formValue(form, "tags")
-                .split(",")
-                .map((item) => item.trim())
-                .filter(Boolean),
-              location_context: {
-                city: formValue(form, "location_city"),
-                region: formValue(form, "location_region"),
-              },
-            });
-            if (!result.ok) setError(result.error);
-            else {
-              setError(null);
-              setPosted(true);
-              formElement.reset();
-              router.refresh();
-            }
-          });
+      <SiteJournalEntryForm
+        submitLabel="Publish week"
+        savedMessage="Week added to the timeline."
+        resetAfterSave
+        onSave={async (payload) => {
+          const result = await addSiteJournalEntryAction(slug, payload);
+          if (result.ok) router.refresh();
+          return result;
         }}
-      >
-        <Field label="Week number">
-          {({ id }) => (
-            <Input id={id} name="week_number" type="number" inputMode="numeric" min={1} max={500} required className={CONTROL} />
-          )}
-        </Field>
-        <Field label="Entry type">
-          {({ id }) => (
-            <select id={id} name="entry_type" className={SELECT_CLASS} defaultValue="Execution Update">
-              {MEMBER_ENTRY_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="What changed this week" className="md:col-span-2">
-          {({ id }) => <Input id={id} name="title" required className={CONTROL} />}
-        </Field>
-        <Field label="Detail" className="md:col-span-2">
-          {({ id }) => (
-            <Textarea
-              id={id}
-              name="content"
-              required
-              placeholder="Procurement, labour, milestone or risk detail"
-              className="min-h-32"
-            />
-          )}
-        </Field>
-        <Field label="Risk level">
-          {({ id }) => (
-            <select id={id} name="risk_level" className={SELECT_CLASS}>
-              <option value="low">Low risk</option>
-              <option value="medium">Medium risk</option>
-              <option value="high">High risk</option>
-            </select>
-          )}
-        </Field>
-        <Field label="Tags" optional hint="Comma separated.">
-          {({ id, describedBy }) => <Input id={id} name="tags" aria-describedby={describedBy} className={CONTROL} />}
-        </Field>
-        <Field label="Site city" optional>
-          {({ id }) => <Input id={id} name="location_city" className={CONTROL} />}
-        </Field>
-        <Field label="Site region" optional>
-          {({ id }) => <Input id={id} name="location_region" className={CONTROL} />}
-        </Field>
-        <div className="space-y-3 border-t border-border pt-4 md:col-span-2">
-          <FormError error={error} />
-          {posted && !error ? (
-            <p className="text-sm text-success" role="status">
-              Week published to the timeline.
-            </p>
-          ) : null}
-          <Button type="submit" disabled={pending} aria-busy={pending} className="h-11 w-full sm:h-10 sm:w-auto sm:px-5">
-            {pending ? "Saving…" : "Publish week"}
-          </Button>
-        </div>
-      </form>
+      />
     </Card>
+  );
+}
+
+/** Inline editor for an entry the viewer wrote. */
+export function SiteJournalEntryEditor({
+  slug,
+  entryId,
+  defaults,
+  onDone,
+}: Readonly<{ slug: string; entryId: string; defaults: EntryFormDefaults; onDone: () => void }>) {
+  const router = useRouter();
+  return (
+    <SiteJournalEntryForm
+      defaults={defaults}
+      submitLabel="Save entry"
+      savedMessage="Entry updated."
+      resetAfterSave={false}
+      onCancel={onDone}
+      onSave={async (payload) => {
+        const result = await updateSiteJournalEntryAction(slug, entryId, payload);
+        if (result.ok) {
+          router.refresh();
+          onDone();
+        }
+        return result;
+      }}
+    />
   );
 }
 

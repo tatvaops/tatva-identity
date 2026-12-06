@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MALFORMED_JSON, parseListQuery, readJsonBody } from "./http";
+import { isCrossSiteWrite, isJsonRequest, MALFORMED_JSON, parseListQuery, readJsonBody } from "./http";
+
+describe("write request checks", () => {
+  const url = "https://identiti.example/api/site-journals/x";
+  const req = (headers: Record<string, string>) => new Request(url, { method: "POST", headers });
+
+  it("refuses another site's Origin and accepts our own", () => {
+    assert.equal(isCrossSiteWrite(req({ origin: "https://evil.example" })), true);
+    assert.equal(isCrossSiteWrite(req({ origin: "https://identiti.example" })), false);
+    assert.equal(isCrossSiteWrite(req({ origin: "null" })), true);
+  });
+
+  it("falls back to Sec-Fetch-Site, and lets header-less server clients through", () => {
+    assert.equal(isCrossSiteWrite(req({ "sec-fetch-site": "cross-site" })), true);
+    assert.equal(isCrossSiteWrite(req({ "sec-fetch-site": "same-origin" })), false);
+    assert.equal(isCrossSiteWrite(req({})), false);
+  });
+
+  it("needs a declared JSON body", () => {
+    assert.equal(isJsonRequest(req({ "content-type": "application/json; charset=utf-8" })), true);
+    assert.equal(isJsonRequest(req({ "content-type": "text/plain" })), false);
+    assert.equal(isJsonRequest(req({ "content-type": "application/x-www-form-urlencoded" })), false);
+    assert.equal(isJsonRequest(req({})), false);
+  });
+});
 
 function post(body: string) {
   return new Request("http://localhost/api/site-journals", { method: "POST", body });

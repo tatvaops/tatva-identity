@@ -10,11 +10,10 @@ import { InitialsAvatar } from "@/components/identity/visuals";
 import { SaveButton } from "@/components/identity/save-button";
 import { VendorContactForm } from "@/features/company/vendor-contact-form";
 import { PersonCard } from "@/components/cards/entity-cards";
-import { presentAiReview } from "@/lib/domain/ai-review";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import type { IdentitiBrand, IdentitiProject } from "@/lib/data/identiti";
-import type { AiReviewRecord, AiReviewSource } from "@/lib/domain/ai-review";
+import type { BrandReviewPulse } from "@/lib/data/brand-evidence";
 import type { PublicProfile } from "@/lib/types/identity";
 import {
   ActionRow,
@@ -85,13 +84,13 @@ export function ProductBrandView({
   projects: IdentitiProject[];
   videos: { id: string; title: string; youtube_url: string; duration_label: string | null }[];
   people: PublicProfile[];
-  ai: { settings: { source: AiReviewSource; enabled: boolean; minimumSourceCount: number } | null; review: AiReviewRecord | null };
+  ai: BrandReviewPulse;
   saved: boolean;
   signedIn: boolean;
 }) {
   const families = useMemo(() => [...new Set(products.map((product) => product.application_family).filter(Boolean))], [products]);
   const [family, setFamily] = useState<string>(families[0] ?? "all");
-  const pulse = presentAiReview(ai.review, ai.settings ?? { source: "google_reviews", enabled: true, minimumSourceCount: 5 });
+  const pulse = ai;
   const proof = uses.filter((row) => row.project);
   const visible = family === "all" ? products : products.filter((product) => product.application_family === family);
   const discuss = signedIn ? `/forum/new/product_brand/${brand.id}` : `/auth/sign-in?next=/product-brands/${brand.slug}`;
@@ -322,24 +321,44 @@ export function ProductBrandView({
         </a>
       ) : null}
 
-      <IdentitiSection
-        boxed
-        eyebrow="AI review"
-        title="What customers are saying"
-        action={<IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>}
-      >
-        {pulse.state === "ready" && pulse.review ? (
+      {pulse.state === "operator_note" ? (
+        <IdentitiSection
+          boxed
+          eyebrow="Operator note"
+          title="A note from TatvaOps operations"
+          action={<IdentitiChip>{pulse.sourceLabel}</IdentitiChip>}
+        >
           <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-5">
-            <p className="inline-flex items-center gap-1.5 type-micro text-brand">
-              <Sparkles className="size-3.5" aria-hidden />
-              AI-generated summary
+            <p className="max-w-[68ch] text-[15px] leading-7 text-text-secondary">{pulse.summary}</p>
+            <p className="type-meta mt-2">
+              Written by TatvaOps operations{pulse.writtenOn ? ` on ${pulse.writtenOn}` : ""}. Not AI-generated and not a customer review.
             </p>
-            <p className="mt-2 max-w-[68ch] text-[15px] leading-7 text-text-secondary">{pulse.review.summary}</p>
           </div>
-        ) : (
-          <p className="text-sm leading-6 text-muted-foreground">Not enough eligible sources for a labelled summary yet.</p>
-        )}
-      </IdentitiSection>
+        </IdentitiSection>
+      ) : (
+        <IdentitiSection
+          boxed
+          eyebrow="AI review"
+          title="What customers are saying"
+          action={<IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>}
+        >
+          {pulse.state === "ai" ? (
+            <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-5">
+              <p className="inline-flex items-center gap-1.5 type-micro text-brand">
+                <Sparkles className="size-3.5" aria-hidden />
+                AI-generated summary of {pulse.sourceCount} linked {pulse.sourceCount === 1 ? "source" : "sources"}
+              </p>
+              <p className="mt-2 max-w-[68ch] text-[15px] leading-7 text-text-secondary">{pulse.summary}</p>
+            </div>
+          ) : (
+            <p className="text-sm leading-6 text-muted-foreground">
+              {pulse.state === "disabled"
+                ? "The AI review summary is switched off for this brand."
+                : "Not enough eligible sources for a labelled summary yet."}
+            </p>
+          )}
+        </IdentitiSection>
+      )}
     </div>
   );
 }

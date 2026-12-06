@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import {
   aboutSchema,
-  availabilitySchema,
   certificationSchema,
   educationSchema,
   endorsementSchema,
@@ -22,11 +21,12 @@ import {
   skillSchema,
   verificationRequestSchema,
 } from "@/lib/domain/profile-schemas";
-import { notify } from "@/lib/actions/notify";
+import { limitAction, notify } from "@/lib/actions/notify";
 import { slugify } from "@/lib/domain/slug";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { handleIsGenerated, handleIsReserved, normalizeHandle, ONBOARDING_STEPS, shouldClaimOnboardingHandle } from "@/lib/domain/onboarding";
-import { updateOwnProfile } from "@/lib/data/profile-write";
+import { availabilityPatchSchema, availabilityUpdates, profileAboutUpdates, updateOwnProfile } from "@/lib/data/profile-write";
+import { ACTION_LIMITS, isUniqueViolation } from "@/lib/actions/action-guards";
 import type { OccupationMode } from "@/lib/types/identity";
 
 function revalidateProfile(handle: string | undefined, occupationMode?: OccupationMode | string | null) {
@@ -63,34 +63,15 @@ async function claimHandle(
 }
 
 export async function updateProfileAbout(input: unknown): Promise<ActionResult> {
-  const parsed = aboutSchema.safeParse(input);
+  // Every field is optional: absent leaves the column alone, empty clears it.
+  const parsed = aboutSchema.partial().safeParse(input);
   if (!parsed.success) return fail("Check headline and about, then try again.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const { error } = await auth.supabase
-    .from("profiles")
-    .update({
-      headline: parsed.data.headline || null,
-      about: parsed.data.about || null,
-      full_name: parsed.data.fullName || undefined,
-      website: parsed.data.website || null,
-      languages: parsed.data.languages
-        ? parsed.data.languages.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean)
-        : undefined,
-      preferred_work_locations: parsed.data.preferredWorkLocations
-        ? parsed.data.preferredWorkLocations.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean)
-        : undefined,
-      locality: parsed.data.locality || undefined,
-      state: parsed.data.state || undefined,
-      willing_to_relocate: parsed.data.willingToRelocate ?? undefined,
-      willing_to_travel: parsed.data.willingToTravel ?? undefined,
-      arrangement: parsed.data.arrangement || undefined,
-      email_visible_to: parsed.data.emailVisibleTo || undefined,
-      about_visible_to: parsed.data.aboutVisibleTo || undefined,
-      location_visible_to: parsed.data.locationVisibleTo || undefined,
-      professional_title: parsed.data.professionalTitle || undefined,
-    })
-    .eq("id", auth.ctx.userId);
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
+  const updates = profileAboutUpdates(parsed.data);
+  const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, updates);
   if (error) return fail(error.message);
   revalidateProfile(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
   return { ok: true };
@@ -173,30 +154,20 @@ export async function addCertification(input: unknown): Promise<ActionResult> {
 }
 
 export async function updateAvailability(input: unknown): Promise<ActionResult> {
-  const parsed = availabilitySchema.safeParse(input);
+  const parsed = availabilityPatchSchema.safeParse(input);
   if (!parsed.success) return fail("Choose a valid availability status.");
+  const mapped = availabilityUpdates(parsed.data);
+  if (mapped.error !== null) return fail(mapped.error);
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const preferredRoles = parsed.data.preferredRoles
-    .split(",")
-    .map((role) => role.trim())
-    .filter(Boolean);
-  const daily = parsed.data.dailyRateInr ? Number.parseInt(parsed.data.dailyRateInr, 10) : null;
-  const monthly = parsed.data.monthlySalaryInr ? Number.parseInt(parsed.data.monthlySalaryInr, 10) : null;
-  const { error } = await auth.supabase
-    .from("profiles")
-    .update({
-      availability_status: parsed.data.availabilityStatus,
-      occupation_mode: parsed.data.occupationMode,
-      city: parsed.data.city || null,
-      preferred_roles: preferredRoles,
-      daily_rate_inr: Number.isFinite(daily) ? daily : null,
-      monthly_salary_inr: Number.isFinite(monthly) ? monthly : null,
-      notice_period: parsed.data.noticePeriod || null,
-    })
-    .eq("id", auth.ctx.userId);
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
+  const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, mapped.updates);
   if (error) return fail(error.message);
   revalidateProfile(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
+  if (parsed.data.occupationMode && parsed.data.occupationMode !== auth.ctx.profile?.occupationMode) {
+    revalidateProfile(auth.ctx.profile?.handle, parsed.data.occupationMode);
+  }
   return { ok: true };
 }
 
@@ -275,10 +246,14 @@ export async function endorseSkill(input: unknown): Promise<ActionResult> {
     .eq("id", parsed.data.profileSkillId)
     .maybeSingle();
   if (!skill.data || skill.data.profile_id === auth.ctx.userId) return fail("You can only endorse someone else's skill.");
+  const limited = await limitAction(`endorse:${auth.ctx.userId}`, ACTION_LIMITS.endorse.max, ACTION_LIMITS.endorse.windowMs);
+  if (limited) return limited;
   const { error } = await auth.supabase.from("endorsements").insert({
     profile_skill_id: parsed.data.profileSkillId,
     endorser_id: auth.ctx.userId,
   });
+  // Endorsing twice is a no-op: the first endorsement stands and nobody is notified again.
+  if (error && isUniqueViolation(error)) return { ok: true };
   if (error) return fail(error.message);
   await auth.supabase.from("skill_verifications").insert({
     profile_skill_id: parsed.data.profileSkillId,
@@ -427,8 +402,11 @@ export async function updateProfileHandle(input: unknown): Promise<ActionResult>
   const claimed = await claimHandle(auth.supabase, auth.ctx.userId, parsed.data);
   if (claimed.error || !claimed.handle) return fail(claimed.error ?? "That handle is not available.");
   const previous = auth.ctx.profile?.handle;
-  const { error } = await auth.supabase.from("profiles").update({ handle: claimed.handle }).eq("id", auth.ctx.userId);
-  if (error) return fail(error.message);
+  const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, { handle: claimed.handle });
+  if (error) {
+    if (isUniqueViolation(error)) return fail("That handle is already in use.");
+    return fail(error.message);
+  }
   revalidateProfile(previous, auth.ctx.profile?.occupationMode);
   revalidateProfile(claimed.handle, auth.ctx.profile?.occupationMode);
   return { ok: true };
@@ -607,6 +585,8 @@ export async function updatePrivacy(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail("Choose valid visibility settings.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
   const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, {
     about_visible_to: parsed.data.aboutVisibleTo,
     location_visible_to: parsed.data.locationVisibleTo,
@@ -628,6 +608,8 @@ export async function updateNotificationPrefs(input: unknown): Promise<ActionRes
   if (!parsed.success) return fail("Save notification preferences, then try again.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
   const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, {
     notify_connections: parsed.data.notifyConnections,
     notify_messages: parsed.data.notifyMessages,
@@ -646,10 +628,11 @@ export async function skipRemainingOnboarding(): Promise<ActionResult> {
   const latest = await auth.supabase.from("profiles").select("full_name").eq("id", auth.ctx.userId).maybeSingle();
   const name = latest.data?.full_name?.trim() || auth.ctx.profile?.fullName?.trim();
   if (!name || name === "New professional") return fail("Add your name before leaving onboarding.");
-  await updateOwnProfile(auth.supabase, auth.ctx.userId, {
+  const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, {
     onboarding_completed_at: new Date().toISOString(),
     onboarding_step: ONBOARDING_STEPS.length - 1,
   });
+  if (error) return fail(error.message);
   revalidatePath("/onboarding");
   revalidatePath("/feed");
   return { ok: true };

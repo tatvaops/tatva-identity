@@ -23,6 +23,14 @@ export const ORGANISATION_SAFE_COLUMNS =
 export const ORGANISATION_GRANTED_COLUMNS =
   "id, slug, name, tagline, about, organisation_type, industry, city, state, country, locality, founded_year, team_size_label, website, logo_path, cover_path, public_phone, public_email, office_locality, service_areas, created_at, updated_at, passport_kind, legal_entity_name, gst_verified, kyc_verified, typical_value_min_inr, typical_value_max_inr, delivery_slots, design_lead_weeks, active_cities, design_capability, execution_capability, capability_chips, category_label, serving_regions, average_rating, verified_review_count, manufacturer_or_importer" as const;
 
+/**
+ * Granted columns plus created_by, which only `authenticated` may select. Used
+ * for signed-in callers so Organisation.isOwner is true for the creator; the
+ * creator id itself is only returned to that creator (see mapOrganisation).
+ */
+export const ORGANISATION_OWNER_COLUMNS =
+  "id, slug, name, tagline, about, organisation_type, industry, city, state, country, locality, founded_year, team_size_label, website, logo_path, cover_path, public_phone, public_email, office_locality, service_areas, created_at, updated_at, passport_kind, legal_entity_name, gst_verified, kyc_verified, typical_value_min_inr, typical_value_max_inr, delivery_slots, design_lead_weeks, active_cities, design_capability, execution_capability, capability_chips, category_label, serving_regions, average_rating, verified_review_count, manufacturer_or_importer, created_by" as const;
+
 export function inferPassportKind(organisationType: string, stored?: string | null): Organisation["passportKind"] {
   if (stored === "service_brand" || stored === "product_brand" || stored === "other") return stored;
   if (["service_provider", "subcontractor", "general_contractor", "developer", "consultancy"].includes(organisationType)) {
@@ -149,6 +157,8 @@ export function mapOrganisation(
 },
   viewerId?: string | null,
 ): Organisation {
+  // created_by is only present when the caller selected ORGANISATION_OWNER_COLUMNS
+  // (signed in); without it nobody is treated as the owner.
   const viewerOwns = Boolean(viewerId && row.created_by && viewerId === row.created_by);
   return {
     id: row.id,

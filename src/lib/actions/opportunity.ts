@@ -158,9 +158,9 @@ export async function withdrawApplication(kind: "job" | "gig", id: string): Prom
 export async function updateJobPost(input: unknown): Promise<ActionResult> {
   const parsed = jobPostSchema.safeParse(input);
   if (!parsed.success || !parsed.data.jobId) return fail("Save the job details, then try again.");
-  const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const { error } = await auth.supabase
+  const loaded = await loadManagedListing("job", parsed.data.jobId);
+  if ("error" in loaded) return fail(loaded.error ?? "That listing is no longer available.");
+  const { data, error } = await loaded.supabase
     .from("job_posts")
     .update({
       title: parsed.data.title,
@@ -174,59 +174,81 @@ export async function updateJobPost(input: unknown): Promise<ActionResult> {
       requirements: splitList(parsed.data.requirements ?? ""),
       easy_apply: parsed.data.easyApply ?? false,
     })
-    .eq("id", parsed.data.jobId);
+    .eq("id", parsed.data.jobId)
+    .select("id");
   if (error) return fail(error.message);
+  if (!data?.length) return fail("You cannot change this job.");
   revalidatePath(`/jobs/${parsed.data.jobId}`);
   redirect(`/jobs/${parsed.data.jobId}`);
 }
 
-export async function closeJobPost(jobId: string): Promise<ActionResult> {
+type ListingKind = "job" | "gig";
+
+const LISTING = {
+  job: { table: "job_posts", path: "/jobs", noun: "job" },
+  gig: { table: "gig_posts", path: "/gigs", noun: "gig" },
+} as const;
+
+/**
+ * Loads a listing the caller can see and checks they may run it (owner, admin
+ * or recruiter of its organisation). Returns a user-facing refusal otherwise.
+ */
+async function loadManagedListing(kind: ListingKind, id: string) {
   const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const { error } = await auth.supabase.from("job_posts").update({ closed_at: new Date().toISOString() }).eq("id", jobId);
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return { error: auth.error ?? "Unavailable" } as const;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { error: `That ${LISTING[kind].noun} is no longer available.` } as const;
+  const listing = await auth.supabase
+    .from(LISTING[kind].table)
+    .select("id, organisation_id, admin_hidden")
+    .eq("id", id)
+    .maybeSingle();
+  if (!listing.data) return { error: `That ${LISTING[kind].noun} is no longer available.` } as const;
+  const staff = await auth.supabase.rpc("is_org_staff", { org_id: listing.data.organisation_id });
+  if (!staff.data) return { error: `Only owners, admins and recruiters of this organisation can manage this ${LISTING[kind].noun}.` } as const;
+  return { supabase: auth.supabase, hidden: Boolean(listing.data.admin_hidden) } as const;
+}
+
+async function setListingClosed(kind: ListingKind, id: string, closed: boolean): Promise<ActionResult> {
+  const loaded = await loadManagedListing(kind, id);
+  if ("error" in loaded) return fail(loaded.error ?? "That listing is no longer available.");
+  if (!closed && loaded.hidden) {
+    return fail(`This ${LISTING[kind].noun} was removed by the platform and cannot be reopened.`);
+  }
+  const { data, error } = await loaded.supabase
+    .from(LISTING[kind].table)
+    .update({ closed_at: closed ? new Date().toISOString() : null })
+    .eq("id", id)
+    .select("id");
   if (error) return fail(error.message);
-  revalidatePath("/jobs");
-  revalidatePath(`/jobs/${jobId}`);
+  if (!data?.length) return fail(`You cannot change this ${LISTING[kind].noun}.`);
+  revalidatePath(LISTING[kind].path);
+  revalidatePath(`${LISTING[kind].path}/${id}`);
   return { ok: true };
+}
+
+export async function closeJobPost(jobId: string): Promise<ActionResult> {
+  return setListingClosed("job", jobId, true);
 }
 
 export async function reopenJobPost(jobId: string): Promise<ActionResult> {
-  const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const { error } = await auth.supabase.from("job_posts").update({ closed_at: null }).eq("id", jobId);
-  if (error) return fail(error.message);
-  revalidatePath("/jobs");
-  revalidatePath(`/jobs/${jobId}`);
-  return { ok: true };
+  return setListingClosed("job", jobId, false);
 }
 
 export async function closeGigPost(gigId: string): Promise<ActionResult> {
-  const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const { error } = await auth.supabase.from("gig_posts").update({ closed_at: new Date().toISOString() }).eq("id", gigId);
-  if (error) return fail(error.message);
-  revalidatePath("/gigs");
-  revalidatePath(`/gigs/${gigId}`);
-  return { ok: true };
+  return setListingClosed("gig", gigId, true);
 }
 
 export async function reopenGigPost(gigId: string): Promise<ActionResult> {
-  const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const { error } = await auth.supabase.from("gig_posts").update({ closed_at: null }).eq("id", gigId);
-  if (error) return fail(error.message);
-  revalidatePath("/gigs");
-  revalidatePath(`/gigs/${gigId}`);
-  return { ok: true };
+  return setListingClosed("gig", gigId, false);
 }
 
 export async function updateGigPost(input: unknown): Promise<ActionResult> {
   const parsed = gigPostSchema.safeParse(input);
   if (!parsed.success || !parsed.data.gigId) return fail("Save the gig details, then try again.");
-  const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const loaded = await loadManagedListing("gig", parsed.data.gigId);
+  if ("error" in loaded) return fail(loaded.error ?? "That listing is no longer available.");
   const seats = parsed.data.seats ? Number.parseInt(parsed.data.seats, 10) : null;
-  const { error } = await auth.supabase
+  const { data, error } = await loaded.supabase
     .from("gig_posts")
     .update({
       title: parsed.data.title,
@@ -241,8 +263,10 @@ export async function updateGigPost(input: unknown): Promise<ActionResult> {
       project_id: parsed.data.projectId || null,
       distance_km: parsed.data.distanceKm ? Number.parseFloat(parsed.data.distanceKm) : null,
     })
-    .eq("id", parsed.data.gigId);
+    .eq("id", parsed.data.gigId)
+    .select("id");
   if (error) return fail(error.message);
+  if (!data?.length) return fail("You cannot change this gig.");
   revalidatePath(`/gigs/${parsed.data.gigId}`);
   redirect(`/gigs/${parsed.data.gigId}`);
 }

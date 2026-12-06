@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PageNav } from "@/components/layout/page-nav";
 import { listOrganisations } from "@/lib/data/network";
+import { hasMorePages } from "@/lib/data/query";
+import { organisationTypes } from "@/lib/domain/workspace-schemas";
 
 const ORG_TYPES: [string, string][] = [
   ["employer", "Employer"],
@@ -26,8 +28,11 @@ export async function CompanyDirectory({
   page?: number;
 }>) {
   const pageSize = 24;
-  const orgs = await listOrganisations(query, type, { page, pageSize });
-  const typeLabel = type ? (ORG_TYPES.find(([value]) => value === type)?.[1] ?? type) : undefined;
+  // Only known types reach the query; anything else in the URL is ignored.
+  const knownType = type && (organisationTypes as readonly string[]).includes(type) ? type : undefined;
+  const orgs = await listOrganisations(query, knownType, { page, pageSize });
+  const typeLabel = knownType ? (ORG_TYPES.find(([value]) => value === knownType)?.[1] ?? knownType.replaceAll("_", " ")) : undefined;
+  const total = orgs.total;
   const active = [
     ["Search", query],
     ["Type", typeLabel],
@@ -52,7 +57,7 @@ export async function CompanyDirectory({
             <select
               id="org-type"
               name="type"
-              defaultValue={type}
+              defaultValue={knownType}
               className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground lg:h-10"
             >
               <option value="">Any type</option>
@@ -76,8 +81,9 @@ export async function CompanyDirectory({
         {orgs.data.length > 0 || filtered ? (
           <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <p className="type-meta">
-              {page > 1 ? `Page ${page} · ` : ""}Showing {orgs.data.length}{" "}
-              {orgs.data.length === 1 ? "organisation" : "organisations"}
+              {page > 1 ? `Page ${page} · ` : ""}Showing {orgs.data.length}
+              {typeof total === "number" && total > orgs.data.length ? ` of ${total}` : ""}{" "}
+              {(total ?? orgs.data.length) === 1 ? "organisation" : "organisations"}
               {filtered ? " for" : ""}
             </p>
             {active.map(([label, value]) => (
@@ -99,7 +105,20 @@ export async function CompanyDirectory({
             ) : null}
           </div>
         ) : null}
-        {orgs.meta.error ? null : orgs.data.length === 0 ? (
+        {orgs.meta.error ? null : orgs.data.length === 0 && page > 1 ? (
+          <EmptyState
+            title="No more organisations on this page"
+            body="This page is past the end of the list. Go back to the first page or change the filters."
+            action={
+              <Link
+                href="/companies"
+                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
+              >
+                First page
+              </Link>
+            }
+          />
+        ) : orgs.data.length === 0 ? (
           <EmptyState
             title={filtered ? "No matching organisations" : "No organisations yet"}
             body={
@@ -127,7 +146,13 @@ export async function CompanyDirectory({
             ))}
           </ul>
         )}
-        <PageNav path="/companies" page={page} hasMore={orgs.data.length === pageSize} params={{ q: query, type }} />
+        <PageNav
+          path="/companies"
+          page={page}
+          total={total}
+          hasMore={hasMorePages({ page, pageSize, total, received: orgs.data.length })}
+          params={{ q: query, type: knownType }}
+        />
       </div>
     </div>
   );

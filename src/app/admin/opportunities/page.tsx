@@ -8,8 +8,9 @@ import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateGigForm, AdminCreateJobForm } from "@/features/admin/admin-create-forms";
 import { CopyJobLinkButton } from "@/features/admin/copy-job-link-button";
-import { adminCloseGig, adminCloseJob } from "@/lib/admin/actions";
+import { adminCloseGig, adminCloseJob, adminSetGigTakedown, adminSetJobTakedown } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminGigs, listAdminJobs } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Jobs & gigs" };
 
@@ -18,6 +19,7 @@ export default async function AdminOpportunitiesPage({
 }: Readonly<{
   searchParams: Promise<{ q?: string; jobsPage?: string; gigsPage?: string }>;
 }>) {
+  await requireOperatorPage("/admin/opportunities");
   const params = await searchParams;
   const query = parseAdminQuery(params.q);
   const jobsPage = parseAdminPage(params.jobsPage);
@@ -32,7 +34,7 @@ export default async function AdminOpportunitiesPage({
     <div>
       <AdminHeader
         title="Jobs & gigs"
-        body="Publish a live listing, copy a public Careers apply link for HR, or close one that should not stay public. This does not hire, quote, or staff a site."
+        body="Publish a live listing, copy a public Careers apply link for HR, close a listing to new applications, or take one down so it leaves every public page and its organisation cannot reopen it. This does not hire, quote, or staff a site."
       />
       <AdminCreateJobForm organisations={choices.organisations} />
       <AdminCreateGigForm organisations={choices.organisations} projects={choices.projects} />
@@ -72,14 +74,34 @@ export default async function AdminOpportunitiesPage({
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
               <td className="px-3 py-3">{row.employment_type}</td>
               <td className="px-3 py-3">
-                {row.closed_at ? <Badge variant="warning">Closed</Badge> : <Badge variant="success">Open</Badge>}
+                {row.admin_hidden ? (
+                  <Badge variant="danger">Taken down</Badge>
+                ) : row.closed_at ? (
+                  <Badge variant="warning">Closed</Badge>
+                ) : (
+                  <Badge variant="success">Open</Badge>
+                )}
               </td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
                 <div className="flex flex-wrap items-start gap-1">
                   <AdminActionButton
+                    label={row.admin_hidden ? "Restore" : "Take down"}
+                    variant={row.admin_hidden ? "outline" : "destructive"}
+                    action={adminSetJobTakedown.bind(null, row.id, !row.admin_hidden)}
+                    confirm={row.admin_hidden ? `Restore "${row.title}"?` : `Take down "${row.title}"?`}
+                    confirmBody={
+                      row.admin_hidden
+                        ? "The listing becomes visible again but stays closed to applications until someone reopens it."
+                        : "The listing leaves every public page and stops taking applications. Only an operator can restore it. Applications already received are kept."
+                    }
+                    evidenceLabel={row.admin_hidden ? "Why it is being restored" : "Why it is being taken down"}
+                    successMessage={row.admin_hidden ? "Job restored" : "Job taken down"}
+                  />
+                  <AdminActionButton
                     label={row.closed_at ? "Reopen" : "Close"}
                     variant={row.closed_at ? "outline" : "destructive"}
+                    disabled={row.admin_hidden}
                     action={adminCloseJob.bind(null, row.id, !row.closed_at)}
                     confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}
                     confirmBody={
@@ -135,22 +157,44 @@ export default async function AdminOpportunitiesPage({
               <td className="px-3 py-3">{row.trade}</td>
               <td className="px-3 py-3 text-muted-foreground">{row.site_name ?? "—"}</td>
               <td className="px-3 py-3">
-                {row.closed_at ? <Badge variant="warning">Closed</Badge> : <Badge variant="success">Open</Badge>}
+                {row.admin_hidden ? (
+                  <Badge variant="danger">Taken down</Badge>
+                ) : row.closed_at ? (
+                  <Badge variant="warning">Closed</Badge>
+                ) : (
+                  <Badge variant="success">Open</Badge>
+                )}
               </td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <AdminActionButton
-                  label={row.closed_at ? "Reopen" : "Close"}
-                  variant={row.closed_at ? "outline" : "destructive"}
-                  action={adminCloseGig.bind(null, row.id, !row.closed_at)}
-                  confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}
-                  confirmBody={
-                    row.closed_at
-                      ? "The listing is marked open again."
-                      : "The listing is marked closed. Applications already received are not deleted."
-                  }
-                  successMessage={row.closed_at ? "Gig reopened" : "Gig closed"}
-                />
+                <div className="flex flex-wrap items-start gap-1">
+                  <AdminActionButton
+                    label={row.admin_hidden ? "Restore" : "Take down"}
+                    variant={row.admin_hidden ? "outline" : "destructive"}
+                    action={adminSetGigTakedown.bind(null, row.id, !row.admin_hidden)}
+                    confirm={row.admin_hidden ? `Restore "${row.title}"?` : `Take down "${row.title}"?`}
+                    confirmBody={
+                      row.admin_hidden
+                        ? "The gig becomes visible again but stays closed to applications until someone reopens it."
+                        : "The gig leaves every public page and stops taking applications. Only an operator can restore it. Applications already received are kept."
+                    }
+                    evidenceLabel={row.admin_hidden ? "Why it is being restored" : "Why it is being taken down"}
+                    successMessage={row.admin_hidden ? "Gig restored" : "Gig taken down"}
+                  />
+                  <AdminActionButton
+                    label={row.closed_at ? "Reopen" : "Close"}
+                    variant={row.closed_at ? "outline" : "destructive"}
+                    disabled={row.admin_hidden}
+                    action={adminCloseGig.bind(null, row.id, !row.closed_at)}
+                    confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}
+                    confirmBody={
+                      row.closed_at
+                        ? "The listing is marked open again."
+                        : "The listing is marked closed. Applications already received are not deleted."
+                    }
+                    successMessage={row.closed_at ? "Gig reopened" : "Gig closed"}
+                  />
+                </div>
               </td>
             </tr>
           ))}

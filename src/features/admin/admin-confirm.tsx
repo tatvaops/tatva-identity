@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
@@ -19,6 +20,8 @@ export function AdminConfirmDialog({
   pending,
   error,
   onConfirm,
+  confirmDisabled = false,
+  children,
 }: Readonly<{
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -29,6 +32,10 @@ export function AdminConfirmDialog({
   pending: boolean;
   error: string | null;
   onConfirm: () => void;
+  /** Keeps the confirming button disabled, for example until an evidence note is written. */
+  confirmDisabled?: boolean;
+  /** Extra fields shown inside the dialog (an evidence note, a GSTIN). */
+  children?: ReactNode;
 }>) {
   return (
     <Dialog
@@ -43,6 +50,7 @@ export function AdminConfirmDialog({
         <DialogDescription className="mt-2">
           {body ?? "This change is applied immediately and written to the audit log."}
         </DialogDescription>
+        {children ? <div className="mt-4 space-y-3">{children}</div> : null}
         {error ? (
           <p className="mt-3 text-sm text-rose-700" role="alert">
             {error}
@@ -55,7 +63,7 @@ export function AdminConfirmDialog({
           <Button
             type="button"
             variant={destructive ? "destructive" : "default"}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             aria-busy={pending}
             onClick={onConfirm}
           >

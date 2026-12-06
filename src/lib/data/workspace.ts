@@ -1,6 +1,17 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { mapGig, mapJob, mapOrganisation, mapPublicProfile, ORGANISATION_SAFE_COLUMNS } from "@/lib/data/mappers";
-import { itemFail, itemOk, listFail, listOk, unconfiguredItem, unconfiguredList, type ItemResult, type ListResult } from "@/lib/data/query";
+import {
+  isUuidSyntax,
+  itemFail,
+  itemOk,
+  listFail,
+  listOk,
+  unconfiguredItem,
+  unconfiguredList,
+  type ItemResult,
+  type ListResult,
+} from "@/lib/data/query";
+import { UNAVAILABLE_VISIBILITY_STATS, visibilityStatsFrom, type VisibilityStats } from "@/features/insights/insights-stats";
 import type {
   GigPost,
   JobPost,
@@ -16,10 +27,19 @@ import type {
   SavedItem,
   EvidenceItem,
 } from "@/lib/types/identity";
-import { listConnections, listOptedInProjects, listOrgPeople, listPublicProfiles } from "@/lib/data/network";
+import { listConnections, listOptedInProjects, listOrgPeople, listPublicProfiles, viewerBlockedIds } from "@/lib/data/network";
 
-async function profilesByIds(ids: string[]): Promise<ListResult<PublicProfile>> {
-  const unique = [...new Set(ids.filter(Boolean))];
+/**
+ * Profiles by id. With `withoutBlocked`, people the viewer blocked are left
+ * out (social lists: followers, following, worked-with). Lists where the row
+ * is a record of work (applicants, pending requests) keep everyone.
+ */
+async function profilesByIds(ids: string[], options: { withoutBlocked?: boolean } = {}): Promise<ListResult<PublicProfile>> {
+  let unique = [...new Set(ids.filter(isUuidSyntax))];
+  if (options.withoutBlocked && unique.length > 0) {
+    const blocked = new Set(await viewerBlockedIds());
+    unique = unique.filter((id) => !blocked.has(id));
+  }
   if (unique.length === 0) return listOk([]);
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
@@ -54,7 +74,19 @@ export async function listFollowers(profileId: string): Promise<ListResult<Publi
   if (!supabase) return unconfiguredList();
   const { data, error } = await supabase.from("follows").select("follower_id").eq("person_id", profileId);
   if (error) return listFail(error.message);
-  return profilesByIds((data ?? []).map((row) => row.follower_id));
+  return profilesByIds((data ?? []).map((row) => row.follower_id), { withoutBlocked: true });
+}
+
+/** How many people follow this person (a count, no profiles loaded). */
+export async function countFollowers(profileId: string): Promise<ItemResult<number>> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredItem();
+  const { count, error } = await supabase
+    .from("follows")
+    .select("id", { count: "exact", head: true })
+    .eq("person_id", profileId);
+  if (error) return itemFail(error.message);
+  return itemOk(count ?? 0);
 }
 
 export async function listFollowing(profileId: string): Promise<ListResult<PublicProfile>> {
@@ -66,7 +98,7 @@ export async function listFollowing(profileId: string): Promise<ListResult<Publi
     .eq("follower_id", profileId)
     .not("person_id", "is", null);
   if (error) return listFail(error.message);
-  return profilesByIds((data ?? []).map((row) => row.person_id).filter(Boolean));
+  return profilesByIds((data ?? []).map((row) => row.person_id).filter(Boolean), { withoutBlocked: true });
 }
 
 export async function listWorkedWith(profileId: string): Promise<ListResult<PublicProfile>> {
@@ -87,7 +119,7 @@ export async function listWorkedWith(profileId: string): Promise<ListResult<Publ
     .eq("opted_in", true)
     .neq("profile_id", profileId);
   if (otherError) return listFail(otherError.message);
-  return profilesByIds((others ?? []).map((row) => row.profile_id));
+  return profilesByIds((others ?? []).map((row) => row.profile_id), { withoutBlocked: true });
 }
 
 export async function listOwnedOrganisations(profileId: string): Promise<ListResult<Organisation>> {
@@ -253,6 +285,33 @@ export async function getMyGigApplication(profileId: string, gigId: string) {
   return data;
 }
 
+/** Accepted connections of this person (a count, no profiles loaded). */
+export async function countAcceptedConnections(profileId: string): Promise<ItemResult<number>> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredItem();
+  if (!isUuidSyntax(profileId)) return itemOk(0);
+  const { count, error } = await supabase
+    .from("connections")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "accepted")
+    .or(`requester_id.eq.${profileId},addressee_id.eq.${profileId}`);
+  if (error) return itemFail(error.message);
+  return itemOk(count ?? 0);
+}
+
+/** Job and gig applications this person sent (a count). */
+export async function countMyApplications(profileId: string): Promise<ItemResult<number>> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredItem();
+  const [jobs, gigs] = await Promise.all([
+    supabase.from("job_applications").select("id", { count: "exact", head: true }).eq("profile_id", profileId),
+    supabase.from("gig_applications").select("id", { count: "exact", head: true }).eq("profile_id", profileId),
+  ]);
+  if (jobs.error) return itemFail(jobs.error.message);
+  if (gigs.error) return itemFail(gigs.error.message);
+  return itemOk((jobs.count ?? 0) + (gigs.count ?? 0));
+}
+
 export async function listMyJobApplications(profileId: string): Promise<ListResult<OpportunityApplication>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
@@ -337,7 +396,7 @@ export async function listOrgFollowers(organisationId: string): Promise<ListResu
   if (!supabase) return unconfiguredList();
   const { data, error } = await supabase.from("follows").select("follower_id").eq("organisation_id", organisationId);
   if (error) return listFail(error.message);
-  return profilesByIds((data ?? []).map((row) => row.follower_id));
+  return profilesByIds((data ?? []).map((row) => row.follower_id), { withoutBlocked: true });
 }
 
 export async function listProfileServices(profileId: string): Promise<ListResult<ProfileService>> {
@@ -399,13 +458,20 @@ export async function listProjectMedia(projectId: string): Promise<ListResult<Pr
   );
 }
 
-export async function countUniqueProfileViews(profileId: string): Promise<ItemResult<number>> {
+/**
+ * Profile-view and search-appearance counts for the signed-in person, from the
+ * owner-only counting functions (they never return who viewed or searched).
+ * When the functions are not deployed, the result says so (`available: false`)
+ * instead of reading viewer or searcher identities from the event tables.
+ */
+export async function getOwnVisibilityStats(): Promise<VisibilityStats> {
   const supabase = await createServerSupabase();
-  if (!supabase) return unconfiguredItem();
-  const { data, error } = await supabase.from("profile_views").select("viewer_profile_id").eq("viewed_profile_id", profileId);
-  if (error) return itemFail(error.message);
-  const unique = new Set((data ?? []).map((row) => row.viewer_profile_id).filter(Boolean));
-  return itemOk(unique.size);
+  if (!supabase) return UNAVAILABLE_VISIBILITY_STATS;
+  const [views, searches] = await Promise.all([
+    supabase.rpc("social_profile_view_stats"),
+    supabase.rpc("social_search_appearance_stats"),
+  ]);
+  return visibilityStatsFrom(views, searches);
 }
 
 export async function countOrganisationViews(organisationId: string): Promise<ItemResult<number>> {
@@ -417,25 +483,6 @@ export async function countOrganisationViews(organisationId: string): Promise<It
     .eq("organisation_id", organisationId);
   if (error) return itemFail(error.message);
   return itemOk(count ?? 0);
-}
-
-export async function listSearchAppearances(profileId: string): Promise<ListResult<{ id: string; query: string | null; createdAt: string }>> {
-  const supabase = await createServerSupabase();
-  if (!supabase) return unconfiguredList();
-  const { data, error } = await supabase
-    .from("search_appearances")
-    .select("*")
-    .eq("profile_id", profileId)
-    .order("created_at", { ascending: false })
-    .limit(50);
-  if (error) return listFail(error.message);
-  return listOk(
-    (data ?? []).map((row) => ({
-      id: row.id,
-      query: row.query,
-      createdAt: row.created_at,
-    })),
-  );
 }
 
 export async function listProfileDocuments(profileId: string): Promise<ListResult<{ id: string; label: string; createdAt: string }>> {
@@ -454,17 +501,6 @@ export async function listProfileDocuments(profileId: string): Promise<ListResul
       createdAt: row.created_at,
     })),
   );
-}
-
-export async function countProfileViews(profileId: string): Promise<ItemResult<number>> {
-  const supabase = await createServerSupabase();
-  if (!supabase) return unconfiguredItem();
-  const { count, error } = await supabase
-    .from("profile_views")
-    .select("id", { count: "exact", head: true })
-    .eq("viewed_profile_id", profileId);
-  if (error) return itemFail(error.message);
-  return itemOk(count ?? 0);
 }
 
 export async function recordProfileView(viewedProfileId: string, viewerProfileId: string | null) {
@@ -552,11 +588,18 @@ export async function getWorkGraph(profileId: string) {
   ]);
   const orgs = new Map<string, Organisation>();
   for (const org of [...owned.data, ...members.data]) orgs.set(org.id, org);
+  const [peoplePerOrg, blockedIds] = await Promise.all([
+    Promise.all([...orgs.values()].map((org) => listOrgPeople(org.id))),
+    viewerBlockedIds(),
+  ]);
+  const blocked = new Set(blockedIds);
   const colleagues: PublicProfile[] = [];
-  for (const org of orgs.values()) {
-    const people = await listOrgPeople(org.id);
+  const seen = new Set<string>([profileId]);
+  for (const people of peoplePerOrg) {
     for (const person of people.data) {
-      if (person.id !== profileId && !colleagues.some((row) => row.id === person.id)) colleagues.push(person);
+      if (seen.has(person.id) || blocked.has(person.id)) continue;
+      seen.add(person.id);
+      colleagues.push(person);
     }
   }
   return {
@@ -568,30 +611,48 @@ export async function getWorkGraph(profileId: string) {
   };
 }
 
+/**
+ * "People you may know". The pool is the most recently updated passports (not
+ * the alphabetically first), excluding the viewer, people they are connected
+ * to or have a pending request with either way, and people they blocked.
+ */
 export async function discoverPeople(profileId: string): Promise<ListResult<PublicProfile>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
-  const [connections, directory, viewer, skills] = await Promise.all([
-    listConnections(profileId),
-    listPublicProfiles({}, { pageSize: 40 }),
+  const [links, viewer, skills] = await Promise.all([
+    supabase
+      .from("connections")
+      .select("requester_id, addressee_id, status")
+      .in("status", ["accepted", "pending"])
+      .or(`requester_id.eq.${profileId},addressee_id.eq.${profileId}`),
     supabase.from("public_profiles").select("*").eq("id", profileId).maybeSingle(),
     supabase.from("profile_skills").select("skill_id").eq("profile_id", profileId),
   ]);
+  if (links.error) return listFail(links.error.message);
+  const linked = (links.data ?? []).map((row) => (row.requester_id === profileId ? row.addressee_id : row.requester_id) as string);
+  const directory = await listPublicProfiles(
+    { excludeIds: [profileId, ...linked] },
+    { pageSize: 40, order: "recent", withCount: false },
+  );
+  if (directory.meta.error) return directory;
   const viewerProfile = viewer.data ? mapPublicProfile(viewer.data) : null;
-  const hidden = new Set([profileId, ...connections.data.map((profile) => profile.id)]);
   const mySkills = new Set((skills.data ?? []).map((row) => row.skill_id));
-  const candidates = directory.data.filter((profile) => !hidden.has(profile.id));
+  const candidates = directory.data;
   if (!viewerProfile || candidates.length === 0) return listOk(candidates.slice(0, 8));
-  const otherSkills = await supabase
-    .from("profile_skills")
-    .select("profile_id, skill_id")
-    .in(
-      "profile_id",
-      candidates.map((row) => row.id),
-    );
+  const otherSkills =
+    mySkills.size > 0
+      ? await supabase
+          .from("profile_skills")
+          .select("profile_id, skill_id")
+          .in(
+            "profile_id",
+            candidates.map((row) => row.id),
+          )
+          .in("skill_id", [...mySkills])
+      : { data: [] as { profile_id: string; skill_id: string }[] };
   const skillCounts = new Map<string, number>();
   for (const row of otherSkills.data ?? []) {
-    if (mySkills.has(row.skill_id)) skillCounts.set(row.profile_id, (skillCounts.get(row.profile_id) ?? 0) + 1);
+    skillCounts.set(row.profile_id, (skillCounts.get(row.profile_id) ?? 0) + 1);
   }
   const { relevanceScore, rankSuggestions } = await import("@/lib/domain/recommendations");
   const scored = candidates.map((person) => ({

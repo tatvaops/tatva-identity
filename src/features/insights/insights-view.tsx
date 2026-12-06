@@ -18,6 +18,7 @@ const LINK_CLASS =
 export function InsightsView({
   viewCount,
   uniqueViewers = 0,
+  visibilityAvailable = true,
   connectionCount,
   followerCount,
   applicationCount,
@@ -30,6 +31,8 @@ export function InsightsView({
 }: Readonly<{
   viewCount: number;
   uniqueViewers?: number;
+  /** False when profile-view and search counts cannot be read: say so instead of showing nothing. */
+  visibilityAvailable?: boolean;
   connectionCount: number;
   followerCount: number;
   applicationCount: number;
@@ -76,6 +79,11 @@ export function InsightsView({
 
   return (
     <div className="space-y-6">
+      {visibilityAvailable ? null : (
+        <p role="status" className="rounded-md border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-secondary">
+          Profile views and search appearances are not available right now. No numbers are shown rather than guessed.
+        </p>
+      )}
       {groups.length === 0 ? (
         <EmptyState
           title="No activity yet"

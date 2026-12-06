@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import { notify, trackEvent, limitAction } from "@/lib/actions/notify";
+import { ACTION_LIMITS, firstNotificationInWindow, isUniqueViolation } from "@/lib/actions/action-guards";
+import { profileAboutUpdates, updateOwnProfile } from "@/lib/data/profile-write";
 import { canApplyToListing } from "@/lib/domain/application-lifecycle";
 import { canReadConversation, isUuid } from "@/lib/domain/messaging-rules";
 import { isPostType, POST_BODY_MAX } from "@/lib/domain/post-types";
@@ -36,7 +38,9 @@ export async function requestConnection(addresseeId: string): Promise<ActionResu
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (auth.ctx.userId === addresseeId) return fail("You cannot connect to yourself.");
-  const limited = await limitAction(`connect:${auth.ctx.userId}`, 20, 60_000);
+  const limited =
+    (await limitAction(`connect:${auth.ctx.userId}`, 20, 60_000)) ??
+    (await limitAction(`connect-hour:${auth.ctx.userId}`, ACTION_LIMITS.connectHourly.max, ACTION_LIMITS.connectHourly.windowMs));
   if (limited) return limited;
   const existing = await auth.supabase
     .from("connections")
@@ -69,7 +73,10 @@ export async function requestConnection(addresseeId: string): Promise<ActionResu
       return fail(error.message);
     }
   }
-  await notify(auth.supabase, addresseeId, "connection", "Connection request", "Someone asked to connect.", "/network?tab=pending");
+  // Request, withdraw, request again: the person is told once a day at most.
+  if (await firstNotificationInWindow("connection-request", auth.ctx.userId, addresseeId)) {
+    await notify(auth.supabase, addresseeId, "connection", "Connection request", "Someone asked to connect.", "/network?tab=pending");
+  }
   await trackEvent(auth.supabase, "connection_requested", "profile", addresseeId);
   revalidatePath("/network");
   revalidatePath("/professionals");
@@ -120,6 +127,9 @@ export async function toggleFollowPerson(personId: string, following: boolean): 
   if (!isUuid(personId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  if (personId === auth.ctx.userId) return fail("You cannot follow yourself.");
+  const limited = await limitAction(`follow:${auth.ctx.userId}`, ACTION_LIMITS.follow.max, ACTION_LIMITS.follow.windowMs);
+  if (limited) return limited;
   if (following) {
     const { error } = await auth.supabase
       .from("follows")
@@ -132,9 +142,14 @@ export async function toggleFollowPerson(personId: string, following: boolean): 
       follower_id: auth.ctx.userId,
       person_id: personId,
     });
-    if (error) return fail(error.message);
-    await notify(auth.supabase, personId, "follow", "New follower", undefined, "/network");
-    await trackEvent(auth.supabase, "follow_created", "profile", personId);
+    // Already following (double click, second tab): the toggle has its intended effect.
+    if (error && !isUniqueViolation(error)) return fail(error.message);
+    if (!error) {
+      if (await firstNotificationInWindow("follow", auth.ctx.userId, personId)) {
+        await notify(auth.supabase, personId, "follow", "New follower", undefined, "/network");
+      }
+      await trackEvent(auth.supabase, "follow_created", "profile", personId);
+    }
   }
   revalidatePath("/network");
   revalidatePath("/professionals");
@@ -146,6 +161,8 @@ export async function toggleFollowOrganisation(organisationId: string, following
   if (!isUuid(organisationId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`follow:${auth.ctx.userId}`, ACTION_LIMITS.follow.max, ACTION_LIMITS.follow.windowMs);
+  if (limited) return limited;
   if (following) {
     const { error } = await auth.supabase
       .from("follows")
@@ -158,7 +175,7 @@ export async function toggleFollowOrganisation(organisationId: string, following
       follower_id: auth.ctx.userId,
       organisation_id: organisationId,
     });
-    if (error) return fail(error.message);
+    if (error && !isUniqueViolation(error)) return fail(error.message);
   }
   revalidatePath("/companies");
   return { ok: true };
@@ -433,6 +450,8 @@ export async function togglePostReaction(postId: string, reacting: boolean): Pro
   if (!isUuid(postId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`react:${auth.ctx.userId}`, ACTION_LIMITS.react.max, ACTION_LIMITS.react.windowMs);
+  if (limited) return limited;
   if (reacting) {
     const { error } = await auth.supabase
       .from("post_reactions")
@@ -446,9 +465,15 @@ export async function togglePostReaction(postId: string, reacting: boolean): Pro
       profile_id: auth.ctx.userId,
       kind: "like",
     });
-    if (error) return fail(error.message);
-    const post = await auth.supabase.from("posts").select("author_profile_id").eq("id", postId).maybeSingle();
-    await notify(auth.supabase, post.data?.author_profile_id, "reaction", "Someone reacted to your post", undefined, "/feed");
+    if (error && !isUniqueViolation(error)) return fail(error.message);
+    if (!error) {
+      const post = await auth.supabase.from("posts").select("author_profile_id").eq("id", postId).maybeSingle();
+      const authorId = post.data?.author_profile_id as string | null | undefined;
+      // Like, unlike, like again: the author hears about it once a day at most.
+      if (authorId && authorId !== auth.ctx.userId && (await firstNotificationInWindow(`reaction:${postId}`, auth.ctx.userId, authorId))) {
+        await notify(auth.supabase, authorId, "reaction", "Someone reacted to your post", undefined, "/feed");
+      }
+    }
   }
   revalidatePath("/feed");
   return { ok: true };
@@ -473,6 +498,9 @@ export async function toggleBlock(personId: string, blocked: boolean): Promise<A
   if (!isUuid(personId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  if (personId === auth.ctx.userId) return fail("You cannot block yourself.");
+  const limited = await limitAction(`block:${auth.ctx.userId}`, ACTION_LIMITS.blockOrMute.max, ACTION_LIMITS.blockOrMute.windowMs);
+  if (limited) return limited;
   if (blocked) {
     const { error } = await auth.supabase
       .from("profile_blocks")
@@ -488,9 +516,12 @@ export async function toggleBlock(personId: string, blocked: boolean): Promise<A
       blocker_id: auth.ctx.userId,
       blocked_id: personId,
     });
-    if (error) return fail(error.message);
+    if (error && !isUniqueViolation(error)) return fail(error.message);
   }
   revalidatePath("/people");
+  revalidatePath("/professionals");
+  revalidatePath("/gig-workers");
+  revalidatePath("/network");
   return { ok: true };
 }
 
@@ -498,6 +529,9 @@ export async function toggleMute(personId: string, muted: boolean): Promise<Acti
   if (!isUuid(personId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  if (personId === auth.ctx.userId) return fail("You cannot mute yourself.");
+  const limited = await limitAction(`mute:${auth.ctx.userId}`, ACTION_LIMITS.blockOrMute.max, ACTION_LIMITS.blockOrMute.windowMs);
+  if (limited) return limited;
   if (muted) {
     const { error } = await auth.supabase
       .from("profile_mutes")
@@ -510,23 +544,23 @@ export async function toggleMute(personId: string, muted: boolean): Promise<Acti
       muter_id: auth.ctx.userId,
       muted_id: personId,
     });
-    if (error) return fail(error.message);
+    if (error && !isUniqueViolation(error)) return fail(error.message);
   }
   revalidatePath("/feed");
   return { ok: true };
 }
 
+/** Form-post variant of the About editor: only the fields present in the form are written. */
 export async function updateProfileAbout(formData: FormData): Promise<ActionResult> {
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const headline = formData.get("headline");
   const about = formData.get("about");
-  const headlineText = typeof headline === "string" ? headline.trim() : "";
-  const aboutText = typeof about === "string" ? about.trim() : "";
-  const { error } = await auth.supabase
-    .from("profiles")
-    .update({ headline: headlineText || null, about: aboutText || null })
-    .eq("id", auth.ctx.userId);
+  const updates = profileAboutUpdates({
+    headline: typeof headline === "string" ? headline.slice(0, 160) : undefined,
+    about: typeof about === "string" ? about.slice(0, 4000) : undefined,
+  });
+  const { error } = await updateOwnProfile(auth.supabase, auth.ctx.userId, updates);
   if (error) return fail(error.message);
   revalidatePath(`/people/${auth.ctx.profile?.handle ?? ""}`);
   revalidatePath("/passport");

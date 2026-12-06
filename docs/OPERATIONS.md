@@ -6,10 +6,10 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Web app | Vercel, functions in `bom1` (Mumbai) | Set in `vercel.json`. Keep it in the same region as the database. |
-| Database, auth, storage | Supabase project `wqfxjxvlmssttmxvzltm` (Mumbai) | Schema = `supabase/migrations`, applied in filename order. |
+| Web app | Vercel, functions in `hnd1` (Tokyo) | Set in `vercel.json`. Keep it in the same region as the database. |
+| Database, auth, storage | Supabase project `ridivwybxpmryutaublg` (Tokyo, `ap-northeast-1`), shared with the estimator app | Schema = `supabase/migrations`, applied in filename order. IDENTITI profiles are created only for IDENTITI accounts. |
 | Keep-alive | Vercel Cron daily → `/api/cron/keepalive`, plus GitHub Actions daily → `/api/health` | Two independent pings, so a free-plan project never counts as idle. |
-| Backups | GitHub Actions nightly → encrypted `pg_dump` artifact, 30 days | `.github/workflows/db-backup.yml` |
+| Backups | GitHub Actions nightly → `scripts/backup-export.mjs` (every public table + auth user list via the API, service-role key), encrypted, 30 days | `.github/workflows/db-backup.yml`; restore with `scripts/backup-restore.mjs` |
 | Health | `GET /api/health` → 200 ok / 503 degraded | Point an uptime monitor at it. |
 | Outage behaviour | Supabase clients time out and fail fast (`src/lib/supabase/resilient-fetch.ts`) | Pages show "unavailable right now" in under a second instead of hanging. |
 
@@ -34,8 +34,10 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 
    Remove `PLATFORM_ADMIN_OPEN` if present.
 5. **Backups:** GitHub → repository → Settings → Secrets and variables → Actions:
-   - secret `SUPABASE_DB_URL` = Supabase → Connect → **Session pooler** URI (IPv4) with the password filled in;
+   - secret `SUPABASE_URL` = the project URL;
+   - secret `SUPABASE_SERVICE_ROLE_KEY` = the service_role key;
    - secret `BACKUP_PASSPHRASE` = a long random passphrase (also store it in your password manager);
+   - variable `HEALTH_URL` = `https://<your-domain>/api/health`;
    - then Actions → "Database backup and keep-alive" → Run workflow once and check it is green.
 6. **Uptime monitor:** add `https://<your-domain>/api/health` to a free monitor (UptimeRobot or Better Stack), alerting by email/WhatsApp.
 7. **Verify:** open `/api/health` (expect `"status":"ok"`), sign in, open `/admin`.
@@ -43,11 +45,11 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 ## Restore from a backup
 
 1. GitHub → Actions → "Database backup and keep-alive" → pick a run → download the artifact.
-2. Decrypt: `gpg --batch --passphrase "<BACKUP_PASSPHRASE>" --output identiti.dump --decrypt identiti-<stamp>.dump.gpg`
-3. Into a **new, empty** Supabase project: apply the schema (step 2 above) first, then load the data:
-   `pg_restore --data-only --no-owner --disable-triggers -d "$NEW_DB_URL" identiti.dump`
-   (`--disable-triggers` needs the `postgres` role; run in a maintenance window.)
-4. Point Vercel at the new project (step 4) and redeploy. Storage files are not in the dump: copy the `identity-public` and `identity-private` buckets with the Supabase CLI or dashboard if the old project is still reachable.
+2. Decrypt and unpack: `gpg --batch --passphrase "<BACKUP_PASSPHRASE>" --output identiti.tar.gz --decrypt identiti-<stamp>.tar.gz.gpg && tar -xzf identiti.tar.gz`
+3. Into a project that already has the schema (apply `supabase/bundles/identiti-schema-production.sql` first on a new project):
+   `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/backup-restore.mjs backup-<stamp> --users`
+   (`--users` re-creates accounts with their original ids; people sign in again with WhatsApp OTP.)
+4. Point Vercel at the project and redeploy. Storage files are not in the export; copy the `identity-public` and `identity-private` buckets with the Supabase CLI or dashboard if the old project is reachable.
 
 Test a restore into a scratch project at least once a quarter: a backup that has never been restored is a hope, not a backup.
 

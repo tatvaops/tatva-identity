@@ -15,7 +15,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string; entryId: string }> }) {
   const { slug, entryId } = await params;
-  const denied = await requireSignedInResponse();
+  const denied = await requireSignedInResponse(request, { json: true });
   if (denied) return denied;
   const body = await readJsonBody(request);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: 400 });

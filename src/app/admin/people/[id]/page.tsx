@@ -6,15 +6,18 @@ import { AdminActionButton } from "@/features/admin/admin-action";
 import { AdminCreateCertificationForm, AdminCreateExperienceForm, AdminEditPersonForm } from "@/features/admin/admin-create-forms";
 import { AdminCertificationState, AdminPortfolioForm, AdminProfileMediaForm, AdminReviewForm, AdminSkillFactForm, AdminSupervisorReviewForm } from "@/features/admin/admin-forms";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
+import { verificationApproval, verificationKindLabel } from "@/features/admin/admin-trust";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { adminHideProfile, adminSetProfileVerification } from "@/lib/admin/actions";
 import { getAdminPerson } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Person" };
 
 export default async function AdminPersonPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireOperatorPage("/admin/people");
   const { id } = await params;
   const data = await getAdminPerson(id);
   if (!data) notFound();
@@ -49,6 +52,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
               label={profile.identity_verified ? "Clear identity" : "Verify identity"}
               action={adminSetProfileVerification.bind(null, profile.id, "identity", !profile.identity_verified)}
               confirm={profile.identity_verified ? `Clear the identity check for ${profile.full_name}?` : `Mark ${profile.full_name} identity verified?`}
+              evidenceLabel="Evidence note"
               confirmBody="This changes the public Identity badge on their passport immediately."
               successMessage={profile.identity_verified ? "Identity check cleared" : "Identity marked verified"}
             />
@@ -56,6 +60,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
               label={profile.employment_verified ? "Clear employment" : "Verify employment"}
               action={adminSetProfileVerification.bind(null, profile.id, "employment", !profile.employment_verified)}
               confirm={profile.employment_verified ? `Clear the employment check for ${profile.full_name}?` : `Mark ${profile.full_name} employment verified?`}
+              evidenceLabel="Evidence note"
               confirmBody="This changes the public Employment badge on their passport immediately."
               successMessage={profile.employment_verified ? "Employment check cleared" : "Employment marked verified"}
             />
@@ -63,6 +68,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
               label={profile.trade_verified ? "Clear trade" : "Verify trade"}
               action={adminSetProfileVerification.bind(null, profile.id, "trade", !profile.trade_verified)}
               confirm={profile.trade_verified ? `Clear the trade check for ${profile.full_name}?` : `Mark ${profile.full_name} trade verified?`}
+              evidenceLabel="Evidence note"
               confirmBody="This changes the public Trade badge on their passport immediately."
               successMessage={profile.trade_verified ? "Trade check cleared" : "Trade marked verified"}
             />
@@ -103,12 +109,16 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
               {requests.map((request) => (
                 <li key={request.id} className="rounded-lg border border-border p-3">
                   <p className="text-sm font-medium">
-                    {request.kind} · {request.status}
+                    {verificationKindLabel(request.kind)} · {request.status}
                   </p>
                   <p className="text-xs text-muted-foreground">{adminDate(request.created_at)}</p>
                   {request.status === "pending" ? (
                     <div className="mt-2">
-                      <AdminReviewForm requestId={request.id} />
+                      <AdminReviewForm
+                        requestId={request.id}
+                        approvable={verificationApproval(request).approvable}
+                        approvalNote={verificationApproval(request).reason}
+                      />
                     </div>
                   ) : request.reviewer_note ? (
                     <p className="mt-2 text-sm text-muted-foreground">{request.reviewer_note}</p>

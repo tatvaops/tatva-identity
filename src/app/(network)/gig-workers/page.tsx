@@ -1,19 +1,24 @@
 import { GigWorkerDirectory } from "@/features/identiti/people-directory";
-import { listGigWorkers, listPortfoliosForProfiles } from "@/lib/data/identiti";
+import { listPortfoliosForProfiles } from "@/lib/data/identiti";
+import { listPeopleDirectory } from "@/lib/data/network";
+import { parsePageParam } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
+
+const PAGE_SIZE = 24;
 
 export default async function GigWorkersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; city?: string; availability?: string; skill?: string }>;
+  searchParams: Promise<{ q?: string; city?: string; availability?: string; skill?: string; page?: string }>;
 }) {
   const filters = await searchParams;
-  const people = await listGigWorkers({
-    query: filters.q,
-    city: filters.city,
-    availability: filters.availability,
-    skill: filters.skill,
-  });
+  const page = parsePageParam(filters.page);
+  // The occupation filter runs in the query: every gig worker is reachable by paging.
+  const people = await listPeopleDirectory(
+    "gig_workers",
+    { query: filters.q, city: filters.city, availability: filters.availability, skill: filters.skill },
+    { page, pageSize: PAGE_SIZE },
+  );
   const grouped = await listPortfoliosForProfiles(people.data.map((person) => person.id));
   const portfolios: Record<string, { image_url: string; caption: string | null }[]> = {};
   for (const [id, items] of Object.entries(grouped)) {
@@ -29,6 +34,8 @@ export default async function GigWorkersPage({
         city={filters.city}
         availability={filters.availability}
         skill={filters.skill}
+        path="/gig-workers"
+        paging={{ page, pageSize: PAGE_SIZE, total: people.total }}
       />
     </>
   );

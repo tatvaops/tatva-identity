@@ -4,10 +4,12 @@ import { AdminHeader, AdminPager, AdminTable, adminDate } from "@/features/admin
 import { AdminCreateVerificationForm } from "@/features/admin/admin-create-forms";
 import { AdminReviewForm } from "@/features/admin/admin-forms";
 import { ADMIN_PAGE_SIZE, parseAdminPage } from "@/features/admin/admin-list";
+import { verificationApproval, verificationKindLabel } from "@/features/admin/admin-trust";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { listAdminChoices, listAdminVerifications } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Verifications" };
 
@@ -16,6 +18,7 @@ export default async function AdminVerificationsPage({
 }: Readonly<{
   searchParams: Promise<{ status?: string; page?: string }>;
 }>) {
+  await requireOperatorPage("/admin/verifications");
   const params = await searchParams;
   const current = params.status === "approved" || params.status === "declined" ? params.status : "pending";
   const page = parseAdminPage(params.page);
@@ -24,7 +27,7 @@ export default async function AdminVerificationsPage({
     <div>
       <AdminHeader
         title="Verifications"
-        body="File a new identity, employment or trade request, then approve it. Approval sets the matching public flag. This does not mint a Vertex credential."
+        body="Approve identity, employment or trade requests with an evidence note: approval sets only that verified mark and tells the member. Other request kinds have no passport flag, so act on the specific record and decline them with a note. This does not mint a Vertex credential."
       />
       <AdminCreateVerificationForm people={choices.people} />
       <nav aria-label="Request status" className="mb-4 flex gap-3 text-sm">
@@ -59,6 +62,10 @@ export default async function AdminVerificationsPage({
                     <Link href={`/admin/people/${row.profile_id}`} className="font-medium hover:text-primary">
                       {row.person.full_name}
                     </Link>
+                  ) : row.organisation ? (
+                    <Link href={`/admin/organisations/${row.organisation_id}`} className="font-medium hover:text-primary">
+                      {row.organisation.name}
+                    </Link>
                   ) : (
                     "—"
                   )}
@@ -66,11 +73,19 @@ export default async function AdminVerificationsPage({
                 </div>
                 {row.person ? <p className="text-xs text-muted-foreground">@{row.person.handle}</p> : null}
               </td>
-              <td className="px-3 py-3">{row.kind}</td>
+              <td className="px-3 py-3">{verificationKindLabel(row.kind)}</td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="max-w-xs px-3 py-3 text-muted-foreground">{row.reviewer_note ?? "—"}</td>
               <td className="px-3 py-3">
-                {current === "pending" ? <AdminReviewForm requestId={row.id} /> : <Badge>{row.status}</Badge>}
+                {current === "pending" ? (
+                  <AdminReviewForm
+                    requestId={row.id}
+                    approvable={verificationApproval(row).approvable}
+                    approvalNote={verificationApproval(row).reason}
+                  />
+                ) : (
+                  <Badge>{row.status}</Badge>
+                )}
               </td>
             </tr>
           ))}

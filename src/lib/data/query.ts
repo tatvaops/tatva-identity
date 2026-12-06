@@ -91,16 +91,47 @@ export function unconfiguredList<T>(): ListResult<T> {
   return { data: [], meta: emptyMeta() };
 }
 
+/** Not found (no record), as opposed to a failed query. */
+export function itemMissing<T>(): ItemResult<T> {
+  return { data: null, meta: emptyMeta() };
+}
+
 export function unconfiguredItem<T>(): ItemResult<T> {
   return { data: null, meta: emptyMeta() };
 }
 
+/** Largest page any list loader returns, whatever the caller asks for. */
+export const MAX_PAGE_SIZE = 100;
+/** Deepest page a directory serves; beyond it, narrow the filters instead. */
+export const MAX_PAGE = 500;
+
 export function pageRange(options: ListOptions = {}, fallbackSize?: number) {
-  const pageSize = options.pageSize ?? fallbackSize;
-  if (!pageSize) return null;
-  const page = Math.max(1, options.page ?? 1);
+  const requested = options.pageSize ?? fallbackSize;
+  if (!requested) return null;
+  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(requested)));
+  const page = Math.min(MAX_PAGE, Math.max(1, Math.floor(options.page ?? 1) || 1));
   const from = (page - 1) * pageSize;
   return { from, to: from + pageSize - 1, page, pageSize };
+}
+
+/** `?page=` from the URL: a positive integer, 1 for anything else. */
+export function parsePageParam(raw: string | string[] | undefined | null): number {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (!value || !/^\d{1,6}$/.test(value.trim())) return 1;
+  return Math.min(MAX_PAGE, Math.max(1, Number.parseInt(value.trim(), 10)));
+}
+
+/** Whether a page is followed by another, from the exact total when known. */
+export function hasMorePages(input: { page: number; pageSize: number; total?: number | null; received: number }) {
+  if (typeof input.total === "number") return input.page * input.pageSize < input.total && input.page < MAX_PAGE;
+  return input.received >= input.pageSize && input.page < MAX_PAGE;
+}
+
+const UUID_SYNTAX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether Postgres would accept the value for a uuid column (any version). */
+export function isUuidSyntax(value: unknown): value is string {
+  return typeof value === "string" && UUID_SYNTAX.test(value);
 }
 
 export type { PublicProfile };

@@ -128,7 +128,7 @@ export async function getAdminPerson(id: string) {
   const profile = await admin.from("profiles").select("id, handle, full_name, headline, about, city, state, occupation_mode, professional_title, identity_verified, employment_verified, trade_verified, admin_hidden, created_at, website, avatar_path, cover_path, availability_status").eq("id", id).maybeSingle();
   if (!profile.data) return null;
   const [requests, certs, projects, jobApps, gigApps, posts] = await Promise.all([
-    admin.from("verification_requests").select("id, kind, status, created_at, reviewer_note").eq("profile_id", id).order("created_at", { ascending: false }),
+    admin.from("verification_requests").select("id, kind, status, created_at, reviewer_note, profile_id").eq("profile_id", id).order("created_at", { ascending: false }),
     admin.from("profile_certifications").select("id, name, issuer, category, verification_state, public_visible").eq("profile_id", id).order("created_at", { ascending: false }),
     admin.from("network_projects").select("id, name").order("name").limit(80),
     admin.from("job_applications").select("id, status, created_at, job_id").eq("profile_id", id).order("created_at", { ascending: false }).limit(20),
@@ -170,28 +170,85 @@ export async function getAdminOrganisation(id: string) {
     .eq("id", id)
     .maybeSingle();
   if (!org.data) return null;
-  const [creds, projects, ai, review, products, performance, strengths, videos, people] = await Promise.all([
+  const [creds, projects, ai, review, products, performance, strengths, videos, people, checks, reviewRows] = await Promise.all([
     admin.from("organisation_credentials").select("id, name, category, verification_state, expiry_label").eq("organisation_id", id),
     admin.from("network_projects").select("id, slug, name, verified, status, city, cover_image_url, youtube_url, qc_notes, testimonial, value_label").or(`client_organisation_id.eq.${id},main_contractor_id.eq.${id}`),
     admin.from("organisation_ai_review_settings").select("ai_review_source, ai_review_enabled, minimum_source_count").eq("organisation_id", id).maybeSingle(),
-    admin.from("organisation_ai_reviews").select("source_kind, source_label, summary, source_count, source_href").eq("organisation_id", id).maybeSingle(),
+    // "*" so the page works before and after the origin column exists.
+    admin.from("organisation_ai_reviews").select("*").eq("organisation_id", id).maybeSingle(),
     admin.from("brand_products").select("id, slug, name, application_family, category, description, photo_url, indicative_price_label").eq("organisation_id", id).order("name"),
-    admin.from("organisation_performance").select("on_time_pct, quality_rating, completed_projects, ongoing_projects").eq("organisation_id", id).maybeSingle(),
-    admin.from("organisation_strengths").select("id, title, metric_label").eq("organisation_id", id),
+    admin.from("organisation_performance").select("on_time_pct, quality_rating, completed_projects, ongoing_projects, verification_state").eq("organisation_id", id).maybeSingle(),
+    admin.from("organisation_strengths").select("*").eq("organisation_id", id),
     admin.from("organisation_videos").select("id, title, youtube_url").eq("organisation_id", id),
     admin.from("profiles").select("id, full_name").order("full_name").limit(80),
+    // Operator-only history. The GSTIN is never selected for display: only whether one was recorded.
+    admin
+      .from("organisation_verification_records")
+      .select("id, check_kind, verified, evidence_note, gstin, recorded_by, recorded_at")
+      .eq("organisation_id", id)
+      .order("recorded_at", { ascending: false })
+      .limit(20),
+    admin.from("reviews").select("rating").eq("organisation_id", id),
   ]);
+  const projectRows = projects.data ?? [];
+  const projectIds = projectRows.map((row) => row.id);
+  const contributors = projectIds.length
+    ? await admin
+        .from("project_contributors")
+        .select("id, project_id, profile_id, role_title, opted_in")
+        .in("project_id", projectIds)
+    : { data: [] as { id: string; project_id: string; profile_id: string; role_title: string | null; opted_in: boolean }[] };
+  const contributorRows = contributors.data ?? [];
+  const recorderIds = (checks.data ?? []).map((row) => row.recorded_by).filter(Boolean) as string[];
+  const contributorIds = contributorRows.map((row) => row.profile_id);
+  const nameIds = [...new Set([...recorderIds, ...contributorIds])];
+  const names = nameIds.length ? await admin.from("profiles").select("id, full_name, handle").in("id", nameIds) : { data: [] };
+  const nameById = new Map((names.data ?? []).map((row) => [row.id, row]));
+  const projectById = new Map(projectRows.map((row) => [row.id, row]));
+  const ratings = (reviewRows.data ?? []).map((row) => Number(row.rating)).filter((value) => Number.isFinite(value));
+  const reviewData = review.data as { origin?: string | null; summary?: string | null; generated_at?: string | null; source_refs?: string[] | null } | null;
   return {
     organisation: org.data,
     credentials: creds.data ?? [],
-    projects: projects.data ?? [],
+    projects: projectRows,
     ai: ai.data,
-    review: review.data,
+    review: reviewData
+      ? {
+          origin: reviewData.origin === "model" ? ("model" as const) : ("operator" as const),
+          summary: reviewData.summary ?? "",
+          writtenAt: reviewData.generated_at ?? null,
+          linkedSources: (reviewData.source_refs ?? []).length,
+        }
+      : null,
     products: products.data ?? [],
     performance: performance.data,
-    strengths: strengths.data ?? [],
+    strengths: (strengths.data ?? []) as { id: string; title: string; metric_label: string | null; operator_entered?: boolean | null }[],
     videos: videos.data ?? [],
     people: people.data ?? [],
+    checks: {
+      available: !checks.error,
+      history: (checks.data ?? []).map((row) => ({
+        id: row.id as string,
+        check: row.check_kind as "gst" | "kyc",
+        verified: Boolean(row.verified),
+        evidenceNote: row.evidence_note as string,
+        gstinRecorded: Boolean(row.gstin),
+        recordedAt: row.recorded_at as string,
+        recordedBy: row.recorded_by ? nameById.get(row.recorded_by)?.full_name ?? null : null,
+      })),
+    },
+    reviewStats: {
+      count: ratings.length,
+      average: ratings.length ? Math.round((ratings.reduce((sum, value) => sum + value, 0) / ratings.length) * 10) / 10 : null,
+    },
+    contributors: contributorRows.map((row) => ({
+      id: row.id,
+      roleTitle: row.role_title,
+      optedIn: Boolean(row.opted_in),
+      project: projectById.get(row.project_id) ?? null,
+      person: nameById.get(row.profile_id) ?? null,
+      profileId: row.profile_id,
+    })),
   };
 }
 
@@ -229,13 +286,19 @@ export async function listAdminVerifications(status = "pending", page = 1) {
     .range(from, to);
   const rows = data ?? [];
   const profileIds = [...new Set(rows.map((row) => row.profile_id).filter(Boolean))];
-  const people =
-    profileIds.length > 0
-      ? await admin.from("profiles").select("id, handle, full_name").in("id", profileIds)
-      : { data: [] };
+  const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
+  const [people, orgs] = await Promise.all([
+    profileIds.length > 0 ? admin.from("profiles").select("id, handle, full_name").in("id", profileIds) : Promise.resolve({ data: [] as { id: string; handle: string; full_name: string }[] }),
+    orgIds.length > 0 ? admin.from("organisations").select("id, name, slug").in("id", orgIds) : Promise.resolve({ data: [] as { id: string; name: string; slug: string }[] }),
+  ]);
   const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
+  const orgById = new Map((orgs.data ?? []).map((row) => [row.id, row]));
   return {
-    rows: rows.map((row) => ({ ...row, person: row.profile_id ? byId.get(row.profile_id) ?? null : null })),
+    rows: rows.map((row) => ({
+      ...row,
+      person: row.profile_id ? byId.get(row.profile_id) ?? null : null,
+      organisation: row.organisation_id ? orgById.get(row.organisation_id) ?? null : null,
+    })),
     total: count ?? 0,
   };
 }
@@ -244,15 +307,27 @@ export async function listAdminJobs(query = "", page = 1) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
-  let q = admin
-    .from("job_posts")
-    .select("id, title, city, employment_type, closed_at, created_at, organisation_id", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range(from, to);
   const term = adminSearchTerm(query);
-  if (term) q = q.or(`title.ilike.%${term}%,city.ilike.%${term}%`);
-  const { data, count } = await q;
-  const rows = data ?? [];
+  const run = (columns: string) => {
+    let q = admin.from("job_posts").select(columns, { count: "exact" }).order("created_at", { ascending: false }).range(from, to);
+    if (term) q = q.or(`title.ilike.%${term}%,city.ilike.%${term}%`);
+    return q;
+  };
+  const base = "id, title, city, employment_type, closed_at, created_at, organisation_id";
+  // admin_hidden arrives with the listing takedown migration; until then every row reads as not taken down.
+  const first = await run(`${base}, admin_hidden`);
+  const result = first.error ? await run(base) : first;
+  const { data, count } = result;
+  const rows = ((data ?? []) as unknown as {
+    id: string;
+    title: string;
+    city: string | null;
+    employment_type: string;
+    closed_at: string | null;
+    created_at: string;
+    organisation_id: string | null;
+    admin_hidden?: boolean | null;
+  }[]).map((row) => ({ ...row, admin_hidden: Boolean(row.admin_hidden) }));
   const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
   const orgs = orgIds.length ? await admin.from("organisations").select("id, name, slug").in("id", orgIds) : { data: [] };
   const byId = new Map((orgs.data ?? []).map((row) => [row.id, row]));
@@ -266,15 +341,27 @@ export async function listAdminGigs(query = "", page = 1) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
-  let q = admin
-    .from("gig_posts")
-    .select("id, title, trade, site_name, closed_at, created_at, seats, organisation_id", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range(from, to);
   const term = adminSearchTerm(query);
-  if (term) q = q.or(`title.ilike.%${term}%,trade.ilike.%${term}%,site_name.ilike.%${term}%`);
-  const { data, count } = await q;
-  const rows = data ?? [];
+  const run = (columns: string) => {
+    let q = admin.from("gig_posts").select(columns, { count: "exact" }).order("created_at", { ascending: false }).range(from, to);
+    if (term) q = q.or(`title.ilike.%${term}%,trade.ilike.%${term}%,site_name.ilike.%${term}%`);
+    return q;
+  };
+  const base = "id, title, trade, site_name, closed_at, created_at, seats, organisation_id";
+  const first = await run(`${base}, admin_hidden`);
+  const result = first.error ? await run(base) : first;
+  const { data, count } = result;
+  const rows = ((data ?? []) as unknown as {
+    id: string;
+    title: string;
+    trade: string | null;
+    site_name: string | null;
+    closed_at: string | null;
+    created_at: string;
+    seats: number | null;
+    organisation_id: string | null;
+    admin_hidden?: boolean | null;
+  }[]).map((row) => ({ ...row, admin_hidden: Boolean(row.admin_hidden) }));
   const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
   const orgs = orgIds.length ? await admin.from("organisations").select("id, name, slug").in("id", orgIds) : { data: [] };
   const byId = new Map((orgs.data ?? []).map((row) => [row.id, row]));

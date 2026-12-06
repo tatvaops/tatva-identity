@@ -10,6 +10,7 @@ import {
   searchNetwork,
 } from "@/lib/data/network";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
+import { getAuthContext } from "@/lib/data/query";
 
 export { listFeedPosts, listPostsByAuthor, searchNetwork };
 
@@ -32,8 +33,13 @@ export type SearchDiscovery = {
 };
 
 export async function getSearchDiscovery(): Promise<SearchDiscovery> {
+  const viewer = await getAuthContext();
   const [people, companies, serviceBrands, productBrands, projects, jobs, gigs, services] = await Promise.all([
-    listPublicProfiles({}, { pageSize: 4 }),
+    // Recently updated passports, not the alphabetically first; never the viewer.
+    listPublicProfiles(
+      { excludeIds: viewer.userId ? [viewer.userId] : [] },
+      { pageSize: 4, order: "recent", withCount: false },
+    ),
     listOrganisations(undefined, undefined, { pageSize: 4 }),
     listIdentitiBrands("service_brand"),
     listIdentitiBrands("product_brand"),

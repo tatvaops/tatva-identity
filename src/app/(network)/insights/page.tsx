@@ -2,18 +2,15 @@ import { redirect } from "next/navigation";
 import { InsightsView } from "@/features/insights/insights-view";
 import { getAuthContext } from "@/lib/data/query";
 import {
+  countAcceptedConnections,
+  countFollowers,
+  countMyApplications,
   countOrganisationViewsForIds,
-  countProfileViews,
   countProjectViewsForProfile,
   countReceivedApplicationsForOrganisations,
-  countUniqueProfileViews,
-  listFollowers,
-  listMyGigApplications,
-  listMyJobApplications,
-  listSearchAppearances,
+  getOwnVisibilityStats,
   listStaffOrganisations,
 } from "@/lib/data/workspace";
-import { listConnections } from "@/lib/data/network";
 import { listExperiences, listPublicCertifications, listOptedInProjects, listProfileSkills, listRecommendations } from "@/lib/data/profile";
 import { calculatePassportStrength } from "@/lib/domain/passport-strength";
 
@@ -21,21 +18,18 @@ export default async function InsightsPage() {
   const session = await getAuthContext();
   if (!session.userId) redirect("/auth/sign-in?next=/insights");
   if (!session.profile) redirect("/onboarding");
-  const [views, uniqueViews, connections, followers, sentJobs, sentGigs, skills, certs, recs, projects, experiences, orgs, appearances, projectViews] =
+  const [visibility, connections, followers, sent, skills, certs, recs, projects, experiences, orgs, projectViews] =
     await Promise.all([
-      countProfileViews(session.userId),
-      countUniqueProfileViews(session.userId),
-      listConnections(session.userId),
-      listFollowers(session.userId),
-      listMyJobApplications(session.userId),
-      listMyGigApplications(session.userId),
+      getOwnVisibilityStats(),
+      countAcceptedConnections(session.userId),
+      countFollowers(session.userId),
+      countMyApplications(session.userId),
       listProfileSkills(session.userId),
       listPublicCertifications(session.userId),
       listRecommendations(session.userId),
       listOptedInProjects(session.userId),
       listExperiences(session.userId),
       listStaffOrganisations(session.userId),
-      listSearchAppearances(session.userId),
       countProjectViewsForProfile(session.userId),
     ]);
   const orgIds = orgs.data.map((org) => org.id);
@@ -61,14 +55,15 @@ export default async function InsightsPage() {
       <h1 className="text-xl font-semibold">Insights</h1>
       <p className="text-sm text-muted-foreground">Counts come from real events only. Nothing is estimated.</p>
       <InsightsView
-        viewCount={views.data ?? 0}
-        uniqueViewers={uniqueViews.data ?? 0}
-        connectionCount={connections.data.length}
-        followerCount={followers.data.length}
-        applicationCount={sentJobs.data.length + sentGigs.data.length}
+        viewCount={visibility.profileViews ?? 0}
+        uniqueViewers={visibility.uniqueViewers ?? 0}
+        visibilityAvailable={visibility.available}
+        connectionCount={connections.data ?? 0}
+        followerCount={followers.data ?? 0}
+        applicationCount={sent.data ?? 0}
         receivedCount={received}
         orgViewCount={orgViews}
-        searchAppearanceCount={appearances.data.length}
+        searchAppearanceCount={visibility.searchAppearances ?? 0}
         projectViewCount={projectViews}
         passport={passport}
         organisations={orgs.data}

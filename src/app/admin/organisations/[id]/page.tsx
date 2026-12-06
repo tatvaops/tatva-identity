@@ -4,9 +4,10 @@ import { notFound } from "next/navigation";
 import { AdminHeader, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
-  AdminAiReviewBodyForm,
   AdminAiSourceForm,
   AdminContributorForm,
+  AdminOperatorNoteForm,
+  AdminOrganisationCheckControl,
   AdminOrgCredentialState,
   AdminOrganisationMediaForm,
   AdminPassportKindForm,
@@ -22,16 +23,24 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { adminOrganisationPublicHref } from "@/features/admin/admin-list";
-import { adminHideOrganisation, adminSetProjectVerified } from "@/lib/admin/actions";
+import {
+  adminHideOrganisation,
+  adminRemoveOperatorNote,
+  adminRemoveProjectContributor,
+  adminSetProjectVerified,
+} from "@/lib/admin/actions";
 import { getAdminOrganisation } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Organisation" };
 
 export default async function AdminOrganisationPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireOperatorPage("/admin/organisations");
   const { id } = await params;
   const data = await getAdminOrganisation(id);
   if (!data) notFound();
-  const { organisation, credentials, projects, ai, review, products, performance, strengths, videos, people } = data;
+  const { organisation, credentials, projects, ai, review, products, performance, strengths, videos, people, checks, reviewStats, contributors } =
+    data;
   return (
     <div>
       <AdminHeader
@@ -75,6 +84,56 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         <div className="mt-4 border-t border-border pt-4">
           <p className="mb-2 text-sm font-semibold">Public kind</p>
           <AdminPassportKindForm organisationId={organisation.id} current={organisation.passport_kind} />
+        </div>
+      </Card>
+      <Card className="mt-4 p-5">
+        <p className="text-sm font-semibold">Business verification</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          GST and KYC checks set the public &quot;GST verified&quot; and &quot;KYC verified&quot; marks. Each change needs an evidence note and is kept in
+          an operator-only history. A GSTIN, if recorded, never appears on a public page.
+        </p>
+        <div className="mt-3 flex flex-wrap items-start gap-4">
+          {(["gst", "kyc"] as const).map((check) => {
+            const current = check === "gst" ? Boolean(organisation.gst_verified) : Boolean(organisation.kyc_verified);
+            return (
+              <div key={check} className="space-y-1">
+                <p className="text-sm">
+                  {check.toUpperCase()}:{" "}
+                  {current ? <Badge variant="success">Verified</Badge> : <Badge variant="outline">Not verified</Badge>}
+                </p>
+                <AdminOrganisationCheckControl organisationId={organisation.id} organisationName={organisation.name} check={check} current={current} />
+              </div>
+            );
+          })}
+        </div>
+        {!checks.available ? (
+          <p className="mt-3 text-sm text-amber-800" role="status">
+            The verification history could not be loaded. Apply the pending database migrations before recording checks.
+          </p>
+        ) : checks.history.length > 0 ? (
+          <ul className="mt-4 divide-y divide-border text-sm">
+            {checks.history.map((row) => (
+              <li key={row.id} className="py-2">
+                <p className="font-medium">
+                  {row.check.toUpperCase()} {row.verified ? "recorded" : "revoked"} · {adminDate(row.recordedAt)}
+                  {row.recordedBy ? ` · ${row.recordedBy}` : ""}
+                  {row.gstinRecorded ? " · GSTIN recorded" : ""}
+                </p>
+                <p className="text-muted-foreground">{row.evidenceNote}</p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">No checks recorded from the console yet.</p>
+        )}
+        <div className="mt-4 border-t border-border pt-4 text-sm">
+          <p className="font-semibold">Rating shown publicly</p>
+          <p className="mt-1 text-muted-foreground">
+            {reviewStats.count > 0
+              ? `${reviewStats.average?.toFixed(1)} from ${reviewStats.count} verified ${reviewStats.count === 1 ? "review" : "reviews"}, worked out from the reviews people left.`
+              : "No verified reviews yet, so no rating is shown."}{" "}
+            Ratings are never typed in.
+          </p>
         </div>
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -124,6 +183,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
                     label={project.verified ? "Clear verified" : "Mark verified"}
                     action={adminSetProjectVerified.bind(null, project.id, !project.verified)}
                     confirm={project.verified ? `Clear the verified mark on ${project.name}?` : `Mark ${project.name} verified?`}
+                    evidenceLabel="Evidence note"
                     confirmBody="This changes the public Verified badge on the project page immediately."
                     successMessage={project.verified ? "Project verified mark cleared" : "Project marked verified"}
                   />
@@ -136,7 +196,11 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <p className="text-sm font-semibold">Performance</p>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">Shown on the service brand page. Labelled self-declared unless later verified.</p>
+          <p className="mt-1 mb-3 text-sm text-muted-foreground">
+            Shown on the service brand page labelled &quot;Recorded by TatvaOps operations, not independently verified&quot;. These figures are never
+            counted as trust evidence.
+            {performance?.verification_state ? ` Current label: ${String(performance.verification_state).replaceAll("_", " ")}.` : ""}
+          </p>
           <AdminPerformanceForm
             organisationId={organisation.id}
             onTimePct={performance?.on_time_pct}
@@ -147,7 +211,11 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         </Card>
         <Card className="p-5">
           <p className="text-sm font-semibold">Strengths and showreel</p>
-          {strengths.length > 0 ? <p className="mt-1 mb-2 text-xs text-muted-foreground">{strengths.map((row) => row.title).join(" · ")}</p> : null}
+          {strengths.length > 0 ? (
+            <p className="mt-1 mb-2 text-xs text-muted-foreground">
+              {strengths.map((row) => `${row.title}${row.operator_entered ? " (operator-entered)" : ""}`).join(" · ")}
+            </p>
+          ) : null}
           {videos.length > 0 ? <p className="mb-2 text-xs text-muted-foreground">{videos.length} video{videos.length === 1 ? "" : "s"} listed</p> : null}
           <AdminStrengthForm organisationId={organisation.id} />
           <div className="mt-4">
@@ -157,7 +225,46 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
       </div>
       <Card className="mt-4 p-5">
         <p className="text-sm font-semibold">People on delivered work</p>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">Names someone on a project this brand already appears on. They then show on the public brand page.</p>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">
+          Names someone on a project this brand already appears on. They are notified and appear on the project, the brand page and their passport
+          only after they accept.
+        </p>
+        {contributors.length > 0 ? (
+          <ul className="mb-4 divide-y divide-border text-sm">
+            {contributors.map((row) => (
+              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span className="min-w-0">
+                  {row.person ? (
+                    <Link href={`/admin/people/${row.profileId}`} className="font-medium hover:text-primary">
+                      {row.person.full_name}
+                    </Link>
+                  ) : (
+                    "Unknown person"
+                  )}
+                  <span className="text-muted-foreground">
+                    {" "}
+                    · {row.roleTitle ?? "Contributor"} · {row.project?.name ?? "Project"}
+                  </span>
+                </span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {row.optedIn ? <Badge variant="success">Accepted</Badge> : <Badge variant="warning">Waiting for the person to accept</Badge>}
+                  <AdminActionButton
+                    label="Remove"
+                    variant="destructive"
+                    action={adminRemoveProjectContributor.bind(null, row.id)}
+                    confirm={`Remove ${row.person?.full_name ?? "this person"} from ${row.project?.name ?? "this project"}?`}
+                    confirmBody={
+                      row.optedIn
+                        ? "They leave the project page, the brand page and their passport's project list. This is audited."
+                        : "The pending naming is withdrawn. This is audited."
+                    }
+                    successMessage="Removed from the project"
+                  />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
         <AdminContributorForm projects={projects} people={people} />
       </Card>
       <Card className="mt-4 p-5">
@@ -211,25 +318,46 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         </Card>
       ) : null}
       <Card className="mt-4 p-5">
-        <p className="text-sm font-semibold">AI review source</p>
+        <p className="text-sm font-semibold">AI review pulse</p>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
-          Labelled as Google Reviews or Vantage Forum. Below the evidence threshold the public pulse stays empty.
+          The public AI pulse appears only when a model-generated summary links at least the minimum number of real source records. The console
+          cannot write one; below the threshold nothing is shown.
         </p>
         <AdminAiSourceForm
           organisationId={organisation.id}
           source={ai?.ai_review_source ?? "vantage_forum"}
           enabled={ai?.ai_review_enabled ?? true}
         />
+        {review?.origin === "model" ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            A model-generated summary is stored, linking {review.linkedSources} source{review.linkedSources === 1 ? "" : "s"}
+            {ai?.minimum_source_count != null ? ` (minimum ${ai.minimum_source_count})` : ""}.
+          </p>
+        ) : null}
         <div className="mt-6 border-t border-border pt-4">
-          <p className="mb-3 text-sm font-semibold">Labelled pulse copy</p>
-          <AdminAiReviewBodyForm
-            organisationId={organisation.id}
-            sourceKind={review?.source_kind}
-            sourceLabel={review?.source_label}
-            summary={review?.summary}
-            sourceCount={review?.source_count}
-            sourceHref={review?.source_href}
-          />
+          <p className="text-sm font-semibold">Operator note</p>
+          <p className="mt-1 mb-3 text-sm text-muted-foreground">
+            Shown on the brand page as &quot;Operator note, written by TatvaOps operations&quot;, never as AI and never with a source count.
+          </p>
+          {review?.origin === "model" ? (
+            <p className="text-sm text-muted-foreground">A model-generated summary is live, so an operator note cannot be added.</p>
+          ) : (
+            <>
+              <AdminOperatorNoteForm organisationId={organisation.id} summary={review?.summary} />
+              {review ? (
+                <div className="mt-3">
+                  <AdminActionButton
+                    label="Remove operator note"
+                    variant="destructive"
+                    action={adminRemoveOperatorNote.bind(null, organisation.id)}
+                    confirm={`Remove the operator note from ${organisation.name}?`}
+                    confirmBody="The note leaves the public brand page immediately. This is audited."
+                    successMessage="Operator note removed"
+                  />
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
       </Card>
     </div>

@@ -3,11 +3,11 @@ import { deleteFieldNoteAction } from "@/lib/actions/site-journals";
 import { requireSignedInResponse } from "@/app/api/site-journals/guard";
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ slug: string; entryId: string; commentId: string }> },
 ) {
   const { slug, entryId, commentId } = await params;
-  const denied = await requireSignedInResponse();
+  const denied = await requireSignedInResponse(request);
   if (denied) return denied;
   const result = await deleteFieldNoteAction(slug, entryId, commentId);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 400 });

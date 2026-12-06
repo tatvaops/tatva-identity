@@ -10,6 +10,7 @@ import { AdminCreatePersonForm } from "@/features/admin/admin-create-forms";
 import { adminHideProfile, adminSetProfileVerification } from "@/lib/admin/actions";
 import { listAdminPeople } from "@/lib/admin/data";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "People" };
 
@@ -18,6 +19,7 @@ export default async function AdminPeoplePage({
 }: Readonly<{
   searchParams: Promise<{ q?: string; page?: string }>;
 }>) {
+  await requireOperatorPage("/admin/people");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
@@ -87,6 +89,7 @@ export default async function AdminPeoplePage({
                         ? `Clear the identity check for ${row.full_name}?`
                         : `Mark ${row.full_name} identity verified?`
                     }
+                    evidenceLabel="Evidence note"
                     confirmBody="This changes the public Identity badge on their passport immediately."
                     successMessage={row.identity_verified ? "Identity check cleared" : "Identity marked verified"}
                   />

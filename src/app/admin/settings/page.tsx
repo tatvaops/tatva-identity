@@ -14,10 +14,12 @@ import {
   isPlatformAdminOpenToSignedIn,
 } from "@/lib/admin/bootstrap";
 import { forumEnvStatus } from "@/lib/domain/forum-env";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function AdminSettingsPage() {
+  await requireOperatorPage("/admin/settings");
   const [stats, operators, credentials] = await Promise.all([loadAdminStats(), listAdminOperators(), listAdminCredentials()]);
   const bootstrapHandles = bootstrapAdminHandles();
   const bootstrapIds = bootstrapAdminUserIds();
