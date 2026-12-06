@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { resilientClientOptions } from "@/lib/supabase/client-options";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import {
   SITEMAP_LIMIT_PER_TYPE,
@@ -29,7 +30,10 @@ function anonClient(): SupabaseClient | null {
   const url = supabaseUrl();
   const key = supabaseAnonKey();
   if (!url || !key) return null;
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
+  return createClient(url, key, {
+    ...resilientClientOptions(5000),
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
 }
 
 async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {

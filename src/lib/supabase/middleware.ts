@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { nextFromRequest, safeNextPath } from "@/lib/auth/next-path";
 import { requiresSignIn, skipsOnboardingGate } from "@/lib/auth/route-gate";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
+import { resilientClientOptions } from "@/lib/supabase/client-options";
 
 /**
  * Runs on every page request (see src/proxy.ts): refreshes the Supabase session
@@ -20,6 +21,8 @@ export async function updateSession(request: NextRequest) {
   if (pathname.startsWith("/api/auth/")) return response;
 
   const supabase = createServerClient(url, key, {
+    // The proxy runs on every request: a short timeout keeps an outage from stalling navigation.
+    ...resilientClientOptions(6000),
     cookies: {
       getAll() {
         return request.cookies.getAll();
