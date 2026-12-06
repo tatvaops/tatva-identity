@@ -127,7 +127,8 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
         className="mt-3 grid gap-3 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const formElement = event.currentTarget;
+          const form = new FormData(formElement);
           start(async () => {
             const result = await addSiteJournalEntryAction(slug, {
               week_number: formValue(form, "week_number"),
@@ -147,7 +148,7 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
             if (!result.ok) setError(result.error);
             else {
               setError(null);
-              event.currentTarget.reset();
+              formElement.reset();
               router.refresh();
             }
           });
@@ -258,7 +259,8 @@ export function EntryFieldNotes({
           className="grid gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            const form = new FormData(event.currentTarget);
+            const formElement = event.currentTarget;
+            const form = new FormData(formElement);
             start(async () => {
               const result = await addFieldNoteAction(slug, entryId, {
                 content: formValue(form, "content"),
@@ -266,7 +268,7 @@ export function EntryFieldNotes({
               if (!result.ok) setError(result.error);
               else {
                 setError(null);
-                event.currentTarget.reset();
+                formElement.reset();
                 router.refresh();
               }
             });

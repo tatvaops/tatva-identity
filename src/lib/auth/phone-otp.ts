@@ -5,6 +5,7 @@ import {
   visionFetchMe,
   visionOtpEnabled,
   visionSendOtp,
+  visionVerificationAccepted,
   visionVerifyOtp,
 } from "@/lib/auth/tatva-vision";
 
@@ -40,7 +41,7 @@ export async function verifyPhoneOtp(digits: string, otp: string): Promise<Verif
   }
 
   const result = await visionVerifyOtp(digits, otp);
-  if (!result.ok) {
+  if (!visionVerificationAccepted(result.status, result.json)) {
     return { ok: false, error: "That code is wrong or expired. Request a new one.", status: 401 };
   }
 

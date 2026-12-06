@@ -3,6 +3,7 @@
 import { limitAction, notify } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
+import { isValidThreadSlug, isVantageThreadUrl } from "@/lib/domain/forum";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -53,10 +54,12 @@ async function operatorAudit(
 }
 
 async function gated() {
-  const limited = await limitAction("admin-write", 80, 60_000);
-  if (limited) return { ok: false as const, result: limited };
+  // Operator check first, then a per-operator budget: a shared bucket charged before
+  // authentication let anyone lock every operator out of writes.
   const gate = await requirePlatformAdminResult();
   if (!gate.ok) return gate;
+  const limited = await limitAction(`admin-write:${gate.auth.ctx.userId}`, 120, 60_000);
+  if (limited) return { ok: false as const, result: limited };
   if (!gate.auth.ctx.userId) return { ok: false as const, result: fail("This console is only for platform operators.") };
   return { ok: true as const, auth: gate.auth, actorId: gate.auth.ctx.userId };
 }
@@ -324,6 +327,14 @@ export async function adminSaveForumLink(input: {
   const gate = await gated();
   if (!gate.ok) return gate.result;
   if (!["service_brand", "product_brand", "product"].includes(input.entityType)) return fail("Choose a valid entity type.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.entityId)) return fail("Enter the entity UUID.");
+  if (input.threadSlug && !isValidThreadSlug(input.threadSlug)) {
+    return fail("Thread slugs use letters, numbers and hyphens only.");
+  }
+  if (input.canonicalUrl && !isVantageThreadUrl(input.canonicalUrl)) {
+    return fail("The thread URL must be an https link on the Vantage Forums site.");
+  }
+  if (!["pending", "active", "failed"].includes(input.status)) return fail("Choose a valid status.");
   const patch = {
     entity_type: input.entityType,
     entity_id: input.entityId,

@@ -78,10 +78,11 @@ async function operatorAudit(
 }
 
 async function gated() {
-  const limited = await limitAction("admin-write", 80, 60_000);
-  if (limited) return { ok: false as const, result: limited };
+  // Operator check first, then a per-operator budget (see lib/admin/actions.ts).
   const gate = await requirePlatformAdminResult();
   if (!gate.ok) return gate;
+  const limited = await limitAction(`admin-write:${gate.auth.ctx.userId}`, 120, 60_000);
+  if (limited) return { ok: false as const, result: limited };
   if (!gate.auth.ctx.userId) return { ok: false as const, result: fail("This console is only for platform operators.") };
   return { ok: true as const, auth: gate.auth, actorId: gate.auth.ctx.userId };
 }
@@ -590,7 +591,8 @@ export async function adminCreateOrgCredential(input: {
       organisation_id: input.organisationId,
       name: input.name.trim(),
       category: input.category?.trim() || "licence",
-      verification_state: "self_declared",
+      // Allowed values: verified, pending, expired, not_submitted. Operators set the state afterwards.
+      verification_state: "not_submitted",
     })
     .select("id")
     .single();

@@ -140,7 +140,8 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            const form = new FormData(event.currentTarget);
+            const formElement = event.currentTarget;
+            const form = new FormData(formElement);
             start(async () => {
               const result = await addOrganisationService({
                 organisationId,
@@ -150,7 +151,7 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
                 pricingModel: String(form.get("pricingModel") ?? ""),
               });
               if (!result.ok) setError(result.error);
-              else event.currentTarget.reset();
+              else formElement.reset();
             });
           }}
         >
@@ -169,7 +170,8 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault();
-            const form = new FormData(event.currentTarget);
+            const formElement = event.currentTarget;
+            const form = new FormData(formElement);
             start(async () => {
               const result = await addOrganisationCredential({
                 organisationId,
@@ -177,7 +179,7 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
                 category: String(form.get("category") ?? ""),
               });
               if (!result.ok) setError(result.error);
-              else event.currentTarget.reset();
+              else formElement.reset();
             });
           }}
         >
@@ -238,7 +240,8 @@ export function OrganisationInviteForm({ organisationId }: { organisationId: str
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const formElement = event.currentTarget;
+          const form = new FormData(formElement);
           start(async () => {
             const result = await inviteOrganisationMember({
               organisationId,
@@ -249,7 +252,7 @@ export function OrganisationInviteForm({ organisationId }: { organisationId: str
               visibility: String(form.get("visibility") ?? "public"),
             });
             if (!result.ok) setError(result.error);
-            else event.currentTarget.reset();
+            else formElement.reset();
           });
         }}
       >
@@ -289,7 +292,8 @@ export function OrganisationReviewForm({ organisationId }: { organisationId: str
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const formElement = event.currentTarget;
+          const form = new FormData(formElement);
           start(async () => {
             const result = await writeOrganisationReview({
               organisationId,
@@ -298,7 +302,7 @@ export function OrganisationReviewForm({ organisationId }: { organisationId: str
               relationship: String(form.get("relationship") ?? "verified_client"),
             });
             if (!result.ok) setError(result.error);
-            else event.currentTarget.reset();
+            else formElement.reset();
           });
         }}
       >

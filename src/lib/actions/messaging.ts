@@ -17,6 +17,9 @@ async function requireMember(supabase: SupabaseClient, userId: string, conversat
   return Boolean(member.data);
 }
 
+// Conversation starters do not revalidate: callers navigate to /messages?c=<id>,
+// a dynamic page, and the messages page itself calls them during render, where
+// revalidatePath() is not allowed.
 async function createLinkedPeerConversation(
   supabase: SupabaseClient,
   userId: string,
@@ -39,7 +42,6 @@ async function createLinkedPeerConversation(
     profile_id: otherId,
   });
   if (peerMember.error) return fail("Could not open that conversation.");
-  revalidatePath("/messages");
   return { ok: true, id: conversationId };
 }
 
@@ -83,7 +85,6 @@ export async function startOrGetPersonConversation(otherId: string): Promise<Act
   }
   const started = await auth.supabase.rpc("start_direct_conversation", { other_id: otherId });
   if (!started.error && typeof started.data === "string") {
-    revalidatePath("/messages");
     return { ok: true, id: started.data };
   }
   const blocked = await auth.supabase
@@ -128,7 +129,6 @@ export async function startOrGetPersonConversation(otherId: string): Promise<Act
     profile_id: otherId,
   });
   if (peerMember.error) return fail(peerMember.error.message);
-  revalidatePath("/messages");
   return { ok: true, id: conversationId };
 }
 
@@ -171,7 +171,6 @@ export async function startOrGetOrgConversation(organisationId: string): Promise
       profile_id: ownerId,
     });
     if (peerMember.error) return fail(peerMember.error.message);
-    revalidatePath("/messages");
     return { ok: true, id: conversationId };
   }
   return startOwnerlessEnquiry(auth.supabase, auth.ctx.userId, organisationId, org.data.name);

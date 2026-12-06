@@ -15,10 +15,33 @@ export type ForumLink = {
   status: "pending" | "active" | "failed";
 };
 
-export function existingThreadUrl(link: ForumLink | null) {
+const THREAD_SLUG = /^[a-z0-9][a-z0-9-]{0,199}$/i;
+
+/** True when a stored thread URL points at the configured Vantage Forums site over https. */
+export function isVantageThreadUrl(url: string | null | undefined, origin: string = vantageForumsOrigin()) {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    const allowed = new URL(origin);
+    return parsed.protocol === "https:" && parsed.origin === allowed.origin && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+export function isValidThreadSlug(slug: string | null | undefined) {
+  return Boolean(slug && THREAD_SLUG.test(slug));
+}
+
+/**
+ * Where "View discussion" goes for a mapped entity. Only Vantage URLs are ever
+ * followed: a stored canonical URL on another host is ignored, so a bad mapping
+ * can never turn /forum/go into an open redirect.
+ */
+export function existingThreadUrl(link: ForumLink | null, origin: string = vantageForumsOrigin()) {
   if (!link) return null;
-  if (link.canonicalUrl) return link.canonicalUrl;
-  if (link.threadSlug) return `${vantageForumsOrigin()}/forums/${link.threadSlug}`;
+  if (link.canonicalUrl && isVantageThreadUrl(link.canonicalUrl, origin)) return new URL(link.canonicalUrl).toString();
+  if (link.threadSlug && isValidThreadSlug(link.threadSlug)) return `${origin}/forums/${encodeURIComponent(link.threadSlug)}`;
   return null;
 }
 

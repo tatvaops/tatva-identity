@@ -48,12 +48,13 @@ export function AskRecommendationForm() {
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const handle = String(new FormData(event.currentTarget).get("handle") ?? "");
+        const formElement = event.currentTarget;
+        const handle = String(new FormData(formElement).get("handle") ?? "");
         start(async () => {
           const result = await requestRecommendationByHandle(handle);
           if (!result.ok) setError(result.error);
           else {
-            event.currentTarget.reset();
+            formElement.reset();
             setError(null);
             router.refresh();
           }

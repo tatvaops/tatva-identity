@@ -3,6 +3,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { isForumEntityType } from "@/lib/domain/identiti-routes";
 import { hashCredential } from "@/lib/domain/forum-token";
+import { isValidThreadSlug, isVantageThreadUrl } from "@/lib/domain/forum";
 import { rateLimit } from "@/lib/auth/rate-limit";
 import { z } from "zod";
 
@@ -11,8 +12,20 @@ const webhookSchema = z.object({
   entity_id: z.uuid(),
   forum_hub_id: z.string().max(120).optional().nullable(),
   forum_thread_id: z.string().max(120).optional().nullable(),
-  thread_slug: z.string().trim().max(200).optional().nullable(),
-  canonical_url: z.url().max(2000).optional().nullable(),
+  thread_slug: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((value) => value === "" || isValidThreadSlug(value), "Invalid thread slug")
+    .optional()
+    .nullable(),
+  // Only Vantage Forums URLs may be stored: /forum/go redirects to them.
+  canonical_url: z
+    .url()
+    .max(2000)
+    .refine((value) => isVantageThreadUrl(value), "canonical_url must be on the Vantage Forums origin")
+    .optional()
+    .nullable(),
 });
 
 function bearer(request: Request) {

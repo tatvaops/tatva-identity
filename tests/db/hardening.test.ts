@@ -203,7 +203,44 @@ describe("verification is operator-set", () => {
         [me],
       );
       assert.equal(level.verification_level, "self_declared");
-      assert.equal(state.verification_state, "not_submitted");
+      assert.equal(state.verification_state, "self_declared");
+    });
+  });
+
+  it("evidence can be marked evidence-backed by its owner but never verified", async (t) => {
+    if (!available) return t.skip(SKIP_REASON);
+    await withRollback(async (db) => {
+      const me = await db.createUser();
+      await db.as(user(me));
+      const backed = await db.one<{ id: string; verification_state: string }>(
+        `insert into public.evidence_items (profile_id, claim_kind, verification_state) values ($1, 'experience', 'evidence_backed') returning id, verification_state`,
+        [me],
+      );
+      assert.equal(backed.verification_state, "evidence_backed");
+      await db.query(`update public.evidence_items set verification_state = 'verified' where id = $1`, [backed.id]);
+      const forged = await db.one<{ verification_state: string }>(
+        `insert into public.evidence_items (profile_id, claim_kind, verification_state) values ($1, 'experience', 'verified') returning verification_state`,
+        [me],
+      );
+      assert.equal(forged.verification_state, "self_declared");
+      await db.asOwner();
+      const row = await db.one<{ verification_state: string }>(`select verification_state from public.evidence_items where id = $1`, [backed.id]);
+      assert.equal(row.verification_state, "evidence_backed");
+    });
+  });
+
+  it("organisation staff can add a credential, which starts not submitted", async (t) => {
+    if (!available) return t.skip(SKIP_REASON);
+    await withRollback(async (db) => {
+      const owner = await db.createUser();
+      const org = await createOrganisation(db, owner);
+      await db.as(user(owner));
+      const row = await db.one<{ verification_state: string }>(
+        `insert into public.organisation_credentials (organisation_id, name, category, verification_state)
+         values ($1, 'Trade licence', 'licence', 'verified') returning verification_state`,
+        [org],
+      );
+      assert.equal(row.verification_state, "not_submitted");
     });
   });
 
@@ -446,6 +483,25 @@ describe("applications", () => {
       await db.as(user(rival));
       assert.equal((await db.query(`select 1 from public.job_applications where job_id = $1`, [job])).length, 0);
       assert.equal(await db.isBlocked(`update public.job_applications set status = 'rejected' where job_id = $1`, [job]), true);
+    });
+  });
+
+  it("nobody can apply to a gig with no seats left or to a closed gig", async (t) => {
+    if (!available) return t.skip(SKIP_REASON);
+    await withRollback(async (db) => {
+      const owner = await db.createUser();
+      const applicant = await db.createUser();
+      const org = await createOrganisation(db, owner);
+      const full = await createGig(db, org, 0);
+      const closed = await createGig(db, org, 3);
+      await db.query(`update public.gig_posts set closed_at = now() where id = $1`, [closed]);
+      await db.as(user(applicant));
+      for (const gig of [full, closed]) {
+        assert.equal(
+          await db.isBlocked(`insert into public.gig_applications (gig_id, profile_id) values ($1, $2)`, [gig, applicant]),
+          true,
+        );
+      }
     });
   });
 

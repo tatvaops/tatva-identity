@@ -67,6 +67,27 @@ export function parseVisionProfile(payload: unknown): VisionProfile {
   };
 }
 
+/**
+ * Did Tatva Vision confirm the code? A 2xx status is required, and a body that
+ * explicitly reports failure (success / verified / valid false, an error status,
+ * or an error field) is treated as a rejection even when the status is 2xx.
+ */
+export function visionVerificationAccepted(status: number, payload: unknown): boolean {
+  if (status < 200 || status >= 300) return false;
+  const root = asRecord(payload);
+  if (!root) return true;
+  const data = asRecord(root.data) ?? {};
+  for (const source of [root, data]) {
+    for (const flag of ["success", "verified", "valid", "ok"]) {
+      if (source[flag] === false || source[flag] === "false") return false;
+    }
+    const state = typeof source.status === "string" ? source.status.toLowerCase() : "";
+    if (["error", "fail", "failed", "failure", "invalid", "expired"].includes(state)) return false;
+    if (source.error !== undefined && source.error !== null && source.error !== false && source.error !== "") return false;
+  }
+  return true;
+}
+
 export async function visionSendOtp(digits: string) {
   return postJson("/users/api/auth/vision/send-otp", { phoneNumber: digits });
 }

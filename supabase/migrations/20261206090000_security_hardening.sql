@@ -862,15 +862,36 @@ create trigger security_pin_profile_skills before insert or update on public.pro
 
 drop trigger if exists security_pin_profile_certifications on public.profile_certifications;
 create trigger security_pin_profile_certifications before insert or update on public.profile_certifications
-  for each row execute function public.security_pin_columns('verification_state:"not_submitted"');
+  for each row execute function public.security_pin_columns('verification_state:"self_declared"');
 
+-- Evidence: a member may mark an item evidence-backed (media or a document is
+-- attached); only an operator can mark it verified.
+create or replace function public.security_evidence_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if new.verification_state not in ('self_declared', 'evidence_backed') then
+    new.verification_state := case when tg_op = 'UPDATE' then old.verification_state else 'self_declared' end;
+  end if;
+  if tg_op = 'UPDATE' and old.verification_state not in ('self_declared', 'evidence_backed') then
+    new.verification_state := old.verification_state;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.security_evidence_guard() from public, anon, authenticated;
 drop trigger if exists security_pin_evidence_items on public.evidence_items;
 create trigger security_pin_evidence_items before insert or update on public.evidence_items
-  for each row execute function public.security_pin_columns('verification_state:"self_declared"');
+  for each row execute function public.security_evidence_guard();
 
 drop trigger if exists security_pin_organisation_credentials on public.organisation_credentials;
 create trigger security_pin_organisation_credentials before insert or update on public.organisation_credentials
-  for each row execute function public.security_pin_columns('verification_state:"self_declared"');
+  for each row execute function public.security_pin_columns('verification_state:"not_submitted"');
 
 do $$
 begin

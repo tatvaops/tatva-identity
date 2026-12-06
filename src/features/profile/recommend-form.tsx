@@ -16,7 +16,8 @@ export function RecommendForm({ toProfileId }: { toProfileId: string }) {
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const formElement = event.currentTarget;
+        const form = new FormData(formElement);
         start(async () => {
           const result = await writeRecommendation({
             toProfileId,
@@ -25,7 +26,7 @@ export function RecommendForm({ toProfileId }: { toProfileId: string }) {
           });
           if (!result.ok) setError(result.error);
           else {
-            event.currentTarget.reset();
+            formElement.reset();
             router.refresh();
           }
         });
