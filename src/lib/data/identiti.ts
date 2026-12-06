@@ -1,10 +1,26 @@
 import { createServerSupabase } from "@/lib/supabase/server";
-import { getAuthContext, itemFail, itemOk, listFail, listOk, unconfiguredItem, unconfiguredList, type ItemResult, type ListResult } from "@/lib/data/query";
+import { getAuthContext, itemFail, itemMissing,
+  itemOk, listFail, listOk, unconfiguredItem, unconfiguredList, type ItemResult, type ListResult } from "@/lib/data/query";
 import { mapOrganisation, mapPublicProfile, ORGANISATION_GRANTED_COLUMNS, ORGANISATION_SAFE_COLUMNS } from "@/lib/data/mappers";
 import { trackEvent } from "@/lib/actions/notify";
 import { listPublicProfiles } from "@/lib/data/network";
 import type { Organisation, PublicProfile } from "@/lib/types/identity";
-import type { AiReviewRecord, AiReviewSource } from "@/lib/domain/ai-review";
+import { aiReviewSourceLabel, type AiReviewSource } from "@/lib/domain/ai-review";
+import {
+  NO_REVIEW_STATS,
+  presentBrandPerformance,
+  presentBrandReviewPulse,
+  presentBrandStrength,
+  summariseBrandReviews,
+  type AiReviewRow,
+  type AiReviewSettingsRow,
+  type BrandPerformance,
+  type BrandReviewPulse,
+  type BrandReviewStats,
+  type BrandStrength,
+  type PerformanceRow,
+  type ReviewRatingRow,
+} from "@/lib/data/brand-evidence";
 import type { ForumEntityType } from "@/lib/domain/forum";
 
 export type IdentitiBrand = Organisation & {
@@ -46,7 +62,31 @@ export type IdentitiProject = {
   verified: boolean;
 };
 
-function mapBrand(row: Record<string, unknown>, viewerId?: string | null): IdentitiBrand {
+/**
+ * Rating and verified-review count per organisation, derived from the reviews
+ * table (rls-organisations-16). The typed organisations.average_rating and
+ * verified_review_count columns are no longer read. Ids are chunked so the
+ * PostgREST URL stays short.
+ */
+async function loadReviewStats(
+  supabase: NonNullable<Awaited<ReturnType<typeof createServerSupabase>>>,
+  organisationIds: string[],
+): Promise<Map<string, BrandReviewStats>> {
+  const ids = [...new Set(organisationIds.filter(Boolean))];
+  if (ids.length === 0) return new Map();
+  const rows: ReviewRatingRow[] = [];
+  for (let index = 0; index < ids.length; index += 150) {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("organisation_id, rating")
+      .in("organisation_id", ids.slice(index, index + 150));
+    // A failed read shows no rating rather than a typed one.
+    if (!error) rows.push(...((data ?? []) as ReviewRatingRow[]));
+  }
+  return summariseBrandReviews(rows);
+}
+
+function mapBrand(row: Record<string, unknown>, viewerId?: string | null, reviews: BrandReviewStats = NO_REVIEW_STATS): IdentitiBrand {
   const base = mapOrganisation(row as Parameters<typeof mapOrganisation>[0], viewerId);
   return {
     ...base,
@@ -65,8 +105,8 @@ function mapBrand(row: Record<string, unknown>, viewerId?: string | null): Ident
     capabilityChips: (row.capability_chips as string[]) ?? [],
     categoryLabel: (row.category_label as string | null) ?? null,
     servingRegions: (row.serving_regions as string | null) ?? null,
-    averageRating: row.average_rating != null ? Number(row.average_rating) : null,
-    verifiedReviewCount: Number(row.verified_review_count ?? 0),
+    averageRating: reviews.averageRating,
+    verifiedReviewCount: reviews.reviewCount,
   };
 }
 
@@ -78,7 +118,14 @@ export async function listIdentitiBrands(kind: "service_brand" | "product_brand"
   const fallback = full.error ? await supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS).order("name") : null;
   if (full.error && fallback?.error) return listFail();
   const rows = (full.error ? fallback?.data : full.data) ?? [];
-  return listOk(rows.map((row) => mapBrand(row, session.userId)).filter((brand) => brand.passportKind === kind));
+  const brands = rows.map((row) => mapBrand(row, session.userId)).filter((brand) => brand.passportKind === kind);
+  const stats = await loadReviewStats(supabase, brands.map((brand) => brand.id));
+  return listOk(brands.map((brand) => withReviewStats(brand, stats.get(brand.id))));
+}
+
+function withReviewStats(brand: IdentitiBrand, stats: BrandReviewStats | undefined): IdentitiBrand {
+  const resolved = stats ?? NO_REVIEW_STATS;
+  return { ...brand, averageRating: resolved.averageRating, verifiedReviewCount: resolved.reviewCount };
 }
 
 export async function getIdentitiBrand(slug: string): Promise<ItemResult<IdentitiBrand>> {
@@ -89,7 +136,9 @@ export async function getIdentitiBrand(slug: string): Promise<ItemResult<Identit
   const fallback = full.error ? await supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS).eq("slug", slug).maybeSingle() : null;
   if (full.error && fallback?.error) return itemFail();
   const row = full.error ? fallback?.data : full.data;
-  return itemOk(row ? mapBrand(row, session.userId) : null);
+  if (!row) return itemMissing();
+  const stats = await loadReviewStats(supabase, [String(row.id)]);
+  return itemOk(mapBrand(row, session.userId, stats.get(String(row.id))));
 }
 
 function mapProject(row: {
@@ -165,18 +214,26 @@ export async function listIdentitiProjectsForProfile(profileId: string): Promise
   return (data ?? []).map(mapProject);
 }
 
-export async function getBrandPerformance(organisationId: string) {
+/** Delivery figures with who stands behind them (self-declared, operator-entered or verified). */
+export async function getBrandPerformance(organisationId: string): Promise<BrandPerformance | null> {
   const supabase = await createServerSupabase();
   if (!supabase) return null;
-  const { data } = await supabase.from("organisation_performance").select("*").eq("organisation_id", organisationId).maybeSingle();
-  return data;
+  const { data } = await supabase
+    .from("organisation_performance")
+    .select("on_time_pct, quality_rating, completed_projects, ongoing_projects, verification_state")
+    .eq("organisation_id", organisationId)
+    .maybeSingle();
+  return presentBrandPerformance(data as PerformanceRow | null);
 }
 
-export async function listBrandStrengths(organisationId: string) {
+export async function listBrandStrengths(organisationId: string): Promise<BrandStrength[]> {
   const supabase = await createServerSupabase();
   if (!supabase) return [];
-  const { data } = await supabase.from("organisation_strengths").select("id, title, metric_label, body").eq("organisation_id", organisationId);
-  return data ?? [];
+  // "*" keeps this working before and after operator_entered exists.
+  const { data } = await supabase.from("organisation_strengths").select("*").eq("organisation_id", organisationId);
+  return (data ?? []).map((row) =>
+    presentBrandStrength(row as { id: string; title: string; metric_label?: string | null; body?: string | null; operator_entered?: boolean | null }),
+  );
 }
 
 export async function listBrandVideos(organisationId: string) {
@@ -186,39 +243,31 @@ export async function listBrandVideos(organisationId: string) {
   return data ?? [];
 }
 
-export async function getBrandAi(organisationId: string) {
+/**
+ * The review block of a brand page, decided on the server (rls-organisations-17).
+ * Only a model-generated summary with enough linked source records is returned
+ * as AI; operator-typed text comes back as an operator note; anything below the
+ * evidence threshold is not returned at all, so it never reaches the browser.
+ */
+export async function getBrandAi(organisationId: string): Promise<BrandReviewPulse> {
   const supabase = await createServerSupabase();
-  if (!supabase) return { settings: null, review: null as AiReviewRecord | null };
-  const [settings, review] = await Promise.all([
-    supabase.from("organisation_ai_review_settings").select("*").eq("organisation_id", organisationId).maybeSingle(),
+  if (!supabase) return { state: "low_evidence", sourceLabel: aiReviewSourceLabel("vantage_forum") };
+  const [settings, review, organisation] = await Promise.all([
+    supabase
+      .from("organisation_ai_review_settings")
+      .select("ai_review_source, ai_review_enabled, minimum_source_count, manual_review_required")
+      .eq("organisation_id", organisationId)
+      .maybeSingle(),
+    // "*" keeps this working before and after the origin / source_refs columns exist.
     supabase.from("organisation_ai_reviews").select("*").eq("organisation_id", organisationId).maybeSingle(),
+    supabase.from("organisations").select("passport_kind").eq("id", organisationId).maybeSingle(),
   ]);
-  return {
-    settings: settings.data
-      ? {
-          source: settings.data.ai_review_source as AiReviewSource,
-          enabled: Boolean(settings.data.ai_review_enabled),
-          minimumSourceCount: Number(settings.data.minimum_source_count ?? 5),
-        }
-      : null,
-    review: review.data
-      ? {
-          sourceKind: review.data.source_kind as AiReviewSource,
-          sourceLabel: review.data.source_label,
-          overallSentimentPct: review.data.overall_sentiment_pct != null ? Number(review.data.overall_sentiment_pct) : null,
-          strengths: review.data.strengths ?? [],
-          concerns: review.data.concerns ?? [],
-          themes: review.data.themes ?? [],
-          brandResponseRate: review.data.brand_response_rate != null ? Number(review.data.brand_response_rate) : null,
-          sourceCount: Number(review.data.source_count ?? 0),
-          dateRangeLabel: review.data.date_range_label,
-          confidenceLabel: review.data.confidence_label,
-          summary: review.data.summary,
-          sourceHref: review.data.source_href,
-          generatedAt: review.data.generated_at,
-        }
-      : null,
-  };
+  const fallback: AiReviewSource = organisation.data?.passport_kind === "product_brand" ? "google_reviews" : "vantage_forum";
+  return presentBrandReviewPulse(
+    (review.data as AiReviewRow | null) ?? null,
+    (settings.data as AiReviewSettingsRow | null) ?? null,
+    fallback,
+  );
 }
 
 export async function listBrandProducts(organisationId: string) {
@@ -416,7 +465,9 @@ export async function getIdentitiBrandById(id: string): Promise<IdentitiBrand | 
   const full = await supabase.from("organisations").select(ORGANISATION_GRANTED_COLUMNS).eq("id", id).maybeSingle();
   const fallback = full.error ? await supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS).eq("id", id).maybeSingle() : null;
   const row = full.error ? fallback?.data : full.data;
-  return row ? mapBrand(row, session.userId) : null;
+  if (!row) return null;
+  const stats = await loadReviewStats(supabase, [String(row.id)]);
+  return mapBrand(row, session.userId, stats.get(String(row.id)));
 }
 
 export async function getBrandProductById(productId: string) {

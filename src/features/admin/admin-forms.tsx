@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,8 +11,9 @@ import {
   adminLinkProductProject,
   adminMintCredential,
   adminReviewVerification,
-  adminSaveAiReview,
+  adminSaveOperatorNote,
   adminSaveBrandProduct,
+  adminSetOrganisationCheck,
   adminSaveForumLink,
   adminSetAiReviewSource,
   adminSetCertificationState,
@@ -31,6 +32,25 @@ import {
 } from "@/lib/admin/actions";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
 import { AdminConfirmDialog } from "@/features/admin/admin-confirm";
+import { EVIDENCE_NOTE_MAX, EVIDENCE_NOTE_MIN, type OrganisationCheck } from "@/features/admin/admin-trust";
+
+const EVIDENCE_HINT = `What you checked and against which record (at least ${EVIDENCE_NOTE_MIN} characters). Kept in the operator audit log, never shown publicly. No Aadhaar, bank or medical details.`;
+
+/** Evidence note field for operator forms that create or change trust evidence. */
+function EvidenceField({ name = "evidenceNote", label = "Evidence note", hint = EVIDENCE_HINT }: { name?: string; label?: string; hint?: string }) {
+  const id = useId();
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-xs font-medium">
+        {label}
+      </label>
+      <Textarea id={id} name={name} maxLength={EVIDENCE_NOTE_MAX} className="min-h-16" aria-describedby={`${id}-hint`} />
+      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {hint}
+      </p>
+    </div>
+  );
+}
 
 export function AdminGrantForm() {
   const router = useRouter();
@@ -96,8 +116,13 @@ export function AdminGrantForm() {
   );
 }
 
-export function AdminReviewForm({ requestId }: Readonly<{ requestId: string }>) {
+export function AdminReviewForm({
+  requestId,
+  approvable,
+  approvalNote,
+}: Readonly<{ requestId: string; approvable: boolean; approvalNote?: string | null }>) {
   const router = useRouter();
+  const noteId = useId();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<"approve" | "decline" | null>(null);
@@ -115,28 +140,40 @@ export function AdminReviewForm({ requestId }: Readonly<{ requestId: string }>) 
       router.refresh();
     });
   };
+  const noteReady = note.trim().length >= EVIDENCE_NOTE_MIN;
   return (
     <div className="space-y-2">
+      <label htmlFor={noteId} className="sr-only">
+        Reviewer note
+      </label>
       <Textarea
+        id={noteId}
         value={note}
         onChange={(event) => setNote(event.target.value)}
-        placeholder="Reviewer note (optional)"
-        aria-label="Reviewer note"
+        maxLength={1000}
+        placeholder={approvable ? "Evidence: what you checked (required to approve)" : "Note for the member (optional)"}
+        aria-describedby={`${noteId}-hint`}
         className="min-h-16"
       />
+      <p id={`${noteId}-hint`} className="text-xs text-muted-foreground">
+        The member can read this note. Keep personal documents and numbers out of it.
+      </p>
+      {!approvable && approvalNote ? <p className="text-xs text-amber-800">{approvalNote}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          disabled={pending}
-          aria-haspopup="dialog"
-          onClick={() => {
-            setError(null);
-            setConfirming("approve");
-          }}
-        >
-          Approve
-        </Button>
+        {approvable ? (
+          <Button
+            type="button"
+            size="sm"
+            disabled={pending || !noteReady}
+            aria-haspopup="dialog"
+            onClick={() => {
+              setError(null);
+              setConfirming("approve");
+            }}
+          >
+            Approve
+          </Button>
+        ) : null}
         <Button
           type="button"
           size="sm"
@@ -159,8 +196,8 @@ export function AdminReviewForm({ requestId }: Readonly<{ requestId: string }>) 
         title={confirming === "decline" ? "Decline this verification request?" : "Approve this verification request?"}
         body={
           confirming === "decline"
-            ? "The request is closed as declined and the public flag is not set. The note is saved with the decision."
-            : "Approval sets the matching public verification flag on their passport immediately."
+            ? "The request is closed as declined and nothing on the passport changes. The member is told it was declined, with your note."
+            : "Approval sets only the matching verified mark on their passport, stores your note as the evidence, and tells the member."
         }
         confirmLabel={confirming === "decline" ? "Decline" : "Approve"}
         destructive={confirming === "decline"}
@@ -177,10 +214,124 @@ export function AdminReviewForm({ requestId }: Readonly<{ requestId: string }>) 
   );
 }
 
+/**
+ * Record or revoke an organisation's GST or KYC check. Always asks for an
+ * evidence note; a GST check may also record the GSTIN, which stays in the
+ * operator-only history and is never shown on a public page.
+ */
+export function AdminOrganisationCheckControl({
+  organisationId,
+  organisationName,
+  check,
+  current,
+}: Readonly<{ organisationId: string; organisationName: string; check: OrganisationCheck; current: boolean }>) {
+  const router = useRouter();
+  const noteId = useId();
+  const gstinId = useId();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [gstin, setGstin] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const label = check === "gst" ? "GST" : "KYC";
+  const recording = !current;
+  const submit = () => {
+    start(async () => {
+      const result = await adminSetOrganisationCheck(organisationId, check, recording, note, recording && check === "gst" ? gstin : "");
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setOpen(false);
+      setNote("");
+      setGstin("");
+      toast.success(recording ? `${label} check recorded` : `${label} check revoked`);
+      router.refresh();
+    });
+  };
+  return (
+    <span className="inline-flex flex-col items-start gap-1">
+      <Button
+        type="button"
+        size="sm"
+        variant={recording ? "outline" : "destructive"}
+        disabled={pending}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        {recording ? `Record ${label} check` : `Revoke ${label} check`}
+      </Button>
+      <AdminConfirmDialog
+        open={open}
+        onOpenChange={setOpen}
+        title={recording ? `Record ${organisationName}'s ${label} check?` : `Revoke ${organisationName}'s ${label} check?`}
+        body={
+          recording
+            ? `The public "${label} verified" mark appears on the brand page immediately. Your evidence note is kept in the operator-only history.`
+            : `The public "${label} verified" mark is removed immediately. Say why in the evidence note.`
+        }
+        confirmLabel={recording ? `Record ${label} check` : `Revoke ${label} check`}
+        destructive={!recording}
+        pending={pending}
+        error={error}
+        onConfirm={submit}
+        confirmDisabled={note.trim().length < EVIDENCE_NOTE_MIN}
+      >
+        <div className="space-y-1">
+          <label htmlFor={noteId} className="text-sm font-medium">
+            Evidence note
+          </label>
+          <Textarea
+            id={noteId}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={EVIDENCE_NOTE_MAX}
+            className="min-h-20"
+            aria-describedby={`${noteId}-hint`}
+          />
+          <p id={`${noteId}-hint`} className="text-xs text-muted-foreground">
+            {EVIDENCE_HINT}
+          </p>
+        </div>
+        {recording && check === "gst" ? (
+          <div className="space-y-1">
+            <label htmlFor={gstinId} className="text-sm font-medium">
+              GSTIN (optional, operator-only)
+            </label>
+            <Input
+              id={gstinId}
+              value={gstin}
+              onChange={(event) => setGstin(event.target.value)}
+              maxLength={20}
+              autoComplete="off"
+              aria-describedby={`${gstinId}-hint`}
+            />
+            <p id={`${gstinId}-hint`} className="text-xs text-muted-foreground">
+              Stored only in the operator verification history. It never appears on a public page.
+            </p>
+          </div>
+        ) : null}
+      </AdminConfirmDialog>
+      {error && !open ? (
+        <span className="text-xs text-rose-700" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 const CERT_STATES = ["verified", "pending", "expired", "revoked", "not_submitted", "self_declared"] as const;
 const ORG_CRED_STATES = ["verified", "pending", "expired", "not_submitted"] as const;
-/** States that take a credential off someone's public record; picking one asks for confirmation first. */
-const CONFIRM_STATES: ReadonlySet<string> = new Set(["revoked", "expired"]);
+/**
+ * States that change someone's public record; picking one asks for confirmation
+ * first. "verified" also asks for an evidence note.
+ */
+const CONFIRM_STATES: ReadonlySet<string> = new Set(["revoked", "expired", "verified"]);
 
 export function AdminCertificationState({ id, current }: Readonly<{ id: string; current: string }>) {
   return <AdminStateSelect id={id} current={current} options={CERT_STATES} action={adminSetCertificationState} />;
@@ -199,16 +350,18 @@ function AdminStateSelect({
   id: string;
   current: string;
   options: readonly string[];
-  action: (id: string, state: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  action: (id: string, state: string, evidenceNote?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
 }>) {
   const router = useRouter();
+  const noteId = useId();
   const [value, setValue] = useState(current);
   const [proposed, setProposed] = useState<string | null>(null);
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const save = (state: string, revertTo?: string) => {
     start(async () => {
-      const result = await action(id, state);
+      const result = await action(id, state, note);
       if (!result.ok) {
         setError(result.error);
         if (revertTo !== undefined) setValue(revertTo);
@@ -217,6 +370,7 @@ function AdminStateSelect({
       setError(null);
       setValue(state);
       setProposed(null);
+      setNote("");
       toast.success(`Marked ${state.replaceAll("_", " ")}`);
       router.refresh();
     });
@@ -252,15 +406,37 @@ function AdminStateSelect({
           if (!open) setProposed(null);
         }}
         title={`Mark this credential ${proposed ?? ""}?`}
-        body="The credential stops showing as current on the public record. You can change the state again later."
+        body={
+          proposed === "verified"
+            ? "The credential shows as verified on the public record immediately. Record what you checked."
+            : "The credential stops showing as current on the public record. You can change the state again later."
+        }
         confirmLabel={`Mark ${proposed ?? ""}`}
-        destructive
+        destructive={proposed !== "verified"}
         pending={pending}
         error={error}
+        confirmDisabled={proposed === "verified" && note.trim().length < EVIDENCE_NOTE_MIN}
         onConfirm={() => {
           if (proposed) save(proposed);
         }}
-      />
+      >
+        <div className="space-y-1">
+          <label htmlFor={noteId} className="text-sm font-medium">
+            {proposed === "verified" ? "Evidence note" : "Note (optional)"}
+          </label>
+          <Textarea
+            id={noteId}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={EVIDENCE_NOTE_MAX}
+            className="min-h-16"
+            aria-describedby={`${noteId}-hint`}
+          />
+          <p id={`${noteId}-hint`} className="text-xs text-muted-foreground">
+            {EVIDENCE_HINT}
+          </p>
+        </div>
+      </AdminConfirmDialog>
       {error && proposed === null ? (
         <p className="text-xs text-rose-700" role="alert">
           {error}
@@ -313,7 +489,7 @@ export function AdminAiSourceForm({
       </select>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" name="enabled" defaultChecked={enabled} />
-        Show labelled AI pulse
+        Show the AI review pulse when enough linked sources exist
       </label>
       <Button type="submit" size="sm" disabled={pending}>
         Save source
@@ -552,6 +728,7 @@ export function AdminProjectMediaForm({
             qcNotes: String(form.get("qcNotes") ?? ""),
             testimonial: String(form.get("testimonial") ?? ""),
             valueLabel: String(form.get("valueLabel") ?? ""),
+            evidenceNote: String(form.get("evidenceNote") ?? ""),
           });
           if (!result.ok) setError(result.error);
           else {
@@ -564,8 +741,16 @@ export function AdminProjectMediaForm({
       <AdminMediaField name="coverImageUrl" label="Project cover" defaultValue={coverImageUrl} placeholder="https://… project cover" />
       <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" defaultValue={youtubeUrl} />
       <Input name="valueLabel" defaultValue={valueLabel ?? ""} placeholder="Value label" aria-label="Value label" />
-      <Textarea name="qcNotes" defaultValue={qcNotes ?? ""} placeholder="QC notes" className="min-h-16" aria-label="QC notes" />
-      <Textarea name="testimonial" defaultValue={testimonial ?? ""} placeholder="Client note" className="min-h-16" aria-label="Client note" />
+      <Textarea name="qcNotes" defaultValue={qcNotes ?? ""} placeholder="QC notes" className="min-h-16" aria-label="QC notes" maxLength={2000} />
+      <Textarea
+        name="testimonial"
+        defaultValue={testimonial ?? ""}
+        placeholder="Client note (shown as recorded by TatvaOps operations, not as a customer quote)"
+        className="min-h-16"
+        aria-label="Client note"
+        maxLength={1000}
+      />
+      <EvidenceField label="Evidence note (required when the client note or QC notes change)" />
       <Button type="submit" size="sm" disabled={pending}>
         Save project media
       </Button>
@@ -634,21 +819,12 @@ export function AdminProductForm({
   );
 }
 
-export function AdminAiReviewBodyForm({
-  organisationId,
-  sourceKind,
-  sourceLabel,
-  summary,
-  sourceCount,
-  sourceHref,
-}: {
-  organisationId: string;
-  sourceKind?: string | null;
-  sourceLabel?: string | null;
-  summary?: string | null;
-  sourceCount?: number | null;
-  sourceHref?: string | null;
-}) {
+/**
+ * Operator note for a brand page. Shown publicly as "Operator note, written by
+ * TatvaOps operations, not AI-generated and not a customer review", with no
+ * source count. The console cannot write an AI summary.
+ */
+export function AdminOperatorNoteForm({ organisationId, summary }: { organisationId: string; summary?: string | null }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -658,33 +834,22 @@ export function AdminAiReviewBodyForm({
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        start(async () => {
-          const result = await adminSaveAiReview({
-            organisationId,
-            sourceKind: form.get("sourceKind") === "google_reviews" ? "google_reviews" : "vantage_forum",
-            sourceLabel: String(form.get("sourceLabel") ?? ""),
-            summary: String(form.get("summary") ?? ""),
-            sourceCount: Number(form.get("sourceCount") ?? 0),
-            sourceHref: String(form.get("sourceHref") ?? ""),
-          });
-          if (!result.ok) setError(result.error);
-          else {
-            setError(null);
-            router.refresh();
-          }
-        });
+        runForm(start, setError, router, () =>
+          adminSaveOperatorNote(organisationId, String(form.get("summary") ?? ""), String(form.get("evidenceNote") ?? "")),
+        );
       }}
     >
-      <select name="sourceKind" defaultValue={sourceKind ?? "vantage_forum"} className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Source kind">
-        <option value="vantage_forum">Vantage Forum discussions</option>
-        <option value="google_reviews">Google Reviews</option>
-      </select>
-      <Input name="sourceLabel" defaultValue={sourceLabel ?? ""} placeholder="Source label" aria-label="Source label" />
-      <Input name="sourceCount" type="number" min={0} defaultValue={sourceCount ?? 0} aria-label="Source count" />
-      <Input name="sourceHref" defaultValue={sourceHref ?? ""} placeholder="/forums or https://…" aria-label="Source href" />
-      <Textarea name="summary" defaultValue={summary ?? ""} placeholder="Labelled summary. Say when this is demonstration data." className="min-h-24" aria-label="AI review summary" />
+      <Textarea
+        name="summary"
+        defaultValue={summary ?? ""}
+        maxLength={1200}
+        placeholder="What TatvaOps operations wants buyers to know. Do not paraphrase reviews as if a model summarised them."
+        className="min-h-24"
+        aria-label="Operator note"
+      />
+      <EvidenceField />
       <Button type="submit" size="sm" disabled={pending}>
-        Save labelled pulse
+        Save operator note
       </Button>
       <AdminFormError error={error} />
     </form>
@@ -716,6 +881,8 @@ export function AdminProductUseForm({
             projectId: String(form.get("projectId") ?? ""),
             application: String(form.get("application") ?? ""),
             location: String(form.get("location") ?? ""),
+            useConfirmed: form.get("useConfirmed") === "on",
+            evidenceNote: String(form.get("evidenceNote") ?? ""),
           });
           if (!result.ok) setError(result.error);
           else {
@@ -741,6 +908,11 @@ export function AdminProductUseForm({
       </select>
       <Input name="application" placeholder="Application" aria-label="Application" />
       <Input name="location" placeholder="Location on project" aria-label="Location" />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="useConfirmed" />
+        Use confirmed by TatvaOps (shows as verified)
+      </label>
+      <EvidenceField />
       <Button type="submit" size="sm" disabled={pending}>
         Link product to project
       </Button>
@@ -821,14 +993,18 @@ export function AdminPerformanceForm({
             qualityRating: String(form.get("qualityRating") ?? ""),
             completedProjects: String(form.get("completedProjects") ?? ""),
             ongoingProjects: String(form.get("ongoingProjects") ?? ""),
+            evidenceNote: String(form.get("evidenceNote") ?? ""),
           }),
         );
       }}
     >
-      <Input name="onTimePct" type="number" defaultValue={onTimePct ?? ""} placeholder="On-time %" aria-label="On-time percent" />
-      <Input name="qualityRating" type="number" step="0.1" defaultValue={qualityRating ?? ""} placeholder="Quality / 5" aria-label="Quality rating" />
-      <Input name="completedProjects" type="number" defaultValue={completedProjects ?? ""} placeholder="Completed projects" aria-label="Completed projects" />
-      <Input name="ongoingProjects" type="number" defaultValue={ongoingProjects ?? ""} placeholder="Ongoing projects" aria-label="Ongoing projects" />
+      <Input name="onTimePct" type="number" min={0} max={100} step="0.1" defaultValue={onTimePct ?? ""} placeholder="On-time %" aria-label="On-time percent" />
+      <Input name="qualityRating" type="number" min={0} max={5} step="0.1" defaultValue={qualityRating ?? ""} placeholder="Quality / 5" aria-label="Quality rating" />
+      <Input name="completedProjects" type="number" min={0} step={1} defaultValue={completedProjects ?? ""} placeholder="Completed projects" aria-label="Completed projects" />
+      <Input name="ongoingProjects" type="number" min={0} step={1} defaultValue={ongoingProjects ?? ""} placeholder="Ongoing projects" aria-label="Ongoing projects" />
+      <div className="sm:col-span-2">
+        <EvidenceField hint={`Where the figures come from (for example handover certificates seen). Public pages label them "Recorded by TatvaOps operations, not independently verified". ${EVIDENCE_HINT}`} />
+      </div>
       <Button type="submit" size="sm" disabled={pending} className="sm:col-span-2">
         Save performance
       </Button>
@@ -848,13 +1024,20 @@ export function AdminStrengthForm({ organisationId }: { organisationId: string }
         event.preventDefault();
         const form = new FormData(event.currentTarget);
         runForm(start, setError, router, () =>
-          adminSaveStrength(organisationId, String(form.get("title") ?? ""), String(form.get("metric") ?? ""), String(form.get("body") ?? "")),
+          adminSaveStrength(
+            organisationId,
+            String(form.get("title") ?? ""),
+            String(form.get("metric") ?? ""),
+            String(form.get("body") ?? ""),
+            String(form.get("evidenceNote") ?? ""),
+          ),
         );
       }}
     >
       <Input name="title" placeholder="Strength title" aria-label="Strength title" />
       <Input name="metric" placeholder="Metric label" aria-label="Metric label" />
-      <Textarea name="body" placeholder="Why this is public evidence" className="min-h-16" aria-label="Strength body" />
+      <Textarea name="body" placeholder="Why this is public evidence" className="min-h-16" aria-label="Strength body" maxLength={600} />
+      <EvidenceField />
       <Button type="submit" size="sm" disabled={pending}>
         Add strength
       </Button>
@@ -953,6 +1136,8 @@ export function AdminSupervisorReviewForm({ profileId }: { profileId: string }) 
             companyName: String(form.get("companyName") ?? ""),
             body: String(form.get("body") ?? ""),
             rating: String(form.get("rating") ?? ""),
+            relationshipConfirmed: form.get("relationshipConfirmed") === "on",
+            evidenceNote: String(form.get("evidenceNote") ?? ""),
           }),
         );
       }}
@@ -960,8 +1145,13 @@ export function AdminSupervisorReviewForm({ profileId }: { profileId: string }) 
       <Input name="reviewerName" placeholder="Reviewer name" aria-label="Reviewer name" />
       <Input name="designation" placeholder="Designation" aria-label="Designation" />
       <Input name="companyName" placeholder="Company" aria-label="Company" />
-      <Input name="rating" type="number" step="0.1" placeholder="Rating / 5" aria-label="Rating" />
-      <Textarea name="body" placeholder="Review" className="min-h-16" aria-label="Review body" />
+      <Input name="rating" type="number" min={0} max={5} step="0.1" placeholder="Rating / 5" aria-label="Rating" />
+      <Textarea name="body" placeholder="What the supervisor said (shown as recorded by TatvaOps operations)" className="min-h-16" aria-label="Review body" maxLength={1000} />
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="relationshipConfirmed" />
+        Working relationship confirmed by TatvaOps (shows as verified relationship)
+      </label>
+      <EvidenceField hint={`How you heard this from the supervisor and how the relationship was confirmed. ${EVIDENCE_HINT}`} />
       <Button type="submit" size="sm" disabled={pending}>
         Add supervisor review
       </Button>
@@ -986,14 +1176,16 @@ export function AdminSkillFactForm({ profileId }: { profileId: string }) {
             years: String(form.get("years") ?? ""),
             verifiedProjects: String(form.get("verifiedProjects") ?? ""),
             tools: String(form.get("tools") ?? ""),
+            evidenceNote: String(form.get("evidenceNote") ?? ""),
           }),
         );
       }}
     >
       <Input name="skillName" placeholder="Skill name" aria-label="Skill name" />
-      <Input name="years" type="number" placeholder="Years" aria-label="Years" />
-      <Input name="verifiedProjects" type="number" placeholder="Verified projects" aria-label="Verified projects" />
+      <Input name="years" type="number" min={0} max={80} step="0.5" placeholder="Years" aria-label="Years" />
+      <Input name="verifiedProjects" type="number" min={0} step={1} placeholder="Verified projects" aria-label="Verified projects" />
       <Input name="tools" placeholder="Tools, comma separated" aria-label="Tools" />
+      <EvidenceField hint={`Which projects were checked and how. ${EVIDENCE_HINT}`} />
       <Button type="submit" size="sm" disabled={pending}>
         Add skill fact
       </Button>
@@ -1040,7 +1232,10 @@ export function AdminContributorForm({
           </option>
         ))}
       </select>
-      <Input name="role" placeholder="Role on this project" aria-label="Role" />
+      <Input name="role" placeholder="Role on this project" aria-label="Role" maxLength={80} />
+      <p className="text-xs text-muted-foreground">
+        The person is notified and stays off the project and brand pages until they accept.
+      </p>
       <Button type="submit" size="sm" disabled={pending}>
         Name on project
       </Button>

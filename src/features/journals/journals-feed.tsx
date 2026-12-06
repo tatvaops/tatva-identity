@@ -91,6 +91,7 @@ export function JournalsFeedView({
   pulse,
   signedIn,
   filters,
+  mine,
 }: Readonly<{
   journals: SiteJournalProject[];
   cities: string[];
@@ -98,6 +99,8 @@ export function JournalsFeedView({
   pulse: { published: number; watch: number; risk: number; cities: number };
   signedIn: boolean;
   filters: { q?: string; city?: string; projectType?: string; risk?: string };
+  /** The signed-in member's own journals and invitations (rendered on the server). */
+  mine?: React.ReactNode;
 }>) {
   const router = useRouter();
   const filtered = Boolean(
@@ -120,6 +123,8 @@ export function JournalsFeedView({
         body="Weekly field updates for procurement, labour, milestones and risk. This is not a Vertex site record and it does not hire or quote."
         action={startAction}
       />
+
+      {mine}
 
       {pulse.published > 0 ? (
         <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">

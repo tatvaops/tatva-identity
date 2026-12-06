@@ -5,7 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { limitAction } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
-import { alreadyExists, isValidHandle, splitList, suggestedHandle } from "@/lib/admin/create-helpers";
+import { isValidHandle, splitList, suggestedHandle } from "@/lib/admin/create-helpers";
+import { accountCreationOutcome } from "@/features/admin/admin-trust";
 import { e164India, normalizeIndianMobile, phoneIdentityKey, phoneLoginEmail } from "@/lib/auth/phone";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { slugify } from "@/lib/domain/slug";
@@ -53,12 +54,15 @@ function optionalMediaRef(value: string): { ok: true; value: string | null } | {
 }
 
 
+const EXISTING_NUMBER_MESSAGE =
+  "That mobile number already has an account. Find the person in People search and edit their passport there.";
+
 async function operatorAudit(
   admin: SupabaseClient,
   actorId: string,
   action: string,
   entityKind: string,
-  entityId: string,
+  entityId: string | null,
 ) {
   await admin.from("audit_logs").insert({
     actor_id: actorId,
@@ -88,11 +92,16 @@ async function uniqueHandle(admin: SupabaseClient, desired: string, excludeId?: 
   return slugify(desired, "person");
 }
 
-async function findOrCreateAuthUser(
-  admin: SupabaseClient,
-  digits: string,
-  fullName: string,
-): Promise<string | null> {
+type CreatedAuthUser = { status: "created"; id: string } | { status: "exists" } | { status: "failed" };
+
+/**
+ * Create the sign-in account for a new person. Never adopts an account that
+ * already exists (admin-console-security-04): an existing phone number or
+ * synthetic login email is reported as "exists" without looking the account up,
+ * so the console can neither overwrite another member's passport nor reveal
+ * which profile owns a number.
+ */
+async function createAuthUser(admin: SupabaseClient, digits: string, fullName: string): Promise<CreatedAuthUser> {
   const email = phoneLoginEmail(digits);
   const phone = e164India(digits);
   const meta = {
@@ -108,18 +117,16 @@ async function findOrCreateAuthUser(
     phone_confirm: true,
     user_metadata: meta,
   });
-  if (!created.error && created.data.user?.id) return created.data.user.id;
-  if (created.error && !alreadyExists(created.error.message)) {
-    const emailOnly = await admin.auth.admin.createUser({
-      email,
-      email_confirm: true,
-      user_metadata: meta,
-    });
-    if (!emailOnly.error && emailOnly.data.user?.id) return emailOnly.data.user.id;
-    if (emailOnly.error && !alreadyExists(emailOnly.error.message)) return null;
-  }
-  const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
-  return link.data.user?.id ?? null;
+  const first = accountCreationOutcome({ error: created.error, userId: created.data.user?.id ?? null });
+  if (first.status !== "retry") return first;
+  // Some projects refuse phone fields on admin-created users; retry with the login email only.
+  const emailOnly = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+    user_metadata: meta,
+  });
+  const second = accountCreationOutcome({ error: emailOnly.error, userId: emailOnly.data.user?.id ?? null });
+  return second.status === "retry" ? { status: "failed" } : second;
 }
 
 export async function adminCreatePerson(input: {
@@ -146,13 +153,16 @@ export async function adminCreatePerson(input: {
   if (!avatar.ok) return fail(avatar.error);
   const cover = optionalMediaRef(input.coverPath ?? "");
   if (!cover.ok) return fail(cover.error);
-  const userId = await findOrCreateAuthUser(gate.auth.admin, digits, fullName);
-  if (!userId) return fail("Could not create a sign-in account for that number.");
-  const current = await gate.auth.admin.from("profiles").select("handle").eq("id", userId).maybeSingle();
+  const account = await createAuthUser(gate.auth.admin, digits, fullName);
+  if (account.status === "exists") {
+    // Audited without naming the account: the console must not become a phone-number lookup.
+    await operatorAudit(gate.auth.admin, gate.actorId, "create_person_refused_existing_number", "profile", null);
+    return fail(EXISTING_NUMBER_MESSAGE);
+  }
+  if (account.status === "failed") return fail("Could not create a sign-in account for that number.");
+  const userId = account.id;
   const requested = (input.handle ?? "").trim().toLowerCase().replace(/^@/, "");
-  let desired = suggestedHandle(fullName);
-  if (isValidHandle(requested)) desired = requested;
-  else if (current.data?.handle && !current.data.handle.startsWith("u-")) desired = current.data.handle;
+  const desired = isValidHandle(requested) ? requested : suggestedHandle(fullName);
   const handle = await uniqueHandle(gate.auth.admin, desired, userId);
   const patch = {
     handle,
@@ -166,6 +176,7 @@ export async function adminCreatePerson(input: {
     cover_path: cover.value,
     website: input.website?.trim() || null,
   };
+  // The account was created just now, so the profile row (if the signup trigger made one) is new too.
   const existingProfile = await gate.auth.admin.from("profiles").select("id").eq("id", userId).maybeSingle();
   const saved = existingProfile.data
     ? await gate.auth.admin.from("profiles").update(patch).eq("id", userId)

@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { AdminCreateOrganisationForm } from "@/features/admin/admin-create-forms";
 import { adminHideOrganisation } from "@/lib/admin/actions";
 import { listAdminOrganisations } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Organisations" };
 
@@ -22,6 +23,7 @@ export default async function AdminOrganisationsPage({
 }: Readonly<{
   searchParams: Promise<{ q?: string; page?: string }>;
 }>) {
+  await requireOperatorPage("/admin/organisations");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);

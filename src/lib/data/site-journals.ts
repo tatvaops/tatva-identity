@@ -11,11 +11,16 @@ import {
 } from "@/lib/data/query";
 import { publicErrorMessage } from "@/lib/public-error";
 import { isUuid } from "@/lib/domain/messaging-rules";
+import { personPublicHref } from "@/lib/domain/identiti-routes";
 import {
   mapHealthToUi,
   sanitizeJournalSearchTerm,
   toSiteJournalProject,
   type FieldNoteView,
+  type JournalContributorRow,
+  type JournalPerson,
+  type MyJournalInvitation,
+  type MyJournalItem,
   type SiteJournalEntryRow,
   type SiteJournalProject,
   type SiteJournalRow,
@@ -93,17 +98,57 @@ function withoutParentId(note: {
   };
 }
 
-async function peopleByIds(ids: string[]) {
-  const unique = [...new Set(ids.filter(Boolean))];
-  if (unique.length === 0) return {} as Record<string, { name: string; badge?: string | null }>;
+async function peopleByIds(ids: string[]): Promise<Record<string, JournalPerson>> {
+  const unique = [...new Set(ids.filter((id) => isUuid(id)))];
+  if (unique.length === 0) return {};
   const supabase = await createServerSupabase();
   if (!supabase) return {};
-  const { data } = await supabase.from("public_profiles").select("id, full_name").in("id", unique);
-  const map: Record<string, { name: string; badge?: string | null }> = {};
+  const { data } = await supabase.from("public_profiles").select("id, full_name, handle, occupation_mode").in("id", unique);
+  const map: Record<string, JournalPerson> = {};
   for (const row of data ?? []) {
-    map[row.id] = { name: row.full_name };
+    map[row.id] = {
+      name: row.full_name,
+      href: row.handle ? personPublicHref(row.handle, row.occupation_mode) : null,
+    };
   }
   return map;
+}
+
+const CONTRIBUTOR_COLUMNS = "profile_id, role, badge, status, created_at";
+
+/**
+ * Contributor rows the viewer may read: accepted contributors of a journal they
+ * can open, their own row, and (for the owner) open invitations.
+ */
+async function contributorRows(journalId: string): Promise<{ rows: JournalContributorRow[]; error: string | null }> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return { rows: [], error: null };
+  const { data, error } = await supabase
+    .from("site_journal_contributors")
+    .select(CONTRIBUTOR_COLUMNS)
+    .eq("journal_id", journalId)
+    .order("created_at", { ascending: true })
+    .limit(200);
+  if (error) return { rows: [], error: publicErrorMessage(error.message) };
+  return { rows: (data ?? []) as unknown as JournalContributorRow[], error: null };
+}
+
+/** Journals the signed-in person contributes to (accepted only). */
+async function contributedJournalIds(userId: string): Promise<string[]> {
+  const supabase = await createServerSupabase();
+  if (!supabase || !isUuid(userId)) return [];
+  const { data } = await supabase
+    .from("site_journal_contributors")
+    .select("journal_id")
+    .eq("profile_id", userId)
+    .eq("status", "accepted")
+    .limit(200);
+  return (data ?? []).map((row) => row.journal_id as string).filter((id) => isUuid(id));
+}
+
+/** PostgREST filter for "owned by me or contributed to by me". Ids are validated UUIDs. */
+function ownOrContributedFilter(userId: string, journalIds: string[]) {
+  return journalIds.length > 0 ? `owner_id.eq.${userId},id.in.(${journalIds.join(",")})` : `owner_id.eq.${userId}`;
 }
 
 function countRootNotes(rows: FieldNoteRow[]) {
@@ -170,12 +215,13 @@ export async function listSiteJournals(filters: JournalListFilters = {}): Promis
   if (!supabase) return unconfiguredList();
   const session = await getAuthContext();
   let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(80);
-  // Only your own journals include drafts and unlisted ones. Listing someone
-  // else's by ownerId used to reveal their unlisted (link-only) journals.
+  // Only your own journals (owned, or contributed to after accepting an
+  // invitation) include drafts and unlisted ones. Listing someone else's by
+  // ownerId used to reveal their unlisted (link-only) journals.
   if (!filters.includeUnpublished) {
     query = query.eq("status", "published").eq("visibility", "public");
-  } else if (session.userId && (!filters.ownerId || filters.ownerId === session.userId)) {
-    query = query.eq("owner_id", session.userId);
+  } else if (session.userId && isUuid(session.userId) && (!filters.ownerId || filters.ownerId === session.userId)) {
+    query = query.or(ownOrContributedFilter(session.userId, await contributedJournalIds(session.userId)));
   } else {
     query = query.eq("status", "published").eq("visibility", "public");
   }
@@ -237,8 +283,13 @@ export async function getSiteJournalBySlug(slug: string, includeUnpublished = fa
   if (notesResult.error) return { data: null, meta: emptyMeta(notesResult.error) };
   const entries = entriesResult.entries;
   const notes = notesResult.counts;
-  const people = await peopleByIds([journal.owner_id, ...entries.map((row) => row.created_by)]);
-  const similar = await listRelatedSiteJournals({ city: journal.city, projectType: journal.project_type, excludeId: journal.id });
+  // Link-only readers cannot list contributors; they see the owner only.
+  const contributors = viaLink ? { rows: [] as JournalContributorRow[], error: null } : await contributorRows(journal.id);
+  if (contributors.error) return { data: null, meta: emptyMeta(contributors.error) };
+  const [people, similar] = await Promise.all([
+    peopleByIds([journal.owner_id, ...entries.map((row) => row.created_by), ...contributors.rows.map((row) => row.profile_id)]),
+    listRelatedSiteJournals({ city: journal.city, projectType: journal.project_type, excludeId: journal.id }),
+  ]);
   return itemOk(
     toSiteJournalProject({
       journal,
@@ -247,7 +298,61 @@ export async function getSiteJournalBySlug(slug: string, includeUnpublished = fa
       people,
       viewerId: session.userId,
       similarSlugs: similar.map((row) => row.slug),
+      contributorRows: contributors.rows,
     }),
+  );
+}
+
+/**
+ * The signed-in member's own journals: owned, or contributed to after accepting
+ * an invitation, in any status (drafts, in review, published, archived).
+ */
+export async function listMyJournals(): Promise<ListResult<MyJournalItem>> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredList();
+  const session = await getAuthContext();
+  if (!session.userId || !isUuid(session.userId)) return listOk([]);
+  const contributed = await contributedJournalIds(session.userId);
+  const { data, error } = await supabase
+    .from("site_journals")
+    .select("id, slug, title, status, visibility, moderation_status, owner_id, city, updated_at")
+    .or(ownOrContributedFilter(session.userId, contributed))
+    .order("updated_at", { ascending: false })
+    .limit(50);
+  if (error) return { data: [], meta: emptyMeta(publicErrorMessage(error.message)) };
+  return listOk(
+    (data ?? []).map((row) => ({
+      id: row.id as string,
+      slug: row.slug as string,
+      title: row.title as string,
+      status: row.status as MyJournalItem["status"],
+      visibility: row.visibility as MyJournalItem["visibility"],
+      moderationStatus: row.moderation_status as MyJournalItem["moderationStatus"],
+      role: row.owner_id === session.userId ? "owner" : "contributor",
+      city: (row.city as string | null) ?? "",
+      updatedAt: row.updated_at as string,
+    })),
+  );
+}
+
+/** Open invitations to contribute, for the signed-in member. */
+export async function listMyJournalInvitations(): Promise<ListResult<MyJournalInvitation>> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredList();
+  const session = await getAuthContext();
+  if (!session.userId) return listOk([]);
+  const { data, error } = await supabase.rpc("journal_my_invitations");
+  if (error) return { data: [], meta: emptyMeta(publicErrorMessage(error.message)) };
+  return listOk(
+    rpcRows(data).map((row) => ({
+      journalId: String(row.journal_id),
+      slug: String(row.slug),
+      title: String(row.title),
+      status: row.status as MyJournalInvitation["status"],
+      ownerName: typeof row.owner_name === "string" && row.owner_name ? row.owner_name : "A member",
+      role: typeof row.role === "string" ? row.role : null,
+      invitedAt: String(row.invited_at),
+    })),
   );
 }
 

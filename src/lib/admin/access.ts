@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { notFound, redirect } from "next/navigation";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import {
@@ -65,7 +67,7 @@ async function recordBootstrap(admin: AdminClient, userId: string, action: strin
   });
 }
 
-export async function requirePlatformAdmin() {
+async function resolvePlatformAdmin() {
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId || !auth.ctx.profile) {
     return { ...auth, admin: null as ReturnType<typeof createAdminSupabase>, denied: true as const };
@@ -79,6 +81,29 @@ export async function requirePlatformAdmin() {
     return { ...auth, admin: null, denied: true as const };
   }
   return { error: null, supabase: auth.supabase, ctx: auth.ctx, admin, denied: false as const };
+}
+
+/**
+ * The operator gate. Memoised per request (React cache), so the layout, the page
+ * and every loader on one render share a single lookup. Outside a render (server
+ * actions) it simply runs.
+ */
+export const requirePlatformAdmin = cache(resolvePlatformAdmin);
+
+/**
+ * Page-level gate for every app/admin page (admin-console-security-16). The
+ * layout gate alone is not enough: the App Router renders a page segment
+ * independently of what its layout returns, so a page must refuse on its own
+ * before any loader runs. Signed-out visitors go to sign-in; signed-in people
+ * who are not operators get a 404.
+ */
+export async function requireOperatorPage(nextPath = "/admin") {
+  const auth = await requirePlatformAdmin();
+  if (!auth.ctx.userId || !auth.ctx.profile) {
+    redirect(`/auth/sign-in?next=${encodeURIComponent(nextPath.startsWith("/admin") ? nextPath : "/admin")}`);
+  }
+  if (auth.denied || !auth.admin) notFound();
+  return auth;
 }
 
 export async function requirePlatformAdminResult(): Promise<

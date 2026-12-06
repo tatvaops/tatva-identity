@@ -6,6 +6,7 @@ import { SiteJournalsTable } from "@/features/admin/site-journals-table";
 import { ErrorState } from "@/components/states/empty-state";
 import { loadAdminSiteJournals } from "@/lib/admin/data";
 import { JOURNAL_STATUSES, type JournalStatus } from "@/lib/domain/site-journal";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Site journals" };
 
@@ -18,6 +19,7 @@ export default async function AdminSiteJournalsPage({
 }: Readonly<{
   searchParams: Promise<{ status?: string; q?: string; page?: string }>;
 }>) {
+  await requireOperatorPage("/admin/site-journals");
   const params = await searchParams;
   const status = parseStatus(params.status);
   const query = parseAdminQuery(params.q);

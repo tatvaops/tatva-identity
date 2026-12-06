@@ -5,6 +5,57 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { limitAction, notify, trackEvent } from "@/lib/actions/notify";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import { canMessageApplicant, canStartDirectConversation, isUuid } from "@/lib/domain/messaging-rules";
+import { ACTION_LIMITS, applicationAllowsMessaging } from "@/lib/actions/action-guards";
+
+function limitConversationStart(userId: string) {
+  return limitAction(`conversation-start:${userId}`, ACTION_LIMITS.conversationStart.max, ACTION_LIMITS.conversationStart.windowMs);
+}
+
+/**
+ * Listing threads are for the hiring team and the people who applied: the
+ * caller must be staff of the organisation that owns the listing, and the
+ * candidate must hold an application on that very listing that they have not
+ * withdrawn. Staff can read their listings' applications under RLS
+ * (job_apps_recruiter_read / gig_apps_recruiter_read), so an outsider's lookup
+ * finds nothing and is refused the same way.
+ */
+async function listingConversationGate(
+  supabase: SupabaseClient,
+  userId: string,
+  listing: { kind: "job" | "gig"; id: string },
+  candidateId: string,
+): Promise<{ ok: true; title: string } | { ok: false; result: ActionResult }> {
+  const noun = listing.kind === "job" ? "job" : "gig";
+  const post = await supabase
+    .from(listing.kind === "job" ? "job_posts" : "gig_posts")
+    .select("id, organisation_id, title")
+    .eq("id", listing.id)
+    .maybeSingle();
+  if (post.error || !post.data) return { ok: false, result: fail(`That ${noun} is no longer available.`) };
+  const staff = await supabase.rpc("is_org_staff", { org_id: post.data.organisation_id });
+  if (staff.error || !canMessageApplicant({ userId, isOrgStaff: staff.data === true, candidateId })) {
+    return { ok: false, result: fail(`Only the hiring team can message applicants from this ${noun}.`) };
+  }
+  const application = await supabase
+    .from(listing.kind === "job" ? "job_applications" : "gig_applications")
+    .select("id, status")
+    .eq(listing.kind === "job" ? "job_id" : "gig_id", listing.id)
+    .eq("profile_id", candidateId)
+    .maybeSingle();
+  if (application.error) return { ok: false, result: fail("Could not open that conversation.") };
+  if (!applicationAllowsMessaging(application.data)) {
+    return { ok: false, result: fail(`That person has not applied to this ${noun}.`) };
+  }
+  // social_blocked() answers for either direction (only to the two people
+  // involved). Where it is not deployed yet, the peer insert is still refused
+  // by the database (security_conversation_peer_blocked).
+  const blocked = await supabase.rpc("social_blocked", { a: userId, b: candidateId });
+  if (!blocked.error && blocked.data === true) {
+    return { ok: false, result: fail("Messaging is not available with this person.") };
+  }
+  const title = typeof post.data.title === "string" && post.data.title ? post.data.title : listing.kind === "job" ? "Job" : "Gig";
+  return { ok: true, title };
+}
 
 async function requireMember(supabase: SupabaseClient, userId: string, conversationId: string) {
   if (!isUuid(conversationId)) return false;
@@ -83,6 +134,8 @@ export async function startOrGetPersonConversation(otherId: string): Promise<Act
   if (!canStartDirectConversation(auth.ctx.userId, otherId)) {
     return fail(auth.ctx.userId === otherId ? "You cannot message yourself." : "That person is no longer available.");
   }
+  const limited = await limitConversationStart(auth.ctx.userId);
+  if (limited) return limited;
   const started = await auth.supabase.rpc("start_direct_conversation", { other_id: otherId });
   if (!started.error && typeof started.data === "string") {
     return { ok: true, id: started.data };
@@ -140,6 +193,8 @@ export async function startOrGetOrgConversation(organisationId: string): Promise
   if (!org.data) return fail("That organisation is no longer available.");
   const existing = await findOrgConversation(auth.supabase, organisationId);
   if (existing) return { ok: true, id: existing };
+  const limited = await limitConversationStart(auth.ctx.userId);
+  if (limited) return limited;
   let ownerId = org.data.created_by ?? null;
   if (!ownerId) {
     const owner = await auth.supabase
@@ -180,18 +235,16 @@ export async function startJobConversation(jobId: string, candidateId: string): 
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (!isUuid(jobId) || !isUuid(candidateId)) return fail("That application is no longer available.");
-  const job = await auth.supabase.from("job_posts").select("id, organisation_id, title").eq("id", jobId).maybeSingle();
-  if (!job.data) return fail("That job is no longer available.");
-  const staff = await auth.supabase.rpc("is_org_staff", { org_id: job.data.organisation_id });
-  if (!canMessageApplicant({ userId: auth.ctx.userId, isOrgStaff: Boolean(staff.data), candidateId })) {
-    return fail("Only the hiring team can message applicants from this job.");
-  }
+  const gate = await listingConversationGate(auth.supabase, auth.ctx.userId, { kind: "job", id: jobId }, candidateId);
+  if (!gate.ok) return gate.result;
   const existing = await findLinkedPeerConversation(auth.supabase, auth.ctx.userId, candidateId, "job_id", jobId);
   if (existing) return { ok: true, id: existing };
+  const limited = await limitConversationStart(auth.ctx.userId);
+  if (limited) return limited;
   return createLinkedPeerConversation(auth.supabase, auth.ctx.userId, candidateId, {
     kind: "job",
     job_id: jobId,
-    title: job.data.title ?? "Job",
+    title: gate.title,
   });
 }
 
@@ -199,18 +252,16 @@ export async function startGigConversation(gigId: string, candidateId: string): 
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (!isUuid(gigId) || !isUuid(candidateId)) return fail("That application is no longer available.");
-  const gig = await auth.supabase.from("gig_posts").select("id, organisation_id, title").eq("id", gigId).maybeSingle();
-  if (!gig.data) return fail("That gig is no longer available.");
-  const staff = await auth.supabase.rpc("is_org_staff", { org_id: gig.data.organisation_id });
-  if (!canMessageApplicant({ userId: auth.ctx.userId, isOrgStaff: Boolean(staff.data), candidateId })) {
-    return fail("Only the hiring team can message applicants from this gig.");
-  }
+  const gate = await listingConversationGate(auth.supabase, auth.ctx.userId, { kind: "gig", id: gigId }, candidateId);
+  if (!gate.ok) return gate.result;
   const existing = await findLinkedPeerConversation(auth.supabase, auth.ctx.userId, candidateId, "gig_id", gigId);
   if (existing) return { ok: true, id: existing };
+  const limited = await limitConversationStart(auth.ctx.userId);
+  if (limited) return limited;
   return createLinkedPeerConversation(auth.supabase, auth.ctx.userId, candidateId, {
     kind: "gig",
     gig_id: gigId,
-    title: gig.data.title ?? "Gig",
+    title: gate.title,
   });
 }
 

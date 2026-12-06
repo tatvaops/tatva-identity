@@ -6,7 +6,7 @@ import { readJsonBody } from "@/app/api/site-journals/http";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const denied = await requireSignedInResponse();
+  const denied = await requireSignedInResponse(request, { json: true });
   if (denied) return denied;
   const body = await readJsonBody(request);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: 400 });

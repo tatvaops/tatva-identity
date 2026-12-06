@@ -14,10 +14,11 @@ import { SafePhotoStrip } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge } from "@/components/identity/verification";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
+import { PageNav } from "@/components/layout/page-nav";
 import { Input } from "@/components/ui/input";
-import { isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
+import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
-import { getAuthContext } from "@/lib/data/query";
+import { getAuthContext, hasMorePages } from "@/lib/data/query";
 import { getConnectionStates } from "@/lib/data/network";
 import { cn } from "@/lib/utils";
 import type { PublicProfile } from "@/lib/types/identity";
@@ -87,16 +88,21 @@ function DirectoryHeader({
   title,
   body,
   count,
+  total,
+  page,
   noun,
   filters,
 }: Readonly<{
   title: string;
   body: string;
   count: number;
+  total?: number;
+  page: number;
   noun: [string, string];
   filters: Array<[string, string | undefined]>;
 }>) {
   const active = filters.filter((entry): entry is [string, string] => Boolean(entry[1]));
+  const all = typeof total === "number" ? total : count;
   return (
     <header className="min-w-0 lg:col-span-2">
       <h1 className="type-page text-foreground">{title}</h1>
@@ -104,7 +110,9 @@ function DirectoryHeader({
       {count > 0 || active.length > 0 ? (
         <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <p className="type-meta">
-            Showing {count} {count === 1 ? noun[0] : noun[1]}
+            {page > 1 ? `Page ${page} · ` : ""}
+            {all > count ? `Showing ${count} of ${all} ` : `Showing ${count} `}
+            {all === 1 ? noun[0] : noun[1]}
             {active.length > 0 ? " for" : ""}
           </p>
           {active.map(([label, value]) => (
@@ -132,6 +140,28 @@ function DirectoryHeader({
   );
 }
 
+type DirectoryPaging = {
+  /** Current page (1-based) and its size, as requested by the page. */
+  page: number;
+  pageSize: number;
+  /** Exact number of matching people across all pages, when known. */
+  total?: number;
+};
+
+function PastLastPage({ path }: Readonly<{ path: string }>) {
+  return (
+    <EmptyState
+      title="No more passports on this page"
+      body="This page is past the end of the list. Go back to the first page or change the filters."
+      action={
+        <Link href={path} className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0">
+          First page
+        </Link>
+      }
+    />
+  );
+}
+
 function availabilityLabel(value?: string) {
   if (!value) return undefined;
   return AVAILABILITY_OPTIONS.find(([key]) => key === value)?.[1] ?? value;
@@ -145,24 +175,32 @@ export async function IdentitiPeopleDirectory({
   city,
   availability,
   skill,
+  path = "/professionals",
+  paging = { page: 1, pageSize: people.length || 1 },
 }: Readonly<{
   title: string;
   body: string;
+  /** One page of people, already limited to this directory's occupations by the query. */
   people: PublicProfile[];
   query?: string;
   city?: string;
   availability?: string;
   skill?: string;
+  path?: string;
+  paging?: DirectoryPaging;
 }>) {
   const session = await getAuthContext();
   const states = await getConnectionStates(session.userId, people.map((person) => person.id));
   const filtered = Boolean(query || city || availability || skill);
+  const pastEnd = paging.page > 1 && people.length === 0;
   return (
     <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
       <DirectoryHeader
         title={title}
         body={body}
         count={people.length}
+        total={paging.total}
+        page={paging.page}
         noun={["passport", "passports"]}
         filters={[
           ["Search", query],
@@ -177,7 +215,9 @@ export async function IdentitiPeopleDirectory({
         </div>
       </FilterDrawer>
       <div className="min-w-0">
-        {people.length === 0 ? (
+        {pastEnd ? (
+          <PastLastPage path={path} />
+        ) : people.length === 0 ? (
           <EmptyState
             title={filtered ? "No matching professionals" : "No people yet"}
             body={
@@ -205,6 +245,13 @@ export async function IdentitiPeopleDirectory({
             ))}
           </ul>
         )}
+        <PageNav
+          path={path}
+          page={paging.page}
+          total={paging.total}
+          hasMore={hasMorePages({ page: paging.page, pageSize: paging.pageSize, total: paging.total, received: people.length })}
+          params={{ q: query, skill, city, availability }}
+        />
       </div>
     </div>
   );
@@ -217,22 +264,30 @@ export function GigWorkerDirectory({
   city,
   availability,
   skill,
+  path = "/gig-workers",
+  paging = { page: 1, pageSize: people.length || 1 },
 }: Readonly<{
+  /** One page of gig workers, already limited to gig occupations by the query. */
   people: PublicProfile[];
   portfolios: Record<string, { image_url: string; caption: string | null }[]>;
   query?: string;
   city?: string;
   availability?: string;
   skill?: string;
+  path?: string;
+  paging?: DirectoryPaging;
 }>) {
-  const workers = people.filter((person) => isGigOccupation(person.occupationMode));
+  const workers = people;
   const filtered = Boolean(query || city || availability || skill);
+  const pastEnd = paging.page > 1 && workers.length === 0;
   return (
     <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
       <DirectoryHeader
         title="Gig workers"
         body="Tradespeople shown by delivered work, availability and supervisor reviews."
         count={workers.length}
+        total={paging.total}
+        page={paging.page}
         noun={["gig worker", "gig workers"]}
         filters={[
           ["Search", query],
@@ -247,7 +302,9 @@ export function GigWorkerDirectory({
         </div>
       </FilterDrawer>
       <div className="min-w-0">
-        {workers.length === 0 ? (
+        {pastEnd ? (
+          <PastLastPage path={path} />
+        ) : workers.length === 0 ? (
           <EmptyState
             title={filtered ? "No matching gig workers" : "No gig workers yet"}
             body={
@@ -275,6 +332,13 @@ export function GigWorkerDirectory({
             ))}
           </ul>
         )}
+        <PageNav
+          path={path}
+          page={paging.page}
+          total={paging.total}
+          hasMore={hasMorePages({ page: paging.page, pageSize: paging.pageSize, total: paging.total, received: workers.length })}
+          params={{ q: query, skill, city, availability }}
+        />
       </div>
     </div>
   );

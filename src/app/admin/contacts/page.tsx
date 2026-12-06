@@ -4,10 +4,12 @@ import { AdminHeader, AdminTable, adminDate } from "@/features/admin/admin-chrom
 import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { listAdminGigApplications, listAdminJobApplications, listAdminVendorContacts } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Contacts" };
 
 export default async function AdminContactsPage() {
+  await requireOperatorPage("/admin/contacts");
   const [contacts, jobs, gigs] = await Promise.all([
     listAdminVendorContacts(),
     listAdminJobApplications(),

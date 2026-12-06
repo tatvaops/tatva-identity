@@ -87,7 +87,7 @@ export function AdminCreatePersonForm() {
   return (
     <CreateCard
       title="Add a person"
-      body="Creates a real passport they can later open with WhatsApp OTP. Photos can be uploaded now. This does not store Aadhaar, bank or home address."
+      body="Creates a new passport they can later open with WhatsApp OTP. A number that already has an account is refused: find that person in People search instead. This does not store Aadhaar, bank or home address."
     >
       <form
         className="grid gap-2 md:grid-cols-2"

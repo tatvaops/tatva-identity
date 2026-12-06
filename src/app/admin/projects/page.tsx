@@ -10,6 +10,7 @@ import { AdminCreateProjectForm } from "@/features/admin/admin-create-forms";
 import { AdminProjectMediaForm } from "@/features/admin/admin-forms";
 import { adminSetProjectVerified } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminProjects } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Projects" };
 
@@ -18,6 +19,7 @@ export default async function AdminProjectsPage({
 }: Readonly<{
   searchParams: Promise<{ q?: string; page?: string }>;
 }>) {
+  await requireOperatorPage("/admin/projects");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
@@ -58,6 +60,7 @@ export default async function AdminProjectsPage({
                     label={row.verified ? "Clear verified" : "Mark verified"}
                     action={adminSetProjectVerified.bind(null, row.id, !row.verified)}
                     confirm={row.verified ? `Clear the verified mark on ${row.name}?` : `Mark ${row.name} verified?`}
+                    evidenceLabel="Evidence note"
                     confirmBody="This changes the public Verified badge on the project page immediately."
                     successMessage={row.verified ? "Project verified mark cleared" : "Project marked verified"}
                   />

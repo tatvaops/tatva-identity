@@ -9,10 +9,9 @@ import { EmptyState } from "@/components/states/empty-state";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { calculateRequirementFit, REQUIREMENT_OPTIONS, type RequirementId } from "@/lib/domain/requirement-fit";
 import { calculateTrustScore } from "@/lib/domain/trust-score";
-import { presentAiReview } from "@/lib/domain/ai-review";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { IdentitiBrand, IdentitiProject } from "@/lib/data/identiti";
-import type { AiReviewRecord, AiReviewSource } from "@/lib/domain/ai-review";
+import type { BrandPerformance, BrandReviewPulse, BrandStrength } from "@/lib/data/brand-evidence";
 import type { PublicProfile } from "@/lib/types/identity";
 import { SaveButton } from "@/components/identity/save-button";
 import { VendorContactForm } from "@/features/company/vendor-contact-form";
@@ -49,17 +48,10 @@ export function ServiceBrandView({
 }: {
   brand: IdentitiBrand;
   projects: IdentitiProject[];
-  performance: {
-    on_time_pct?: number | null;
-    quality_rating?: number | null;
-    completed_projects?: number | null;
-  } | null;
-  strengths: { id: string; title: string; metric_label: string | null; body: string | null }[];
+  performance: BrandPerformance | null;
+  strengths: BrandStrength[];
   videos: { id: string; title: string; youtube_url: string; duration_label: string | null }[];
-  ai: {
-    settings: { source: AiReviewSource; enabled: boolean; minimumSourceCount: number } | null;
-    review: AiReviewRecord | null;
-  };
+  ai: BrandReviewPulse;
   people: PublicProfile[];
   saved: boolean;
   signedIn: boolean;
@@ -81,16 +73,19 @@ export function ServiceBrandView({
       }),
     [requirement, brand, projects],
   );
+  // Only independently verified delivery figures count as trust evidence; typed
+  // or self-declared numbers are shown with their label but never feed the checks.
+  const verifiedPerformance = performance?.provenance === "verified" ? performance : null;
   const trust = calculateTrustScore({
     gstVerified: brand.gstVerified,
     kycVerified: brand.kycVerified,
     verifiedProjects: projects.filter((project) => project.verified).length,
     verifiedReviews: brand.verifiedReviewCount,
     hasQcNotes: projects.some((project) => project.qcNotes),
-    onTimePct: performance?.on_time_pct ?? null,
-    qualityRating: performance?.quality_rating ?? null,
+    onTimePct: verifiedPerformance?.onTimePct ?? null,
+    qualityRating: verifiedPerformance?.qualityRating ?? null,
   });
-  const pulse = presentAiReview(ai.review, ai.settings ?? { source: "vantage_forum", enabled: true, minimumSourceCount: 5 });
+  const pulse = ai;
   const range =
     brand.typicalValueMinInr != null && brand.typicalValueMaxInr != null
       ? `₹${formatInr(brand.typicalValueMinInr)}–₹${formatInr(brand.typicalValueMaxInr)}`
@@ -100,7 +95,8 @@ export function ServiceBrandView({
   const showreelHref = showreel ? publicMediaUrl(showreel.youtube_url) ?? showreel.youtube_url : null;
   const discussHref = signedIn ? `/forum/new/service_brand/${brand.id}` : `/auth/sign-in?next=/service-brands/${brand.slug}`;
   const firstName = brand.name.split(" ")[0];
-  const delivered = performance?.completed_projects ?? projects.length;
+  const delivered = performance?.completedProjects ?? projects.length;
+  const performanceHint = performance ? performance.provenanceLabel : null;
   const hasCapacity = brand.deliverySlots != null || brand.designLeadWeeks != null || brand.activeCities != null;
 
   return (
@@ -177,9 +173,21 @@ export function ServiceBrandView({
             label="Delivery record"
             items={[
               { label: "Operating history", value: years ? `${years} yrs` : null },
-              { label: "Projects delivered", value: delivered ? String(delivered) : null },
-              { label: "On-time handovers", value: performance?.on_time_pct != null ? `${performance.on_time_pct}%` : null },
-              { label: "Quality rating", value: performance?.quality_rating != null ? `${performance.quality_rating}/5` : null },
+              {
+                label: "Projects delivered",
+                value: delivered ? String(delivered) : null,
+                hint: performance?.completedProjects != null ? performanceHint : "Public projects on this passport",
+              },
+              {
+                label: "On-time handovers",
+                value: performance?.onTimePct != null ? `${performance.onTimePct}%` : null,
+                hint: performanceHint,
+              },
+              {
+                label: "Quality rating",
+                value: performance?.qualityRating != null ? `${performance.qualityRating}/5` : null,
+                hint: performanceHint,
+              },
               { label: "Typical project", value: range },
             ]}
           />
@@ -362,43 +370,67 @@ export function ServiceBrandView({
 
         <aside className="min-w-0 space-y-5 sm:space-y-6 lg:sticky lg:top-20">
           <section className="surface-card p-4 sm:p-5" aria-labelledby="service-ai-pulse">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="service-ai-pulse" className="inline-flex items-center gap-1.5 type-card text-brand">
-                <Sparkles className="size-4" aria-hidden />
-                AI review pulse
-              </h2>
-              <IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>
-            </div>
-            {pulse.state === "ready" && pulse.review ? (
+            {pulse.state === "operator_note" ? (
               <>
-                <p className="mt-3 text-[15px] leading-7 text-text-secondary">{pulse.review.summary}</p>
-                <p className="type-meta mt-2">AI-generated summary of {pulse.sourceLabel} discussions.</p>
-                <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
-                  <div className="min-w-0">
-                    <dt className="type-micro">Positive</dt>
-                    <dd className="mt-1 text-base font-semibold tabular-nums">{pulse.review.overallSentimentPct}%</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="type-micro">Discussions</dt>
-                    <dd className="mt-1 text-base font-semibold tabular-nums">{pulse.review.sourceCount}</dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="type-micro">Confidence</dt>
-                    <dd className="mt-1 break-words text-base font-semibold">{pulse.review.confidenceLabel}</dd>
-                  </div>
-                </dl>
-                <Link
-                  href={pulse.review.sourceHref || `/forum/go/service_brand/${brand.id}`}
-                  className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
-                >
-                  Read what people said
-                  <ArrowRight className="size-4" aria-hidden />
-                </Link>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="service-ai-pulse" className="type-card">Operator note</h2>
+                  <IdentitiChip>{pulse.sourceLabel}</IdentitiChip>
+                </div>
+                <p className="mt-3 text-[15px] leading-7 text-text-secondary">{pulse.summary}</p>
+                <p className="type-meta mt-2">
+                  Written by TatvaOps operations{pulse.writtenOn ? ` on ${pulse.writtenOn}` : ""}. Not AI-generated and
+                  not a customer review.
+                </p>
               </>
             ) : (
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                Not enough eligible sources yet. This is not a fabricated summary.
-              </p>
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 id="service-ai-pulse" className="inline-flex items-center gap-1.5 type-card text-brand">
+                    <Sparkles className="size-4" aria-hidden />
+                    AI review pulse
+                  </h2>
+                  <IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>
+                </div>
+                {pulse.state === "ai" ? (
+                  <>
+                    <p className="mt-3 text-[15px] leading-7 text-text-secondary">{pulse.summary}</p>
+                    <p className="type-meta mt-2">
+                      AI-generated summary of {pulse.sourceCount} linked {pulse.sourceCount === 1 ? "source" : "sources"}.
+                    </p>
+                    <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-4">
+                      {pulse.sentimentPct != null ? (
+                        <div className="min-w-0">
+                          <dt className="type-micro">Positive</dt>
+                          <dd className="mt-1 text-base font-semibold tabular-nums">{pulse.sentimentPct}%</dd>
+                        </div>
+                      ) : null}
+                      <div className="min-w-0">
+                        <dt className="type-micro">Sources</dt>
+                        <dd className="mt-1 text-base font-semibold tabular-nums">{pulse.sourceCount}</dd>
+                      </div>
+                      {pulse.confidenceLabel ? (
+                        <div className="min-w-0">
+                          <dt className="type-micro">Confidence</dt>
+                          <dd className="mt-1 break-words text-base font-semibold">{pulse.confidenceLabel}</dd>
+                        </div>
+                      ) : null}
+                    </dl>
+                    <Link
+                      href={pulse.sourceHref || `/forum/go/service_brand/${brand.id}`}
+                      className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+                    >
+                      Read what people said
+                      <ArrowRight className="size-4" aria-hidden />
+                    </Link>
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    {pulse.state === "disabled"
+                      ? "The AI review pulse is switched off for this brand."
+                      : "Not enough eligible sources yet. Nothing is summarised until there are."}
+                  </p>
+                )}
+              </>
             )}
           </section>
 

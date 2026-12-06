@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { trackEvent } from "@/lib/actions/notify";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -13,10 +14,12 @@ import {
   mapSkill,
   inferPassportKind,
   ORGANISATION_GRANTED_COLUMNS,
+  ORGANISATION_OWNER_COLUMNS,
   ORGANISATION_SAFE_COLUMNS,
 } from "@/lib/data/mappers";
 import {
   itemFail,
+  itemMissing,
   itemOk,
   listFail,
   listOk,
@@ -24,6 +27,7 @@ import {
   unconfiguredItem,
   unconfiguredList,
   getAuthContext,
+  isUuidSyntax,
   type ItemResult,
   type ListResult,
 } from "@/lib/data/query";
@@ -37,6 +41,7 @@ import type {
   MessageRow,
   NetworkProject,
   NotificationRow,
+  OccupationMode,
   OrgCredential,
   OrgService,
   Organisation,
@@ -57,7 +62,43 @@ export type PeopleFilters = {
   organisationId?: string;
   skill?: string;
   trade?: string;
+  /** Only these occupations (applied in the query, so counts and pages are right). */
+  occupationModes?: readonly OccupationMode[];
+  /** Never return these people (for example the viewer and people they are connected to). */
+  excludeIds?: readonly string[];
 };
+
+export type PeopleListOptions = ListOptions & {
+  /** "name" (default, stable A-Z with id tiebreak) or "recent" (recently updated first). */
+  order?: "name" | "recent";
+  /** Exact total for pagination. Off for rails and suggestion pools that never paginate. */
+  withCount?: boolean;
+};
+
+/** Occupations listed on /professionals and /gig-workers. */
+export const PROFESSIONAL_OCCUPATIONS: readonly OccupationMode[] = ["white_collar", "freelancer"];
+export const GIG_OCCUPATIONS: readonly OccupationMode[] = ["blue_collar", "contractor"];
+
+/**
+ * People the signed-in viewer has blocked, once per render. Row Level Security
+ * (blocks_own: blocker_id = auth.uid()) returns only the caller's own blocks,
+ * so no user id or extra Auth round trip is needed, and a signed-out caller
+ * gets nothing. Who blocked the viewer is not visible here; that direction is
+ * enforced by the database on writes.
+ */
+export const viewerBlockedIds = cache(async function viewerBlockedIds(): Promise<string[]> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("profile_blocks").select("blocked_id").limit(1000);
+  if (error) return [];
+  return (data ?? []).map((row) => row.blocked_id as string).filter(isUuidSyntax);
+});
+
+/** PostgREST `not.in` list for ids that are already known to be UUIDs. */
+export function idListFilter(ids: readonly string[]) {
+  const safe = [...new Set(ids.filter(isUuidSyntax))];
+  return safe.length > 0 ? `(${safe.join(",")})` : null;
+}
 
 export type ConnectionState = "connect" | "pending" | "incoming" | "connected";
 
@@ -83,20 +124,28 @@ async function profileIdsForSkill(supabase: NonNullable<Awaited<ReturnType<typeo
 
 export async function listPublicProfiles(
   filters: PeopleFilters = {},
-  options: ListOptions = {},
+  options: PeopleListOptions = {},
 ): Promise<ListResult<PublicProfile>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
   const query = sanitizeFilter(filters.query);
   const city = sanitizeFilter(filters.city);
   const skill = sanitizeFilter(filters.skill || filters.trade);
-  let q = supabase.from("public_profiles").select("*", { count: "exact" }).order("full_name");
+  const withCount = options.withCount !== false;
+  let q = supabase.from("public_profiles").select("*", withCount ? { count: "exact" } : undefined);
+  q =
+    options.order === "recent"
+      ? q.order("updated_at", { ascending: false }).order("id")
+      : q.order("full_name").order("id");
+  if (filters.occupationModes && filters.occupationModes.length > 0) q = q.in("occupation_mode", [...filters.occupationModes]);
   if (city) q = q.ilike("city", `%${city}%`);
   if (filters.availability) q = q.eq("availability_status", filters.availability);
-  if (filters.organisationId) q = q.eq("current_organisation_id", filters.organisationId);
+  if (filters.organisationId && isUuidSyntax(filters.organisationId)) q = q.eq("current_organisation_id", filters.organisationId);
   if (query) {
     q = q.or(`full_name.ilike.%${query}%,headline.ilike.%${query}%,about.ilike.%${query}%`);
   }
+  const excluded = idListFilter([...(filters.excludeIds ?? []), ...(await viewerBlockedIds())]);
+  if (excluded) q = q.not("id", "in", excluded);
   if (skill) {
     const ids = await profileIdsForSkill(supabase, skill);
     if (ids.length === 0) return listOk([], 0);
@@ -109,13 +158,35 @@ export async function listPublicProfiles(
   return listOk((data ?? []).map(mapPublicProfile), count ?? undefined);
 }
 
-export async function getProfileByHandle(handle: string): Promise<ItemResult<PublicProfile>> {
+/**
+ * One page of the /professionals or /gig-workers directory. The occupation
+ * filter runs in the query, so every matching person is reachable by paging
+ * and the total is the real count for that directory.
+ */
+export async function listPeopleDirectory(
+  directory: "professionals" | "gig_workers",
+  filters: Omit<PeopleFilters, "occupationModes"> = {},
+  options: ListOptions = {},
+): Promise<ListResult<PublicProfile>> {
+  return listPublicProfiles(
+    { ...filters, occupationModes: directory === "gig_workers" ? GIG_OCCUPATIONS : PROFESSIONAL_OCCUPATIONS },
+    { ...options, order: "name", withCount: true },
+  );
+}
+
+/**
+ * Memoised per request: generateMetadata and the page body share one query.
+ * Safe because React cache() is scoped to a single server render and the
+ * lookup runs with that request's own session.
+ */
+export const getProfileByHandle = cache(async function getProfileByHandle(handle: string): Promise<ItemResult<PublicProfile>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();
+  if (!handle || handle.length > 64) return itemMissing();
   const { data, error } = await supabase.from("public_profiles").select("*").eq("handle", handle).maybeSingle();
   if (error) return itemFail(error.message);
   return itemOk(data ? mapPublicProfile(data) : null);
-}
+});
 
 /**
  * The current profile behind a handle that was renamed (old shared links and
@@ -137,18 +208,68 @@ export async function findRenamedProfile(handle: string): Promise<PublicProfile 
 export async function getProfileById(id: string): Promise<ItemResult<PublicProfile>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();
+  if (!isUuidSyntax(id)) return itemMissing();
   const { data, error } = await supabase.from("public_profiles").select("*").eq("id", id).maybeSingle();
   if (error) return itemFail(error.message);
   return itemOk(data ? mapPublicProfile(data) : null);
 }
 
 export async function getProfilesByIds(ids: string[]): Promise<PublicProfile[]> {
-  const unique = [...new Set(ids.filter(Boolean))];
+  const unique = [...new Set(ids.filter(isUuidSyntax))];
   if (unique.length === 0) return [];
   const supabase = await createServerSupabase();
   if (!supabase) return [];
   const { data } = await supabase.from("public_profiles").select("*").in("id", unique);
   return (data ?? []).map(mapPublicProfile);
+}
+
+type OrganisationPage = { rows: Organisation[]; count: number | null; error: string | null };
+
+/**
+ * Organisation reads try the richest column set the caller may select first:
+ * signed-in callers also read created_by (granted to authenticated only) so
+ * Organisation.isOwner is true for the creator; then the granted marketplace
+ * columns; then the columns every deployment has. A failure falls through to
+ * the next set instead of rendering an error for a missing grant.
+ */
+async function readOrganisations(viewerId: string | null, run: (columns: OrganisationColumns) => PromiseLike<OrganisationPage>) {
+  const sets: OrganisationColumns[] = viewerId
+    ? [ORGANISATION_OWNER_COLUMNS, ORGANISATION_GRANTED_COLUMNS, ORGANISATION_SAFE_COLUMNS]
+    : [ORGANISATION_GRANTED_COLUMNS, ORGANISATION_SAFE_COLUMNS];
+  let last: OrganisationPage = { rows: [], count: null, error: "unavailable" };
+  for (const columns of sets) {
+    last = await run(columns);
+    if (!last.error) return last;
+  }
+  return last;
+}
+
+type OrganisationColumns =
+  | typeof ORGANISATION_OWNER_COLUMNS
+  | typeof ORGANISATION_GRANTED_COLUMNS
+  | typeof ORGANISATION_SAFE_COLUMNS;
+
+/**
+ * The column list typed as "*" for supabase-js: the rows are mapped through
+ * OrganisationRow either way, and a union of three literal lists would make
+ * the select-string type parser do needless work.
+ */
+function organisationSelect(columns: OrganisationColumns) {
+  return columns as string as "*";
+}
+
+type OrganisationRow = Parameters<typeof mapOrganisation>[0];
+
+function organisationPage(
+  result: { data: unknown[] | null; error: { message: string } | null; count?: number | null },
+  viewerId: string | null,
+): OrganisationPage {
+  if (result.error) return { rows: [], count: null, error: result.error.message };
+  return {
+    rows: (result.data ?? []).map((row) => mapOrganisation(row as OrganisationRow, viewerId)),
+    count: result.count ?? null,
+    error: null,
+  };
 }
 
 export async function listOrganisations(
@@ -160,33 +281,31 @@ export async function listOrganisations(
   if (!supabase) return unconfiguredList();
   const ctx = await getAuthContext();
   // The raw ?q= value would otherwise be spliced into a PostgREST or() filter.
-  query = sanitizeFilter(query);
-  let q = supabase.from("organisations").select(ORGANISATION_GRANTED_COLUMNS, { count: "exact" }).order("name");
-  if (query) q = q.or(`name.ilike.%${query}%,tagline.ilike.%${query}%,industry.ilike.%${query}%`);
-  if (type) q = q.eq("organisation_type", type);
+  const needle = sanitizeFilter(query);
   const range = pageRange(options, 48);
-  if (range) q = q.range(range.from, range.to);
-  const full = await q;
-  if (!full.error) return listOk((full.data ?? []).map((row) => mapOrganisation(row, ctx.userId)), full.count ?? undefined);
-  let fallback = supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS, { count: "exact" }).order("name");
-  if (query) fallback = fallback.or(`name.ilike.%${query}%,tagline.ilike.%${query}%,industry.ilike.%${query}%`);
-  if (type) fallback = fallback.eq("organisation_type", type);
-  if (range) fallback = fallback.range(range.from, range.to);
-  const retry = await fallback;
-  if (retry.error) return listFail(retry.error.message);
-  return listOk((retry.data ?? []).map((row) => mapOrganisation(row, ctx.userId)), retry.count ?? undefined);
+  const page = await readOrganisations(ctx.userId, async (columns) => {
+    let q = supabase.from("organisations").select(organisationSelect(columns), { count: "exact" }).order("name").order("id");
+    if (needle) q = q.or(`name.ilike.%${needle}%,tagline.ilike.%${needle}%,industry.ilike.%${needle}%`);
+    if (type) q = q.eq("organisation_type", type);
+    if (range) q = q.range(range.from, range.to);
+    return organisationPage(await q, ctx.userId);
+  });
+  if (page.error) return listFail(page.error);
+  return listOk(page.rows, page.count ?? undefined);
 }
 
-export async function getOrganisationBySlug(slug: string): Promise<ItemResult<Organisation>> {
+/** Memoised per request (metadata + page body share one lookup). */
+export const getOrganisationBySlug = cache(async function getOrganisationBySlug(slug: string): Promise<ItemResult<Organisation>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();
+  if (!slug || slug.length > 160) return itemMissing();
   const ctx = await getAuthContext();
-  const full = await supabase.from("organisations").select(ORGANISATION_GRANTED_COLUMNS).eq("slug", slug).maybeSingle();
-  const fallback = full.error ? await supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS).eq("slug", slug).maybeSingle() : null;
-  if (full.error && fallback?.error) return itemFail(fallback.error.message);
-  const row = full.error ? fallback?.data : full.data;
-  return itemOk(row ? mapOrganisation(row, ctx.userId) : null);
-}
+  const page = await readOrganisations(ctx.userId, async (columns) =>
+    organisationPage(await supabase.from("organisations").select(organisationSelect(columns)).eq("slug", slug).limit(1), ctx.userId),
+  );
+  if (page.error) return itemFail(page.error);
+  return itemOk(page.rows[0] ?? null);
+});
 
 export async function getOrganisationById(id: string): Promise<ItemResult<Organisation>> {
   const rows = await getOrganisationsByIds([id]);
@@ -194,16 +313,15 @@ export async function getOrganisationById(id: string): Promise<ItemResult<Organi
 }
 
 export async function getOrganisationsByIds(ids: string[]): Promise<Organisation[]> {
-  const unique = [...new Set(ids.filter(Boolean))];
+  const unique = [...new Set(ids.filter(isUuidSyntax))];
   if (unique.length === 0) return [];
   const supabase = await createServerSupabase();
   if (!supabase) return [];
   const ctx = await getAuthContext();
-  const full = await supabase.from("organisations").select(ORGANISATION_GRANTED_COLUMNS).in("id", unique);
-  if (!full.error) return (full.data ?? []).map((row) => mapOrganisation(row, ctx.userId));
-  const fallback = await supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS).in("id", unique);
-  if (fallback.error) return [];
-  return (fallback.data ?? []).map((row) => mapOrganisation(row, ctx.userId));
+  const page = await readOrganisations(ctx.userId, async (columns) =>
+    organisationPage(await supabase.from("organisations").select(organisationSelect(columns)).in("id", unique), ctx.userId),
+  );
+  return page.rows;
 }
 
 export async function listProjects(options: ListOptions & { query?: string } = {}): Promise<ListResult<NetworkProject>> {
@@ -219,16 +337,23 @@ export async function listProjects(options: ListOptions & { query?: string } = {
   return listOk((data ?? []).map(mapProject), count ?? undefined);
 }
 
-export async function getProjectBySlug(slug: string): Promise<ItemResult<NetworkProject>> {
+/**
+ * A project by its slug, or by its id for older links. Non-UUID values are
+ * never sent to the uuid column (that raised 22P02 and rendered an error page
+ * instead of the site-journal redirect or a 404). Memoised per request.
+ */
+export const getProjectBySlug = cache(async function getProjectBySlug(slug: string): Promise<ItemResult<NetworkProject>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();
+  if (!slug || slug.length > 200) return itemMissing();
   const { data, error } = await supabase.from("network_projects").select(NETWORK_PROJECT_COLUMNS).eq("slug", slug).maybeSingle();
   if (error) return itemFail(error.message);
   if (data) return itemOk(mapProject(data));
+  if (!isUuidSyntax(slug)) return itemMissing();
   const byId = await supabase.from("network_projects").select(NETWORK_PROJECT_COLUMNS).eq("id", slug).maybeSingle();
   if (byId.error) return itemFail(byId.error.message);
   return itemOk(byId.data ? mapProject(byId.data) : null);
-}
+});
 
 export async function listJobs(
   filters: { city?: string; employmentType?: string; query?: string } = {},
@@ -248,13 +373,15 @@ export async function listJobs(
   return listOk((data ?? []).map(mapJob), count ?? undefined);
 }
 
-export async function getJob(id: string): Promise<ItemResult<JobPost>> {
+/** A job by id; a value that is not a UUID is simply not found. Memoised per request. */
+export const getJob = cache(async function getJob(id: string): Promise<ItemResult<JobPost>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();
+  if (!isUuidSyntax(id)) return itemMissing();
   const { data, error } = await supabase.from("job_posts").select("*").eq("id", id).maybeSingle();
   if (error) return itemFail(error.message);
   return itemOk(data ? mapJob(data) : null);
-}
+});
 
 export async function listGigs(
   filters: { city?: string; trade?: string; query?: string } = {},
@@ -275,13 +402,15 @@ export async function listGigs(
   return listOk(sortGigsNearby((data ?? []).map(mapGig)), count ?? undefined);
 }
 
-export async function getGig(id: string): Promise<ItemResult<GigPost>> {
+/** A gig by id; a value that is not a UUID is simply not found. Memoised per request. */
+export const getGig = cache(async function getGig(id: string): Promise<ItemResult<GigPost>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();
+  if (!isUuidSyntax(id)) return itemMissing();
   const { data, error } = await supabase.from("gig_posts").select("*").eq("id", id).maybeSingle();
   if (error) return itemFail(error.message);
   return itemOk(data ? mapGig(data) : null);
-}
+});
 
 export async function listFeedPosts(options: ListOptions & { viewerId?: string | null; projectId?: string } = {}): Promise<ListResult<Post>> {
   const supabase = await createServerSupabase();
@@ -597,8 +726,8 @@ export async function searchNetwork(query: string) {
   const q = sanitizeFilter(query);
   const page = { pageSize: 24 as const };
   const [people, peopleBySkill, companies, jobs, gigs, projects, posts, skills, services] = await Promise.all([
-    listPublicProfiles(q ? { query: q } : {}, page),
-    q.length >= 2 ? listPublicProfiles({ skill: q }, page) : Promise.resolve(listOk<PublicProfile>([])),
+    listPublicProfiles(q ? { query: q } : {}, { ...page, withCount: false }),
+    q.length >= 2 ? listPublicProfiles({ skill: q }, { ...page, withCount: false }) : Promise.resolve(listOk<PublicProfile>([])),
     listOrganisations(q || undefined, undefined, page),
     listJobs({ query: q || undefined }, page),
     listGigs({ query: q || undefined }, page),

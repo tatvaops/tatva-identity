@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CompanyDirectory } from "@/features/company/company-directory";
 import { Button } from "@/components/ui/button";
+import { parsePageParam } from "@/lib/data/query";
 
 export default async function CompaniesPage({
   searchParams,
@@ -16,7 +17,7 @@ export default async function CompaniesPage({
           <Link href="/companies/new">Create organisation</Link>
         </Button>
       </div>
-      <CompanyDirectory query={q} type={type} page={Number.parseInt(page ?? "1", 10) || 1} />
+      <CompanyDirectory query={q} type={type} page={parsePageParam(page)} />
     </div>
   );
 }

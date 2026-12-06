@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const denied = await requireSignedInResponse();
+  const denied = await requireSignedInResponse(request, { json: true });
   if (denied) return denied;
   const body = await readJsonBody(request);
   if (!body.ok) return NextResponse.json({ error: body.error }, { status: 400 });

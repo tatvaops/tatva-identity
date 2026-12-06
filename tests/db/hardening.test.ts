@@ -514,8 +514,8 @@ describe("applications", () => {
         const make = async () => {
           const id = randomUUID();
           await setup.query(
-            `insert into auth.users (instance_id, id, aud, role, email, created_at, updated_at)
-             values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, now(), now())`,
+            `insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+             values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', $2, '{"auth_provider":"whatsapp-otp"}'::jsonb, now(), now())`,
             [id, `seat-${id}@test.local`],
           );
           return id;
@@ -685,6 +685,25 @@ describe("demo data maintenance", () => {
         (await db.query(`select 1 from auth.users where raw_user_meta_data ->> 'auth_provider' = 'seed'`)).length,
         0,
       );
+    });
+  });
+});
+
+describe("signup scope", () => {
+  it("creates IDENTITI profiles only for IDENTITI accounts", async (t) => {
+    if (!available) return t.skip(SKIP_REASON);
+    await withRollback(async (db) => {
+      const identiti = await db.createUser();
+      const other = randomUUID();
+      await db.asOwner();
+      await db.query(
+        `insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data, created_at, updated_at)
+         values ('00000000-0000-0000-0000-000000000000', $1, 'authenticated', 'authenticated', 'someone@gmail.com',
+                 '{"full_name":"Estimator User"}'::jsonb, now(), now())`,
+        [other],
+      );
+      assert.equal((await db.query(`select 1 from public.profiles where id = $1`, [identiti])).length, 1);
+      assert.equal((await db.query(`select 1 from public.profiles where id = $1`, [other])).length, 0);
     });
   });
 });

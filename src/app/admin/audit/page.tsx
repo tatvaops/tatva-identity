@@ -4,6 +4,7 @@ import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/f
 import { ADMIN_AUDIT_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { listAdminAudit } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Audit" };
 
@@ -12,6 +13,7 @@ export default async function AdminAuditPage({
 }: Readonly<{
   searchParams: Promise<{ page?: string; q?: string }>;
 }>) {
+  await requireOperatorPage("/admin/audit");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);

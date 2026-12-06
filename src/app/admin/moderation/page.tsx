@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { AdminCreatePostForm } from "@/features/admin/admin-create-forms";
 import { adminHidePost, adminResolveReport, adminTakeDownReported } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminPosts, listAdminReports } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Moderation" };
 
@@ -17,6 +18,7 @@ export default async function AdminModerationPage({
 }: Readonly<{
   searchParams: Promise<{ q?: string; reportsPage?: string; postsPage?: string }>;
 }>) {
+  await requireOperatorPage("/admin/moderation");
   const params = await searchParams;
   const query = parseAdminQuery(params.q);
   const reportsPage = parseAdminPage(params.reportsPage);
@@ -69,7 +71,7 @@ export default async function AdminModerationPage({
                         confirm={`Take down this ${row.entity_kind} and close the report?`}
                         confirmBody={
                           row.entity_kind === "job" || row.entity_kind === "gig"
-                            ? "The listing is closed to new applications and the report is marked actioned. Both steps are audited."
+                            ? "The listing leaves every public page and stops taking applications until an operator restores it. The report is marked actioned. Both steps are audited; restore it from Jobs & gigs."
                             : "It is hidden from everyone except its owner and the report is marked actioned. Both steps are audited and can be undone from the record's admin page."
                         }
                         successMessage="Taken down and report closed"

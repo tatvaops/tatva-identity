@@ -6,8 +6,8 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 
 | Piece | Where | Notes |
 | --- | --- | --- |
-| Web app | Vercel, functions in `bom1` (Mumbai) | Set in `vercel.json`. Keep it in the same region as the database. |
-| Database, auth, storage | Supabase project `wqfxjxvlmssttmxvzltm` (Mumbai) | Schema = `supabase/migrations`, applied in filename order. |
+| Web app | Vercel, functions in `hnd1` (Tokyo) | Set in `vercel.json`. Keep it in the same region as the database. |
+| Database, auth, storage | Supabase project `ridivwybxpmryutaublg` (Tokyo, `ap-northeast-1`), shared with the estimator app | Schema = `supabase/migrations`, applied in filename order. IDENTITI profiles are created only for IDENTITI accounts. |
 | Keep-alive | Vercel Cron daily → `/api/cron/keepalive`, plus GitHub Actions daily → `/api/health` | Two independent pings, so a free-plan project never counts as idle. |
 | Backups | GitHub Actions nightly → encrypted `pg_dump` artifact, 30 days | `.github/workflows/db-backup.yml` |
 | Health | `GET /api/health` → 200 ok / 503 degraded | Point an uptime monitor at it. |

@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { AdminHeader, AdminStat, AdminTable } from "@/features/admin/admin-chrome";
 import { EmptyState } from "@/components/states/empty-state";
 import { countAdminViews, listAdminEvents } from "@/lib/admin/data";
+import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Activity" };
 
 export default async function AdminActivityPage() {
+  await requireOperatorPage("/admin/activity");
   const [events, views] = await Promise.all([listAdminEvents(), countAdminViews()]);
   const partial = events.total > events.counted;
   return (
