@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/states/empty-state";
@@ -40,6 +41,7 @@ export function BrandDirectory({
                     <div className="flex flex-wrap gap-2">
                       {brand.gstVerified || brand.kycVerified ? <Badge variant="verify">TatvaOps verified</Badge> : null}
                       {category ? <Badge variant="outline">{category}</Badge> : null}
+                      <DemoBadge id={brand.id} />
                     </div>
                     <h2 className="mt-3 text-xl font-semibold">{brand.name}</h2>
                     <p className="mt-1 text-sm text-muted-foreground">{brand.tagline || brand.about}</p>

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Clock, MapPin } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
@@ -62,6 +63,7 @@ export function PersonCard({
           </Link>
           <p className="mt-0.5 line-clamp-2 text-sm text-text-secondary">{profile.headline ?? "Professional"}</p>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <DemoBadge id={profile.id} />
             <AvailabilityBadge status={profile.availabilityStatus} />
             {flags.slice(0, 2).map((v) => (
               <VerificationBadge key={v.kind} flag={v} compact />
@@ -95,7 +97,10 @@ export function CompanyCard({ org }: { org: Organisation; following?: boolean })
           <InitialsAvatar initials={initialsFromName(org.name)} hue={250} size={44} className="rounded-md" src={org.logoPath} />
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold tracking-tight group-hover:text-brand">{org.name}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{organisationTypeLabel(org.type)}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+              {organisationTypeLabel(org.type)}
+              <DemoBadge id={org.id} />
+            </p>
             {org.tagline ? <p className="mt-1 line-clamp-2 text-sm text-text-secondary">{org.tagline}</p> : null}
             <p className="mt-1 text-xs text-muted-foreground">{[org.industry, org.city].filter(Boolean).join(" · ")}</p>
           </div>
@@ -114,7 +119,10 @@ export function JobCard({
     <article className="lift border border-border bg-white p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="type-micro">{organisationName ?? "Organisation"}</p>
-        <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
+        <span className="flex items-center gap-1.5">
+          <DemoBadge id={job.id} />
+          <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
+        </span>
       </div>
       <Link
         href={`${hrefBase}/${job.id}`}
@@ -160,7 +168,10 @@ export function GigCard({ gig, organisationName }: { gig: GigPost; organisationN
             {gig.title}
           </Link>
         </div>
-        <Badge variant={gig.closedAt ? "muted" : "success"}>{gig.closedAt ? "Closed" : "Open"}</Badge>
+        <span className="flex items-center gap-1.5">
+          <DemoBadge id={gig.id} />
+          <Badge variant={gig.closedAt ? "muted" : "success"}>{gig.closedAt ? "Closed" : "Open"}</Badge>
+        </span>
       </div>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {chips.map((chip) => (
@@ -201,6 +212,7 @@ export function ProjectCard({ project, roleTitle }: { project: NetworkProject; r
             {[project.locality, project.city].filter(Boolean).join(", ")}
           </p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <DemoBadge id={project.id} />
             {project.type ? <Badge variant="outline">{project.type}</Badge> : null}
             {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
             <Badge variant="muted">{project.status.replace("_", " ")}</Badge>
@@ -242,7 +254,8 @@ export function ProfileMiniCard({ profile }: { profile: PublicProfile }) {
         {profile.fullName}
       </Link>
       <p className="line-clamp-2 text-sm text-text-secondary">{profile.headline}</p>
-      <div className="mt-2">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <DemoBadge id={profile.id} />
         <AvailabilityBadge status={profile.availabilityStatus} />
       </div>
     </article>

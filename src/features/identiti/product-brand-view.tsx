@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/identity/demo-badge";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BadgeCheck, CirclePlay } from "lucide-react";
@@ -79,6 +80,7 @@ export function ProductBrandView({
             </span>
           </div>
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">{brand.name}</h1>
+          <DemoBadge id={brand.id} className="mt-2" />
         </OverlayHero>
         <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
           <div>

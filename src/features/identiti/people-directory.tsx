@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { PersonCard } from "@/components/cards/entity-cards";
 import { EmptyState } from "@/components/states/empty-state";
 import { SafePhotoStrip } from "@/components/identity/media-photo";
@@ -163,6 +164,7 @@ export function GigWorkerDirectory({
                     />
                     <div className="min-w-0">
                       <p className="font-semibold">{person.fullName}</p>
+                      <DemoBadge id={person.id} className="mt-1" />
                       <p className="text-sm text-muted-foreground">{person.headline}</p>
                       <p className="mt-1 text-sm text-muted-foreground">{person.city}</p>
                     </div>

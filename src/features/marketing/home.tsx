@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge } from "@/components/identity/verification";
@@ -69,6 +70,7 @@ export function MarketingHome({
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
                   <p className="type-micro text-white/70">Featured proof</p>
                   <p className="mt-1 text-lg font-semibold text-white group-hover:underline">{heroProject.name}</p>
+                  <DemoBadge id={heroProject.id} className="mt-1" />
                   <p className="mt-1 text-sm text-white/70">
                     {[heroProject.city, heroProject.valueLabel].filter(Boolean).join(" · ")}
                   </p>
@@ -87,6 +89,7 @@ export function MarketingHome({
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
                   <p className="type-micro text-white/70">Featured passport</p>
                   <p className="mt-1 text-lg font-semibold text-white group-hover:underline">{featured.fullName}</p>
+                  <DemoBadge id={featured.id} className="mt-1" />
                   <p className="mt-1 line-clamp-2 text-sm text-white/70">{featured.headline}</p>
                 </div>
               </Link>
@@ -243,6 +246,7 @@ export function MarketingHome({
                   <div className="mt-4">
                     {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
                     <h3 className="mt-2 text-lg font-semibold tracking-tight group-hover:text-brand">{project.name}</h3>
+                    <DemoBadge id={project.id} className="mt-1" />
                     <p className="mt-1 text-sm text-muted-foreground">
                       {[project.city, project.valueLabel].filter(Boolean).join(" · ")}
                     </p>
@@ -299,6 +303,7 @@ export function MarketingHome({
                   <li key={job.id} className="py-4">
                     <Link href={`/careers/${job.id}`} className="block hover:text-brand">
                       <p className="font-semibold">{job.title}</p>
+                      <DemoBadge id={job.id} className="mt-1" />
                       <p className="mt-1 text-sm text-muted-foreground">
                         {[job.city, job.employmentType.replaceAll("_", " "), job.salaryLabel].filter(Boolean).join(" · ")}
                       </p>
@@ -318,6 +323,7 @@ export function MarketingHome({
                   <li key={gig.id} className="py-4">
                     <Link href={`/gigs/${gig.id}`} className="block hover:text-brand">
                       <p className="font-semibold">{gig.title}</p>
+                      <DemoBadge id={gig.id} className="mt-1" />
                       <p className="mt-1 text-sm text-muted-foreground">
                         {[gig.trade, gig.siteName, gig.payLabel].filter(Boolean).join(" · ")}
                       </p>
@@ -508,6 +514,7 @@ function FeaturedPerson({ person }: Readonly<{ person: PublicProfile }>) {
         <div className="min-w-0">
           <p className="type-micro">Professional passport</p>
           <h3 className="mt-1 text-2xl font-semibold tracking-tight group-hover:text-brand">{person.fullName}</h3>
+          <DemoBadge id={person.id} className="mt-1" />
           <p className="mt-1 text-sm text-text-secondary">{person.headline}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <AvailabilityBadge status={person.availabilityStatus} />
@@ -533,6 +540,7 @@ function PersonRow({ person }: Readonly<{ person: PublicProfile }>) {
       />
       <div className="min-w-0">
         <p className="truncate font-semibold">{person.fullName}</p>
+        <DemoBadge id={person.id} className="mt-1" />
         <p className="mt-0.5 line-clamp-2 text-sm text-text-secondary">{person.headline || person.city}</p>
       </div>
     </Link>
@@ -545,6 +553,7 @@ function BrandTile({ brand, compact = false }: Readonly<{ brand: IdentitiBrand; 
       <PhotoFrame src={brand.coverPath} alt="" className={compact ? "h-32" : "h-44"} />
       <div className="p-4">
         <h3 className="font-semibold tracking-tight group-hover:text-brand">{brand.name}</h3>
+        <DemoBadge id={brand.id} className="mt-1" />
         <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{brand.tagline || brand.city}</p>
       </div>
     </Link>

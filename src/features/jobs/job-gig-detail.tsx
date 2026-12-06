@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { useRouter } from "next/navigation";
 import { useTransition, useState } from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export function JobDetail({
       <article>
         <p className="type-micro text-brand">{organisation?.name ?? "Job"}</p>
         <h1 className="type-display mt-2 text-4xl">{job.title}</h1>
+        <DemoBadge id={job.id} className="mt-2" />
         <div className="mt-3 flex flex-wrap gap-1.5">
           <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
           {appliedStatus && appliedStatus !== "withdrawn" ? (
@@ -217,6 +219,7 @@ export function GigDetail({
     <article className="mx-auto max-w-2xl border-l-2 border-l-brand border-y border-r border-border bg-white p-6">
       <p className="type-micro text-brand">Gig</p>
       <h1 className="type-display mt-2 text-4xl">{gig.title}</h1>
+      <DemoBadge id={gig.id} className="mt-2" />
       <div className="mt-3 flex flex-wrap gap-1.5">
         <Badge variant={gig.closedAt ? "muted" : "success"}>{gig.closedAt ? "Closed" : "Open"}</Badge>
         {appliedStatus && appliedStatus !== "withdrawn" ? (

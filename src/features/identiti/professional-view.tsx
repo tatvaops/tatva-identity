@@ -1,3 +1,4 @@
+import { DemoBadge } from "@/components/identity/demo-badge";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -98,6 +99,7 @@ export function ProfessionalView({
             ) : null}
           </div>
           <h1 className="type-display mt-3 text-4xl sm:text-5xl">{profile.fullName}</h1>
+          <DemoBadge id={profile.id} className="mt-2" />
           <p className="mt-3 max-w-2xl text-base leading-7 text-text-secondary">{profile.headline}</p>
           <p className="mt-3 text-sm text-muted-foreground">
             {[

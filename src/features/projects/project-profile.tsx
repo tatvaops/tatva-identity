@@ -1,3 +1,4 @@
+import { DemoBadge } from "@/components/identity/demo-badge";
 import Link from "next/link";
 import { CompanyCard, PersonCard } from "@/components/cards/entity-cards";
 import { PhotoFrame } from "@/components/identity/media-photo";
@@ -71,6 +72,7 @@ export function ProjectProfileView({
             {project.durationLabel ? <Badge variant="outline">{project.durationLabel}</Badge> : null}
           </div>
           <h1 className="type-display mt-3 text-4xl">{project.name}</h1>
+          <DemoBadge id={project.id} className="mt-2" />
           <p className="mt-2 text-sm text-muted-foreground">
             {[project.locality, project.city].filter(Boolean).join(", ")}
           </p>

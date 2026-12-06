@@ -1,5 +1,6 @@
 "use client";
 
+import { DemoBadge } from "@/components/identity/demo-badge";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { BadgeCheck, CirclePlay, MapPin } from "lucide-react";
@@ -119,6 +120,7 @@ export function ServiceBrandView({
             ) : null}
           </div>
           <h1 className="text-3xl font-black tracking-tight sm:text-4xl">{brand.name}</h1>
+          <DemoBadge id={brand.id} className="mt-2" />
           <p className="mt-2 flex items-center gap-1.5 text-sm text-white/85">
             <MapPin className="size-4" />
             {[brand.city, brand.servingRegions ? `Serving ${brand.servingRegions}` : null].filter(Boolean).join(" · ")}

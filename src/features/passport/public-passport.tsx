@@ -1,3 +1,4 @@
+import { DemoBadge } from "@/components/identity/demo-badge";
 import Link from "next/link";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { CoverBand, InitialsAvatar } from "@/components/identity/visuals";
@@ -84,6 +85,7 @@ export async function PublicPassportView({
           </div>
           <p className="type-micro mt-5 text-brand">{product.name} professional passport</p>
           <h1 className="type-display mt-2 text-3xl text-foreground sm:text-4xl">{profile.fullName}</h1>
+          <DemoBadge id={profile.id} className="mt-2" />
           {profile.headline ? <p className="mt-2 text-[15px] leading-6 text-text-secondary">{profile.headline}</p> : null}
           {profile.city || profile.languages.length > 0 || profile.specialisation ? (
             <p className="mt-2 text-sm text-muted-foreground">

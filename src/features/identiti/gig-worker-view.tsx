@@ -1,3 +1,4 @@
+import { DemoBadge } from "@/components/identity/demo-badge";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -130,6 +131,7 @@ export function GigWorkerView({
             {availability ? <Badge variant="success">{availability}</Badge> : null}
           </div>
           <h1 className="type-display mt-3 text-4xl sm:text-5xl">{profile.fullName}</h1>
+          <DemoBadge id={profile.id} className="mt-2" />
           <p className="mt-2 text-base text-text-secondary">{profile.headline}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             {[profile.preferredRoles[0] ?? profile.classification ?? "Site installation", profile.city]

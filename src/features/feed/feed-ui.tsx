@@ -20,6 +20,7 @@ import type { Post, PostComment, PublicProfile } from "@/lib/types/identity";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
+import { DemoBadge } from "@/components/identity/demo-badge";
 
 const POST_TYPES = [
   ["update", "Professional update"],
@@ -304,9 +305,10 @@ export function PostCard({
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <Badge variant="outline" className="mt-2">
-            {POST_TYPE_LABEL[post.postType] ?? post.postType.replaceAll("_", " ")}
-          </Badge>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <Badge variant="outline">{POST_TYPE_LABEL[post.postType] ?? post.postType.replaceAll("_", " ")}</Badge>
+            <DemoBadge id={post.id} />
+          </div>
           <p className="mt-3 text-sm leading-6">{post.body}</p>
           {post.mediaPath ? <PhotoFrame src={post.mediaPath} alt="" className="mt-3 h-64" /> : null}
           <YoutubeEmbed url={post.youtubeUrl} title={`${name} video`} />

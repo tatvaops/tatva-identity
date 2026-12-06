@@ -1,3 +1,4 @@
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Globe, MapPin } from "lucide-react";
 import Link from "next/link";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProjectCard, ServiceCard } from "@/components/cards/entity-cards";
@@ -74,6 +75,7 @@ export function CompanyHeader({
         </div>
         <p className="mt-5 type-micro text-brand">{organisationTypeLabel(org.type)}</p>
         <h1 className="type-display mt-2 text-4xl">{org.name}</h1>
+        <DemoBadge id={org.id} className="mt-2" />
         {org.tagline ? <p className="mt-2 text-base text-text-secondary">{org.tagline}</p> : null}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {verifiedCredential ? <Badge variant="verify">Verified organisation</Badge> : null}
