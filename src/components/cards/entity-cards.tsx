@@ -258,7 +258,9 @@ export function GigCard({ gig, organisationName }: { gig: GigPost; organisationN
           <p className="type-micro text-brand">Gig</p>
           <span className="flex shrink-0 items-center gap-1.5">
             <DemoBadge id={gig.id} />
-            <Badge variant={gig.closedAt ? "muted" : "success"}>{gig.closedAt ? "Closed" : "Open"}</Badge>
+            <Badge variant={gig.closedAt ? "muted" : gig.seats === 0 ? "warning" : "success"}>
+              {gig.closedAt ? "Closed" : gig.seats === 0 ? "Full" : "Open"}
+            </Badge>
           </span>
         </div>
         <Link href={`/gigs/${gig.id}`} className={cn(CARD_TITLE, STRETCHED_LINK, "mt-1.5 text-base")}>
