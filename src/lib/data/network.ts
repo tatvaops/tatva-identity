@@ -142,6 +142,8 @@ export async function listOrganisations(
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
   const ctx = await getAuthContext();
+  // The raw ?q= value would otherwise be spliced into a PostgREST or() filter.
+  query = sanitizeFilter(query);
   let q = supabase.from("organisations").select(ORGANISATION_GRANTED_COLUMNS, { count: "exact" }).order("name");
   if (query) q = q.or(`name.ilike.%${query}%,tagline.ilike.%${query}%,industry.ilike.%${query}%`);
   if (type) q = q.eq("organisation_type", type);

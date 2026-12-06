@@ -21,6 +21,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { POST_TYPE_LABEL } from "@/lib/domain/post-types";
 
 const POST_TYPES = [
   ["update", "Professional update"],
@@ -37,23 +38,6 @@ const POST_TYPES = [
   ["project_milestone", "Project update"],
 ] as const;
 
-const POST_TYPE_LABEL: Record<string, string> = {
-  update: "Professional update",
-  project_completion: "Project",
-  before_after: "Project",
-  hiring: "Hiring",
-  gig_requirement: "Gig",
-  job_vacancy: "Job",
-  certification: "Credential",
-  new_employee: "Professional update",
-  work_anniversary: "Professional update",
-  project_milestone: "Project",
-  vendor_completion: "Project",
-  case_study: "Project",
-  product_service: "Service",
-  site_progress: "Project",
-  skill_achievement: "Achievement",
-};
 
 export function PostComposer({ openOnMount = false }: { openOnMount?: boolean }) {
   const { profile } = useSession();
