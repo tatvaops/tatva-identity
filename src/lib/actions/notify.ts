@@ -21,14 +21,6 @@ export async function notify(
   });
 }
 
-export async function audit(supabase: SupabaseClient, action: string, entityKind: string, entityId: string) {
-  await supabase.rpc("write_audit", {
-    action,
-    entity_kind: entityKind,
-    entity_id: entityId,
-  });
-}
-
 export async function trackEvent(supabase: SupabaseClient, name: string, entityKind?: string, entityId?: string) {
   if (!firstPartyAnalyticsEnabled()) return;
   await supabase.rpc("record_product_event", {

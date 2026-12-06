@@ -1,0 +1,74 @@
+import { brandPublicHref } from "@/lib/domain/identiti-routes";
+
+/** Rows per page on operator lists (people, organisations, projects, listings, posts, queues). */
+export const ADMIN_PAGE_SIZE = 24;
+/** Rows per page on the audit log, which is denser. */
+export const ADMIN_AUDIT_PAGE_SIZE = 40;
+
+const MAX_PAGE = 10_000;
+
+type SearchParamValue = string | string[] | undefined;
+
+function firstValue(raw: SearchParamValue) {
+  return Array.isArray(raw) ? raw[0] : raw;
+}
+
+/** `?page=` as a positive integer; anything missing or malformed is page 1. */
+export function parseAdminPage(raw: SearchParamValue): number {
+  const value = Number.parseInt(firstValue(raw) ?? "", 10);
+  if (!Number.isFinite(value) || value < 1) return 1;
+  return Math.min(value, MAX_PAGE);
+}
+
+/** `?q=` trimmed and bounded. The loaders still sanitise it with adminSearchTerm before querying. */
+export function parseAdminQuery(raw: SearchParamValue): string {
+  return (firstValue(raw) ?? "").trim().slice(0, 120);
+}
+
+/** Inclusive PostgREST range for a 1-based page. */
+export function adminPageRange(page: number, pageSize: number): { from: number; to: number } {
+  const safePage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), MAX_PAGE) : 1;
+  const from = (safePage - 1) * pageSize;
+  return { from, to: from + pageSize - 1 };
+}
+
+export function adminPageCount(total: number, pageSize: number): number {
+  if (!Number.isFinite(total) || total <= 0) return 1;
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/**
+ * Link to another page of an admin list, keeping the other query params
+ * (search, status, the other list's page). Page 1 drops the page param so
+ * the canonical list URL stays stable.
+ */
+export function adminPageHref(
+  base: string,
+  params: Readonly<Record<string, string | undefined>>,
+  pageParam: string,
+  page: number,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (key === pageParam || value === undefined || value === "") continue;
+    search.set(key, value);
+  }
+  if (page > 1) search.set(pageParam, String(page));
+  const query = search.toString();
+  return query ? `${base}?${query}` : base;
+}
+
+/**
+ * The pending verification queue is worked oldest-first so the longest
+ * waiting requests are never pushed off the first page. Decided and declined
+ * history reads newest-first.
+ */
+export function verificationQueueAscending(status: string): boolean {
+  return status === "pending";
+}
+
+/** Public page for an organisation row, whatever passport_kind the database returns. */
+export function adminOrganisationPublicHref(kind: string | null | undefined, slug: string): string {
+  const normalised = kind === "service_brand" || kind === "product_brand" ? kind : "other";
+  return brandPublicHref(normalised, slug);
+}

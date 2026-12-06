@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { PassportView } from "@/features/passport/passport-view";
 import { getAuthContext } from "@/lib/data/query";
 import { listPortfolio, listSkillFacts } from "@/lib/data/identiti";
-import { listEducation, listEvidence, listProfileServices } from "@/lib/data/workspace";
+import { listEducation, listEvidence, listIncomingRecommendationRequests, listProfileServices } from "@/lib/data/workspace";
+import { RecommendationRequestsInbox } from "@/features/passport/recommendation-requests";
 import {
   listExperiences,
   listProfileSkills,
@@ -20,7 +21,7 @@ export default async function PassportPage({
   const session = await getAuthContext();
   if (!session.userId) redirect("/auth/sign-in?next=/passport");
   if (!session.profile) redirect("/onboarding");
-  const [experiences, skills, certs, projects, recs, education, portfolio, facts, services, evidence] = await Promise.all([
+  const [experiences, skills, certs, projects, recs, education, portfolio, facts, services, evidence, requests] = await Promise.all([
     listExperiences(session.profile.id),
     listProfileSkills(session.profile.id),
     listPublicCertifications(session.profile.id),
@@ -31,9 +32,12 @@ export default async function PassportPage({
     listSkillFacts(session.profile.id),
     listProfileServices(session.profile.id),
     listEvidence(session.profile.id),
+    listIncomingRecommendationRequests(session.profile.id),
   ]);
   return (
-    <PassportView
+    <div className="space-y-6">
+      <RecommendationRequestsInbox requests={requests.data} />
+      <PassportView
       profile={session.profile}
       section={section}
       experiences={experiences.data}
@@ -46,6 +50,7 @@ export default async function PassportPage({
       facts={facts}
       services={services.data}
       evidence={evidence.data}
-    />
+      />
+    </div>
   );
 }

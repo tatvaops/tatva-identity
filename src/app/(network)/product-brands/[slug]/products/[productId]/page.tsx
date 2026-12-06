@@ -7,6 +7,24 @@ import { QueryNotice } from "@/components/states/empty-state";
 import { getAuthContext } from "@/lib/data/query";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { getBrandProduct, getIdentitiBrand, listProductProjectUses, recordIdentitiEvent } from "@/lib/data/identiti";
+import type { Metadata } from "next";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { productMetadata } from "@/lib/seo/metadata";
+
+type ProductSeoRow = { id: string; slug: string; name: string; description: string | null; photo_url: string | null };
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string; productId: string }>;
+}): Promise<Metadata> {
+  const { slug, productId } = await params;
+  const brand = await getIdentitiBrand(slug);
+  if (!brand.data || brand.data.passportKind !== "product_brand") return missingRecordMetadata("Product");
+  const item = (await getBrandProduct(brand.data.id, productId)) as ProductSeoRow | null;
+  if (!item) return missingRecordMetadata("Product");
+  return productMetadata(brand.data, item);
+}
 
 export default async function ProductPage({
   params,

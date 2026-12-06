@@ -117,6 +117,23 @@ export async function getProfileByHandle(handle: string): Promise<ItemResult<Pub
   return itemOk(data ? mapPublicProfile(data) : null);
 }
 
+/**
+ * The current profile behind a handle that was renamed (old shared links and
+ * printed QR codes). Null when the handle was never used or the person is
+ * hidden. Callers redirect permanently to the current URL.
+ */
+export async function findRenamedProfile(handle: string): Promise<PublicProfile | null> {
+  if (!handle || handle.length > 64) return null;
+  const supabase = await createServerSupabase();
+  if (!supabase) return null;
+  const resolved = await supabase.rpc("identity_resolve_handle", { p_handle: handle });
+  const id = typeof resolved.data === "string" ? resolved.data : null;
+  if (resolved.error || !id) return null;
+  const { data } = await supabase.from("public_profiles").select("*").eq("id", id).maybeSingle();
+  if (!data || data.handle === handle) return null;
+  return mapPublicProfile(data);
+}
+
 export async function getProfileById(id: string): Promise<ItemResult<PublicProfile>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredItem();

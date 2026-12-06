@@ -1,5 +1,17 @@
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { adminSearchTerm } from "@/lib/admin/search";
+import {
+  ADMIN_AUDIT_PAGE_SIZE,
+  ADMIN_PAGE_SIZE,
+  adminPageRange,
+  verificationQueueAscending,
+} from "@/features/admin/admin-list";
+import {
+  JOURNAL_STATUSES,
+  sanitizeJournalSearchTerm,
+  type JournalStatus,
+  type SiteJournalRow,
+} from "@/lib/domain/site-journal";
 
 export type AdminStats = {
   people: number;
@@ -95,15 +107,15 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
 export async function listAdminPeople(query: string, page = 1) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
-  const pageSize = 24;
-  const from = (page - 1) * pageSize;
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
   let q = admin
     .from("profiles")
-    .select("id, handle, full_name, headline, city, identity_verified, employment_verified, trade_verified, admin_hidden, created_at", {
-      count: "exact",
-    })
+    .select(
+      "id, handle, full_name, headline, city, occupation_mode, identity_verified, employment_verified, trade_verified, admin_hidden, created_at",
+      { count: "exact" },
+    )
     .order("created_at", { ascending: false })
-    .range(from, from + pageSize - 1);
+    .range(from, to);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`full_name.ilike.%${term}%,handle.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;
@@ -137,13 +149,12 @@ export async function getAdminPerson(id: string) {
 export async function listAdminOrganisations(query: string, page = 1) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
-  const pageSize = 24;
-  const from = (page - 1) * pageSize;
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
   let q = admin
     .from("organisations")
-    .select("id, slug, name, organisation_type, city, industry, admin_hidden, created_at", { count: "exact" })
+    .select("id, slug, name, organisation_type, passport_kind, city, industry, admin_hidden, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
-    .range(from, from + pageSize - 1);
+    .range(from, to);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`name.ilike.%${term}%,slug.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;
@@ -205,15 +216,17 @@ export async function listAdminCredentials() {
   return data ?? [];
 }
 
-export async function listAdminVerifications(status = "pending") {
+export async function listAdminVerifications(status = "pending", page = 1) {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return { rows: [], total: 0 };
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  // Pending requests are worked oldest-first so the longest-waiting never fall off the page.
+  const { data, count } = await admin
     .from("verification_requests")
-    .select("id, kind, status, created_at, profile_id, organisation_id, reviewer_note")
+    .select("id, kind, status, created_at, profile_id, organisation_id, reviewer_note", { count: "exact" })
     .eq("status", status)
-    .order("created_at", { ascending: false })
-    .limit(80);
+    .order("created_at", { ascending: verificationQueueAscending(status) })
+    .range(from, to);
   const rows = data ?? [];
   const profileIds = [...new Set(rows.map((row) => row.profile_id).filter(Boolean))];
   const people =
@@ -221,78 +234,112 @@ export async function listAdminVerifications(status = "pending") {
       ? await admin.from("profiles").select("id, handle, full_name").in("id", profileIds)
       : { data: [] };
   const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
-  return rows.map((row) => ({ ...row, person: row.profile_id ? byId.get(row.profile_id) ?? null : null }));
+  return {
+    rows: rows.map((row) => ({ ...row, person: row.profile_id ? byId.get(row.profile_id) ?? null : null })),
+    total: count ?? 0,
+  };
 }
 
-export async function listAdminJobs() {
+export async function listAdminJobs(query = "", page = 1) {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return { rows: [], total: 0 };
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  let q = admin
     .from("job_posts")
-    .select("id, title, city, employment_type, closed_at, created_at, organisation_id")
+    .select("id, title, city, employment_type, closed_at, created_at, organisation_id", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(80);
+    .range(from, to);
+  const term = adminSearchTerm(query);
+  if (term) q = q.or(`title.ilike.%${term}%,city.ilike.%${term}%`);
+  const { data, count } = await q;
   const rows = data ?? [];
   const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
   const orgs = orgIds.length ? await admin.from("organisations").select("id, name, slug").in("id", orgIds) : { data: [] };
   const byId = new Map((orgs.data ?? []).map((row) => [row.id, row]));
-  return rows.map((row) => ({ ...row, organisation: row.organisation_id ? byId.get(row.organisation_id) ?? null : null }));
+  return {
+    rows: rows.map((row) => ({ ...row, organisation: row.organisation_id ? byId.get(row.organisation_id) ?? null : null })),
+    total: count ?? 0,
+  };
 }
 
-export async function listAdminGigs() {
+export async function listAdminGigs(query = "", page = 1) {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return { rows: [], total: 0 };
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  let q = admin
     .from("gig_posts")
-    .select("id, title, trade, site_name, closed_at, created_at, seats, organisation_id")
+    .select("id, title, trade, site_name, closed_at, created_at, seats, organisation_id", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(80);
+    .range(from, to);
+  const term = adminSearchTerm(query);
+  if (term) q = q.or(`title.ilike.%${term}%,trade.ilike.%${term}%,site_name.ilike.%${term}%`);
+  const { data, count } = await q;
   const rows = data ?? [];
   const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
   const orgs = orgIds.length ? await admin.from("organisations").select("id, name, slug").in("id", orgIds) : { data: [] };
   const byId = new Map((orgs.data ?? []).map((row) => [row.id, row]));
-  return rows.map((row) => ({ ...row, organisation: row.organisation_id ? byId.get(row.organisation_id) ?? null : null }));
+  return {
+    rows: rows.map((row) => ({ ...row, organisation: row.organisation_id ? byId.get(row.organisation_id) ?? null : null })),
+    total: count ?? 0,
+  };
 }
 
-export async function listAdminPosts() {
+export async function listAdminPosts(query = "", page = 1) {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return { rows: [], total: 0 };
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  let q = admin
     .from("posts")
-    .select("id, body, post_type, created_at, hidden_at, author_profile_id")
+    .select("id, body, post_type, created_at, hidden_at, author_profile_id", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(80);
+    .range(from, to);
+  const term = adminSearchTerm(query);
+  if (term) q = q.ilike("body", `%${term}%`);
+  const { data, count } = await q;
   const rows = data ?? [];
   const ids = [...new Set(rows.map((row) => row.author_profile_id).filter(Boolean))] as string[];
   const people = ids.length ? await admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] };
   const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
-  return rows.map((row) => ({ ...row, author: row.author_profile_id ? byId.get(row.author_profile_id) ?? null : null }));
+  return {
+    rows: rows.map((row) => ({ ...row, author: row.author_profile_id ? byId.get(row.author_profile_id) ?? null : null })),
+    total: count ?? 0,
+  };
 }
 
-export async function listAdminReports() {
+export async function listAdminReports(page = 1) {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return { rows: [], total: 0 };
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  const { data, count } = await admin
     .from("content_reports")
-    .select("id, entity_kind, entity_id, reason, status, created_at, reporter_id")
+    .select("id, entity_kind, entity_id, reason, status, created_at, reporter_id", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(80);
+    .range(from, to);
   const rows = data ?? [];
   const ids = [...new Set(rows.map((row) => row.reporter_id).filter(Boolean))] as string[];
   const people = ids.length ? await admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] };
   const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
-  return rows.map((row) => ({ ...row, reporter: row.reporter_id ? byId.get(row.reporter_id) ?? null : null }));
+  return {
+    rows: rows.map((row) => ({ ...row, reporter: row.reporter_id ? byId.get(row.reporter_id) ?? null : null })),
+    total: count ?? 0,
+  };
 }
 
-export async function listAdminProjects() {
+export async function listAdminProjects(query = "", page = 1) {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return { rows: [], total: 0 };
+  const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  let q = admin
     .from("network_projects")
-    .select("id, slug, name, city, status, verified, created_at, cover_image_url, youtube_url, qc_notes, testimonial, value_label")
+    .select("id, slug, name, city, status, verified, created_at, cover_image_url, youtube_url, qc_notes, testimonial, value_label", {
+      count: "exact",
+    })
     .order("created_at", { ascending: false })
-    .limit(80);
-  return data ?? [];
+    .range(from, to);
+  const term = adminSearchTerm(query);
+  if (term) q = q.or(`name.ilike.%${term}%,slug.ilike.%${term}%,city.ilike.%${term}%`);
+  const { data, count } = await q;
+  return { rows: data ?? [], total: count ?? 0 };
 }
 
 export async function listAdminChoices() {
@@ -446,16 +493,18 @@ export async function listAdminOperators() {
   }));
 }
 
-export async function listAdminAudit(page = 1) {
+export async function listAdminAudit(page = 1, query = "") {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
-  const pageSize = 40;
-  const from = (page - 1) * pageSize;
-  const { data, count } = await admin
+  const { from, to } = adminPageRange(page, ADMIN_AUDIT_PAGE_SIZE);
+  let q = admin
     .from("audit_logs")
     .select("id, actor_id, action, entity_kind, entity_id, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
-    .range(from, from + pageSize - 1);
+    .range(from, to);
+  const term = adminSearchTerm(query).replaceAll(" ", "_");
+  if (term) q = q.or(`action.ilike.%${term}%,entity_kind.ilike.%${term}%`);
+  const { data, count } = await q;
   const rows = data ?? [];
   const ids = [...new Set(rows.map((row) => row.actor_id).filter(Boolean))] as string[];
   const people = ids.length ? await admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] };
@@ -466,16 +515,63 @@ export async function listAdminAudit(page = 1) {
   };
 }
 
+/**
+ * Named product events from the last 7 days. Counts are tallied from the
+ * newest rows the API returns; `counted` and `total` let the page say plainly
+ * when the window held more events than were tallied instead of undercounting
+ * silently.
+ */
 export async function listAdminEvents() {
   const admin = await adminClient();
-  if (!admin) return [];
+  if (!admin) return { rows: [], counted: 0, total: 0 };
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data } = await admin.from("product_events").select("name, created_at").gte("created_at", since).limit(2000);
+  const [{ data }, totalResult] = await Promise.all([
+    admin
+      .from("product_events")
+      .select("name, created_at")
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(2000),
+    admin.from("product_events").select("name", { count: "exact", head: true }).gte("created_at", since),
+  ]);
   const counts = new Map<string, number>();
-  for (const row of data ?? []) {
+  const events: { name: string }[] = data ?? [];
+  for (const row of events) {
     counts.set(row.name, (counts.get(row.name) ?? 0) + 1);
   }
-  return [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
+  return {
+    rows: [...counts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+    counted: events.length,
+    total: Math.max(totalResult.count ?? 0, events.length),
+  };
+}
+
+function isJournalStatus(value: string | undefined): value is JournalStatus {
+  return JOURNAL_STATUSES.some((status) => status === value);
+}
+
+/**
+ * Site journals for review. Unlike the server action of the same purpose this
+ * is a plain gated loader: it reports a failure instead of returning an empty
+ * list, so the page can show an error rather than "No site journals".
+ */
+export async function loadAdminSiteJournals(
+  filters: { status?: string; q?: string; page?: number } = {},
+): Promise<{ rows: SiteJournalRow[]; total: number; error: boolean }> {
+  const admin = await adminClient();
+  if (!admin) return { rows: [], total: 0, error: true };
+  const { from, to } = adminPageRange(filters.page ?? 1, ADMIN_PAGE_SIZE);
+  let query = admin
+    .from("site_journals")
+    .select("*", { count: "exact" })
+    .order("updated_at", { ascending: false })
+    .range(from, to);
+  if (isJournalStatus(filters.status)) query = query.eq("status", filters.status);
+  const term = sanitizeJournalSearchTerm(filters.q ?? "");
+  if (term) query = query.or(`title.ilike.%${term}%,city.ilike.%${term}%`);
+  const { data, count, error } = await query;
+  if (error) return { rows: [], total: 0, error: true };
+  return { rows: (data ?? []) as SiteJournalRow[], total: count ?? 0, error: false };
 }
 
 export async function countAdminViews() {

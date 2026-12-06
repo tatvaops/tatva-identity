@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
+import {
+  ADMIN_PAGE_SIZE,
+  adminOrganisationPublicHref,
+  parseAdminPage,
+  parseAdminQuery,
+} from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateOrganisationForm } from "@/features/admin/admin-create-forms";
 import { adminHideOrganisation } from "@/lib/admin/actions";
@@ -12,12 +19,12 @@ export const metadata: Metadata = { title: "Organisations" };
 
 export default async function AdminOrganisationsPage({
   searchParams,
-}: {
+}: Readonly<{
   searchParams: Promise<{ q?: string; page?: string }>;
-}) {
+}>) {
   const params = await searchParams;
-  const page = Number.parseInt(params.page ?? "1", 10) || 1;
-  const query = params.q ?? "";
+  const page = parseAdminPage(params.page);
+  const query = parseAdminQuery(params.q);
   const { rows, total } = await listAdminOrganisations(query, page);
   return (
     <div>
@@ -26,18 +33,26 @@ export default async function AdminOrganisationsPage({
         body="Add a live company or brand, upload cover and logo, then hide from discovery if needed. This is not Vertex company operations."
       />
       <AdminCreateOrganisationForm />
-      <AdminSearch action="/admin/organisations" defaultValue={query} placeholder="Name, slug or city" />
+      <AdminSearch action="/admin/organisations" defaultValue={query} placeholder="Name, slug or city" label="Search organisations" />
       {rows.length === 0 ? (
         <EmptyState title="No organisations matched" body="Add an organisation above, or search a different name." />
       ) : (
-        <AdminTable headers={["Organisation", "Type", "Location", "Hidden", "Created", "Actions"]}>
+        <AdminTable caption="Organisations" headers={["Organisation", "Type", "Location", "Hidden", "Created", "Actions"]}>
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
-                <Link href={`/admin/organisations/${row.id}`} className="font-medium hover:text-primary">
-                  {row.name}
-                </Link>
-                <p className="text-xs text-muted-foreground">/{row.slug}</p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link href={`/admin/organisations/${row.id}`} className="font-medium hover:text-primary">
+                    {row.name}
+                  </Link>
+                  <DemoBadge id={row.id} />
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  /{row.slug} ·{" "}
+                  <Link href={adminOrganisationPublicHref(row.passport_kind, row.slug)} className="text-primary hover:underline">
+                    Public page
+                  </Link>
+                </p>
               </td>
               <td className="px-3 py-3">{row.organisation_type?.replaceAll("_", " ")}</td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
@@ -46,14 +61,29 @@ export default async function AdminOrganisationsPage({
               <td className="px-3 py-3">
                 <AdminActionButton
                   label={row.admin_hidden ? "Unhide" : "Hide"}
+                  variant={row.admin_hidden ? "outline" : "destructive"}
                   action={adminHideOrganisation.bind(null, row.id, !row.admin_hidden)}
+                  confirm={row.admin_hidden ? `Return ${row.name} to public discovery?` : `Hide ${row.name} from public discovery?`}
+                  confirmBody={
+                    row.admin_hidden
+                      ? "The organisation page becomes discoverable again."
+                      : "The organisation page leaves public directories and search. Nothing is deleted."
+                  }
+                  successMessage={row.admin_hidden ? "Organisation visible again" : "Organisation hidden"}
                 />
               </td>
             </tr>
           ))}
         </AdminTable>
       )}
-      <AdminPager page={page} total={total} pageSize={24} href="/admin/organisations" query={query} />
+      <AdminPager
+        page={page}
+        total={total}
+        pageSize={ADMIN_PAGE_SIZE}
+        href="/admin/organisations"
+        query={query}
+        label="Organisation pages"
+      />
     </div>
   );
 }

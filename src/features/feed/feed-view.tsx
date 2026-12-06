@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Bookmark, FolderKanban, Users } from "lucide-react";
+import { Bookmark, FolderKanban, ShieldCheck, Users } from "lucide-react";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProfileMiniCard } from "@/components/cards/entity-cards";
 import { DesktopSidebar } from "@/components/layout/app-shell";
 import { PageNav } from "@/components/layout/page-nav";
@@ -22,6 +22,11 @@ import {
 } from "@/lib/data/network";
 
 const PAGE_SIZE = 20;
+
+const SHORTCUT =
+  "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 py-2 text-text-secondary hover:bg-surface-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const TEXT_LINK =
+  "inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
 
 export async function FeedView({ compose = false, page = 1 }: { compose?: boolean; page?: number }) {
   const session = await getAuthContext();
@@ -49,42 +54,63 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
   const railStates = await getConnectionStates(session.userId, people.data.slice(0, 3).map((person) => person.id));
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,640px)_300px] lg:justify-center">
+    <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[240px_minmax(0,640px)_300px] xl:justify-center">
       <DesktopSidebar>
-        {session.profile ? (
-          <ProfileMiniCard profile={session.profile} />
-        ) : (
-          <Card className="p-4 text-sm">
-            <Link href="/auth/sign-in" className="text-primary hover:underline">
-              Sign in
-            </Link>{" "}
-            to use your passport and network.
-          </Card>
-        )}
-        <Card className="p-3 text-sm">
-          <Link href="/passport" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted">
-            <FolderKanban className="size-4" /> Professional passport
-          </Link>
-          <Link href="/network" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted">
-            <Users className="size-4" /> My network
-          </Link>
-          <Link href="/jobs" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted">
-            <Bookmark className="size-4" /> Jobs & gigs
-          </Link>
-          {session.isPlatformAdmin ? (
-            <Link href="/admin" className="flex items-center gap-2 rounded-lg px-2 py-2 hover:bg-muted">
-              Operations console
-            </Link>
-          ) : null}
-        </Card>
+        <div className="space-y-3 lg:sticky lg:top-24">
+          {session.profile ? (
+            <ProfileMiniCard profile={session.profile} />
+          ) : (
+            <Card className="p-4 text-sm leading-6 text-text-secondary">
+              <Link
+                href="/auth/sign-in"
+                className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+              >
+                Sign in
+              </Link>{" "}
+              to use your passport and network.
+            </Card>
+          )}
+          <nav aria-label="Workspace shortcuts">
+            <Card className="p-1.5 text-sm">
+              <Link href="/passport" className={SHORTCUT}>
+                <FolderKanban className="size-4 text-muted-foreground" aria-hidden /> Professional passport
+              </Link>
+              <Link href="/network" className={SHORTCUT}>
+                <Users className="size-4 text-muted-foreground" aria-hidden /> My network
+              </Link>
+              <Link href="/jobs" className={SHORTCUT}>
+                <Bookmark className="size-4 text-muted-foreground" aria-hidden /> Jobs & gigs
+              </Link>
+              {session.isPlatformAdmin ? (
+                <Link href="/admin" className={SHORTCUT}>
+                  <ShieldCheck className="size-4 text-muted-foreground" aria-hidden /> Operations console
+                </Link>
+              ) : null}
+            </Card>
+          </nav>
+        </div>
       </DesktopSidebar>
-      <section className="space-y-3">
+      <section className="min-w-0 space-y-3" aria-labelledby="feed-title">
+        <h1 id="feed-title" className="sr-only">
+          Feed
+        </h1>
         <QueryNotice configured={posts.meta.configured} error={posts.meta.error} />
         <PostComposer openOnMount={compose} />
-        {posts.data.length === 0 ? (
+        {posts.meta.error ? null : posts.data.length === 0 ? (
           <EmptyState
             title="No posts yet"
-            body="When professionals and organisations publish updates, they will appear here."
+            body="The feed shows project completions, site progress, credentials and openings posted by professionals and organisations on the network. Share the first update from your passport."
+            action={
+              session.userId ? (
+                <Link href="/feed?compose=1" className={TEXT_LINK}>
+                  Write the first post
+                </Link>
+              ) : (
+                <Link href="/auth/sign-in?next=/feed" className={TEXT_LINK}>
+                  Sign in to post
+                </Link>
+              )
+            }
           />
         ) : (
           posts.data.map((post) => (
@@ -108,41 +134,51 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
           params={compose ? { compose: "1" } : undefined}
         />
       </section>
-      <aside className="hidden space-y-6 xl:block">
-        <Rail title="People">
-          {people.data.slice(0, 3).map((p) => (
-            <PersonCard key={p.id} profile={p} connectionState={railStates.get(p.id) ?? "connect"} />
-          ))}
-          {people.data.length === 0 && <p className="text-sm text-muted-foreground">No professionals yet.</p>}
-        </Rail>
-        <Rail title="Companies">
-          {companies.data.slice(0, 2).map((o) => (
-            <CompanyCard key={o.id} org={o} />
-          ))}
-          {companies.data.length === 0 && <p className="text-sm text-muted-foreground">No organisations yet.</p>}
-        </Rail>
-        <Rail title="Jobs">
-          {jobs.data.slice(0, 2).map((j) => (
-            <JobCard key={j.id} job={j} />
-          ))}
-          {jobs.data.length === 0 && <p className="text-sm text-muted-foreground">No jobs yet.</p>}
-        </Rail>
-        <Rail title="Gigs">
-          {gigs.data.slice(0, 2).map((g) => (
-            <GigCard key={g.id} gig={g} />
-          ))}
-          {gigs.data.length === 0 && <p className="text-sm text-muted-foreground">No gigs yet.</p>}
-        </Rail>
+      <aside className="hidden xl:block" aria-label="Across the network">
+        <div className="space-y-7">
+          <Rail title="People" href="/people" linkLabel="All people">
+            {people.data.slice(0, 3).map((p) => (
+              <PersonCard key={p.id} profile={p} connectionState={railStates.get(p.id) ?? "connect"} />
+            ))}
+            {people.data.length === 0 && <p className="text-sm text-muted-foreground">No public professionals yet.</p>}
+          </Rail>
+          <Rail title="Companies" href="/companies" linkLabel="All companies">
+            {companies.data.slice(0, 2).map((o) => (
+              <CompanyCard key={o.id} org={o} />
+            ))}
+            {companies.data.length === 0 && <p className="text-sm text-muted-foreground">No organisations yet.</p>}
+          </Rail>
+          <Rail title="Jobs" href="/jobs" linkLabel="All jobs">
+            {jobs.data.slice(0, 2).map((j) => (
+              <JobCard key={j.id} job={j} />
+            ))}
+            {jobs.data.length === 0 && <p className="text-sm text-muted-foreground">No open jobs yet.</p>}
+          </Rail>
+          <Rail title="Gigs" href="/gigs" linkLabel="All gigs">
+            {gigs.data.slice(0, 2).map((g) => (
+              <GigCard key={g.id} gig={g} />
+            ))}
+            {gigs.data.length === 0 && <p className="text-sm text-muted-foreground">No open gigs yet.</p>}
+          </Rail>
+        </div>
       </aside>
     </div>
   );
 }
 
-function Rail({ title, children }: { title: string; children: ReactNode }) {
+function Rail({ title, href, linkLabel, children }: { title: string; href: string; linkLabel: string; children: ReactNode }) {
   return (
-    <div>
-      <p className="mb-3 type-micro">{title}</p>
+    <section aria-label={title}>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="type-micro">{title}</h2>
+        <Link
+          href={href}
+          className="text-xs font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+        >
+          {linkLabel}
+        </Link>
+      </div>
       <div className="space-y-3">{children}</div>
-    </div>
+    </section>
   );
 }

@@ -47,10 +47,9 @@ export function CompanyActionBar({
   const isOwner = Boolean(createdBy);
   const next = `/companies/${slug}`;
   const messageHref = signedIn ? `/messages?org=${slug}` : `/auth/sign-in?next=${encodeURIComponent(next)}`;
+  // Fragment: the parent ActionRow lays these out (two-column 44px grid on phones).
   return (
-    <div className="flex flex-wrap gap-2">
-      <FollowButton organisationId={organisationId} following={following} />
-      {signedIn ? <SaveButton kind="organisation" id={organisationId} saved={saved} /> : null}
+    <>
       {!isOwner ? (
         <VendorContactForm
           organisationId={organisationId}
@@ -59,15 +58,19 @@ export function CompanyActionBar({
           signInHref={`/auth/sign-in?next=${encodeURIComponent(next)}`}
           label={showQuote ? "Request this vendor" : "Contact this company"}
           intent={showQuote ? "request" : "contact"}
+          className="col-span-2 sm:col-span-1"
         />
       ) : null}
+      <FollowButton organisationId={organisationId} following={following} />
+      {signedIn ? <SaveButton kind="organisation" id={organisationId} saved={saved} /> : null}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="More organisation actions">
+          <Button variant="outline" size="icon" aria-label="More organisation actions" className="sm:size-9">
             <MoreHorizontal />
+            <span className="sm:hidden">More</span>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-56">
           {showQuote ? (
             <>
               <DropdownMenuItem asChild>
@@ -89,6 +92,6 @@ export function CompanyActionBar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </>
   );
 }

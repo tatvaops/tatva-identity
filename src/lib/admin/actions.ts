@@ -693,6 +693,48 @@ export async function adminLinkProductProject(input: {
   return { ok: true };
 }
 
+/**
+ * Act on what a report points at, then close the report as actioned. Posts are
+ * hidden, people and organisations are hidden by an operator, jobs and gigs are
+ * closed to new applications. Every step is audited.
+ */
+export async function adminTakeDownReported(reportId: string): Promise<ActionResult> {
+  const gate = await gated();
+  if (!gate.ok) return gate.result;
+  if (!/^[0-9a-f-]{36}$/i.test(reportId)) return fail("That report is no longer available.");
+  const report = await gate.auth.admin
+    .from("content_reports")
+    .select("id, entity_kind, entity_id, status")
+    .eq("id", reportId)
+    .maybeSingle();
+  if (!report.data) return fail("That report is no longer available.");
+  if (report.data.status !== "open") return fail("This report is already closed.");
+  const { entity_kind: kind, entity_id: entityId } = report.data as { entity_kind: string; entity_id: string };
+  const now = new Date().toISOString();
+  let result: { error: unknown } | null = null;
+  if (kind === "post") {
+    result = await gate.auth.admin.from("posts").update({ hidden_at: now }).eq("id", entityId);
+  } else if (kind === "profile") {
+    if (entityId === gate.actorId) return fail("You cannot hide your own profile.");
+    result = await gate.auth.admin.from("profiles").update({ admin_hidden: true }).eq("id", entityId);
+  } else if (kind === "organisation") {
+    result = await gate.auth.admin.from("organisations").update({ admin_hidden: true }).eq("id", entityId);
+  } else if (kind === "job") {
+    result = await gate.auth.admin.from("job_posts").update({ closed_at: now }).eq("id", entityId);
+  } else if (kind === "gig") {
+    result = await gate.auth.admin.from("gig_posts").update({ closed_at: now }).eq("id", entityId);
+  } else {
+    return fail("This kind of report has no automatic takedown. Act on it manually, then mark it actioned.");
+  }
+  if (result?.error) return fail("Could not take that down. Try again.");
+  await operatorAudit(gate.auth.admin, gate.actorId, `takedown_${kind}`, kind, entityId);
+  const closed = await gate.auth.admin.from("content_reports").update({ status: "actioned" }).eq("id", reportId);
+  if (closed.error) return fail("Taken down, but the report could not be closed. Mark it actioned.");
+  await operatorAudit(gate.auth.admin, gate.actorId, "report_actioned", "content_report", reportId);
+  revalidateAdmin();
+  return { ok: true };
+}
+
 export async function adminResolveReport(reportId: string, status: "actioned" | "dismissed"): Promise<ActionResult> {
   const gate = await gated();
   if (!gate.ok) return gate.result;

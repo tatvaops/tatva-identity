@@ -121,20 +121,22 @@ export async function addFieldNoteAction(slug: string, entryId: string, input: u
   if (!isUuid(entryId)) return fail("That entry is not available.");
   const parsed = createFieldNoteSchema.safeParse(input);
   if (!parsed.success) return fail("Write a field note before posting.");
-  const entry = await auth.supabase.from("site_journal_entries").select("id, journal_id").eq("id", entryId).maybeSingle();
-  if (!entry.data) return fail("That entry is not available.");
-  const journal = await auth.supabase.from("site_journals").select("slug").eq("id", entry.data.journal_id).eq("slug", slug).maybeSingle();
-  if (!journal.data) return fail("That journal is not available.");
+  // Read through the by-slug functions so readers of an unlisted (link-only)
+  // journal can take part; the table policies only list public journals.
+  const journalRows = await auth.supabase.rpc("journal_get_by_slug", { p_slug: slug });
+  const journal = (journalRows.data as { id: string }[] | null)?.[0];
+  if (journalRows.error || !journal) return fail("That journal is not available.");
+  const entries = await auth.supabase.rpc("journal_entries_for", { p_journal_id: journal.id });
+  const entry = (entries.data as { id: string }[] | null)?.find((row) => row.id === entryId);
+  if (entries.error || !entry) return fail("That entry is not available.");
   const parentId: string | null = parsed.data.parent_comment_id ?? null;
   if (parentId) {
     if (!isUuid(parentId)) return fail("That reply target is not available.");
-    const parent = await auth.supabase
-      .from("site_journal_field_notes")
-      .select("id, parent_id, entry_id")
-      .eq("id", parentId)
-      .eq("entry_id", entryId)
-      .maybeSingle();
-    if (!parent.data || parent.data.parent_id) return fail("Replies are one level only.");
+    const notes = await auth.supabase.rpc("journal_field_notes_for", { p_entry_ids: [entryId] });
+    const parent = (notes.data as { id: string; parent_id: string | null; entry_id: string }[] | null)?.find(
+      (row) => row.id === parentId && row.entry_id === entryId,
+    );
+    if (!parent || parent.parent_id) return fail("Replies are one level only.");
   }
   const inserted = await auth.supabase.from("site_journal_field_notes").insert({
     entry_id: entryId,

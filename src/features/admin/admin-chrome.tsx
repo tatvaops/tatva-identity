@@ -4,6 +4,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { adminPageCount, adminPageHref } from "@/features/admin/admin-list";
 
 export function adminDate(iso: string | null | undefined) {
   if (!iso) return "—";
@@ -40,10 +41,13 @@ export function AdminStat({
   return inner;
 }
 
-export function AdminHeader({ title, body }: { title: string; body: string }) {
+export function AdminHeader({ title, body, badge }: { title: string; body: string; badge?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="type-page">{title}</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="type-page">{title}</h1>
+        {badge}
+      </div>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{body}</p>
     </div>
   );
@@ -53,14 +57,22 @@ export function AdminSearch({
   action,
   defaultValue,
   placeholder,
+  label = "Search",
+  hidden,
 }: {
   action: string;
   defaultValue?: string;
   placeholder: string;
+  label?: string;
+  /** Other filters to keep when searching (for example the status tab). Searching always returns to page 1. */
+  hidden?: Readonly<Record<string, string | undefined>>;
 }) {
   return (
-    <form action={action} className="mb-4 flex max-w-xl gap-2">
-      <Input name="q" defaultValue={defaultValue} placeholder={placeholder} aria-label="Search" />
+    <form action={action} role="search" className="mb-4 flex max-w-xl gap-2">
+      {Object.entries(hidden ?? {}).map(([name, value]) =>
+        value ? <input key={name} type="hidden" name={name} value={value} /> : null,
+      )}
+      <Input type="search" name="q" defaultValue={defaultValue} placeholder={placeholder} aria-label={label} />
       <Button type="submit" variant="outline">
         Search
       </Button>
@@ -74,61 +86,83 @@ export function AdminPager({
   pageSize,
   href,
   query,
+  params,
+  pageParam = "page",
+  label = "Pages",
 }: {
   page: number;
   total: number;
   pageSize: number;
   href: string;
   query?: string;
+  /** Other query params to keep on the links (status, the other list's page). */
+  params?: Readonly<Record<string, string | undefined>>;
+  pageParam?: string;
+  label?: string;
 }) {
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  if (pages <= 1) return null;
-  const params = new URLSearchParams();
-  if (query) params.set("q", query);
-  const linkFor = (next: number) => {
-    params.set("page", String(next));
-    return `${href}?${params.toString()}`;
-  };
+  const pages = adminPageCount(total, pageSize);
+  if (pages <= 1 && page <= 1) return null;
+  const keep = { ...params, q: query || params?.q };
+  const linkFor = (next: number) => adminPageHref(href, keep, pageParam, next);
+  const current = Math.min(page, pages);
   return (
-    <div className="mt-4 flex items-center gap-3 text-sm">
+    <nav aria-label={label} className="mt-4 flex flex-wrap items-center gap-3 text-sm">
       {page > 1 ? (
-        <Link href={linkFor(page - 1)} className="text-primary hover:underline">
+        <Link href={linkFor(Math.min(page - 1, pages))} className="text-primary hover:underline" rel="prev">
           Previous
         </Link>
       ) : null}
-      <span className="text-muted-foreground">
-        Page {page} of {pages}
+      <span className="text-muted-foreground" aria-current="page">
+        Page {current} of {pages} · {total} {total === 1 ? "row" : "rows"}
       </span>
       {page < pages ? (
-        <Link href={linkFor(page + 1)} className="text-primary hover:underline">
+        <Link href={linkFor(page + 1)} className="text-primary hover:underline" rel="next">
           Next
         </Link>
       ) : null}
-    </div>
+    </nav>
   );
 }
 
 export function AdminTable({
   headers,
+  caption,
   children,
+  minWidthClassName = "min-w-[720px]",
 }: {
   headers: string[];
+  /** What the table lists. Read by screen readers and used to label the scroll region. */
+  caption: string;
   children: ReactNode;
+  minWidthClassName?: string;
 }) {
   return (
-    <div className="overflow-x-auto border border-border bg-white">
-      <table className="w-full min-w-[720px] text-left text-sm">
-        <thead className="sticky top-0 border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-          <tr>
-            {headers.map((header) => (
-              <th key={header} className="px-3 py-2.5 font-medium">
-                {header}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border [&_tr:hover]:bg-surface-muted">{children}</tbody>
-      </table>
+    <div className="relative">
+      <div
+        className="overflow-x-auto border border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+      >
+        <table className={cn("w-full text-left text-sm", minWidthClassName)}>
+          <caption className="sr-only">{caption}</caption>
+          <thead className="sticky top-0 border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            <tr>
+              {headers.map((header) => (
+                <th key={header} scope="col" className="px-3 py-2.5 font-medium">
+                  {header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border [&_tr:hover]:bg-surface-muted">{children}</tbody>
+        </table>
+      </div>
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-y-px right-px w-6 bg-gradient-to-l from-white to-transparent md:hidden"
+      />
+      <p className="mt-1 text-xs text-muted-foreground md:hidden">Swipe sideways to see every column.</p>
     </div>
   );
 }

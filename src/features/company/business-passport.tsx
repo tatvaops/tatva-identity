@@ -1,20 +1,33 @@
+import { CircleAlert, CircleCheck, CircleDashed, Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   BUSINESS_CREDENTIAL_CATEGORIES,
   credentialStateLabel,
   organisationTypeLabel,
 } from "@/lib/domain/org-config";
 import type { OrgCredential, Organisation, VerificationState } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
+
+type CredentialState = VerificationState | "not_submitted";
+
+function stateTone(state: CredentialState) {
+  if (state === "verified") return { variant: "verify" as const, Icon: CircleCheck, icon: "text-verify" };
+  if (state === "expired" || state === "revoked") return { variant: "warning" as const, Icon: CircleAlert, icon: "text-warning" };
+  if (state === "not_submitted") return { variant: "muted" as const, Icon: CircleDashed, icon: "text-border-strong" };
+  return { variant: "outline" as const, Icon: Clock, icon: "text-muted-foreground" };
+}
 
 export function OrganisationMetricStrip({ metrics }: { metrics: { id: string; label: string; value: string }[] }) {
   if (metrics.length === 0) return null;
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden border border-border bg-border sm:grid-cols-3 lg:grid-cols-6">
+    <dl
+      aria-label="Organisation record"
+      className="surface-card grid grid-cols-2 gap-x-4 gap-y-4 px-4 py-4 sm:grid-cols-3 sm:px-6 sm:py-5 lg:flex lg:flex-wrap lg:gap-x-12"
+    >
       {metrics.map((metric) => (
-        <div key={metric.id} className="bg-white px-4 py-4">
+        <div key={metric.id} className="min-w-0">
           <dt className="type-micro">{metric.label}</dt>
-          <dd className="mt-1.5 text-lg font-semibold tabular-nums">{metric.value}</dd>
+          <dd className="mt-1 text-lg font-semibold tracking-tight text-foreground tabular-nums sm:text-xl">{metric.value}</dd>
         </div>
       ))}
     </dl>
@@ -29,31 +42,52 @@ export function BusinessPassport({
   credentials: OrgCredential[];
 }) {
   const byCategory = new Map(credentials.map((c) => [c.category.toLowerCase(), c]));
+  const verifiedCount = BUSINESS_CREDENTIAL_CATEGORIES.filter(
+    (category) => byCategory.get(category.id)?.verificationState === "verified",
+  ).length;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Business passport</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          {organisationTypeLabel(org.type)} verification states. Documents are never public.
+    <section className="surface-card overflow-hidden" aria-labelledby={`business-passport-${org.id}`}>
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-4 sm:px-5">
+        <div className="min-w-0">
+          <p className="type-micro text-brand">Verification ledger</p>
+          <h2 id={`business-passport-${org.id}`} className="type-section mt-1">
+            Business passport
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+            <span className="capitalize">{organisationTypeLabel(org.type)}</span> verification states. Documents are never public.
+          </p>
+        </div>
+        <p className="text-sm text-text-secondary">
+          <span className="font-semibold text-foreground tabular-nums">{verifiedCount}</span> of {BUSINESS_CREDENTIAL_CATEGORIES.length} checks verified
         </p>
-      </CardHeader>
-      <CardContent className="grid gap-2 sm:grid-cols-2">
+      </div>
+      <ul className="divide-y divide-border">
         {BUSINESS_CREDENTIAL_CATEGORIES.map((category) => {
           const record = byCategory.get(category.id);
-          const state = (record?.verificationState ?? "not_submitted") as VerificationState | "not_submitted";
+          const state = (record?.verificationState ?? "not_submitted") as CredentialState;
+          const tone = stateTone(state);
           return (
-            <div key={category.id} className={`flex items-start justify-between gap-3 rounded-xl border px-3 py-2 ${state === "expired" ? "border-amber-200 bg-amber-50/40" : "border-border"}`}>
-              <div>
-                <p className="text-sm font-medium">{record?.name ?? category.label}</p>
-                <p className="text-xs text-muted-foreground">{category.explanation}</p>
+            <li
+              key={category.id}
+              className={cn(
+                "flex min-w-0 items-start gap-3 px-4 py-3 sm:px-5",
+                state === "expired" && "bg-warning/5",
+              )}
+            >
+              <tone.Icon className={cn("mt-0.5 size-4 shrink-0", tone.icon)} aria-hidden />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <p className="text-sm font-medium text-foreground">{record?.name ?? category.label}</p>
+                  <Badge variant={tone.variant} className="capitalize">
+                    {credentialStateLabel(state)}
+                  </Badge>
+                </div>
+                <p className="mt-0.5 text-xs leading-5 text-muted-foreground">{category.explanation}</p>
               </div>
-              <Badge variant={state === "verified" ? "verify" : state === "expired" ? "warning" : "outline"}>
-                {credentialStateLabel(state)}
-              </Badge>
-            </div>
+            </li>
           );
         })}
-      </CardContent>
-    </Card>
+      </ul>
+    </section>
   );
 }

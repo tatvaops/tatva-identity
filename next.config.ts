@@ -27,6 +27,44 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * Private and workspace paths get `X-Robots-Tag: noindex, nofollow` on top of
+ * the security headers. Keep in step with src/lib/seo/private-paths.ts, which
+ * also drives robots.txt; src/lib/seo/private-paths.test.ts checks both agree.
+ */
+const noindexSources = [
+  ...[
+    "/admin",
+    "/api",
+    "/auth",
+    "/messages",
+    "/notifications",
+    "/settings",
+    "/saved",
+    "/insights",
+    "/applications",
+    "/onboarding",
+    "/passport/documents",
+    "/graph",
+    "/network",
+    "/connections",
+    "/followers",
+    "/profile",
+    "/feed",
+    "/search",
+    "/forum/new",
+  ].flatMap((section) => [section, `${section}/:path*`]),
+  "/passport",
+  "/companies/new",
+  "/journals/new",
+  "/projects/new",
+  "/:record+/edit",
+  "/:record+/applications",
+  "/:record+/create",
+];
+
+const noindexHeaders = [{ key: "X-Robots-Tag", value: "noindex, nofollow" }];
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
@@ -34,7 +72,10 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
     ],
   },
-  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
+  headers: async () => [
+    { source: "/:path*", headers: securityHeaders },
+    ...noindexSources.map((source) => ({ source, headers: noindexHeaders })),
+  ],
   agentRules: false,
 };
 

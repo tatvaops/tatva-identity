@@ -1,18 +1,19 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { Building2, MapPin } from "lucide-react";
 import { CompanyCard, PassportStrength, ProjectCard, ServiceLedger } from "@/components/cards/entity-cards";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
-import { CoverBand, InitialsAvatar } from "@/components/identity/visuals";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { CredentialCard } from "@/components/identity/credential-card";
 import { EmptyState } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AVAILABILITY_COPY } from "@/lib/domain/availability";
 import { ProfileActionBar } from "@/features/profile/profile-actions";
 import { ProfileSectionEdit, EndorseSkillButton } from "@/features/profile/profile-edit";
 import { RecommendForm } from "@/features/profile/recommend-form";
 import { RequestRecommendationButton } from "@/features/profile/recommend-request";
+import { IdentityHeader, MetaLine, ReadableText } from "@/features/identiti/identiti-chrome";
 import { professionalTitleLabel } from "@/lib/domain/professional-titles";
 import type { ProfileMetric } from "@/lib/domain/profile-metrics";
 import { headerFlags, SKILL_LEVEL_HELP, SKILL_LEVEL_LABEL, type VerificationFlag } from "@/lib/domain/verification";
@@ -31,6 +32,34 @@ import type {
   ProfileService,
   ServiceLedgerRow,
 } from "@/lib/types/identity";
+
+/** Consistent section shell for the profile column: white card, h2 title, optional note and action. */
+function ProfileSection({
+  title,
+  description,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("surface-card min-w-0 p-4 sm:p-6", className)}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0">
+          <h2 className="type-section">{title}</h2>
+          {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function ProfileHeader({
   profile,
@@ -52,112 +81,111 @@ export function ProfileHeader({
   signedIn: boolean;
 }) {
   const visibleFlags = headerFlags(flags);
+  const title = professionalTitleLabel(profile.professionalTitle);
   return (
-    <Card className="overflow-hidden">
-      <CoverBand tone="site" className="h-28 md:h-32" src={profile.coverPath} />
-      <div className="px-4 pb-5 md:px-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <InitialsAvatar
-            initials={initialsFromName(profile.fullName)}
-            hue={hueFromId(profile.id)}
-            size={96}
-            src={profile.avatarPath}
-            className="relative z-10 -mt-12 ring-4 ring-white"
-          />
-          <div className="hidden pt-3 md:block">
-            <ProfileActionBar
-              profile={profile}
-              connectionState={connectionState}
-              following={following}
-              hireLabel={hireLabel}
-              isOwner={isOwner}
-              signedIn={signedIn}
-            />
-          </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{profile.fullName}</h1>
+    <IdentityHeader
+      cover={profile.coverPath}
+      demoId={profile.id}
+      eyebrow={title ?? "Professional"}
+      title={profile.fullName}
+      avatar={
+        <InitialsAvatar
+          initials={initialsFromName(profile.fullName)}
+          hue={hueFromId(profile.id)}
+          size={96}
+          src={profile.avatarPath}
+          className="relative z-10 ring-4 ring-white shadow-sm"
+        />
+      }
+      headline={profile.headline}
+      meta={
+        <MetaLine
+          items={[
+            {
+              key: "place",
+              icon: <MapPin />,
+              content: profile.city ? [profile.locality, profile.city, profile.state].filter(Boolean).join(", ") : null,
+            },
+            {
+              key: "org",
+              icon: <Building2 />,
+              content: org ? (
+                <Link href={`/org/${org.slug}`} className="font-medium text-brand hover:underline">
+                  {org.name}
+                </Link>
+              ) : null,
+            },
+          ]}
+        />
+      }
+      evidence={
+        <div className="flex flex-wrap items-center gap-1.5">
           <AvailabilityBadge status={profile.availabilityStatus} labeled={false} />
-        </div>
-        {profile.headline ? <p className="mt-1 max-w-2xl text-base text-foreground">{profile.headline}</p> : null}
-        {professionalTitleLabel(profile.professionalTitle) ? (
-          <p className="mt-1 text-sm text-muted-foreground">{professionalTitleLabel(profile.professionalTitle)}</p>
-        ) : null}
-        <div className="mt-2 flex flex-wrap gap-1.5">
           {visibleFlags.length === 0 ? (
-            <p className="text-sm text-slate-600">Verification has not been completed yet.</p>
+            <p className="text-sm text-muted-foreground">Verification has not been completed yet.</p>
           ) : (
             visibleFlags.map((v) => <VerificationBadge key={v.kind} flag={v} />)
           )}
         </div>
-        <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          {profile.city && (
-            <span className="inline-flex items-center gap-1">
-              <MapPin className="size-3.5" aria-hidden />
-              {[profile.locality, profile.city, profile.state].filter(Boolean).join(", ")}
-            </span>
-          )}
-          {org && (
-            <Link href={`/org/${org.slug}`} className="text-primary hover:underline">
-              {org.name}
-            </Link>
-          )}
-        </p>
-      </div>
-    </Card>
+      }
+      actions={
+        <div className="hidden md:block">
+          <ProfileActionBar
+            profile={profile}
+            connectionState={connectionState}
+            following={following}
+            hireLabel={hireLabel}
+            isOwner={isOwner}
+            signedIn={signedIn}
+          />
+        </div>
+      }
+    />
   );
 }
 
 export function ProfileMetricStrip({ metrics }: { metrics: ProfileMetric[] }) {
   if (metrics.length === 0) return null;
   return (
-    <Card className="grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-4">
+    <dl
+      aria-label="Profile evidence"
+      className="surface-card grid grid-cols-2 gap-x-4 gap-y-4 px-4 py-4 sm:flex sm:flex-wrap sm:gap-x-12 sm:px-6 sm:py-5"
+    >
       {metrics.map((metric) => (
-        <div key={metric.id} className="bg-white px-4 py-3">
-          <p className="text-lg font-semibold tabular-nums">{metric.value}</p>
-          <p className="text-xs text-muted-foreground">{metric.label}</p>
+        <div key={metric.id} className="min-w-0">
+          <dt className="type-micro">{metric.label}</dt>
+          <dd className="mt-1 text-lg font-semibold tracking-tight text-foreground tabular-nums sm:text-xl">{metric.value}</dd>
         </div>
       ))}
-    </Card>
+    </dl>
   );
 }
 
 export function AboutSection({ profile }: { profile: PublicProfile }) {
   const arrangement = profile.arrangement.replaceAll("_", " ");
+  const facts = [
+    profile.languages.length > 0 ? { label: "Languages", value: profile.languages.join(", ") } : null,
+    profile.preferredWorkLocations.length > 0 ? { label: "Preferred locations", value: profile.preferredWorkLocations.join(", ") } : null,
+    { label: "Arrangement", value: arrangement, capitalize: true },
+    { label: "Relocate", value: profile.willingToRelocate ? "Yes" : "No" },
+    { label: "Travel", value: profile.willingToTravel ? "Yes" : "No" },
+  ].filter((fact): fact is { label: string; value: string; capitalize?: boolean } => fact !== null);
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>About</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {profile.about ? (
-          <p className="text-sm leading-6">{profile.about}</p>
-        ) : (
-          <p className="text-sm text-muted-foreground">No about section yet.</p>
-        )}
-        <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          {profile.languages.length > 0 ? (
-            <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
-              Languages: {profile.languages.join(", ")}
-            </span>
-          ) : null}
-          {profile.preferredWorkLocations.length > 0 ? (
-            <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
-              Preferred locations: {profile.preferredWorkLocations.join(", ")}
-            </span>
-          ) : null}
-          <span className="rounded-md bg-muted px-2 py-1 capitalize text-muted-foreground">
-            Arrangement: {arrangement}
-          </span>
-          <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
-            Relocate: {profile.willingToRelocate ? "Yes" : "No"}
-          </span>
-          <span className="rounded-md bg-muted px-2 py-1 text-muted-foreground">
-            Travel: {profile.willingToTravel ? "Yes" : "No"}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+    <ProfileSection title="About">
+      {profile.about ? (
+        <ReadableText>{profile.about}</ReadableText>
+      ) : (
+        <p className="text-sm text-muted-foreground">No about section yet.</p>
+      )}
+      <dl className="mt-5 grid gap-x-6 gap-y-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
+        {facts.map((fact) => (
+          <div key={fact.label} className="min-w-0">
+            <dt className="type-micro">{fact.label}</dt>
+            <dd className={cn("mt-0.5 break-words text-foreground", fact.capitalize && "capitalize")}>{fact.value}</dd>
+          </div>
+        ))}
+      </dl>
+    </ProfileSection>
   );
 }
 
@@ -169,25 +197,29 @@ export function ExperienceSection({
   canEdit: boolean;
 }) {
   return (
-    <section>
-      <div className="mb-2 flex items-center justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-semibold">Experience</h2>
-          <p className="text-xs text-muted-foreground">Self-declared roles. Not the same as verified work history.</p>
-        </div>
-        {canEdit && <ProfileSectionEdit kind="experience" label="Add" />}
-      </div>
+    <ProfileSection
+      title="Experience"
+      description="Self-declared roles. Not the same as verified work history."
+      action={canEdit ? <ProfileSectionEdit kind="experience" label="Add" /> : undefined}
+    >
       {experiences.length === 0 ? (
         <EmptyState
           title="No experience yet"
           body="Self-declared roles appear here. Verified engagements stay in work history."
         />
       ) : (
-        <div className="space-y-3">
+        <ol className="relative ml-1.5 space-y-6 border-l border-border pl-6">
           {experiences.map((exp) => (
-            <Card key={exp.id} className="border-l-4 border-l-slate-200 p-4">
-              <p className="text-sm font-semibold">{exp.title}</p>
-              <p className="text-sm text-muted-foreground">{exp.organisationNameText}</p>
+            <li key={exp.id} className="relative min-w-0">
+              <span
+                className={cn(
+                  "absolute -left-[30px] top-1.5 size-2.5 rounded-full ring-4 ring-white",
+                  exp.source === "organisation_verified" ? "bg-verify" : "border-2 border-border-strong bg-white",
+                )}
+                aria-hidden
+              />
+              <p className="type-card break-words">{exp.title}</p>
+              <p className="text-sm text-text-secondary">{exp.organisationNameText}</p>
               {(exp.startDate || exp.endDate || exp.locationLabel) && (
                 <p className="mt-1 text-xs text-muted-foreground">
                   {[exp.locationLabel, [exp.startDate, exp.endDate || "Present"].filter(Boolean).join(" – ")]
@@ -195,67 +227,62 @@ export function ExperienceSection({
                     .join(" · ")}
                 </p>
               )}
-              <p className="mt-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+              <p className={cn("type-micro mt-2", exp.source === "organisation_verified" && "text-verify")}>
                 {exp.source === "organisation_verified" ? "Organisation verified" : "Self declared"}
               </p>
               {exp.responsibilities.length > 0 && (
-                <ul className="mt-2 list-disc pl-4 text-sm text-muted-foreground">
+                <ul className="mt-2 list-disc space-y-1 pl-4 text-sm leading-6 text-text-secondary">
                   {exp.responsibilities.map((r) => (
                     <li key={r}>{r}</li>
                   ))}
                 </ul>
               )}
-            </Card>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
-    </section>
+    </ProfileSection>
   );
 }
 
 export function VerifiedExperienceSection({ rows }: { rows: ServiceLedgerRow[] }) {
   return (
-    <Card className="border-l-4 border-l-cyan-700">
-      <CardHeader>
-        <CardTitle>Verified work history</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Derived from Tatva operational records when Vertex is connected. Not an editable resume.
-        </p>
-      </CardHeader>
-      <CardContent>
-        {rows.length === 0 ? (
-          <EmptyState
-            title="No verified work history yet"
-            body="Verified engagements appear here when Vertex is connected. This is not filled with self-declared roles."
-            className="border-0 shadow-none"
-          />
-        ) : (
-          <>
-            <div className="space-y-3 md:hidden">
-              {rows.map((row) => (
-                <div key={row.id} className="rounded-xl border border-border p-3">
-                  <p className="text-sm font-semibold">{row.projectName}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {row.organisationName} · {row.role}
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-cyan-800">
-                    {row.verificationSource === "organisation"
-                      ? "Verified by organisation"
-                      : "Derived from verified project record"}
-                  </p>
-                  {row.verifiedShifts != null && (
-                    <p className="mt-1 text-sm">{row.verifiedShifts} verified shifts</p>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="hidden md:block">
-              <ServiceLedger rows={rows} />
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <ProfileSection
+      title="Verified work history"
+      description="Derived from Tatva operational records when Vertex is connected. Not an editable resume."
+      className="border-l-2 border-l-verify"
+    >
+      {rows.length === 0 ? (
+        <EmptyState
+          title="No verified work history yet"
+          body="Verified engagements appear here when Vertex is connected. This is not filled with self-declared roles."
+        />
+      ) : (
+        <>
+          <ul className="space-y-3 md:hidden">
+            {rows.map((row) => (
+              <li key={row.id} className="rounded-lg border border-border p-3">
+                <p className="type-card break-words">{row.projectName}</p>
+                <p className="text-xs text-muted-foreground">
+                  {row.organisationName} · {row.role}
+                </p>
+                <p className="mt-1 text-xs font-medium text-verify">
+                  {row.verificationSource === "organisation"
+                    ? "Verified by organisation"
+                    : "Derived from verified project record"}
+                </p>
+                {row.verifiedShifts != null && (
+                  <p className="mt-1 text-sm tabular-nums text-foreground">{row.verifiedShifts} verified shifts</p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden md:block">
+            <ServiceLedger rows={rows} />
+          </div>
+        </>
+      )}
+    </ProfileSection>
   );
 }
 
@@ -267,23 +294,27 @@ export function ProjectPortfolio({
   canEdit: boolean;
 }) {
   return (
-    <section>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold">Projects</h2>
-        {canEdit && <ProfileSectionEdit kind="project" label="Add" />}
-      </div>
+    <ProfileSection title="Projects" action={canEdit ? <ProfileSectionEdit kind="project" label="Add" /> : undefined}>
       {projects.length === 0 ? (
         <EmptyState title="No verified projects yet" body="Opted-in contributions link to the canonical project page." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           {projects.map((p) => (
             <ProjectCard key={p.id} project={p} />
           ))}
         </div>
       )}
-    </section>
+    </ProfileSection>
   );
 }
+
+const SKILL_TONE: Record<string, string> = {
+  tatva_verified: "border-brand/30 bg-secondary",
+  employer_verified: "border-verify/30 bg-verify/5",
+  certification_verified: "border-warning/30 bg-warning/5",
+  community_endorsed: "border-border bg-surface-muted",
+  self_declared: "border-border bg-white",
+};
 
 export function SkillsSection({
   skills,
@@ -295,44 +326,33 @@ export function SkillsSection({
   canEndorse?: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <div>
-          <CardTitle>Skills</CardTitle>
-          <p className="text-xs text-muted-foreground">Verification level is shown as text, not colour alone.</p>
+    <ProfileSection
+      title="Skills"
+      description="Verification level is shown as text, not colour alone."
+      action={canEdit ? <ProfileSectionEdit kind="skill" label="Add" /> : undefined}
+    >
+      {skills.length === 0 ? (
+        <EmptyState title="No skills yet" body="Skills you add will show their verification level." />
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          {skills.map((s) => (
+            <Tooltip key={s.id}>
+              <TooltipTrigger asChild>
+                <div className={cn("rounded-md border px-3 py-2", SKILL_TONE[s.verificationLevel] ?? SKILL_TONE.self_declared)}>
+                  <p className="text-sm font-medium text-foreground">{s.skillName}</p>
+                  <p className="text-[11px] text-muted-foreground">{SKILL_LEVEL_LABEL[s.verificationLevel]}</p>
+                  {canEndorse ? <EndorseSkillButton profileSkillId={s.id} /> : null}
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p className="font-medium">{SKILL_LEVEL_LABEL[s.verificationLevel]}</p>
+                <p className="mt-1 text-white/80">{SKILL_LEVEL_HELP[s.verificationLevel]}</p>
+              </TooltipContent>
+            </Tooltip>
+          ))}
         </div>
-        {canEdit && <ProfileSectionEdit kind="skill" label="Add" />}
-      </CardHeader>
-      <CardContent className="flex flex-wrap gap-2">
-        {skills.length === 0 && (
-          <EmptyState title="No skills yet" body="Skills you add will show their verification level." className="w-full border-0 shadow-none py-8" />
-        )}
-        {skills.map((s) => (
-          <Tooltip key={s.id}>
-            <TooltipTrigger asChild>
-              <div
-                className={cn(
-                  "rounded-xl border px-3 py-2",
-                  s.verificationLevel === "tatva_verified" && "border-indigo-200 bg-indigo-50",
-                  s.verificationLevel === "employer_verified" && "border-cyan-200 bg-cyan-50",
-                  s.verificationLevel === "certification_verified" && "border-amber-200 bg-amber-50",
-                  s.verificationLevel === "community_endorsed" && "border-border bg-muted/40",
-                  s.verificationLevel === "self_declared" && "border-border bg-white",
-                )}
-              >
-                <p className="text-sm font-medium">{s.skillName}</p>
-                <p className="text-[11px] text-muted-foreground">{SKILL_LEVEL_LABEL[s.verificationLevel]}</p>
-                {canEndorse ? <EndorseSkillButton profileSkillId={s.id} /> : null}
-              </div>
-            </TooltipTrigger>
-            <TooltipContent>
-              <p className="font-medium">{SKILL_LEVEL_LABEL[s.verificationLevel]}</p>
-              <p className="mt-1 text-white/80">{SKILL_LEVEL_HELP[s.verificationLevel]}</p>
-            </TooltipContent>
-          </Tooltip>
-        ))}
-      </CardContent>
-    </Card>
+      )}
+    </ProfileSection>
   );
 }
 
@@ -344,27 +364,21 @@ export function CredentialsSection({
   canEdit: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <div>
-          <CardTitle>Credentials</CardTitle>
-          <p className="text-xs text-muted-foreground">Public wallet only. Documents stay private.</p>
+    <ProfileSection
+      title="Credentials"
+      description="Public wallet only. Documents stay private."
+      action={canEdit ? <ProfileSectionEdit kind="certification" label="Add" /> : undefined}
+    >
+      {certifications.length === 0 ? (
+        <EmptyState title="No public credentials yet" body="Public credentials show name, issuer and state. Documents stay private." />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {certifications.map((c) => (
+            <CredentialCard key={c.id} credential={c} />
+          ))}
         </div>
-        {canEdit && <ProfileSectionEdit kind="certification" label="Add" />}
-      </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2">
-        {certifications.length === 0 && (
-          <EmptyState
-            title="No public credentials yet"
-            body="Public credentials show name, issuer and state. Documents stay private."
-            className="sm:col-span-2 border-0 shadow-none py-8"
-          />
-        )}
-        {certifications.map((c) => (
-          <CredentialCard key={c.id} credential={c} />
-        ))}
-      </CardContent>
-    </Card>
+      )}
+    </ProfileSection>
   );
 }
 
@@ -380,44 +394,37 @@ export function RecommendationsSection({
   canRequest?: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Recommendations</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <ProfileSection title="Recommendations">
+      <div className="space-y-3">
         {recommendations.length === 0 && (
-          <EmptyState title="No recommendations yet" body="Verified references will appear here." className="border-0 shadow-none py-8" />
+          <EmptyState title="No recommendations yet" body="Verified references will appear here." />
         )}
         {recommendations.map((r) => (
-          <blockquote key={r.id} className="border-l-2 border-primary/30 pl-3 text-sm">
-            “{r.body}”
-            <footer className="mt-1 text-xs text-muted-foreground">{r.relationship}</footer>
-          </blockquote>
+          <figure key={r.id} className="rounded-lg border-l-2 border-l-brand bg-surface-muted px-4 py-4">
+            <blockquote className="text-[15px] leading-7 text-text-secondary">“{r.body}”</blockquote>
+            {r.relationship ? <figcaption className="type-micro mt-2 text-brand">{r.relationship}</figcaption> : null}
+          </figure>
         ))}
         {canWrite && toProfileId ? <RecommendForm toProfileId={toProfileId} /> : null}
         {canRequest && toProfileId ? <RequestRecommendationButton toProfileId={toProfileId} /> : null}
-      </CardContent>
-    </Card>
+      </div>
+    </ProfileSection>
   );
 }
 
 export function ReputationSection({ signals }: { signals: { id: string; label: string; source: string }[] }) {
   if (signals.length === 0) return null;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Trust signals</CardTitle>
-        <p className="text-sm text-muted-foreground">Only evidence that already exists. There is no hidden score.</p>
-      </CardHeader>
-      <CardContent className="space-y-2">
+    <ProfileSection title="Trust signals" description="Only evidence that already exists. There is no hidden score.">
+      <ul className="divide-y divide-border">
         {signals.map((signal) => (
-          <div key={signal.id} className="rounded-xl border border-border px-3 py-2">
-            <p className="text-sm font-medium">{signal.label}</p>
+          <li key={signal.id} className="py-2.5 first:pt-0 last:pb-0">
+            <p className="text-sm font-medium text-foreground">{signal.label}</p>
             <p className="text-xs text-muted-foreground">{signal.source}</p>
-          </div>
+          </li>
         ))}
-      </CardContent>
-    </Card>
+      </ul>
+    </ProfileSection>
   );
 }
 
@@ -429,43 +436,36 @@ export function IndependentServicesSection({
   canEdit?: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader className="flex-row items-center justify-between">
-        <CardTitle>Services</CardTitle>
-        {canEdit ? <ProfileSectionEdit kind="service" label="Add" /> : null}
-      </CardHeader>
-      <CardContent>
-        {services.length === 0 ? (
-          <EmptyState
-            title="No services listed"
-            body="Services you add here are public. This is not a quote or payment flow."
-            action={
-              canEdit ? (
-                <Link className="text-sm font-medium text-primary hover:underline" href="/companies/new">
-                  Or create an organisation
-                </Link>
-              ) : undefined
-            }
-            className="border-0 shadow-none py-8"
-          />
-        ) : (
-          <ul className="space-y-3">
-            {services.map((service) => (
-              <li key={service.id} className="rounded-xl border border-border px-3 py-2">
-                <p className="text-sm font-medium">{service.name}</p>
-                {service.description ? <p className="mt-1 text-sm text-muted-foreground">{service.description}</p> : null}
-                {service.locations.length > 0 ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{service.locations.join(", ")}</p>
-                ) : null}
-                {service.availabilityLabel ? (
-                  <p className="mt-1 text-xs text-muted-foreground">{service.availabilityLabel}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </CardContent>
-    </Card>
+    <ProfileSection title="Services" action={canEdit ? <ProfileSectionEdit kind="service" label="Add" /> : undefined}>
+      {services.length === 0 ? (
+        <EmptyState
+          title="No services listed"
+          body="Services you add here are public. This is not a quote or payment flow."
+          action={
+            canEdit ? (
+              <Link className="text-sm font-medium text-brand hover:underline" href="/companies/new">
+                Or create an organisation
+              </Link>
+            ) : undefined
+          }
+        />
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {services.map((service) => (
+            <li key={service.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
+              <p className="type-card break-words">{service.name}</p>
+              {service.description ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{service.description}</p> : null}
+              {service.locations.length > 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">{service.locations.join(", ")}</p>
+              ) : null}
+              {service.availabilityLabel ? (
+                <p className="mt-1 text-xs text-muted-foreground">{service.availabilityLabel}</p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </ProfileSection>
   );
 }
 
@@ -480,28 +480,32 @@ export function ProfileSidebar({
 }) {
   const availability = AVAILABILITY_COPY[profile.availabilityStatus] ?? AVAILABILITY_COPY.not_looking;
   return (
-    <aside className="hidden space-y-4 lg:block">
-      <Card className="p-4">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-semibold">Availability</p>
+    <aside className="hidden space-y-4 lg:sticky lg:top-20 lg:block lg:self-start">
+      <section className="surface-card p-4 sm:p-5" aria-labelledby="profile-availability">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="profile-availability" className="type-micro">
+            Availability
+          </h2>
           {canEdit && <ProfileSectionEdit kind="availability" label="Edit" />}
         </div>
-        <p className="mt-2 text-sm font-medium">{availability.label}</p>
+        <p className="type-card mt-2">{availability.label}</p>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">{availability.hint}</p>
         {profile.preferredRoles.length > 0 ? (
           <p className="mt-2 text-xs text-muted-foreground">{profile.preferredRoles.join(", ")}</p>
         ) : null}
         {canEdit ? (
-          <Link className="mt-3 inline-block text-sm text-primary hover:underline" href="/passport/documents">
+          <Link className="mt-3 inline-block text-sm font-medium text-brand hover:underline" href="/passport/documents">
             Document vault
           </Link>
         ) : null}
-      </Card>
+      </section>
       {org && (
-        <div>
-          <p className="mb-2 text-sm font-semibold">Organisation</p>
+        <section aria-labelledby="profile-organisation">
+          <h2 id="profile-organisation" className="type-micro mb-2">
+            Organisation
+          </h2>
           <CompanyCard org={org} />
-        </div>
+        </section>
       )}
     </aside>
   );
@@ -525,13 +529,15 @@ export function PassportSection({
 
 export function ProfilePosts({ posts, author }: { posts: Post[]; author: PublicProfile }) {
   return (
-    <div className="space-y-3">
-      <h2 className="text-[15px] font-semibold">Posts</h2>
+    <section className="space-y-3" aria-labelledby="profile-posts">
+      <h2 id="profile-posts" className="type-section">
+        Posts
+      </h2>
       {posts.length === 0 ? (
         <EmptyState title="No posts yet" body="Updates from this professional will appear here." />
       ) : (
         posts.map((p) => <PostCard key={p.id} post={p} author={author} />)
       )}
-    </div>
+    </section>
   );
 }

@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useTransition, useState } from "react";
 import Link from "next/link";
+import { format } from "date-fns";
+import { MessageCircle } from "lucide-react";
 import { PersonCard } from "@/components/cards/entity-cards";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -10,8 +12,82 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/states/empty-state";
 import { startGigConversation, startJobConversation } from "@/lib/actions/messaging";
 import { updateGigApplicationStatus, updateJobApplicationStatus, withdrawApplication } from "@/lib/actions/opportunity";
-import { applicationStatusLabel, canApplicantWithdraw, canOperatorTransition, normalizeApplicationStatus, operatorApplicationStatuses } from "@/lib/domain/application-lifecycle";
+import {
+  applicationStatusLabel,
+  canApplicantWithdraw,
+  canOperatorTransition,
+  normalizeApplicationStatus,
+  operatorApplicationStatuses,
+  type ApplicationStatus,
+} from "@/lib/domain/application-lifecycle";
+import { cn } from "@/lib/utils";
 import type { OpportunityApplication } from "@/lib/types/identity";
+
+const TAP = "h-11 sm:h-9";
+
+/** The forward pipeline, in order. Rejected / withdrawn are end states shown separately. */
+const PIPELINE: ApplicationStatus[] = ["submitted", "reviewing", "shortlisted", "interview", "accepted"];
+
+function statusVariant(status: string) {
+  const current = normalizeApplicationStatus(status);
+  if (current === "accepted") return "success" as const;
+  if (current === "rejected" || current === "withdrawn") return "muted" as const;
+  if (current === "shortlisted" || current === "interview") return "primary" as const;
+  return "outline" as const;
+}
+
+function safeDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : format(date, "d MMM yyyy");
+}
+
+/**
+ * Shows where the application currently sits in the pipeline. Segments before the current
+ * stage are drawn as "passed position", not as recorded events: operators can move an
+ * application straight to a later stage, so we only claim the current status.
+ */
+function StatusTrack({ status }: { status: string }) {
+  const current = normalizeApplicationStatus(status);
+  const ended = current === "rejected" || current === "withdrawn";
+  const index = PIPELINE.indexOf(current);
+  return (
+    <div>
+      <div className="flex gap-1" aria-hidden>
+        {PIPELINE.map((step, i) => (
+          <span
+            key={step}
+            className={cn(
+              "h-1.5 flex-1 rounded-full",
+              ended ? "bg-border" : i <= index ? (current === "accepted" ? "bg-success" : "bg-brand") : "bg-border",
+            )}
+          />
+        ))}
+      </div>
+      <ol className="mt-2 hidden grid-cols-5 gap-1 sm:grid" aria-hidden>
+        {PIPELINE.map((step) => (
+          <li
+            key={step}
+            className={cn(
+              "truncate text-[11px]",
+              step === current ? "font-semibold text-foreground" : "text-muted-foreground",
+            )}
+          >
+            {applicationStatusLabel(step)}
+          </li>
+        ))}
+      </ol>
+      <p className="sr-only">
+        Current status: {applicationStatusLabel(status)}
+        {ended ? "" : `, stage ${index + 1} of ${PIPELINE.length}`}.
+      </p>
+      {ended ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {current === "withdrawn" ? "You withdrew this application." : "This application was not taken forward."}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 export function ApplicationsView({
   kind,
@@ -28,61 +104,99 @@ export function ApplicationsView({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (applications.length === 0) {
-    return <EmptyState title="No applications yet" body="People who apply will appear here." />;
+    return (
+      <EmptyState
+        title="No applications yet"
+        body={`People who apply to this ${kind} with their IDENTITI passport appear here. You can then move them through review, shortlist and interview, and message them directly.`}
+      />
+    );
   }
   return (
     <div className="space-y-3">
-      {applications.map((application) => (
-        <Card key={application.id} className="space-y-3 p-4">
-          {application.profile ? <PersonCard profile={application.profile} /> : <p className="text-sm">Applicant</p>}
-          <p className="text-xs text-muted-foreground">Status: {applicationStatusLabel(application.status)}</p>
-          <div className="flex flex-wrap gap-2">
-            {operatorApplicationStatuses(kind).map((status) => (
-              <Button
-                key={status}
-                size="sm"
-                variant={normalizeApplicationStatus(application.status) === status ? "default" : "outline"}
-                disabled={pending || !canOperatorTransition(application.status, status)}
-                onClick={() =>
-                  start(async () => {
-                    const result =
-                      kind === "job"
-                        ? await updateJobApplicationStatus({ id: application.id, status })
-                        : await updateGigApplicationStatus({ id: application.id, status });
-                    if (!result.ok) setError(result.error);
-                    else router.refresh();
-                  })
-                }
-              >
-                {applicationStatusLabel(status)}
-              </Button>
-            ))}
-            {(kind === "job" && jobId && application.profileId) || (kind === "gig" && gigId && application.profileId) ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={pending}
-                onClick={() =>
-                  start(async () => {
-                    const result =
-                      kind === "job" && jobId
-                        ? await startJobConversation(jobId, application.profileId)
-                        : gigId
-                          ? await startGigConversation(gigId, application.profileId)
-                          : { ok: false as const, error: "Missing conversation target" };
-                    if (!result.ok) setError(result.error);
-                    else if (result.id) router.push(`/messages?c=${result.id}`);
-                  })
-                }
-              >
-                Message applicant
-              </Button>
-            ) : null}
-          </div>
-        </Card>
-      ))}
+      <p className="text-sm text-text-secondary">
+        {applications.length} {applications.length === 1 ? "application" : "applications"} · status changes are saved
+        to the live application record.
+      </p>
+      <ul className="space-y-3">
+        {applications.map((application) => (
+          <li key={application.id}>
+            <Card className="space-y-4 p-4 sm:p-5">
+              {application.profile ? (
+                <PersonCard profile={application.profile} />
+              ) : (
+                <p className="text-sm text-muted-foreground">Applicant profile is not public.</p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="type-micro">Status</span>
+                  <Badge variant={statusVariant(application.status)}>{applicationStatusLabel(application.status)}</Badge>
+                </div>
+                {safeDate(application.createdAt) ? (
+                  <p className="type-meta">Applied {safeDate(application.createdAt)}</p>
+                ) : null}
+              </div>
+              <StatusTrack status={application.status} />
+              <fieldset>
+                <legend className="type-micro mb-2">Move to</legend>
+                <div className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 lg:flex lg:flex-wrap">
+                  {operatorApplicationStatuses(kind).map((status) => {
+                    const isCurrent = normalizeApplicationStatus(application.status) === status;
+                    return (
+                      <Button
+                        key={status}
+                        size="sm"
+                        className={TAP}
+                        variant={isCurrent ? "default" : "outline"}
+                        aria-pressed={isCurrent}
+                        disabled={pending || !canOperatorTransition(application.status, status)}
+                        onClick={() =>
+                          start(async () => {
+                            const result =
+                              kind === "job"
+                                ? await updateJobApplicationStatus({ id: application.id, status })
+                                : await updateGigApplicationStatus({ id: application.id, status });
+                            if (!result.ok) setError(result.error);
+                            else router.refresh();
+                          })
+                        }
+                      >
+                        {applicationStatusLabel(status)}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+              {(kind === "job" && jobId && application.profileId) || (kind === "gig" && gigId && application.profileId) ? (
+                <div className="border-t border-border pt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className={cn(TAP, "w-full sm:w-auto")}
+                    disabled={pending}
+                    onClick={() =>
+                      start(async () => {
+                        const result =
+                          kind === "job" && jobId
+                            ? await startJobConversation(jobId, application.profileId)
+                            : gigId
+                              ? await startGigConversation(gigId, application.profileId)
+                              : { ok: false as const, error: "Missing conversation target" };
+                        if (!result.ok) setError(result.error);
+                        else if (result.id) router.push(`/messages?c=${result.id}`);
+                      })
+                    }
+                  >
+                    <MessageCircle aria-hidden />
+                    Message applicant
+                  </Button>
+                </div>
+              ) : null}
+            </Card>
+          </li>
+        ))}
+      </ul>
       {error ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
@@ -105,69 +219,59 @@ export function MyApplicationsTable({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div className="space-y-3">
-      <Card className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border text-left text-muted-foreground">
-              <th className="px-4 py-3 font-medium">Title</th>
-              <th className="px-4 py-3 font-medium">Type</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Date</th>
-              <th className="px-4 py-3 font-medium"> </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-border last:border-0">
-                <td className="px-4 py-3">
-                  <Link className="text-primary hover:underline" href={row.href}>
-                    {row.title}
-                  </Link>
-                </td>
-                <td className="px-4 py-3 capitalize">{row.kind}</td>
-                <td className="px-4 py-3">
-                  <Badge
-                    variant={
-                      normalizeApplicationStatus(row.status) === "accepted"
-                        ? "success"
-                        : normalizeApplicationStatus(row.status) === "rejected" || normalizeApplicationStatus(row.status) === "withdrawn"
-                          ? "muted"
-                          : normalizeApplicationStatus(row.status) === "shortlisted"
-                            ? "primary"
-                            : "outline"
-                    }
-                  >
-                    {applicationStatusLabel(row.status)}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3 text-muted-foreground">{new Date(row.createdAt).toLocaleDateString()}</td>
-                <td className="px-4 py-3">
-                  {canApplicantWithdraw(row.status) ? (
+      <ul className="space-y-3" aria-label="Your applications">
+        {rows.map((row) => {
+          const applied = safeDate(row.createdAt);
+          return (
+            <li key={row.id}>
+              <Card className="p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="type-micro">{row.kind === "job" ? "Job" : "Gig"}</p>
+                    <Link
+                      className="type-card mt-1 block break-words text-foreground underline-offset-4 hover:text-brand hover:underline focus-visible:underline focus-visible:outline-none"
+                      href={row.href}
+                    >
+                      {row.title}
+                    </Link>
+                    {applied ? <p className="type-meta mt-1">Applied {applied}</p> : null}
+                  </div>
+                  <Badge variant={statusVariant(row.status)}>{applicationStatusLabel(row.status)}</Badge>
+                </div>
+                <div className="mt-4">
+                  <StatusTrack status={row.status} />
+                </div>
+                {canApplicantWithdraw(row.status) ? (
+                  <div className="mt-4 flex justify-end border-t border-border pt-3">
                     <Button
                       size="sm"
                       variant="outline"
+                      className={cn(TAP, "w-full sm:w-auto")}
                       disabled={pending}
-                      onClick={() =>
+                      aria-busy={pending && busyId === row.id}
+                      onClick={() => {
+                        setBusyId(row.id);
                         start(async () => {
                           const result = await withdrawApplication(row.kind, row.id);
                           if (!result.ok) setError(result.error);
                           else router.refresh();
-                        })
-                      }
+                        });
+                      }}
                     >
-                      Withdraw
+                      {pending && busyId === row.id ? "Withdrawing…" : "Withdraw application"}
                     </Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+                  </div>
+                ) : null}
+              </Card>
+            </li>
+          );
+        })}
+      </ul>
       {error ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}

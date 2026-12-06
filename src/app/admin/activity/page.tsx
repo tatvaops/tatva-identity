@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { AdminHeader, AdminStat } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminStat, AdminTable } from "@/features/admin/admin-chrome";
 import { EmptyState } from "@/components/states/empty-state";
-import { Card } from "@/components/ui/card";
 import { countAdminViews, listAdminEvents } from "@/lib/admin/data";
 
 export const metadata: Metadata = { title: "Activity" };
 
 export default async function AdminActivityPage() {
   const [events, views] = await Promise.all([listAdminEvents(), countAdminViews()]);
+  const partial = events.total > events.counted;
   return (
     <div>
       <AdminHeader
@@ -19,27 +19,23 @@ export default async function AdminActivityPage() {
         <AdminStat label="Organisation views" value={views.orgViews} />
         <AdminStat label="Search appearances" value={views.searchAppearances} />
       </div>
-      {events.length === 0 ? (
+      {partial ? (
+        <p className="mb-3 border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
+          {events.total} events were recorded in the last 7 days. The breakdown below counts the newest {events.counted}{" "}
+          only, so older events in the window are not included in these numbers.
+        </p>
+      ) : null}
+      {events.rows.length === 0 ? (
         <EmptyState title="No events yet" body="Named product events are recorded when people use the network. Counts here are last 7 days." />
       ) : (
-        <Card className="overflow-hidden p-0">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-zinc-50 text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-4 py-2 font-medium">Event</th>
-                <th className="px-4 py-2 font-medium">Count</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {events.map((row) => (
-                <tr key={row.name}>
-                  <td className="px-4 py-2 font-medium">{row.name.replaceAll("_", " ")}</td>
-                  <td className="px-4 py-2 tabular-nums">{row.count}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <AdminTable caption="Product events in the last 7 days" headers={["Event", "Count"]} minWidthClassName="min-w-[320px]">
+          {events.rows.map((row) => (
+            <tr key={row.name}>
+              <td className="px-3 py-2 font-medium">{row.name.replaceAll("_", " ")}</td>
+              <td className="px-3 py-2 tabular-nums">{row.count}</td>
+            </tr>
+          ))}
+        </AdminTable>
       )}
     </div>
   );

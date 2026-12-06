@@ -1,5 +1,8 @@
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { ReactNode } from "react";
+import { ArrowUpRight, Lock, QrCode } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PassportStrength, ProjectCard } from "@/components/cards/entity-cards";
 import { CredentialCard } from "@/components/identity/credential-card";
@@ -37,6 +40,49 @@ import type {
   PublicProfile,
   RecommendationRow,
 } from "@/lib/types/identity";
+
+const SECTION_COPY: Record<string, { title: string; body: string }> = {
+  identity: { title: "Identity", body: "How complete your passport is, and what to add next." },
+  employment: { title: "Employment", body: "Self-declared roles stay here. Verified work history comes from Vertex." },
+  skills: { title: "Skills", body: "Skill verification levels are public; evidence files are not." },
+  services: { title: "Services", body: "Work clients can request from you directly." },
+  projects: { title: "Projects", body: "Projects you opted into as a contributor." },
+  credentials: { title: "Credentials", body: "Credential wallet. Files stay private." },
+  education: { title: "Education", body: "Education and training records. Certifications can also live in Credentials." },
+  references: { title: "References", body: "Written by people you have worked with." },
+  availability: { title: "Availability", body: "What you are open to right now." },
+  evidence: { title: "Evidence", body: "Work photos and skill facts stay claimed until a supervisor or operator confirms them." },
+  documents: { title: "Documents", body: "Private files for verification. Never shown on your public passport." },
+};
+
+function SectionHead({ id, action }: { id: string; action?: ReactNode }) {
+  const copy = SECTION_COPY[id];
+  if (!copy) return null;
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="type-section">{copy.title}</h2>
+        <p className="mt-1 text-sm leading-6 text-text-secondary">{copy.body}</p>
+      </div>
+      {action ? <div className="flex flex-wrap items-center gap-1">{action}</div> : null}
+    </div>
+  );
+}
+
+function TrustLabel({ verified, children }: { verified: boolean; children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-medium",
+        verified ? "bg-success/10 text-verify" : "bg-surface-muted text-muted-foreground",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+const ROW = "surface-card flex items-start justify-between gap-3 p-4 text-sm sm:p-5";
 
 const SECTION_NAV = [
   ["identity", "Identity"],
@@ -119,103 +165,145 @@ export function PassportView({
   const flags = headerFlags(flagsFromEvidence({ profile, skills, certifications, projects }));
 
   return (
-    <div className="space-y-4">
-      <Card className="p-5">
-        <h1 className="text-xl font-semibold">Professional passport</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Private workspace. Public QR passport:{" "}
-          <Link className="text-primary" href={`/passport/${profile.handle}`}>
-            /passport/{profile.handle}
+    <div className="space-y-5">
+      <header className="surface-card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <p className="type-micro flex items-center gap-1.5">
+            <Lock className="size-3" aria-hidden />
+            Private workspace
+          </p>
+          <h1 className="type-page mt-2">Professional passport</h1>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary">
+            Edit what goes on your passport. The public QR passport lives at{" "}
+            <Link
+              className="break-all font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+              href={`/passport/${profile.handle}`}
+            >
+              /passport/{profile.handle}
+            </Link>
+          </p>
+        </div>
+        <Button asChild variant="outline" className="h-11 shrink-0 sm:h-9">
+          <Link href={`/passport/${profile.handle}`}>
+            <QrCode aria-hidden />
+            View public passport
           </Link>
-        </p>
-      </Card>
-      <div className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1">
-        {SECTION_NAV.map(([id, label]) => (
-          <Link
-            key={id}
-            href={`/passport?section=${id}`}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${
-              current === id ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-            }`}
-          >
-            {label}
-          </Link>
-        ))}
-      </div>
+        </Button>
+      </header>
+      <nav
+        aria-label="Passport sections"
+        className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-3 border-b border-border bg-background/95 px-3 py-2 backdrop-blur-md md:-mx-6 md:px-6 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none"
+      >
+        <ul className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:flex-wrap">
+          {SECTION_NAV.map(([id, label]) => (
+            <li key={id} className="shrink-0">
+              <Link
+                href={`/passport?section=${id}`}
+                aria-current={current === id ? "page" : undefined}
+                className={cn(
+                  "inline-flex min-h-11 items-center rounded-full border px-3.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9",
+                  current === id
+                    ? "border-foreground bg-foreground font-medium text-primary-foreground"
+                    : "border-border bg-white text-text-secondary hover:border-border-strong hover:text-foreground",
+                )}
+              >
+                {label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
       {current === "identity" && (
-        <div className="space-y-3">
+        <section className="space-y-4">
+          <SectionHead id="identity" />
           <PassportStrength completeness={strength.completeness} components={strength.components} />
           {next.length > 0 ? (
-            <Card className="p-4">
-              <p className="text-sm font-semibold">Recommended next action</p>
-              <ul className="mt-2 space-y-2 text-sm">
+            <Card className="p-5">
+              <h3 className="type-card">Recommended next</h3>
+              <ul className="mt-3 divide-y divide-border">
                 {next.map((item) => (
-                  <li key={item.id}>
-                    <Link href={item.href} className="font-medium text-primary hover:underline">
+                  <li key={item.id} className="py-3 first:pt-0 last:pb-0">
+                    <Link
+                      href={item.href}
+                      className="inline-flex items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                    >
                       {item.title}
+                      <ArrowUpRight className="size-3.5" aria-hidden />
                     </Link>
-                    <p className="text-muted-foreground">{item.why}</p>
+                    <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{item.why}</p>
                   </li>
                 ))}
               </ul>
             </Card>
           ) : null}
-          <Card className="p-4">
-            <p className="text-sm font-semibold">Identity</p>
-            <p className="mt-1 text-sm">{profile.fullName}</p>
-            <p className="text-sm text-muted-foreground">{profile.headline ?? "No headline yet"}</p>
-            {profile.languages.length > 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Languages: {profile.languages.join(", ")}</p>
-            ) : null}
-            {profile.specialisation ? (
-              <p className="text-sm text-muted-foreground">Specialisation: {profile.specialisation}</p>
-            ) : null}
-          </Card>
-          <Card className="p-4">
-            <p className="text-sm font-semibold">Verification</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {flags.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No completed checks yet. Documents stay private when submitted.</p>
-              ) : (
-                flags.map((flag) => <VerificationBadge key={flag.kind} flag={flag} />)
-              )}
-            </div>
-          </Card>
-        </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Card className="p-5">
+              <h3 className="type-micro">Identity</h3>
+              <p className="type-card mt-2 break-words">{profile.fullName}</p>
+              <p className="mt-0.5 text-sm text-text-secondary">{profile.headline ?? "No headline yet"}</p>
+              {profile.languages.length > 0 || profile.specialisation ? (
+                <dl className="mt-3 space-y-1.5 border-t border-border pt-3 text-sm">
+                  {profile.languages.length > 0 ? (
+                    <div className="flex gap-2">
+                      <dt className="w-28 shrink-0 text-muted-foreground">Languages</dt>
+                      <dd className="min-w-0 text-foreground">{profile.languages.join(", ")}</dd>
+                    </div>
+                  ) : null}
+                  {profile.specialisation ? (
+                    <div className="flex gap-2">
+                      <dt className="w-28 shrink-0 text-muted-foreground">Specialisation</dt>
+                      <dd className="min-w-0 text-foreground">{profile.specialisation}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              ) : null}
+            </Card>
+            <Card className="p-5">
+              <h3 className="type-micro">Verification</h3>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {flags.length === 0 ? (
+                  <p className="text-sm leading-6 text-muted-foreground">
+                    No completed checks yet. Documents stay private when submitted.
+                  </p>
+                ) : (
+                  flags.map((flag) => <VerificationBadge key={flag.kind} flag={flag} />)
+                )}
+              </div>
+            </Card>
+          </div>
+        </section>
       )}
       {current === "employment" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <ProfileSectionEdit kind="experience" label="Add experience" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead id="employment" action={<ProfileSectionEdit kind="experience" label="Add experience" />} />
           {experiences.length === 0 ? (
             <EmptyState title="No experience yet" body="Self-declared roles stay here. Verified work history comes from Vertex." />
           ) : (
-            <div className="space-y-2">
+            <ul className="space-y-2">
               {experiences.map((e) => (
-                <Card key={e.id} className="flex items-start justify-between gap-3 p-4 text-sm">
-                  <div>
-                    <p className="font-semibold">{e.title}</p>
-                    <p className="text-muted-foreground">{e.organisationNameText}</p>
-                    <p className="mt-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                      {e.isCurrent ? "Current · " : ""}
-                      {e.source === "organisation_verified" ? "Organisation verified" : "Self declared"}
-                    </p>
+                <li key={e.id} className={ROW}>
+                  <div className="min-w-0">
+                    <p className="type-card break-words">{e.title}</p>
+                    <p className="mt-0.5 text-text-secondary">{e.organisationNameText}</p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {e.isCurrent ? <TrustLabel verified={false}>Current</TrustLabel> : null}
+                      <TrustLabel verified={e.source === "organisation_verified"}>
+                        {e.source === "organisation_verified" ? "Organisation verified" : "Self declared"}
+                      </TrustLabel>
+                    </div>
                   </div>
                   {e.source === "self_declared" ? (
                     <OwnerDeleteButton onDelete={() => removeExperience({ id: e.id })} />
                   ) : null}
-                </Card>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
-        </div>
+        </section>
       )}
       {current === "projects" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <ProfileSectionEdit kind="project" label="Add project" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead id="projects" action={<ProfileSectionEdit kind="project" label="Add project" />} />
           {projects.length === 0 ? (
             <EmptyState title="No projects yet" body="Opted-in contributions appear here." />
           ) : (
@@ -225,62 +313,61 @@ export function PassportView({
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
       {current === "skills" && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="type-micro text-brand">Passport section</p>
-              <h2 className="type-section">Skills</h2>
-            </div>
-            <ProfileSectionEdit kind="skill" label="Add skill" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead id="skills" action={<ProfileSectionEdit kind="skill" label="Add skill" />} />
           {skills.length === 0 ? (
             <EmptyState title="No skills yet" body="Skill verification levels are public; evidence files are not." />
           ) : (
-            <Card className="flex flex-wrap gap-2 p-5">
-              {skills.map((s) => (
-                <p key={s.id} className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-2 text-sm">
-                  {s.skillName} · {SKILL_LEVEL_LABEL[s.verificationLevel]}
-                  {s.verificationLevel === "self_declared" ? (
-                    <OwnerDeleteButton onDelete={() => removeSkill({ id: s.id })} />
-                  ) : null}
-                </p>
-              ))}
+            <Card className="p-4 sm:p-5">
+              <ul className="flex flex-wrap gap-2">
+                {skills.map((s) => (
+                  <li
+                    key={s.id}
+                    className="inline-flex min-h-11 items-center gap-1 rounded-md border border-border bg-white py-1 pl-3 pr-1 text-sm"
+                  >
+                    <span className="font-medium text-foreground">{s.skillName}</span>
+                    <span className="text-muted-foreground">· {SKILL_LEVEL_LABEL[s.verificationLevel]}</span>
+                    {s.verificationLevel === "self_declared" ? (
+                      <OwnerDeleteButton onDelete={() => removeSkill({ id: s.id })} />
+                    ) : (
+                      <span className="pr-2" />
+                    )}
+                  </li>
+                ))}
+              </ul>
             </Card>
           )}
-        </div>
+        </section>
       )}
       {current === "services" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <ProfileSectionEdit kind="service" label="Add service" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead id="services" action={<ProfileSectionEdit kind="service" label="Add service" />} />
           {services.length === 0 ? (
             <EmptyState title="No services listed" body="Add a service if clients should be able to request this work from you." />
           ) : (
-            services.map((item) => (
-              <Card key={item.id} className="flex items-start justify-between gap-3 p-4 text-sm">
-                <div>
-                  <p className="font-semibold">{item.name}</p>
-                  <p className="text-muted-foreground">{item.description}</p>
-                  {item.locations.length > 0 ? (
-                    <p className="mt-1 text-xs text-muted-foreground">{item.locations.join(", ")}</p>
-                  ) : null}
-                </div>
-                <OwnerDeleteButton onDelete={() => removeProfileService({ id: item.id })} />
-              </Card>
-            ))
+            <ul className="space-y-2">
+              {services.map((item) => (
+                <li key={item.id} className={ROW}>
+                  <div className="min-w-0">
+                    <p className="type-card break-words">{item.name}</p>
+                    {item.description ? <p className="mt-0.5 text-text-secondary">{item.description}</p> : null}
+                    {item.locations.length > 0 ? (
+                      <p className="mt-1.5 text-xs text-muted-foreground">{item.locations.join(", ")}</p>
+                    ) : null}
+                  </div>
+                  <OwnerDeleteButton onDelete={() => removeProfileService({ id: item.id })} />
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </section>
       )}
       {current === "credentials" && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">Credential wallet. Files stay private.</p>
-            <ProfileSectionEdit kind="certification" label="Add credential" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead id="credentials" action={<ProfileSectionEdit kind="certification" label="Add credential" />} />
           {certifications.length === 0 ? (
             <EmptyState title="No public credentials yet" body="Choose which credentials are visible on the public passport." />
           ) : (
@@ -289,12 +376,14 @@ export function PassportView({
               if (items.length === 0) return null;
               return (
                 <div key={category.id}>
-                  <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{category.label}</p>
+                  <h3 className="type-micro mb-2">{category.label}</h3>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {items.map((c) => (
                       <div key={c.id} className="space-y-1">
                         <CredentialCard credential={c} />
-                        <OwnerDeleteButton onDelete={() => removeCertification({ id: c.id })} />
+                        <div className="flex justify-end">
+                          <OwnerDeleteButton onDelete={() => removeCertification({ id: c.id })} />
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -302,160 +391,186 @@ export function PassportView({
               );
             })
           )}
-        </div>
+        </section>
       )}
       {current === "education" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <ProfileSectionEdit kind="education" label="Add education" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Education and training records. Certifications can also live in Credentials.
-          </p>
+        <section className="space-y-4">
+          <SectionHead id="education" action={<ProfileSectionEdit kind="education" label="Add education" />} />
           {education.length === 0 ? (
             <EmptyState title="No education or training yet" body="Add an institution or course when it is relevant to the work you do." />
           ) : (
-            education.map((item) => (
-              <Card key={item.id} className="flex items-start justify-between gap-3 p-4 text-sm">
-                <div>
-                  <p className="font-semibold">{item.institution}</p>
-                  <p className="text-muted-foreground">{[item.qualification, item.course, item.fieldOfStudy].filter(Boolean).join(" · ")}</p>
-                </div>
-                <OwnerDeleteButton onDelete={() => removeEducation({ id: item.id })} />
-              </Card>
-            ))
+            <ul className="space-y-2">
+              {education.map((item) => (
+                <li key={item.id} className={ROW}>
+                  <div className="min-w-0">
+                    <p className="type-card break-words">{item.institution}</p>
+                    <p className="mt-0.5 text-text-secondary">
+                      {[item.qualification, item.course, item.fieldOfStudy].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <OwnerDeleteButton onDelete={() => removeEducation({ id: item.id })} />
+                </li>
+              ))}
+            </ul>
           )}
-        </div>
+        </section>
       )}
       {current === "documents" && (
-        <Card className="space-y-3 p-5 text-sm">
-          <p className="text-muted-foreground">
-            KYC documents stay in private storage. The public QR passport only shows verification state.
-          </p>
-          <Button asChild>
-            <Link href="/passport/documents">Open document vault</Link>
-          </Button>
-        </Card>
+        <section className="space-y-4">
+          <SectionHead id="documents" />
+          <Card className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex gap-2.5 text-sm leading-6 text-text-secondary">
+              <Lock className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+              KYC documents stay in private storage. The public QR passport only shows verification state.
+            </p>
+            <Button asChild className="h-11 shrink-0 sm:h-9">
+              <Link href="/passport/documents">Open document vault</Link>
+            </Button>
+          </Card>
+        </section>
       )}
       {current === "references" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>References</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            {recommendations.length === 0 ? (
-              <p className="text-muted-foreground">No references yet. Ask someone you have worked with.</p>
-            ) : (
-              recommendations.map((r) => (
-                <blockquote key={r.id} className="border-l-2 border-primary/30 pl-3">
-                  “{r.body}”
-                  <footer className="mt-1 text-xs text-muted-foreground">{r.relationship}</footer>
-                </blockquote>
-              ))
-            )}
-            <AskRecommendationForm />
-          </CardContent>
-        </Card>
+        <section className="space-y-4">
+          <SectionHead id="references" />
+          <Card className="space-y-4 p-5 text-sm">
+              {recommendations.length === 0 ? (
+                <p className="text-muted-foreground">No references yet. Ask someone you have worked with.</p>
+              ) : (
+                <ul className="space-y-4">
+                  {recommendations.map((r) => (
+                    <li key={r.id}>
+                      <blockquote className="border-l-2 border-brand/30 pl-4 leading-6 text-foreground">
+                        “{r.body}”
+                        <footer className="mt-1.5 text-xs text-muted-foreground">{r.relationship}</footer>
+                      </blockquote>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="border-t border-border pt-4">
+                <AskRecommendationForm />
+              </div>
+          </Card>
+        </section>
       )}
       {current === "availability" && (
-        <div className="space-y-3">
-          <div className="flex justify-end">
-            <ProfileSectionEdit kind="availability" label="Edit availability" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead id="availability" action={<ProfileSectionEdit kind="availability" label="Edit availability" />} />
           <Card className="p-5">
             <AvailabilityBadge status={profile.availabilityStatus} />
           </Card>
-        </div>
+        </section>
       )}
       {current === "evidence" && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap justify-end gap-2">
-            <ProfileSectionEdit kind="evidence" label="Add work photo" />
-            <ProfileSectionEdit kind="skillFact" label="Add skill fact" />
-            <ProfileSectionEdit kind="service" label="Add service" />
-          </div>
+        <section className="space-y-4">
+          <SectionHead
+            id="evidence"
+            action={
+              <>
+                <ProfileSectionEdit kind="evidence" label="Add work photo" />
+                <ProfileSectionEdit kind="skillFact" label="Add skill fact" />
+                <ProfileSectionEdit kind="service" label="Add service" />
+              </>
+            }
+          />
           {portfolio.length === 0 && facts.length === 0 && evidence.length === 0 ? (
             <EmptyState
               title="Claimed evidence"
               body="Work photos and skill facts you add here are claimed until a supervisor or operator confirms them. They never appear as verified on their own."
             />
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               {portfolio.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {portfolio.map((item) => (
-                    <Card key={item.id} className="overflow-hidden">
-                      <PhotoFrame src={item.image_url} alt={item.caption ?? "Work photo"} className="h-40" />
-                      <div className="flex items-start justify-between gap-2 p-3">
-                        <div>
-                          <p className="text-sm font-semibold">{item.caption ?? item.work_category ?? "Work photo"}</p>
-                          <p className="text-xs text-muted-foreground">{item.location}</p>
-                          <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                            {item.supervisor_verified || item.brand_verified ? "Verified" : "Claimed"}
-                          </p>
-                        </div>
-                        {!item.supervisor_verified && !item.brand_verified ? (
-                          <OwnerDeleteButton onDelete={() => removePortfolioItem({ id: item.id })} />
-                        ) : null}
-                      </div>
-                    </Card>
-                  ))}
+                <div>
+                  <h3 className="type-micro mb-2">Work photos</h3>
+                  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {portfolio.map((item) => {
+                      const verified = item.supervisor_verified || item.brand_verified;
+                      return (
+                        <li key={item.id} className="surface-card overflow-hidden">
+                          <PhotoFrame src={item.image_url} alt={item.caption ?? "Work photo"} className="aspect-[4/3] w-full" />
+                          <div className="flex items-start justify-between gap-2 p-3.5">
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-semibold">{item.caption ?? item.work_category ?? "Work photo"}</p>
+                              {item.location ? <p className="text-xs text-muted-foreground">{item.location}</p> : null}
+                              <div className="mt-2">
+                                <TrustLabel verified={verified}>{verified ? "Verified" : "Claimed"}</TrustLabel>
+                              </div>
+                            </div>
+                            {!verified ? <OwnerDeleteButton onDelete={() => removePortfolioItem({ id: item.id })} /> : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               ) : null}
               {facts.length > 0 ? (
-                <div className="space-y-2">
-                  {facts.map((fact) => (
-                    <Card key={fact.id} className="flex items-start justify-between gap-3 p-4 text-sm">
-                      <div>
-                        <p className="font-semibold">{fact.skill_name}</p>
-                        <p className="text-muted-foreground">
-                          {[fact.proficiency, fact.years_experience ? `${fact.years_experience} yrs` : null]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                        <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                          {fact.verified_projects > 0 ? `${fact.verified_projects} verified projects` : "Claimed skill fact"}
-                        </p>
-                      </div>
-                      {fact.verified_projects === 0 ? (
-                        <OwnerDeleteButton onDelete={() => removeSkillFact({ id: fact.id })} />
-                      ) : null}
-                    </Card>
-                  ))}
+                <div>
+                  <h3 className="type-micro mb-2">Skill facts</h3>
+                  <ul className="space-y-2">
+                    {facts.map((fact) => (
+                      <li key={fact.id} className={ROW}>
+                        <div className="min-w-0">
+                          <p className="type-card break-words">{fact.skill_name}</p>
+                          {fact.proficiency || fact.years_experience ? (
+                            <p className="mt-0.5 text-text-secondary">
+                              {[fact.proficiency, fact.years_experience ? `${fact.years_experience} yrs` : null]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          ) : null}
+                          <div className="mt-2">
+                            <TrustLabel verified={fact.verified_projects > 0}>
+                              {fact.verified_projects > 0 ? `${fact.verified_projects} verified projects` : "Claimed skill fact"}
+                            </TrustLabel>
+                          </div>
+                        </div>
+                        {fact.verified_projects === 0 ? (
+                          <OwnerDeleteButton onDelete={() => removeSkillFact({ id: fact.id })} />
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               ) : null}
               {evidence.length > 0 ? (
-                <div className="space-y-2">
-                  {evidence.map((item) => {
-                    const trust = evidenceTrustLabel({
-                      verificationState: item.verificationState,
-                      hasMedia: Boolean(item.mediaPath),
-                      operatorVerified: item.verificationState === "verified",
-                    });
-                    const src = publicMediaUrl(item.mediaPath);
-                    return (
-                      <Card key={item.id} className="space-y-2 p-4 text-sm">
-                        {src ? <PhotoFrame src={src} alt={item.note ?? "Evidence"} className="h-40" /> : null}
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="font-semibold">{item.note ?? item.claimKind}</p>
-                            <p className="mt-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                              {trust.label}
-                            </p>
-                            <p className="text-xs text-muted-foreground">{trust.detail}</p>
-                          </div>
-                          {item.verificationState !== "verified" ? (
-                            <OwnerDeleteButton onDelete={() => removeEvidenceItem({ id: item.id })} />
+                <div>
+                  <h3 className="type-micro mb-2">Evidence items</h3>
+                  <ul className="space-y-2">
+                    {evidence.map((item) => {
+                      const trust = evidenceTrustLabel({
+                        verificationState: item.verificationState,
+                        hasMedia: Boolean(item.mediaPath),
+                        operatorVerified: item.verificationState === "verified",
+                      });
+                      const src = publicMediaUrl(item.mediaPath);
+                      return (
+                        <li key={item.id} className="surface-card overflow-hidden text-sm">
+                          {src ? (
+                            <PhotoFrame src={src} alt={item.note ?? "Evidence"} className="aspect-[16/9] w-full" fallback={false} />
                           ) : null}
-                        </div>
-                      </Card>
-                    );
-                  })}
+                          <div className="flex items-start justify-between gap-3 p-4 sm:p-5">
+                            <div className="min-w-0">
+                              <p className="type-card break-words">{item.note ?? item.claimKind}</p>
+                              <div className="mt-2">
+                                <TrustLabel verified={item.verificationState === "verified"}>{trust.label}</TrustLabel>
+                              </div>
+                              <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{trust.detail}</p>
+                            </div>
+                            {item.verificationState !== "verified" ? (
+                              <OwnerDeleteButton onDelete={() => removeEvidenceItem({ id: item.id })} />
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               ) : null}
             </div>
           )}
-        </div>
+        </section>
       )}
     </div>
   );

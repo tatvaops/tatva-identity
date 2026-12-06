@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader, AdminPager, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { ADMIN_AUDIT_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { listAdminAudit } from "@/lib/admin/data";
 
@@ -8,21 +9,27 @@ export const metadata: Metadata = { title: "Audit" };
 
 export default async function AdminAuditPage({
   searchParams,
-}: {
-  searchParams: Promise<{ page?: string }>;
-}) {
-  const page = Number.parseInt((await searchParams).page ?? "1", 10) || 1;
-  const { rows, total } = await listAdminAudit(page);
+}: Readonly<{
+  searchParams: Promise<{ page?: string; q?: string }>;
+}>) {
+  const params = await searchParams;
+  const page = parseAdminPage(params.page);
+  const query = parseAdminQuery(params.q);
+  const { rows, total } = await listAdminAudit(page, query);
   return (
     <div>
       <AdminHeader
         title="Audit"
         body="What operators changed, including new people, organisations, projects and listings. Actor, action and entity only — no Aadhaar, payroll or Vertex tables."
       />
+      <AdminSearch action="/admin/audit" defaultValue={query} placeholder="Action or entity, e.g. hide profile" label="Search the audit log" />
       {rows.length === 0 ? (
-        <EmptyState title="No operator actions yet" body="Hide, verify, grant and close actions write a row here." />
+        <EmptyState
+          title={query ? "No actions matched" : "No operator actions yet"}
+          body={query ? "Try a different action or entity kind." : "Hide, verify, grant and close actions write a row here."}
+        />
       ) : (
-        <AdminTable headers={["When", "Operator", "Action", "Entity"]}>
+        <AdminTable caption="Operator audit log" headers={["When", "Operator", "Action", "Entity"]}>
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
@@ -44,7 +51,7 @@ export default async function AdminAuditPage({
           ))}
         </AdminTable>
       )}
-      <AdminPager page={page} total={total} pageSize={40} href="/admin/audit" />
+      <AdminPager page={page} total={total} pageSize={ADMIN_AUDIT_PAGE_SIZE} href="/admin/audit" query={query} label="Audit pages" />
     </div>
   );
 }

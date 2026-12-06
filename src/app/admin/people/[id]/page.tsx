@@ -8,6 +8,7 @@ import { AdminCertificationState, AdminPortfolioForm, AdminProfileMediaForm, Adm
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { adminHideProfile, adminSetProfileVerification } from "@/lib/admin/actions";
 import { getAdminPerson } from "@/lib/admin/data";
 
@@ -23,6 +24,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
       <AdminHeader
         title={profile.full_name}
         body={`@${profile.handle} · operator record. Public profile never includes documents, rates or Aadhaar.`}
+        badge={<DemoBadge id={profile.id} />}
       />
       <div className="mb-6 flex flex-wrap gap-2">
         <Link href={personPublicHref(profile.handle, profile.occupation_mode ?? "white_collar")} className="text-sm text-primary hover:underline">
@@ -46,20 +48,39 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             <AdminActionButton
               label={profile.identity_verified ? "Clear identity" : "Verify identity"}
               action={adminSetProfileVerification.bind(null, profile.id, "identity", !profile.identity_verified)}
+              confirm={profile.identity_verified ? `Clear the identity check for ${profile.full_name}?` : `Mark ${profile.full_name} identity verified?`}
+              confirmBody="This changes the public Identity badge on their passport immediately."
+              successMessage={profile.identity_verified ? "Identity check cleared" : "Identity marked verified"}
             />
             <AdminActionButton
               label={profile.employment_verified ? "Clear employment" : "Verify employment"}
               action={adminSetProfileVerification.bind(null, profile.id, "employment", !profile.employment_verified)}
+              confirm={profile.employment_verified ? `Clear the employment check for ${profile.full_name}?` : `Mark ${profile.full_name} employment verified?`}
+              confirmBody="This changes the public Employment badge on their passport immediately."
+              successMessage={profile.employment_verified ? "Employment check cleared" : "Employment marked verified"}
             />
             <AdminActionButton
               label={profile.trade_verified ? "Clear trade" : "Verify trade"}
               action={adminSetProfileVerification.bind(null, profile.id, "trade", !profile.trade_verified)}
+              confirm={profile.trade_verified ? `Clear the trade check for ${profile.full_name}?` : `Mark ${profile.full_name} trade verified?`}
+              confirmBody="This changes the public Trade badge on their passport immediately."
+              successMessage={profile.trade_verified ? "Trade check cleared" : "Trade marked verified"}
             />
             <AdminActionButton
               label={profile.admin_hidden ? "Unhide profile" : "Hide from discovery"}
               variant={profile.admin_hidden ? "outline" : "destructive"}
               action={adminHideProfile.bind(null, profile.id, !profile.admin_hidden)}
-              confirm={profile.admin_hidden ? undefined : "Hide this profile from public discovery?"}
+              confirm={
+                profile.admin_hidden
+                  ? `Return ${profile.full_name} to public discovery?`
+                  : `Hide ${profile.full_name} from public discovery?`
+              }
+              confirmBody={
+                profile.admin_hidden
+                  ? "Their public profile and passport become discoverable again."
+                  : "Their public profile and passport leave directories and search. The owner can still see their own profile."
+              }
+              successMessage={profile.admin_hidden ? "Profile visible again" : "Profile hidden"}
             />
           </div>
           <div className="mt-3 flex gap-1">

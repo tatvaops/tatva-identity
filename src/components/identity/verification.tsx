@@ -38,12 +38,12 @@ export function VerificationBadge({
         <span
           className={cn(
             "inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-medium",
-            flag.state !== "verified" && "opacity-70",
-            "bg-[#ecf8f3] text-verify",
+            // Not-yet-verified flags use a neutral tone instead of faded green (opacity dropped contrast below 4.5:1).
+            flag.state === "verified" ? "bg-[#ecf8f3] text-verify" : "bg-surface-muted text-text-secondary",
           )}
         >
           <Icon className="size-3" aria-hidden />
-          {!compact && flag.label}
+          {compact ? <span className="sr-only">{flag.label}. </span> : flag.label}
           <span className="sr-only">{flag.explanation}</span>
         </span>
       </TooltipTrigger>

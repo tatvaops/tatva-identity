@@ -1,98 +1,81 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminActionButton } from "@/features/admin/admin-action";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/states/empty-state";
 import { adminPatchSiteJournal, adminPublishSiteJournalWithAi } from "@/lib/admin/site-journal-actions";
 import type { SiteJournalRow } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
 
-export function SiteJournalsTable({ rows }: Readonly<{ rows: SiteJournalRow[] }>) {
-  const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: SiteJournalRow[]; filtered?: boolean }>) {
   if (rows.length === 0) {
-    return <EmptyState title="No site journals" body="When someone starts a diary, it appears here for review." />;
+    return filtered ? (
+      <EmptyState title="No journals matched" body="Try a different title, city or status." />
+    ) : (
+      <EmptyState title="No site journals" body="When someone starts a diary, it appears here for review." />
+    );
   }
   return (
-    <div>
-      <AdminTable headers={["Journal", "City", "Status", "Health", "Updated", "Actions"]}>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <td className="px-3 py-3">
-              <Link href={siteJournalPath(row.slug)} className="font-medium hover:text-primary">
-                {row.title}
-              </Link>
-            </td>
-            <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
-            <td className="px-3 py-3">
-              <Badge variant="outline">{row.status.replaceAll("_", " ")}</Badge>
-            </td>
-            <td className="px-3 py-3">{row.health_status.replaceAll("_", " ")}</td>
-            <td className="px-3 py-3 text-muted-foreground">{adminDate(row.updated_at ?? row.created_at)}</td>
-            <td className="px-3 py-3">
-              <div className="flex flex-wrap gap-1">
-                {row.status === "pending_review" || row.status === "draft" ? (
-                  <>
-                    <Button
-                      size="sm"
-                      disabled={pending}
-                      onClick={() =>
-                        start(async () => {
-                          const result = await adminPublishSiteJournalWithAi(row.id);
-                          if (!result.ok) setError(result.error);
-                          else router.refresh();
-                        })
-                      }
-                    >
-                      Publish with AI
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() =>
-                        start(async () => {
-                          const result = await adminPatchSiteJournal(row.id, { status: "published" });
-                          if (!result.ok) setError(result.error);
-                          else router.refresh();
-                        })
-                      }
-                    >
-                      Publish
-                    </Button>
-                  </>
-                ) : null}
-                {row.status === "published" ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() =>
-                      start(async () => {
-                        const result = await adminPatchSiteJournal(row.id, { status: "archived" });
-                        if (!result.ok) setError(result.error);
-                        else router.refresh();
-                      })
-                    }
-                  >
-                    Archive
-                  </Button>
-                ) : null}
-              </div>
-            </td>
-          </tr>
-        ))}
-      </AdminTable>
-      {error ? (
-        <p className="mt-3 text-sm text-rose-700" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <AdminTable caption="Site journals" headers={["Journal", "City", "Status", "Health", "Updated", "Actions"]}>
+      {rows.map((row) => (
+        <tr key={row.id}>
+          <td className="px-3 py-3">
+            <Link href={siteJournalPath(row.slug)} className="font-medium hover:text-primary">
+              {row.title}
+            </Link>
+          </td>
+          <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
+          <td className="px-3 py-3">
+            <Badge variant="outline">{row.status.replaceAll("_", " ")}</Badge>
+          </td>
+          <td className="px-3 py-3">{row.health_status.replaceAll("_", " ")}</td>
+          <td className="px-3 py-3 text-muted-foreground">{adminDate(row.updated_at ?? row.created_at)}</td>
+          <td className="px-3 py-3">
+            <div className="flex flex-wrap gap-1">
+              {row.status === "pending_review" || row.status === "draft" ? (
+                <>
+                  <AdminActionButton
+                    label="Publish with AI"
+                    variant="default"
+                    confirm={`Publish "${row.title}" with AI summaries?`}
+                    confirmBody="The journal becomes public. A labelled AI summary and per-entry insights are generated from the entries only. Site journals are not verified projects."
+                    successMessage="Journal published with labelled AI summary"
+                    action={() => adminPublishSiteJournalWithAi(row.id)}
+                  />
+                  <AdminActionButton
+                    label="Publish"
+                    confirm={`Publish "${row.title}"?`}
+                    confirmBody="The journal becomes public on the site journals directory without an AI summary."
+                    successMessage="Journal published"
+                    action={() => adminPatchSiteJournal(row.id, { status: "published" })}
+                  />
+                </>
+              ) : null}
+              {row.status === "published" ? (
+                <AdminActionButton
+                  label="Archive"
+                  variant="destructive"
+                  confirm={`Archive "${row.title}"?`}
+                  confirmBody="The journal is taken off the public directory. You can restore it to draft later."
+                  successMessage="Journal archived"
+                  action={() => adminPatchSiteJournal(row.id, { status: "archived" })}
+                />
+              ) : null}
+              {row.status === "archived" ? (
+                <AdminActionButton
+                  label="Restore to draft"
+                  confirm={`Restore "${row.title}" to draft?`}
+                  confirmBody="The journal stays off the public directory until it is published again."
+                  successMessage="Journal restored to draft"
+                  action={() => adminPatchSiteJournal(row.id, { status: "draft" })}
+                />
+              ) : null}
+            </div>
+          </td>
+        </tr>
+      ))}
+    </AdminTable>
   );
 }

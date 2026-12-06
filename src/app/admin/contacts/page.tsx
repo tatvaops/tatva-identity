@@ -26,7 +26,7 @@ export default async function AdminContactsPage() {
           body="Use Contact this vendor or Request this vendor on a brand page. Operators see the note here."
         />
       ) : (
-        <AdminTable headers={["When", "From", "Vendor", "Kind", "Latest note"]}>
+        <AdminTable caption="Vendor contacts" headers={["When", "From", "Vendor", "Kind", "Latest note"]}>
           {contacts.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.latestAt)}</td>
@@ -61,7 +61,7 @@ export default async function AdminContactsPage() {
       {jobs.length === 0 ? (
         <EmptyState title="No job applications" body="When someone applies to a job, the row appears here." />
       ) : (
-        <AdminTable headers={["When", "Applicant", "Job", "Organisation", "Status"]}>
+        <AdminTable caption="Job applications" headers={["When", "Applicant", "Job", "Organisation", "Status"]}>
           {jobs.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
@@ -87,7 +87,7 @@ export default async function AdminContactsPage() {
       {gigs.length === 0 ? (
         <EmptyState title="No gig applications" body="When someone applies to a gig, the row appears here." />
       ) : (
-        <AdminTable headers={["When", "Applicant", "Gig", "Organisation", "Status"]}>
+        <AdminTable caption="Gig applications" headers={["When", "Applicant", "Gig", "Organisation", "Status"]}>
           {gigs.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>

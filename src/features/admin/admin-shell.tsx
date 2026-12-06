@@ -1,23 +1,98 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/layout/app-shell";
 import { SkipLink } from "@/components/layout/page-nav";
+import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { ADMIN_NAV } from "@/lib/admin/nav";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
 import type { PublicProfile } from "@/lib/types/identity";
 
+function isActive(pathname: string, href: string) {
+  return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function AdminNavLinks({ pathname, onNavigate }: Readonly<{ pathname: string; onNavigate?: () => void }>) {
+  return (
+    <>
+      {ADMIN_NAV.map((item) => {
+        const active = isActive(pathname, item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            onClick={onNavigate}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "block px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white",
+              active && "bg-white/10 text-white",
+            )}
+          >
+            <span className="font-medium">{item.label}</span>
+            <span className="mt-0.5 block text-[11px] text-white/45">{item.description}</span>
+          </Link>
+        );
+      })}
+    </>
+  );
+}
+
+const AUDIT_NOTE = "Operator actions are audited. Hire, Quote and Vertex work history stay out of this console.";
+
+/**
+ * Below the lg breakpoint the sidebar collapses into a "Menu" button that
+ * opens the same navigation in a left-hand drawer (Radix dialog: focus trap,
+ * Escape to close, focus returns to the button), so tables keep the full
+ * width of the screen.
+ */
+function AdminMobileMenu({ pathname }: Readonly<{ pathname: string }>) {
+  const [open, setOpen] = useState(false);
+  const current = ADMIN_NAV.find((item) => isActive(pathname, item.href));
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
+      <DialogPrimitive.Trigger asChild>
+        <Button type="button" variant="outline" size="sm" className="lg:hidden" aria-label="Open operations menu">
+          <Menu aria-hidden="true" />
+          <span>{current?.label ?? "Menu"}</span>
+        </Button>
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
+        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col bg-[#111a42] text-white shadow-md outline-none lg:hidden">
+          <div className="flex items-start justify-between border-b border-white/10 px-4 py-4">
+            <div>
+              <DialogPrimitive.Title className="type-micro text-white/50">Control room</DialogPrimitive.Title>
+              <p className="mt-1 text-sm font-semibold tracking-[0.12em]">IDENTITI</p>
+            </div>
+            <DialogPrimitive.Close className="rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white">
+              <X className="size-4" aria-hidden="true" />
+              <span className="sr-only">Close menu</span>
+            </DialogPrimitive.Close>
+          </div>
+          <DialogPrimitive.Description className="sr-only">Operations sections</DialogPrimitive.Description>
+          <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
+            <AdminNavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
+          </nav>
+          <div className="border-t border-white/10 p-4 text-xs text-white/45">{AUDIT_NOTE}</div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
 export function AdminShell({
   profile,
   children,
-}: {
+}: Readonly<{
   profile: PublicProfile;
   children: ReactNode;
-}) {
+}>) {
   const pathname = usePathname();
   return (
     <div className="min-h-screen bg-background">
@@ -29,34 +104,17 @@ export function AdminShell({
             <p className="mt-1 text-sm font-semibold tracking-[0.12em]">IDENTITI</p>
           </div>
           <nav className="flex-1 space-y-0.5 p-3" aria-label="Operations">
-            {ADMIN_NAV.map((item) => {
-              const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "block px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white",
-                    active && "bg-white/10 text-white",
-                  )}
-                >
-                  <span className="font-medium">{item.label}</span>
-                  <span className="mt-0.5 block text-[11px] text-white/45">{item.description}</span>
-                </Link>
-              );
-            })}
+            <AdminNavLinks pathname={pathname} />
           </nav>
-          <div className="border-t border-white/10 p-4 text-xs text-white/45">
-            Operator actions are audited. Hire, Quote and Vertex work history stay out of this console.
-          </div>
+          <div className="border-t border-white/10 p-4 text-xs text-white/45">{AUDIT_NOTE}</div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-white px-4">
-            <div className="lg:hidden">
+            <AdminMobileMenu pathname={pathname} />
+            <div className="hidden sm:block lg:hidden">
               <Wordmark compact />
             </div>
-            <p className="hidden text-sm font-medium text-muted-foreground sm:block">Platform operations</p>
+            <p className="hidden text-sm font-medium text-muted-foreground lg:block">Platform operations</p>
             <div className="ml-auto flex items-center gap-3">
               <Link href="/feed" className="text-sm font-medium text-brand hover:underline">
                 Back to network
@@ -67,24 +125,7 @@ export function AdminShell({
               </div>
             </div>
           </header>
-          <nav className="flex gap-1 overflow-x-auto border-b border-border bg-white px-3 py-2 lg:hidden" aria-label="Operations mobile">
-            {ADMIN_NAV.map((item) => {
-              const active = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "shrink-0 border px-3 py-1 text-xs font-medium",
-                    active ? "border-brand bg-secondary text-brand" : "border-border",
-                  )}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-          <main id="main-content" className="flex-1 px-4 py-6 md:px-8">
+          <main id="main-content" className="min-w-0 flex-1 px-4 py-6 md:px-8">
             {children}
           </main>
         </div>

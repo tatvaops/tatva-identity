@@ -1,73 +1,51 @@
+import { bn } from "./dictionaries/bn";
+import { en } from "./dictionaries/en";
+import { gu } from "./dictionaries/gu";
+import { hi } from "./dictionaries/hi";
+import { kn } from "./dictionaries/kn";
+import { mr } from "./dictionaries/mr";
+import { ta } from "./dictionaries/ta";
+import { te } from "./dictionaries/te";
+import { mergeWithFallback } from "./merge";
+import { ENGLISH_ONLY_NAMESPACES, type Dictionary, type LocaleDictionary } from "./types";
+
 export const LOCALES = ["en", "hi", "kn", "ta", "te", "mr", "bn", "gu"] as const;
 export type AppLocale = (typeof LOCALES)[number];
 export const LOCALE_COOKIE = "tatva-locale";
 
-const en = {
-  skip: "Skip to content",
-  home: "Home",
-  network: "Network",
-  jobs: "Jobs",
-  gigs: "Gigs",
-  messages: "Messages",
-  notifications: "Notifications",
-  profile: "Profile",
-  search: "Search",
-  post: "Post",
-  business: "Business",
-  insights: "Insights",
-  saved: "Saved",
-  graph: "Work graph",
-  jobsLead: "Permanent and contract roles. Not the same as gigs.",
-  gigsLead: "Immediate work — date, shift, location and pay first. Not a job listing.",
-  nearbyGigs: "Nearest first when distance is known.",
-  language: "Language",
-  applications: "Applications",
-  documents: "Documents",
-  endorse: "Endorse",
-  nearby: "Nearby",
-};
+/** Cookie attributes for the locale preference: whole site, one year, sent on top-level navigations. */
+export const LOCALE_COOKIE_OPTIONS = {
+  path: "/",
+  maxAge: 60 * 60 * 24 * 365,
+  sameSite: "lax",
+} as const;
 
-const hi: typeof en = {
-  skip: "सामग्री पर जाएँ",
-  home: "होम",
-  network: "नेटवर्क",
-  jobs: "नौकरियाँ",
-  gigs: "गिग्स",
-  messages: "संदेश",
-  notifications: "सूचनाएँ",
-  profile: "प्रोफ़ाइल",
-  search: "खोज",
-  post: "पोस्ट",
-  business: "व्यवसाय",
-  insights: "जानकारी",
-  saved: "सेव्ड",
-  graph: "कार्य ग्राफ़",
-  jobsLead: "स्थायी और अनुबंध भूमिकाएँ। गिग्स से अलग।",
-  gigsLead: "तुरंत काम — तारीख, शिफ्ट, जगह और भुगतान पहले। नौकरी सूची नहीं।",
-  nearbyGigs: "दूरी पता हो तो पास वाले पहले।",
-  language: "भाषा",
-  applications: "आवेदन",
-  documents: "दस्तावेज़",
-  endorse: "समर्थन",
-  nearby: "पास",
-};
+export type { Dictionary, LocaleDictionary };
+export { ENGLISH_ONLY_NAMESPACES };
+export { formatMessage } from "./merge";
 
-const dictionaries: Record<AppLocale, typeof en> = {
-  en,
+const partials: Record<AppLocale, LocaleDictionary | undefined> = {
+  en: undefined,
   hi,
-  kn: en,
-  ta: en,
-  te: en,
-  mr: en,
-  bn: en,
-  gu: en,
+  kn,
+  ta,
+  te,
+  mr,
+  bn,
+  gu,
 };
+
+// Merge once at module load so every caller shares stable objects.
+const dictionaries = Object.fromEntries(
+  LOCALES.map((locale) => [locale, mergeWithFallback(en, partials[locale], ENGLISH_ONLY_NAMESPACES)]),
+) as Record<AppLocale, Dictionary>;
 
 export function parseLocale(value?: string | null): AppLocale {
   return LOCALES.includes(value as AppLocale) ? (value as AppLocale) : "en";
 }
 
-export function getDictionary(locale?: string | null) {
+/** Full dictionary for a locale: translated keys where present, English for everything else. Safe on server and client. */
+export function getDictionary(locale?: string | null): Dictionary {
   return dictionaries[parseLocale(locale)];
 }
 

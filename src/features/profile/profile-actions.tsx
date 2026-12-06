@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { MoreHorizontal } from "lucide-react";
+import { MessageCircle, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ConnectionButton, FollowButton } from "@/components/identity/network-buttons";
@@ -62,7 +62,11 @@ export function ProfileActionBar({
         >
           <Link href="/passport">Passport</Link>
         </Button>
-        <ProfileShareButton handle={profile.handle} />
+        <ProfileShareButton
+          handle={profile.handle}
+          occupationMode={profile.occupationMode}
+          className={layout === "mobile" ? "flex-1" : undefined}
+        />
       </div>
     );
   }
@@ -76,7 +80,10 @@ export function ProfileActionBar({
           </div>
         ) : (
           <Button className="flex-1" asChild>
-            <Link href={messageHref}>Message</Link>
+            <Link href={messageHref}>
+              <MessageCircle aria-hidden />
+              Message
+            </Link>
           </Button>
         )}
         {showHire ? (
@@ -93,12 +100,15 @@ export function ProfileActionBar({
   }
 
   return (
-    <div className="flex flex-wrap gap-2">
-        {primary === "connect" ? (
-          <ConnectionButton profileId={profile.id} initialState={connectionState} returnTo={publicHref} />
-        ) : null}
+    <div className="flex flex-wrap items-center gap-2">
+      {primary === "connect" ? (
+        <ConnectionButton profileId={profile.id} initialState={connectionState} returnTo={publicHref} />
+      ) : null}
       <Button variant={primary === "message" ? "default" : "outline"} asChild>
-        <Link href={messageHref}>Message</Link>
+        <Link href={messageHref}>
+          <MessageCircle aria-hidden />
+          Message
+        </Link>
       </Button>
       {showHire ? <HireBoundary label={hireLabel} /> : null}
       <DropdownMenu>
@@ -107,7 +117,7 @@ export function ProfileActionBar({
             <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-52">
           <div className="px-1 py-1">
             <FollowButton personId={profile.id} following={following} size="sm" returnTo={publicHref} />
           </div>
@@ -159,9 +169,9 @@ export function ProfileActionBar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
-      <ProfileShareButton handle={profile.handle} />
+      <ProfileShareButton handle={profile.handle} occupationMode={profile.occupationMode} className="h-9" />
       {overflowError ? (
-        <p className="basis-full text-sm text-rose-700" role="alert">
+        <p className="basis-full text-sm text-destructive" role="alert">
           {overflowError}
         </p>
       ) : null}

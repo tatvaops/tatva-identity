@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { findRenamedProfile } from "@/lib/data/network";
+import { notFound, redirect, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { PublicPassportView } from "@/features/passport/public-passport";
@@ -14,7 +15,8 @@ import {
   getConnectionState,
 } from "@/lib/data/network";
 import { listEducation } from "@/lib/data/workspace";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { personMetadata } from "@/lib/seo/metadata";
 import { getAuthContext } from "@/lib/data/query";
 import { viewerIsRecruiter } from "@/lib/data/privacy";
 import { applyProfilePrivacy, showAvailability, showExperience, showProjects, viewerFromNetwork } from "@/lib/domain/visibility";
@@ -24,12 +26,10 @@ type PageProps = { params: Promise<{ handle: string }> };
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { handle } = await params;
   const profile = await getProfileByHandle(handle);
-  if (!profile.data) return { title: "Passport" };
-  return entityMetadata({
+  if (!profile.data) return missingRecordMetadata("Passport");
+  return personMetadata(profile.data, {
     title: `${profile.data.fullName} · Passport`,
-    description: profile.data.headline ?? profile.data.about,
-    path: `/passport/${profile.data.handle}`,
-    image: profile.data.avatarPath,
+    path: `/passport/${encodeURIComponent(profile.data.handle)}`,
   });
 }
 
@@ -40,6 +40,8 @@ export default async function PublicPassportPage({ params }: PageProps) {
   if (!profile.data) {
     if (isPassportWorkspaceSection(handle)) redirect(`/passport?section=${handle}`);
     if (!profile.meta.configured) return <QueryNotice configured={false} error={null} />;
+    const moved = await findRenamedProfile(handle);
+    if (moved) permanentRedirect(`/passport/${encodeURIComponent(moved.handle)}`);
     notFound();
   }
 

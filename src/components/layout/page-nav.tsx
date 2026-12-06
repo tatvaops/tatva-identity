@@ -36,7 +36,7 @@ export function PageNav({
   return (
     <nav className="mt-6 flex items-center justify-between border-t border-border pt-4 text-sm" aria-label="Pagination">
       {page > 1 ? (
-        <Link className="font-medium text-brand hover:underline" href={hrefFor(page - 1)}>
+        <Link className="-mx-2 inline-flex min-h-11 items-center px-2 font-medium text-brand hover:underline" href={hrefFor(page - 1)}>
           Previous
         </Link>
       ) : (
@@ -47,7 +47,7 @@ export function PageNav({
         {typeof total === "number" ? ` · ${total}` : ""}
       </span>
       {hasMore ? (
-        <Link className="font-medium text-brand hover:underline" href={hrefFor(page + 1)}>
+        <Link className="-mx-2 inline-flex min-h-11 items-center px-2 font-medium text-brand hover:underline" href={hrefFor(page + 1)}>
           Next
         </Link>
       ) : (

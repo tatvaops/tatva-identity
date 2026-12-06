@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { sessionUserMeta, type VerifiedPhone } from "@/lib/auth/whatsapp-identity";
+import { errorFields, logEvent } from "@/lib/observability/log";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import type { EmailOtpType } from "@supabase/supabase-js";
@@ -14,6 +15,7 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
   const url = supabaseUrl();
   const anon = supabaseAnonKey();
   if (!admin || !url || !anon) {
+    logEvent("error", "auth.session_not_configured", { provider: verified.provider });
     return NextResponse.json({ error: "Sign-in is not configured." }, { status: 500 });
   }
 
@@ -45,6 +47,10 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       },
     });
     if (emailOnly.error && !alreadyExists(emailOnly.error.message)) {
+      logEvent("error", "auth.session_create_user_failed", {
+        provider: verified.provider,
+        ...errorFields(emailOnly.error),
+      });
       return NextResponse.json({ error: "Could not create your profile." }, { status: 500 });
     }
   }
@@ -55,6 +61,11 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
     options: { redirectTo: `${request.nextUrl.origin}/auth/callback` },
   });
   if (linkError || !link.properties.hashed_token) {
+    logEvent("error", "auth.session_link_failed", {
+      provider: verified.provider,
+      missing_token: !linkError,
+      ...errorFields(linkError),
+    });
     return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
   }
 
@@ -64,10 +75,17 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       profilePatch.full_name = meta.fullName;
     }
     if (Object.keys(profilePatch).length > 0) {
-      await admin.from("profiles").update(profilePatch).eq("id", link.user.id).eq("full_name", "New professional");
+      const patched = await admin
+        .from("profiles")
+        .update(profilePatch)
+        .eq("id", link.user.id)
+        .eq("full_name", "New professional");
+      if (patched.error) {
+        logEvent("warn", "auth.session_profile_name_failed", errorFields(patched.error));
+      }
     }
     if (meta.fullName !== "New professional") {
-      await admin.auth.admin.updateUserById(link.user.id, {
+      const updated = await admin.auth.admin.updateUserById(link.user.id, {
         user_metadata: {
           full_name: meta.fullName,
           phone: meta.phone,
@@ -77,6 +95,9 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
           tatva_email: meta.tatvaEmail,
         },
       });
+      if (updated.error) {
+        logEvent("warn", "auth.session_metadata_failed", errorFields(updated.error));
+      }
     }
   }
 
@@ -99,6 +120,10 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
   if (first.error) {
     const second = await supabase.auth.verifyOtp({ type: "email", token_hash: link.properties.hashed_token });
     if (second.error) {
+      logEvent("error", "auth.session_verify_failed", {
+        provider: verified.provider,
+        ...errorFields(second.error),
+      });
       return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
     }
   }

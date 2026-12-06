@@ -22,16 +22,24 @@ import { cn } from "@/lib/utils";
 
 export function Wordmark({ compact = false }: Readonly<{ compact?: boolean }>) {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Tatva IDENTITI home">
-      <span className="grid size-8 place-items-center bg-brand text-[11px] font-semibold tracking-[0.08em] text-white">
+    // The accessible name is built from the visible words plus screen-reader-only text, so it always
+    // contains the visible label (WCAG 2.5.3). An aria-label here would hide the visible text.
+    <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5">
+      <span
+        className="grid size-8 place-items-center bg-brand text-[11px] font-semibold tracking-[0.08em] text-white"
+        aria-hidden
+      >
         TI
       </span>
-      {!compact ? (
-        <span className="leading-none">
-          <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Tatva</span>
+      {compact ? (
+        <span className="sr-only">Tatva IDENTITI home</span>
+      ) : (
+        <span className="leading-none max-[359px]:sr-only">
+          <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Tatva</span>{" "}
           <span className="mt-0.5 block text-[15px] font-semibold tracking-[0.14em] text-foreground">IDENTITI</span>
+          <span className="sr-only"> home</span>
         </span>
-      ) : null}
+      )}
     </Link>
   );
 }
@@ -53,6 +61,10 @@ function NavLink({
       {label}
     </Link>
   );
+}
+
+function notificationsLabel(label: string, unread: number) {
+  return unread > 0 ? `${label}, ${unread} unread` : label;
 }
 
 export function GlobalHeader() {
@@ -87,7 +99,7 @@ export function GlobalHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-white/92 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className="page-wrap flex h-14 items-center gap-3 px-4 sm:px-6">
+      <div className="page-wrap flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 sm:px-6">
         <Wordmark />
         <nav className="hidden min-w-0 flex-1 items-center xl:flex" aria-label="Primary">
           {primary.map((item) => {
@@ -101,7 +113,7 @@ export function GlobalHeader() {
           {isPlatformAdmin ? <NavLink href="/admin" label="Admin" active={pathname.startsWith("/admin")} /> : null}
         </nav>
 
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="hidden lg:inline-flex xl:hidden">
@@ -125,10 +137,10 @@ export function GlobalHeader() {
 
           <Link
             href="/search"
-            className="grid size-9 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
+            className="grid size-11 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground md:size-9"
             aria-label={copy.search}
           >
-            <Search className="size-4" />
+            <Search className="size-4" aria-hidden />
           </Link>
           {userId ? (
             <Link
@@ -136,21 +148,19 @@ export function GlobalHeader() {
               className="hidden size-9 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground md:grid"
               aria-label="Messages"
             >
-              <MessageCircle className="size-4" />
+              <MessageCircle className="size-4" aria-hidden />
             </Link>
           ) : null}
           <Link
             href="/notifications"
-            className="relative grid size-9 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground"
-            aria-label={copy.notifications}
+            className="relative grid size-11 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground md:size-9"
           >
-            <Bell className="size-4" />
+            <Bell className="size-4" aria-hidden />
             {unreadNotificationCount > 0 ? (
-              <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" aria-hidden />
+              <span className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-brand md:right-1.5 md:top-1.5" aria-hidden />
             ) : null}
-            {unreadNotificationCount > 0 ? (
-              <span className="sr-only">{unreadNotificationCount} unread</span>
-            ) : null}
+            {/* Named from content (not aria-label) so the unread count is announced too. */}
+            <span className="sr-only">{notificationsLabel(copy.notifications, unreadNotificationCount)}</span>
           </Link>
 
           <DropdownMenu>
@@ -194,10 +204,10 @@ export function GlobalHeader() {
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  aria-label="Account menu"
                   aria-current={profileActive ? "page" : undefined}
-                  className="rounded-full"
+                  className="grid size-11 place-items-center rounded-full md:size-9"
                 >
+                  <span className="sr-only">Account menu</span>
                   <InitialsAvatar
                     initials={initialsFromName(profile.fullName)}
                     hue={hueFromId(profile.id)}
@@ -256,7 +266,7 @@ export function GlobalHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Button size="sm" asChild>
+            <Button size="sm" className="ml-1 hit-area" asChild>
               <Link href="/auth/sign-in">Sign in</Link>
             </Button>
           )}
@@ -305,7 +315,7 @@ export function MobileBottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
+                  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
                   active && "text-foreground",
                 )}
               >
@@ -321,13 +331,13 @@ export function MobileBottomNav() {
               <button
                 type="button"
                 className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground"
-                aria-label="More navigation"
               >
                 <Menu className="size-5" aria-hidden />
                 More
+                <span className="sr-only"> navigation</span>
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end" className="mb-2 w-52">
+            <DropdownMenuContent side="top" align="end" collisionPadding={8} className="mb-2 w-52">
               <DropdownMenuLabel>Explore</DropdownMenuLabel>
               <DropdownMenuItem asChild>
                 <Link href="/service-brands">Service brands</Link>
@@ -371,10 +381,14 @@ export function DesktopSidebar({ children }: Readonly<{ children: React.ReactNod
 export function AppShell({ children, bleed = false }: Readonly<{ children: React.ReactNode; bleed?: boolean }>) {
   const copy = useDictionary();
   return (
-    <div className="min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
       <SkipLink label={copy.skip} />
       <GlobalHeader />
-      <main id="main-content" className={bleed ? "w-full" : "page-wrap px-3 py-5 md:px-6 md:py-7"}>
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className={cn("min-w-0 focus:outline-none", bleed ? "w-full" : "page-wrap px-3 py-5 md:px-6 md:py-7")}
+      >
         {children}
       </main>
       <MobileBottomNav />

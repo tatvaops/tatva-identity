@@ -1,23 +1,50 @@
 import Link from "next/link";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { format } from "date-fns";
+import { Info, MapPin, Sparkles } from "lucide-react";
 import { PhotoFrame } from "@/components/identity/media-photo";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
 import { PageHeader } from "@/components/ui/section";
+import { HealthChip } from "@/features/journals/journals-feed";
 import { EntryFieldNotes, SiteJournalEntryComposer, SubmitJournalButton } from "@/features/journals/journal-forms";
 import type { FieldNoteView, SiteJournalProject } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
+import { cn } from "@/lib/utils";
 
-function healthVariant(health: SiteJournalProject["health"]) {
-  if (health === "risk") return "danger" as const;
-  if (health === "watch") return "warning" as const;
-  return "success" as const;
+const RISK_COPY: Record<"low" | "medium" | "high", { label: string; className: string; marker: string }> = {
+  low: { label: "Low risk", className: "border-border text-text-secondary", marker: "bg-white border-border-strong" },
+  medium: { label: "Medium risk", className: "border-warning/30 bg-warning/5 text-warning", marker: "bg-warning border-warning" },
+  high: { label: "High risk", className: "border-destructive/30 bg-destructive/5 text-destructive", marker: "bg-destructive border-destructive" },
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  draft: "Draft",
+  pending_review: "In review",
+  published: "Published",
+  archived: "Archived",
+};
+
+function statusLabel(status: string) {
+  return STATUS_LABEL[status] ?? status.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
-function riskVariant(risk: "low" | "medium" | "high") {
-  if (risk === "high") return "danger" as const;
-  if (risk === "medium") return "warning" as const;
-  return "outline" as const;
+function safeDate(value: string | null | undefined) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : format(date, "d MMM yyyy");
+}
+
+function Chip({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm border border-border bg-white px-1.5 py-0.5 text-[11px] font-medium text-text-secondary",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
 }
 
 export function SiteJournalView({
@@ -32,98 +59,222 @@ export function SiteJournalView({
   viewerId?: string | null;
 }>) {
   const owner = journal.canEdit && journal.ownerId === viewerId;
+  const started = safeDate(journal.timeline.started);
+  // When there is no place line, the header body already shows the description.
+  const placeLine = [journal.city, journal.region, journal.budgetRange].filter(Boolean).join(" · ");
+  const entryCount = journal.timelineEntries.length;
+  const signals = [
+    { label: "Procurement", value: journal.procurementSignal },
+    { label: "Execution", value: journal.executionStatus },
+    { label: "Latest high-risk entry", value: journal.aiRiskPulse },
+  ];
+
   return (
-    <div className="space-y-6 pb-14">
-      <PageHeader
-        eyebrow="Site journal"
-        title={journal.title}
-        body={[journal.city, journal.region, journal.budgetRange].filter(Boolean).join(" · ") || journal.description}
-        action={
-          owner && journal.status === "draft" ? <SubmitJournalButton slug={journal.slug} /> : null
-        }
-      />
-      <div className="flex flex-wrap gap-1.5">
-        <Badge variant={healthVariant(journal.health)}>{journal.health}</Badge>
-        <Badge variant="outline">{journal.status.replaceAll("_", " ")}</Badge>
-        {journal.projectType ? <Badge variant="outline">{journal.projectType}</Badge> : null}
-        <Badge variant="muted">Week {journal.timeline.week}</Badge>
-        <Badge variant="outline">Execution diary · not a verified project</Badge>
+    <div className="mx-auto max-w-5xl space-y-8 pb-14">
+      <div>
+        <PageHeader
+          eyebrow="Site journal · execution diary"
+          title={journal.title}
+          body={placeLine || journal.description}
+          action={owner && journal.status === "draft" ? <SubmitJournalButton slug={journal.slug} /> : null}
+          className="mb-4"
+        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <DemoBadge id={journal.id} />
+          <HealthChip health={journal.health} />
+          <Chip>{statusLabel(journal.status)}</Chip>
+          {journal.projectType ? <Chip>{journal.projectType}</Chip> : null}
+          <Chip className="font-semibold text-foreground">Week {journal.timeline.week}</Chip>
+          {started ? <Chip>Started {started}</Chip> : null}
+        </div>
       </div>
-      {journal.description ? (
-        <p className="max-w-3xl text-sm leading-6 text-text-secondary">{journal.description}</p>
-      ) : null}
+
+      <aside
+        className="flex gap-3 rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm leading-6 text-text-secondary"
+        aria-label="What this page is"
+      >
+        <Info className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <p>
+          <span className="font-medium text-foreground">Execution diary, not a verified project.</span> Weekly notes are
+          written by the journal owner and contributors. IDENTITI has not verified the work, and this page does not hire
+          or quote.
+        </p>
+      </aside>
+
       {journal.mediaCover ? (
-        <PhotoFrame src={journal.mediaCover} alt={`${journal.title} site journal cover`} className="h-64 md:h-80" />
+        <PhotoFrame
+          src={journal.mediaCover}
+          alt={`${journal.title} site journal cover`}
+          className="aspect-[16/9] w-full rounded-lg sm:aspect-[21/9]"
+          fallback={false}
+        />
       ) : null}
+
+      {journal.description && placeLine ? (
+        <section>
+          <h2 className="type-micro">About this site</h2>
+          <p className="type-lead mt-2 max-w-3xl whitespace-pre-line break-words">{journal.description}</p>
+        </section>
+      ) : null}
+
       {journal.aiSummary ? (
-        <Card className="border-brand/20 bg-brand/5 p-4">
-          <p className="type-micro text-brand">AI-assisted summary</p>
+        <section className="rounded-lg border border-brand/20 bg-secondary/60 p-4 sm:p-5">
+          <h2 className="type-micro flex items-center gap-1.5 text-brand">
+            <Sparkles className="size-3.5" aria-hidden />
+            AI-assisted summary
+          </h2>
           <p className="mt-2 text-sm leading-6 text-text-secondary">{journal.aiSummary}</p>
           <p className="mt-2 text-xs text-muted-foreground">Generated only from journal fields and weekly entries.</p>
-        </Card>
+        </section>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-3">
-        <Card className="p-4 text-sm">
-          <p className="type-micro text-muted-foreground">Procurement</p>
-          <p className="mt-2">{journal.procurementSignal}</p>
-        </Card>
-        <Card className="p-4 text-sm">
-          <p className="type-micro text-muted-foreground">Execution</p>
-          <p className="mt-2">{journal.executionStatus}</p>
-        </Card>
-        <Card className="p-4 text-sm">
-          <p className="type-micro text-muted-foreground">Latest high-risk entry</p>
-          <p className="mt-2">{journal.aiRiskPulse}</p>
-        </Card>
-      </div>
+
+      <section aria-labelledby="journal-signals">
+        <h2 id="journal-signals" className="sr-only">
+          Latest signals
+        </h2>
+        <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3">
+          {signals.map((signal) => (
+            <div key={signal.label} className="min-w-0 bg-white px-4 py-4 sm:px-5">
+              <dt className="type-micro">{signal.label}</dt>
+              <dd className="mt-1.5 break-words text-sm leading-6 text-foreground">{signal.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-xs text-muted-foreground">Taken from the most recent weekly entries of each type.</p>
+      </section>
+
       {journal.canEdit ? <SiteJournalEntryComposer slug={journal.slug} /> : null}
-      <section className="space-y-4">
-        <h2 className="type-card">Weekly timeline</h2>
-        {journal.timelineEntries.length === 0 ? (
-          <Card className="p-4 text-sm text-muted-foreground">No weekly entries yet.</Card>
+
+      <section aria-labelledby="journal-timeline" className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <h2 id="journal-timeline" className="type-section">
+            Weekly timeline
+          </h2>
+          {entryCount > 0 ? (
+            <p className="type-meta">
+              {entryCount} {entryCount === 1 ? "entry" : "entries"} · newest first
+            </p>
+          ) : null}
+        </div>
+        {entryCount === 0 ? (
+          <div className="rounded-lg border border-dashed border-border-strong bg-surface-muted/60 px-5 py-8">
+            <p className="type-micro">No weekly entries yet</p>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-text-secondary">
+              Each week the journal owner records what changed on site — procurement, labour, milestones and risk.
+              {journal.canEdit ? " Add the first entry with the form above." : " Entries will appear here as they are posted."}
+            </p>
+          </div>
         ) : (
-          journal.timelineEntries.map((entry) => (
-            <Card key={entry.id} className="p-5">
-              <div className="flex flex-wrap gap-1.5">
-                <Badge variant="outline">Week {entry.weekNumber}</Badge>
-                <Badge variant="muted">{entry.entryType}</Badge>
-                <Badge variant={riskVariant(entry.riskLevel)}>
-                  {entry.riskLevel} risk
-                </Badge>
-              </div>
-              <h3 className="mt-3 font-semibold">{entry.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">{entry.content}</p>
-              {entry.aiInsight ? <p className="mt-3 text-sm text-brand">{entry.aiInsight}</p> : null}
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {entry.media.map((item) =>
-                  item.type === "video" ? (
-                    <YoutubeEmbed key={item.url} url={item.url} title={item.caption ?? entry.title} />
-                  ) : (
-                    <PhotoFrame key={item.url} src={item.url} alt={item.caption ?? ""} className="h-40" />
-                  ),
-                )}
-              </div>
-              <EntryFieldNotes
-                slug={journal.slug}
-                entryId={entry.id}
-                notes={notes[entry.id] ?? []}
-                signedIn={signedIn}
-                viewerId={viewerId}
-              />
-            </Card>
-          ))
+          <ol className="relative space-y-6 before:absolute before:bottom-2 before:left-[0.6875rem] before:top-2 before:w-px before:bg-border sm:before:left-[1.1875rem]">
+            {journal.timelineEntries.map((entry) => {
+              const risk = RISK_COPY[entry.riskLevel] ?? RISK_COPY.low;
+              const place = [entry.locationContext.area, entry.locationContext.city, entry.locationContext.region]
+                .filter(Boolean)
+                .join(", ");
+              const posted = safeDate(entry.createdAt);
+              return (
+                <li key={entry.id} className="relative pl-9 sm:pl-14">
+                  <span
+                    className={cn(
+                      "absolute left-1 top-5 size-3.5 rounded-full border-2 ring-4 ring-background sm:left-3",
+                      risk.marker,
+                    )}
+                    aria-hidden
+                  />
+                  <article className="surface-card p-4 sm:p-5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold text-foreground">Week {entry.weekNumber}</span>
+                      <span className="text-border-strong" aria-hidden>
+                        ·
+                      </span>
+                      <span className="text-xs text-muted-foreground">{entry.entryType}</span>
+                      <Chip className={cn("ml-auto", risk.className)}>{risk.label}</Chip>
+                    </div>
+                    <h3 className="type-card mt-2.5 break-words">{entry.title}</h3>
+                    {place || posted ? (
+                      <p className="type-meta mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        {place ? (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="size-3" aria-hidden />
+                            {place}
+                          </span>
+                        ) : null}
+                        {posted ? <span>Posted {posted}</span> : null}
+                      </p>
+                    ) : null}
+                    <p className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-text-secondary">{entry.content}</p>
+                    {entry.tags.length > 0 ? (
+                      <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">
+                        {entry.tags.map((tag) => (
+                          <li key={tag}>
+                            <Chip>{tag}</Chip>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {entry.aiInsight ? (
+                      <div className="mt-4 rounded-md border border-brand/20 bg-secondary/60 px-3 py-2.5">
+                        <p className="type-micro flex items-center gap-1.5 text-brand">
+                          <Sparkles className="size-3" aria-hidden />
+                          AI-assisted note
+                        </p>
+                        <p className="mt-1 text-sm leading-6 text-text-secondary">{entry.aiInsight}</p>
+                      </div>
+                    ) : null}
+                    {entry.media.length > 0 ? (
+                      <div className={cn("mt-4 grid gap-2", entry.media.length > 1 && "sm:grid-cols-2")}>
+                        {entry.media.map((item) =>
+                          item.type === "video" ? (
+                            <YoutubeEmbed key={item.url} url={item.url} title={item.caption ?? entry.title} />
+                          ) : (
+                            <figure key={item.url} className="min-w-0">
+                              <PhotoFrame
+                                src={item.url}
+                                alt={item.caption ?? `Week ${entry.weekNumber} site photo`}
+                                className="aspect-[4/3] w-full rounded-md"
+                              />
+                              {item.caption ? (
+                                <figcaption className="mt-1.5 text-xs text-muted-foreground">{item.caption}</figcaption>
+                              ) : null}
+                            </figure>
+                          ),
+                        )}
+                      </div>
+                    ) : null}
+                    <div className="mt-5 border-t border-border pt-4">
+                      <EntryFieldNotes
+                        slug={journal.slug}
+                        entryId={entry.id}
+                        notes={notes[entry.id] ?? []}
+                        signedIn={signedIn}
+                        viewerId={viewerId}
+                      />
+                    </div>
+                  </article>
+                </li>
+              );
+            })}
+          </ol>
         )}
       </section>
+
       {journal.similarProjects.length > 0 ? (
-        <section>
-          <h2 className="type-card">Related journals</h2>
-          <div className="mt-3 flex flex-wrap gap-2">
+        <section aria-labelledby="journal-related">
+          <h2 id="journal-related" className="type-section">
+            Related journals
+          </h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
             {journal.similarProjects.map((slug) => (
-              <Link key={slug} href={siteJournalPath(slug)} className="text-sm font-medium text-brand hover:underline">
-                {slug}
-              </Link>
+              <li key={slug}>
+                <Link
+                  href={siteJournalPath(slug)}
+                  className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-3 text-sm font-medium text-brand hover:border-border-strong hover:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+                >
+                  {slug}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       ) : null}
     </div>

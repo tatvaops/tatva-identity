@@ -17,38 +17,34 @@ function PeopleFilters({
   skill?: string;
 }) {
   return (
-    <form className="space-y-5" method="get">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">Professional</legend>
-        <label className="sr-only" htmlFor="people-q">
+    <form className="space-y-4" method="get" role="search" aria-label="Filter professionals">
+      <div className="space-y-1.5">
+        <label className="block text-sm font-medium text-foreground" htmlFor="people-q">
           Name, trade or skill
         </label>
-        <Input id="people-q" name="q" defaultValue={query} placeholder="Name, trade, skill" />
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">Skill or trade</legend>
-        <label className="sr-only" htmlFor="people-skill">
+        <Input id="people-q" name="q" type="search" defaultValue={query} placeholder="e.g. site supervisor" className="h-11 sm:h-10" />
+      </div>
+      <div className="space-y-1.5">
+        <label className="block text-sm font-medium text-foreground" htmlFor="people-skill">
           Skill or trade
         </label>
-        <Input id="people-skill" name="skill" defaultValue={skill} placeholder="Skill or trade" />
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">Location</legend>
-        <label className="sr-only" htmlFor="people-city">
+        <Input id="people-skill" name="skill" defaultValue={skill} placeholder="Any skill" className="h-11 sm:h-10" />
+      </div>
+      <div className="space-y-1.5">
+        <label className="block text-sm font-medium text-foreground" htmlFor="people-city">
           Location
         </label>
-        <Input id="people-city" name="city" defaultValue={city} placeholder="City" />
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-semibold">Availability</legend>
-        <label className="sr-only" htmlFor="people-availability">
+        <Input id="people-city" name="city" defaultValue={city} placeholder="Any city" className="h-11 sm:h-10" />
+      </div>
+      <div className="space-y-1.5">
+        <label className="block text-sm font-medium text-foreground" htmlFor="people-availability">
           Availability
         </label>
         <select
           id="people-availability"
           name="availability"
           defaultValue={availability}
-          className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10"
         >
           <option value="">Any availability</option>
           <option value="open_to_gigs">Open to gigs</option>
@@ -57,8 +53,11 @@ function PeopleFilters({
           <option value="open_to_opportunities">Open to opportunities</option>
           <option value="not_looking">Not looking</option>
         </select>
-      </fieldset>
-      <button type="submit" className="h-10 w-full rounded-lg bg-primary text-sm font-medium text-white">
+      </div>
+      <button
+        type="submit"
+        className="pressable inline-flex h-11 w-full items-center justify-center rounded-md bg-brand text-sm font-medium text-primary-foreground hover:bg-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:h-10"
+      >
         Apply filters
       </button>
     </form>
@@ -81,18 +80,18 @@ export async function PeopleDirectory({
   const pageSize = 24;
   const people = await listPublicProfiles({ query, city, availability, skill }, { page, pageSize });
   return (
-    <div className="grid gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
       <FilterDrawer title="Filters">
-        <div className="h-fit rounded-2xl border border-border bg-white p-4">
+        <div className="surface-card h-fit p-5">
           <PeopleFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
-      <div>
+      <div className="min-w-0">
         <QueryNotice configured={people.meta.configured} error={people.meta.error} />
-        {people.data.length === 0 ? (
+        {people.meta.error ? null : people.data.length === 0 ? (
           <EmptyState
             title="No professionals match"
-            body="Try another location or availability — or no public profiles exist yet."
+            body="Try another location, skill or availability. Only people who published a public passport are listed here."
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">

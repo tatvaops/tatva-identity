@@ -1,11 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { formatDistanceToNow } from "date-fns";
+import { CornerDownRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { uploadPublicMedia } from "@/lib/media/client-upload";
 import {
   addFieldNoteAction,
@@ -16,18 +20,65 @@ import {
 } from "@/lib/actions/site-journals";
 import { MEMBER_ENTRY_TYPES, type FieldNoteView } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { cn } from "@/lib/utils";
+
+const CONTROL = "h-11 sm:h-10";
+const SELECT_CLASS =
+  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
 
 function formValue(form: FormData, name: string, fallback = "") {
   const value = form.get(name);
   return typeof value === "string" ? value : fallback;
 }
 
-function FormError({ error }: Readonly<{ error: string | null }>) {
+function FormError({ error, id }: Readonly<{ error: string | null; id?: string }>) {
   if (!error) return null;
   return (
-    <p className="text-sm text-rose-700" role="alert">
+    <p id={id} className="text-sm text-destructive" role="alert">
       {error}
     </p>
+  );
+}
+
+/** Label above the control with optional helper text wired via aria-describedby. */
+function Field({
+  label,
+  hint,
+  optional = false,
+  className,
+  children,
+}: Readonly<{
+  label: string;
+  hint?: string;
+  optional?: boolean;
+  className?: string;
+  children: (ids: { id: string; describedBy: string | undefined }) => React.ReactNode;
+}>) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  return (
+    <div className={cn("min-w-0", className)}>
+      <label htmlFor={id} className="flex items-baseline justify-between gap-2 text-sm font-medium text-foreground">
+        <span>{label}</span>
+        {optional ? <span className="text-xs font-normal text-muted-foreground">Optional</span> : null}
+      </label>
+      <div className="mt-1.5">{children({ id, describedBy: hint ? hintId : undefined })}</div>
+      {hint ? (
+        <p id={hintId} className="mt-1.5 text-xs leading-5 text-muted-foreground">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SectionTitle({ title, description }: Readonly<{ title: string; description?: string }>) {
+  return (
+    <div className="md:col-span-2">
+      <p className="type-card text-foreground">{title}</p>
+      {description ? <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p> : null}
+    </div>
   );
 }
 
@@ -35,11 +86,12 @@ export function SiteJournalCreateForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [cover, setCover] = useState("");
+  const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <Card className="p-5">
+    <Card className="mx-auto max-w-3xl p-5 sm:p-7">
       <form
-        className="grid gap-3 md:grid-cols-2"
+        className="grid gap-5 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -64,52 +116,108 @@ export function SiteJournalCreateForm() {
           });
         }}
       >
-        <Input name="title" required placeholder="Journal title" aria-label="Title" className="md:col-span-2" />
-        <Input name="project_type" placeholder="Project type, e.g. Residential Construction" aria-label="Project type" />
-        <Input name="budget_range" placeholder="Budget range" aria-label="Budget range" />
-        <Input name="city" placeholder="City" aria-label="City" />
-        <Input name="region" placeholder="Region / state" aria-label="Region" />
-        <Input name="timeline_start_date" type="date" required aria-label="Start date" />
-        <select name="visibility" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Visibility">
-          <option value="public">Public</option>
-          <option value="unlisted">Unlisted</option>
-          <option value="private">Private</option>
-        </select>
-        <Input name="tags" placeholder="Tags, comma separated" aria-label="Tags" className="md:col-span-2" />
-        <div className="md:col-span-2 space-y-2">
-          <Input
-            name="cover_media"
-            value={cover}
-            onChange={(event) => setCover(event.target.value)}
-            placeholder="https://… cover photo or upload from this device"
-            aria-label="Cover"
-          />
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            className="block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-zinc-100 file:px-2 file:py-1"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              start(async () => {
-                const data = new FormData();
-                data.set("file", file);
-                data.set("kind", "journal");
-                const uploaded = await uploadPublicMedia(data);
-                if (!uploaded.ok) setError(uploaded.error);
-                else setCover(uploaded.id ?? "");
-              });
-            }}
-          />
+        <SectionTitle title="The site" description="What this diary is about. You can edit details later." />
+        <Field label="Journal title" className="md:col-span-2">
+          {({ id }) => (
+            <Input id={id} name="title" required placeholder="e.g. Villa fit-out, Whitefield" className={CONTROL} />
+          )}
+        </Field>
+        <Field label="Project type" optional>
+          {({ id }) => <Input id={id} name="project_type" placeholder="Residential construction" className={CONTROL} />}
+        </Field>
+        <Field label="Budget range" optional>
+          {({ id }) => <Input id={id} name="budget_range" placeholder="e.g. ₹40–60 L" className={CONTROL} />}
+        </Field>
+        <Field label="City" optional>
+          {({ id }) => <Input id={id} name="city" autoComplete="address-level2" className={CONTROL} />}
+        </Field>
+        <Field label="Region / state" optional>
+          {({ id }) => <Input id={id} name="region" autoComplete="address-level1" className={CONTROL} />}
+        </Field>
+
+        <div className="border-t border-border pt-5 md:col-span-2">
+          <p className="type-card text-foreground">Timeline and visibility</p>
         </div>
-        <Textarea name="description" placeholder="What this diary will track" className="min-h-28 md:col-span-2" aria-label="Description" />
-        <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Create draft journal"}
-          </Button>
+        <Field label="Start date" hint="When work on site began.">
+          {({ id, describedBy }) => (
+            <Input id={id} name="timeline_start_date" type="date" required aria-describedby={describedBy} className={CONTROL} />
+          )}
+        </Field>
+        <Field label="Visibility" hint="Published only after operator review.">
+          {({ id, describedBy }) => (
+            <select id={id} name="visibility" className={SELECT_CLASS} aria-describedby={describedBy}>
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Private</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Tags" optional hint="Comma separated." className="md:col-span-2">
+          {({ id, describedBy }) => <Input id={id} name="tags" aria-describedby={describedBy} className={CONTROL} />}
+        </Field>
+
+        <div className="border-t border-border pt-5 md:col-span-2">
+          <p className="type-card text-foreground">Cover and description</p>
         </div>
-        <div className="md:col-span-2">
+        <Field
+          label="Cover photo"
+          optional
+          hint="Paste an image link, or upload a JPG, PNG, WebP or GIF from this device."
+          className="md:col-span-2"
+        >
+          {({ id, describedBy }) => (
+            <div className="space-y-2">
+              <Input
+                id={id}
+                name="cover_media"
+                value={cover}
+                onChange={(event) => setCover(event.target.value)}
+                placeholder="https://…"
+                aria-describedby={describedBy}
+                className={CONTROL}
+              />
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                aria-label="Upload a cover photo"
+                className="block w-full min-w-0 text-sm text-text-secondary file:mr-3 file:h-11 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-white file:px-3 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface-muted sm:file:h-9"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  setUploading(true);
+                  start(async () => {
+                    const data = new FormData();
+                    data.set("file", file);
+                    data.set("kind", "journal");
+                    const uploaded = await uploadPublicMedia(data);
+                    setUploading(false);
+                    if (!uploaded.ok) setError(uploaded.error);
+                    else setCover(uploaded.id ?? "");
+                  });
+                }}
+              />
+              <p className="text-xs text-muted-foreground" aria-live="polite">
+                {uploading ? "Uploading photo…" : cover && !cover.startsWith("http") ? "Photo uploaded and attached." : ""}
+              </p>
+            </div>
+          )}
+        </Field>
+        <Field label="What this diary will track" optional className="md:col-span-2">
+          {({ id }) => (
+            <Textarea
+              id={id}
+              name="description"
+              placeholder="Scope, phases, the decisions you expect to log each week"
+              className="min-h-28"
+            />
+          )}
+        </Field>
+
+        <div className="space-y-3 border-t border-border pt-5 md:col-span-2">
           <FormError error={error} />
+          <Button type="submit" disabled={pending} aria-busy={pending} className="h-11 w-full sm:h-10 sm:w-auto sm:px-5">
+            {pending ? (uploading ? "Uploading…" : "Saving…") : "Create draft journal"}
+          </Button>
         </div>
       </form>
     </Card>
@@ -120,15 +228,20 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [posted, setPosted] = useState(false);
   return (
-    <Card className="p-5">
-      <p className="text-sm font-semibold">Add a weekly entry</p>
+    <Card className="p-5 sm:p-6">
+      <h2 className="type-section">Add a weekly entry</h2>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+        One entry per update. Be specific about what changed on site this week.
+      </p>
       <form
-        className="mt-3 grid gap-3 md:grid-cols-2"
+        className="mt-5 grid gap-4 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const formElement = event.currentTarget;
           const form = new FormData(formElement);
+          setPosted(false);
           start(async () => {
             const result = await addSiteJournalEntryAction(slug, {
               week_number: formValue(form, "week_number"),
@@ -148,36 +261,72 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
             if (!result.ok) setError(result.error);
             else {
               setError(null);
+              setPosted(true);
               formElement.reset();
               router.refresh();
             }
           });
         }}
       >
-        <Input name="week_number" type="number" min={1} max={500} required placeholder="Week number" aria-label="Week number" />
-        <select name="entry_type" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Entry type" defaultValue="Execution Update">
-          {MEMBER_ENTRY_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-        <Input name="title" required placeholder="What changed this week" aria-label="Entry title" className="md:col-span-2" />
-        <select name="risk_level" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Risk">
-          <option value="low">Low risk</option>
-          <option value="medium">Medium risk</option>
-          <option value="high">High risk</option>
-        </select>
-        <Input name="tags" placeholder="Tags, comma separated" aria-label="Entry tags" />
-        <Input name="location_city" placeholder="Site city" aria-label="Site city" />
-        <Input name="location_region" placeholder="Site region" aria-label="Site region" />
-        <Textarea name="content" required placeholder="Procurement, labour, milestone or risk detail" className="min-h-28 md:col-span-2" aria-label="Entry body" />
-        <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
+        <Field label="Week number">
+          {({ id }) => (
+            <Input id={id} name="week_number" type="number" inputMode="numeric" min={1} max={500} required className={CONTROL} />
+          )}
+        </Field>
+        <Field label="Entry type">
+          {({ id }) => (
+            <select id={id} name="entry_type" className={SELECT_CLASS} defaultValue="Execution Update">
+              {MEMBER_ENTRY_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Field label="What changed this week" className="md:col-span-2">
+          {({ id }) => <Input id={id} name="title" required className={CONTROL} />}
+        </Field>
+        <Field label="Detail" className="md:col-span-2">
+          {({ id }) => (
+            <Textarea
+              id={id}
+              name="content"
+              required
+              placeholder="Procurement, labour, milestone or risk detail"
+              className="min-h-32"
+            />
+          )}
+        </Field>
+        <Field label="Risk level">
+          {({ id }) => (
+            <select id={id} name="risk_level" className={SELECT_CLASS}>
+              <option value="low">Low risk</option>
+              <option value="medium">Medium risk</option>
+              <option value="high">High risk</option>
+            </select>
+          )}
+        </Field>
+        <Field label="Tags" optional hint="Comma separated.">
+          {({ id, describedBy }) => <Input id={id} name="tags" aria-describedby={describedBy} className={CONTROL} />}
+        </Field>
+        <Field label="Site city" optional>
+          {({ id }) => <Input id={id} name="location_city" className={CONTROL} />}
+        </Field>
+        <Field label="Site region" optional>
+          {({ id }) => <Input id={id} name="location_region" className={CONTROL} />}
+        </Field>
+        <div className="space-y-3 border-t border-border pt-4 md:col-span-2">
+          <FormError error={error} />
+          {posted && !error ? (
+            <p className="text-sm text-success" role="status">
+              Week published to the timeline.
+            </p>
+          ) : null}
+          <Button type="submit" disabled={pending} aria-busy={pending} className="h-11 w-full sm:h-10 sm:w-auto sm:px-5">
             {pending ? "Saving…" : "Publish week"}
           </Button>
         </div>
-        <FormError error={error} />
       </form>
     </Card>
   );
@@ -188,10 +337,12 @@ export function SubmitJournalButton({ slug }: Readonly<{ slug: string }>) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div>
+    <div className="space-y-2">
       <Button
         type="button"
+        className="h-11 sm:h-9"
         disabled={pending}
+        aria-busy={pending}
         onClick={() =>
           start(async () => {
             const result = await submitSiteJournalAction(slug);
@@ -203,6 +354,29 @@ export function SubmitJournalButton({ slug }: Readonly<{ slug: string }>) {
         {pending ? "Submitting…" : "Submit for review"}
       </Button>
       <FormError error={error} />
+    </div>
+  );
+}
+
+function NoteBody({ note }: Readonly<{ note: FieldNoteView }>) {
+  const when = (() => {
+    const date = new Date(note.created_at);
+    return Number.isNaN(date.getTime()) ? null : formatDistanceToNow(date, { addSuffix: true });
+  })();
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+        <span className="font-semibold text-foreground">{note.author_name}</span>
+        {when ? <span className="text-xs text-muted-foreground">{when}</span> : null}
+      </p>
+      <p
+        className={cn(
+          "mt-0.5 whitespace-pre-line break-words text-sm leading-6",
+          note.deleted ? "italic text-muted-foreground" : "text-text-secondary",
+        )}
+      >
+        {note.content}
+      </p>
     </div>
   );
 }
@@ -223,40 +397,60 @@ export function EntryFieldNotes({
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const inputId = useId();
+  const count = notes.length;
   return (
-    <div className="mt-4 space-y-3">
-      <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Field notes</p>
-      {notes.length === 0 ? <p className="text-sm text-muted-foreground">No field notes yet.</p> : null}
-      {notes.map((note) => (
-        <div key={note.id} className="border border-border p-3 text-sm">
-          <p className="font-medium">{note.author_name}</p>
-          <p className="mt-1 text-text-secondary">{note.content}</p>
-          {viewerId === note.identity_key && !note.deleted ? (
-            <button
-              type="button"
-              className="mt-2 text-xs text-rose-700 underline"
-              onClick={() =>
-                start(async () => {
-                  const result = await deleteFieldNoteAction(slug, entryId, note.id);
-                  if (!result.ok) setError(result.error);
-                  else router.refresh();
-                })
-              }
-            >
-              Remove
-            </button>
-          ) : null}
-          {note.replies.map((reply) => (
-            <div key={reply.id} className="mt-2 border-l border-border pl-3">
-              <p className="font-medium">{reply.author_name}</p>
-              <p className="mt-1 text-text-secondary">{reply.content}</p>
-            </div>
+    <div className="space-y-3">
+      <p className="type-micro">
+        Field notes{count > 0 ? <span className="ml-1.5 normal-case tracking-normal">· {count}</span> : null}
+      </p>
+      {count === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          No field notes yet. Signed-in members can add short observations to this week’s entry.
+        </p>
+      ) : (
+        <ul className="space-y-4">
+          {notes.map((note) => (
+            <li key={note.id}>
+              <div className="flex gap-3">
+                <InitialsAvatar initials={initialsFromName(note.author_name)} hue={hueFromId(note.identity_key)} size={32} />
+                <div className="min-w-0 flex-1">
+                  <NoteBody note={note} />
+                  {viewerId === note.identity_key && !note.deleted ? (
+                    <button
+                      type="button"
+                      className="-ml-1 mt-0.5 inline-flex min-h-11 items-center rounded px-1 text-xs font-medium text-destructive underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:min-h-7"
+                      disabled={pending}
+                      onClick={() =>
+                        start(async () => {
+                          const result = await deleteFieldNoteAction(slug, entryId, note.id);
+                          if (!result.ok) setError(result.error);
+                          else router.refresh();
+                        })
+                      }
+                    >
+                      Remove
+                    </button>
+                  ) : null}
+                  {note.replies.length > 0 ? (
+                    <ul className="mt-3 space-y-3 border-l-2 border-border pl-3">
+                      {note.replies.map((reply) => (
+                        <li key={reply.id} className="flex gap-2.5">
+                          <CornerDownRight className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                          <NoteBody note={reply} />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </div>
+            </li>
           ))}
-        </div>
-      ))}
+        </ul>
+      )}
       {signedIn ? (
         <form
-          className="grid gap-2"
+          className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
             const formElement = event.currentTarget;
@@ -274,12 +468,26 @@ export function EntryFieldNotes({
             });
           }}
         >
-          <Textarea name="content" required placeholder="Add a field note" className="min-h-16" aria-label="Field note" />
-          <Button type="submit" size="sm" disabled={pending}>
-            {pending ? "Posting…" : "Post note"}
-          </Button>
+          <label htmlFor={inputId} className="sr-only">
+            Add a field note
+          </label>
+          <Textarea id={inputId} name="content" required placeholder="Add a field note" className="min-h-16" />
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" variant="outline" disabled={pending} aria-busy={pending} className="h-11 sm:h-8">
+              {pending ? "Posting…" : "Post note"}
+            </Button>
+          </div>
         </form>
-      ) : null}
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          <Link
+            href={`/auth/sign-in?next=${encodeURIComponent(siteJournalPath(slug))}`}
+            className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+          >
+            Sign in to add a field note
+          </Link>
+        </p>
+      )}
       <FormError error={error} />
     </div>
   );

@@ -2,43 +2,84 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { MapPin, NotebookPen, Search } from "lucide-react";
 import { PhotoFrame } from "@/components/identity/media-photo";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { EmptyState } from "@/components/states/empty-state";
 import { PageHeader } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { SiteJournalProject } from "@/lib/domain/site-journal";
 import { NEW_SITE_JOURNAL_PATH, SITE_JOURNALS_PATH, siteJournalPath } from "@/lib/domain/site-journal-routes";
 
-function healthVariant(health: SiteJournalProject["health"]) {
-  if (health === "risk") return "danger" as const;
-  if (health === "watch") return "warning" as const;
-  return "success" as const;
+const HEALTH_COPY: Record<SiteJournalProject["health"], { label: string; dot: string; text: string; chip: string }> = {
+  stable: { label: "Stable", dot: "bg-success", text: "text-success", chip: "border-success/25 bg-success/5" },
+  watch: { label: "Procurement watch", dot: "bg-warning", text: "text-warning", chip: "border-warning/25 bg-warning/5" },
+  risk: { label: "Delay risk", dot: "bg-destructive", text: "text-destructive", chip: "border-destructive/25 bg-destructive/5" },
+};
+
+export function HealthChip({ health, className }: Readonly<{ health: SiteJournalProject["health"]; className?: string }>) {
+  const copy = HEALTH_COPY[health];
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold",
+        copy.chip,
+        copy.text,
+        className,
+      )}
+    >
+      <span className={cn("size-1.5 rounded-full", copy.dot)} aria-hidden />
+      {copy.label}
+    </span>
+  );
 }
 
+const CONTROL =
+  "h-11 w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
+
 export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject }>) {
+  const place = [journal.city, journal.region].filter(Boolean).join(", ");
   return (
-    <Link href={siteJournalPath(journal.slug)}>
-      <Card className="overflow-hidden">
-        <PhotoFrame src={journal.mediaCover || null} alt={`${journal.title} site journal cover`} className="h-40" />
-        <div className="space-y-2 p-4">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge variant={healthVariant(journal.health)}>{journal.health}</Badge>
-            {journal.projectType ? <Badge variant="outline">{journal.projectType}</Badge> : null}
-            {journal.featured ? <Badge variant="primary">Featured</Badge> : null}
-          </div>
-          <h2 className="type-card">{journal.title}</h2>
-          <p className="text-sm text-muted-foreground">
-            {[journal.city, journal.region].filter(Boolean).join(", ") || "Location not set"}
-            {journal.budgetRange ? ` · ${journal.budgetRange}` : ""}
-          </p>
-          <p className="text-sm text-text-secondary">{journal.updatePreview || "No weekly entry yet."}</p>
-          <p className="text-xs text-muted-foreground">
-            Week {journal.timeline.week} · {journal.health} · Execution diary
-          </p>
+    <Link
+      href={siteJournalPath(journal.slug)}
+      className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
+      <article className="surface-card lift flex h-full flex-col overflow-hidden">
+        <div className="media-hover relative">
+          <PhotoFrame src={journal.mediaCover || null} alt="" className="aspect-[16/9] w-full" />
+          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-sm bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-[var(--shadow-sm)]">
+            <NotebookPen className="size-3" aria-hidden />
+            Execution diary
+          </span>
         </div>
-      </Card>
+        <div className="flex flex-1 flex-col p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <HealthChip health={journal.health} />
+            <DemoBadge id={journal.id} />
+            {journal.featured ? (
+              <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-brand">Featured</span>
+            ) : null}
+          </div>
+          <h2 className="type-card mt-3 line-clamp-2 break-words text-foreground group-hover:text-brand">{journal.title}</h2>
+          <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+            <MapPin className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">
+              {place || "Location not set"}
+              {journal.projectType ? ` · ${journal.projectType}` : ""}
+            </span>
+          </p>
+          <p className="mt-3 line-clamp-3 text-sm leading-6 text-text-secondary">
+            {journal.updatePreview || "No weekly entry yet."}
+          </p>
+          <div className="mt-auto pt-4">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Week {journal.timeline.week}</span>
+              {journal.budgetRange ? <span className="truncate">{journal.budgetRange}</span> : null}
+            </div>
+          </div>
+        </div>
+      </article>
     </Link>
   );
 }
@@ -59,39 +100,49 @@ export function JournalsFeedView({
   filters: { q?: string; city?: string; projectType?: string; risk?: string };
 }>) {
   const router = useRouter();
+  const filtered = Boolean(
+    filters.q?.trim() || filters.city || filters.projectType || (filters.risk && filters.risk !== "all"),
+  );
+  const startAction = signedIn ? (
+    <Button asChild className="h-11 sm:h-9">
+      <Link href={NEW_SITE_JOURNAL_PATH}>Start a journal</Link>
+    </Button>
+  ) : (
+    <Button asChild variant="outline" className="h-11 sm:h-9">
+      <Link href={`/auth/sign-in?next=${encodeURIComponent(NEW_SITE_JOURNAL_PATH)}`}>Sign in to start</Link>
+    </Button>
+  );
   return (
     <div>
       <PageHeader
         eyebrow="Site journals"
         title="Live execution diaries"
         body="Weekly field updates for procurement, labour, milestones and risk. This is not a Vertex site record and it does not hire or quote."
-        action={
-          signedIn ? (
-            <Button asChild>
-              <Link href={NEW_SITE_JOURNAL_PATH}>Start a journal</Link>
-            </Button>
-          ) : (
-            <Button asChild variant="outline">
-              <Link href={`/auth/sign-in?next=${encodeURIComponent(NEW_SITE_JOURNAL_PATH)}`}>Sign in to start</Link>
-            </Button>
-          )
-        }
+        action={startAction}
       />
-      <div className="mb-6 grid gap-3 sm:grid-cols-4">
-        {[
-          ["Published", pulse.published],
-          ["Procurement watch", pulse.watch],
-          ["Delay risk", pulse.risk],
-          ["Cities", pulse.cities],
-        ].map(([label, value]) => (
-          <Card key={String(label)} className="p-4">
-            <p className="type-micro text-muted-foreground">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-          </Card>
-        ))}
-      </div>
+
+      {pulse.published > 0 ? (
+        <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+          {(
+            [
+              ["Published", pulse.published],
+              ["Procurement watch", pulse.watch],
+              ["Delay risk", pulse.risk],
+              ["Cities", pulse.cities],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="min-w-0 bg-white px-4 py-3.5">
+              <dt className="type-micro truncate">{label}</dt>
+              <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+
       <form
-        className="mb-6 grid gap-2 md:grid-cols-4"
+        role="search"
+        aria-label="Filter site journals"
+        className="surface-card mb-6 grid gap-3 p-3 sm:p-4 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] md:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -105,54 +156,106 @@ export function JournalsFeedView({
           router.push(query ? `${SITE_JOURNALS_PATH}?${query}` : SITE_JOURNALS_PATH);
         }}
       >
-        <input
-          name="q"
-          defaultValue={filters.q ?? ""}
-          placeholder="Search title or city"
-          aria-label="Search journals"
-          className="h-10 rounded-lg border border-input px-3 text-sm"
-        />
-        <select name="city" defaultValue={filters.city ?? ""} className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="City">
-          <option value="">All cities</option>
-          {cities.map((city) => (
-            <option key={city} value={city}>
-              {city}
-            </option>
-          ))}
-        </select>
-        <select
-          name="projectType"
-          defaultValue={filters.projectType ?? ""}
-          className="h-10 rounded-lg border border-input px-2 text-sm"
-          aria-label="Project type"
-        >
-          <option value="">All types</option>
-          {types.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
-        <div className="flex gap-2">
-          <select name="risk" defaultValue={filters.risk ?? "all"} className="h-10 flex-1 rounded-lg border border-input px-2 text-sm" aria-label="Health">
-            <option value="all">All health</option>
-            <option value="stable">Stable</option>
-            <option value="watch">Watch</option>
-            <option value="risk">Risk</option>
-          </select>
-          <Button type="submit" variant="outline">
-            Filter
-          </Button>
+        <div className="min-w-0">
+          <label htmlFor="journal-q" className="mb-1.5 block text-xs font-medium text-text-secondary">
+            Search
+          </label>
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              id="journal-q"
+              name="q"
+              type="search"
+              defaultValue={filters.q ?? ""}
+              placeholder="Title or city"
+              className={cn(CONTROL, "pl-9")}
+            />
+          </div>
         </div>
+        <div className="grid min-w-0 grid-cols-2 gap-3 md:contents">
+          <div className="min-w-0">
+            <label htmlFor="journal-city" className="mb-1.5 block text-xs font-medium text-text-secondary">
+              City
+            </label>
+            <select id="journal-city" name="city" defaultValue={filters.city ?? ""} className={CONTROL}>
+              <option value="">All cities</option>
+              {cities.map((city) => (
+                <option key={city} value={city}>
+                  {city}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="journal-type" className="mb-1.5 block text-xs font-medium text-text-secondary">
+              Project type
+            </label>
+            <select id="journal-type" name="projectType" defaultValue={filters.projectType ?? ""} className={CONTROL}>
+              <option value="">All types</option>
+              {types.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-span-2 min-w-0 md:col-span-1">
+            <label htmlFor="journal-risk" className="mb-1.5 block text-xs font-medium text-text-secondary">
+              Health
+            </label>
+            <select id="journal-risk" name="risk" defaultValue={filters.risk ?? "all"} className={CONTROL}>
+              <option value="all">All health</option>
+              <option value="stable">Stable</option>
+              <option value="watch">Procurement watch</option>
+              <option value="risk">Delay risk</option>
+            </select>
+          </div>
+        </div>
+        <Button type="submit" className="h-11 w-full md:h-10 md:w-auto md:px-5">
+          Filter
+        </Button>
       </form>
-      {journals.length === 0 ? (
-        <EmptyState title="No published journals yet" body="When a diary is reviewed and published, it appears here." />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {journals.map((journal) => (
-            <JournalCard key={journal.id} journal={journal} />
-          ))}
+
+      {filtered ? (
+        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <p className="text-text-secondary">
+            {journals.length} {journals.length === 1 ? "journal matches" : "journals match"} these filters
+          </p>
+          <Link
+            href={SITE_JOURNALS_PATH}
+            className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+          >
+            Clear filters
+          </Link>
         </div>
+      ) : null}
+
+      {journals.length === 0 ? (
+        filtered ? (
+          <EmptyState
+            title="No journals match these filters"
+            body="Try a different city, project type or health status, or clear the filters to see every published diary."
+            action={
+              <Button asChild variant="outline" className="h-11 sm:h-9">
+                <Link href={SITE_JOURNALS_PATH}>Show all journals</Link>
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="No published journals yet"
+            body="A site journal is a weekly execution diary — procurement, labour, milestones and risk, written by the person running the site. Owners start a draft, add weekly entries, and the diary appears here once operators review and publish it."
+            action={startAction}
+          />
+        )
+      ) : (
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {journals.map((journal) => (
+            <li key={journal.id} className="min-w-0">
+              <JournalCard journal={journal} />
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

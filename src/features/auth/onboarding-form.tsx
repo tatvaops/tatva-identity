@@ -6,27 +6,34 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useDictionary } from "@/components/providers/locale-provider";
 import { completeOnboarding } from "@/lib/actions/profile";
 import { defaultHandleFromName, normalizeHandle } from "@/lib/domain/onboarding";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import type { OccupationMode, PublicProfile } from "@/lib/types/identity";
+import type { Dictionary } from "@/lib/i18n";
 
-const OCCUPATIONS: { id: OccupationMode; label: string; help: string }[] = [
-  { id: "white_collar", label: "Professional", help: "Design, engineering, architecture, project leadership." },
-  { id: "freelancer", label: "Independent professional", help: "You take briefs as yourself, not a company." },
-  { id: "blue_collar", label: "Skilled / gig worker", help: "Site, trade and installation work." },
-  { id: "contractor", label: "Contractor", help: "You take packages and crew work." },
-];
+const OCCUPATIONS = [
+  { id: "white_collar", label: "whiteCollar", help: "whiteCollarHelp" },
+  { id: "freelancer", label: "freelancer", help: "freelancerHelp" },
+  { id: "blue_collar", label: "blueCollar", help: "blueCollarHelp" },
+  { id: "contractor", label: "contractor", help: "contractorHelp" },
+] as const satisfies readonly {
+  id: OccupationMode;
+  label: keyof Dictionary["onboarding"]["occupations"];
+  help: keyof Dictionary["onboarding"]["occupations"];
+}[];
 
 export function OnboardingForm({
   profile,
   nextPath,
-}: {
+}: Readonly<{
   profile: PublicProfile;
   nextPath?: string | null;
-}) {
+}>) {
   const router = useRouter();
+  const t = useDictionary().onboarding;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const suggested = defaultHandleFromName(profile.fullName === "New professional" ? "" : profile.fullName);
@@ -39,10 +46,10 @@ export function OnboardingForm({
 
   return (
     <Card className="mx-auto max-w-xl p-6">
-      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#616ee7]">Professional passport</p>
-      <h1 className="mt-2 text-2xl font-black tracking-tight text-[#111a42]">Establish who you are</h1>
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#616ee7]">{t.eyebrow}</p>
+      <h1 className="mt-2 text-2xl font-black tracking-tight text-[#111a42]">{t.title}</h1>
       <p className="mt-2 text-sm text-[#747a95]">
-        Name and category are enough to start. Skills, projects and evidence can be added later from your passport.
+        {t.lead}
       </p>
       <form
         className="mt-6 space-y-4"
@@ -69,20 +76,20 @@ export function OnboardingForm({
         }}
       >
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">Name</span>
+          <span className="font-medium">{t.name}</span>
           <Input value={fullName} onChange={(event) => setFullName(event.target.value)} required minLength={2} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">Public handle</span>
+          <span className="font-medium">{t.handle}</span>
           <Input
             value={handle}
             onChange={(event) => setHandle(normalizeHandle(event.target.value))}
-            placeholder="your-name"
+            placeholder={t.handlePlaceholder}
           />
-          <span className="text-xs text-muted-foreground">Used in your public URL. You can change this later in Settings.</span>
+          <span className="text-xs text-muted-foreground">{t.handleHelp}</span>
         </label>
         <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">How you work</legend>
+          <legend className="text-sm font-medium">{t.howYouWork}</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {OCCUPATIONS.map((item) => (
               <label
@@ -98,22 +105,22 @@ export function OnboardingForm({
                   checked={occupationMode === item.id}
                   onChange={() => setOccupationMode(item.id)}
                 />
-                <span className="font-semibold">{item.label}</span>
-                <span className="mt-1 block text-xs text-muted-foreground">{item.help}</span>
+                <span className="font-semibold">{t.occupations[item.label]}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{t.occupations[item.help]}</span>
               </label>
             ))}
           </div>
         </fieldset>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">Headline (optional)</span>
-          <Input value={headline} onChange={(event) => setHeadline(event.target.value)} placeholder="Interior architect · Bengaluru" />
+          <span className="font-medium">{t.headline}</span>
+          <Input value={headline} onChange={(event) => setHeadline(event.target.value)} placeholder={t.headlinePlaceholder} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">City (optional)</span>
+          <span className="font-medium">{t.city}</span>
           <Input value={city} onChange={(event) => setCity(event.target.value)} />
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="font-medium">About (optional)</span>
+          <span className="font-medium">{t.about}</span>
           <Textarea value={about} onChange={(event) => setAbout(event.target.value)} rows={4} />
         </label>
         {error ? (
@@ -123,7 +130,7 @@ export function OnboardingForm({
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" disabled={pending}>
-            {pending ? "Saving…" : "Continue"}
+            {pending ? t.saving : t.continue}
           </Button>
           <Button
             type="button"
@@ -145,7 +152,7 @@ export function OnboardingForm({
               })
             }
           >
-            Skip handle for now
+            {t.skipHandle}
           </Button>
         </div>
       </form>

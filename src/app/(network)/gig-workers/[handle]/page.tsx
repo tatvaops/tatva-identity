@@ -1,4 +1,6 @@
-import { notFound, redirect } from "next/navigation";
+import { findRenamedProfile } from "@/lib/data/network";
+import { JsonLd, personJsonLd } from "@/lib/seo/json-ld";
+import { notFound, redirect, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { GigWorkerView } from "@/features/identiti/gig-worker-view";
 import { QueryNotice } from "@/components/states/empty-state";
@@ -8,22 +10,19 @@ import { getConnectionState, isFollowing, listExperiences, listPostsByAuthor, li
 import { getAuthContext } from "@/lib/data/query";
 import { viewerIsRecruiter } from "@/lib/data/privacy";
 import { applyProfilePrivacy, showActivity, showExperience, viewerFromNetwork } from "@/lib/domain/visibility";
-import { isSaved, isPersonBlocked, listProfileServices, recordProfileView } from "@/lib/data/workspace";
+import { isSaved, isPersonBlocked,
+  isPersonMuted, listProfileServices, recordProfileView } from "@/lib/data/workspace";
 import { isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { personMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ handle: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { handle } = await params;
   const profile = await getProfileByHandle(handle);
-  if (!profile.data) return { title: "Gig worker" };
-  return entityMetadata({
-    title: profile.data.fullName,
-    description: profile.data.headline ?? profile.data.about,
-    path: personPublicHref(profile.data.handle, profile.data.occupationMode),
-    image: profile.data.avatarPath,
-  });
+  if (!profile.data) return missingRecordMetadata("Gig worker");
+  return personMetadata(profile.data);
 }
 
 export default async function GigWorkerPage({ params }: PageProps) {
@@ -32,13 +31,15 @@ export default async function GigWorkerPage({ params }: PageProps) {
   if (profile.meta.error) return <QueryNotice configured={profile.meta.configured} error={profile.meta.error} />;
   if (!profile.data) {
     if (!profile.meta.configured) return <QueryNotice configured={false} error={null} />;
+    const moved = await findRenamedProfile(handle);
+    if (moved) permanentRedirect(personPublicHref(moved.handle, moved.occupationMode));
     notFound();
   }
   if (!isGigOccupation(profile.data.occupationMode)) {
     redirect(personPublicHref(profile.data.handle, profile.data.occupationMode));
   }
   const session = await getAuthContext();
-  const [portfolio, reviews, facts, experiences, posts, skills, services, recommendations, connectionState, following, saved, blocked] = await Promise.all([
+  const [portfolio, reviews, facts, experiences, posts, skills, services, recommendations, connectionState, following, saved, blocked, muted] = await Promise.all([
     listPortfolio(profile.data.id),
     listSupervisorReviews(profile.data.id),
     listSkillFacts(profile.data.id),
@@ -51,6 +52,7 @@ export default async function GigWorkerPage({ params }: PageProps) {
     session.userId ? isFollowing(session.userId, { personId: profile.data.id }) : Promise.resolve(false),
     session.userId ? isSaved(session.userId, "profile", profile.data.id) : Promise.resolve(false),
     session.userId ? isPersonBlocked(session.userId, profile.data.id) : Promise.resolve(false),
+    session.userId ? isPersonMuted(session.userId, profile.data.id) : Promise.resolve(false),
   ]);
   await recordIdentitiEvent("gig_worker_profile_view", "profile", profile.data.id);
   await recordProfileView(profile.data.id, session.userId);
@@ -58,6 +60,8 @@ export default async function GigWorkerPage({ params }: PageProps) {
   const isRecruiter = session.userId ? await viewerIsRecruiter() : false;
   const relation = viewerFromNetwork({ isOwner, connectionState, isRecruiter });
   return (
+    <>
+      <JsonLd data={personJsonLd(profile.data)} />
     <GigWorkerView
       profile={applyProfilePrivacy(profile.data, relation)}
       portfolio={portfolio}
@@ -75,6 +79,8 @@ export default async function GigWorkerPage({ params }: PageProps) {
       isRecruiter={isRecruiter}
       saved={saved}
       blocked={blocked}
+      muted={muted}
     />
+    </>
   );
 }

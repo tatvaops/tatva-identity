@@ -6,6 +6,7 @@ import { AdminGrantForm, AdminMintCredentialForm } from "@/features/admin/admin-
 import { adminRevokeCredential, adminRevokeOperator, adminSetSeedEnabled } from "@/lib/admin/actions";
 import { listAdminCredentials, listAdminOperators, loadAdminStats } from "@/lib/admin/data";
 import { Card } from "@/components/ui/card";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import {
   bootstrapAdminHandles,
   bootstrapAdminUserIds,
@@ -33,13 +34,33 @@ export default async function AdminSettingsPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             Seed rows are labelled demonstration data. Turning this off hides them from public directories without deleting them.
           </p>
-          <p className="mt-3 text-sm">Currently {stats?.seedEnabled ? "visible" : "hidden"}.</p>
-          <div className="mt-3">
-            <AdminActionButton
-              label={stats?.seedEnabled ? "Hide demonstration data" : "Show demonstration data"}
-              action={adminSetSeedEnabled.bind(null, !stats?.seedEnabled)}
-            />
-          </div>
+          {stats ? (
+            <>
+              <p className="mt-3 text-sm">Currently {stats.seedEnabled ? "visible" : "hidden"}.</p>
+              <div className="mt-3">
+                <AdminActionButton
+                  label={stats.seedEnabled ? "Hide demonstration data" : "Show demonstration data"}
+                  variant={stats.seedEnabled ? "destructive" : "outline"}
+                  action={adminSetSeedEnabled.bind(null, !stats.seedEnabled)}
+                  confirm={
+                    stats.seedEnabled
+                      ? "Hide demonstration data across the whole site?"
+                      : "Show demonstration data across the whole site?"
+                  }
+                  confirmBody={
+                    stats.seedEnabled
+                      ? "Every demonstration person, organisation, project, listing and post leaves public directories for all visitors. Nothing is deleted."
+                      : "Every demonstration person, organisation, project, listing and post appears in public directories for all visitors, labelled Demo."
+                  }
+                  successMessage={stats.seedEnabled ? "Demonstration data hidden" : "Demonstration data visible"}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 text-sm text-rose-700" role="alert">
+              The current setting could not be loaded, so it cannot be changed from here right now.
+            </p>
+          )}
         </Card>
         <Card className="p-5">
           <p className="text-sm font-semibold">Console access</p>
@@ -57,8 +78,8 @@ export default async function AdminSettingsPage() {
             </li>
             <li>Profile IDs listed: {bootstrapIds.length}</li>
             <li>
-              Handles listed: {bootstrapHandles.length ? bootstrapHandles.map((h) => `@${h}`).join(", ") : "none"}
-              {bootstrapHandles.length && operators.length > 0 ? " (inactive: an operator already exists)" : ""}
+              Handles listed: {bootstrapHandles.length}
+              {bootstrapHandles.length > 0 && operators.length > 0 ? " (inactive: an operator already exists)" : ""}
             </li>
           </ul>
           {isPlatformAdminOpenIgnored() ? (
@@ -79,7 +100,7 @@ export default async function AdminSettingsPage() {
           <li>Return origin: {forum.appOrigin}</li>
           <li>Signing key (IDENTITI_FORUM_PRIVATE_KEY): {forum.signingKey ? "set" : "missing"}</li>
           <li>Webhook write token: {forum.writeToken ? "set" : "missing"}</li>
-          <li>Read API: {forum.apiBaseUrl && forum.readToken ? forum.apiBaseUrl : "not connected (planned)"}</li>
+          <li>Read API: {forum.apiBaseUrl && forum.readToken ? "connected" : "not connected (planned)"}</li>
           <li>
             Webhook: {forum.appOrigin}
             {forum.webhookPath}
@@ -100,17 +121,20 @@ export default async function AdminSettingsPage() {
         <AdminGrantForm />
       </Card>
       <h2 className="mb-3 mt-8 text-lg font-semibold">Operators</h2>
-      <AdminTable headers={["Person", "Granted by", "Since", "Actions"]}>
+      <AdminTable caption="Operators" headers={["Person", "Granted by", "Since", "Actions"]}>
         {operators.map((row) => (
           <tr key={row.profile_id}>
             <td className="px-3 py-3">
-              {row.person ? (
-                <Link href={`/admin/people/${row.profile_id}`} className="font-medium hover:text-primary">
-                  {row.person.full_name}
-                </Link>
-              ) : (
-                row.profile_id
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {row.person ? (
+                  <Link href={`/admin/people/${row.profile_id}`} className="font-medium hover:text-primary">
+                    {row.person.full_name}
+                  </Link>
+                ) : (
+                  row.profile_id
+                )}
+                <DemoBadge id={row.profile_id} />
+              </div>
               <p className="text-xs text-muted-foreground">@{row.person?.handle}</p>
             </td>
             <td className="px-3 py-3 text-muted-foreground">{row.grantor?.full_name ?? "—"}</td>
@@ -119,7 +143,9 @@ export default async function AdminSettingsPage() {
               <AdminActionButton
                 label="Revoke"
                 variant="destructive"
-                confirm="Revoke operations access for this person?"
+                confirm={`Revoke operations access for ${row.person?.full_name ?? "this person"}?`}
+                confirmBody="They are removed from the operator list. A profile ID pinned in PLATFORM_ADMIN_USER_IDS is admitted again on its next visit, so remove it there too."
+                successMessage="Operator access revoked"
                 action={adminRevokeOperator.bind(null, row.profile_id)}
               />
             </td>
@@ -134,7 +160,7 @@ export default async function AdminSettingsPage() {
         <AdminMintCredentialForm />
       </Card>
       <h2 className="mb-3 mt-8 text-lg font-semibold">Minted credentials</h2>
-      <AdminTable headers={["Name", "Scopes", "Last used", "Actions"]}>
+      <AdminTable caption="Minted Vantage API credentials" headers={["Name", "Scopes", "Last used", "Actions"]}>
         {credentials.map((row) => (
           <tr key={row.id}>
             <td className="px-3 py-3">
@@ -148,7 +174,9 @@ export default async function AdminSettingsPage() {
                 <AdminActionButton
                   label="Revoke"
                   variant="destructive"
-                  confirm="Revoke this credential?"
+                  confirm={`Revoke the credential "${row.name}"?`}
+                  confirmBody="Requests signed with this token are refused from now on. This cannot be undone; mint a new credential instead."
+                  successMessage="Credential revoked"
                   action={adminRevokeCredential.bind(null, row.id)}
                 />
               )}

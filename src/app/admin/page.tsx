@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { countAdminViews, listAdminVerifications, loadAdminStats } from "@/lib/admin/data";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { DemoBadge } from "@/components/identity/demo-badge";
 
 export const metadata: Metadata = { title: "Operations overview" };
 
@@ -86,19 +87,22 @@ export default async function AdminOverviewPage() {
       </div>
       <section className="mt-8">
         <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Verification queue</h2>
+          <h2 className="text-lg font-semibold">Verification queue · oldest first</h2>
           <Link href="/admin/verifications" className="text-sm text-primary hover:underline">
             Open queue
           </Link>
         </div>
-        {pending.length === 0 ? (
+        {pending.rows.length === 0 ? (
           <EmptyState title="No pending checks" body="When someone requests identity, employment or trade verification, it appears here for a reviewer." />
         ) : (
           <ul className="space-y-2">
-            {pending.slice(0, 8).map((row) => (
+            {pending.rows.slice(0, 8).map((row) => (
               <li key={row.id} className="flex items-center justify-between rounded-xl border border-border bg-white px-4 py-3 text-sm">
                 <div>
-                  <p className="font-medium">{row.person?.full_name ?? "Person"}</p>
+                  <p className="flex flex-wrap items-center gap-1.5 font-medium">
+                    {row.person?.full_name ?? "Person"}
+                    <DemoBadge id={row.profile_id} />
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     @{row.person?.handle} · {row.kind} · {adminDate(row.created_at)}
                   </p>

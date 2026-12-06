@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 export const metadata: Metadata = {
   title: "Careers",
   description: "Open roles across construction, interiors, manufacturing and allied organisations on Tatva IDENTITI.",
+  alternates: { canonical: "/careers" },
 };
 
 export default async function CareersPage({

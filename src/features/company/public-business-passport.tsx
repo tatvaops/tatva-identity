@@ -1,12 +1,14 @@
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import Link from "next/link";
+import { MapPin } from "lucide-react";
 import { PassportQr } from "@/components/identity/passport-qr";
-import { CoverBand, InitialsAvatar } from "@/components/identity/visuals";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { EmptyState } from "@/components/states/empty-state";
 import { BusinessPassport } from "@/features/company/business-passport";
 import { OrganisationCredentials, OrganisationProjectGrid, ServiceCatalogue } from "@/features/company/company-sections";
+import { EvidenceChips, EvidenceStrip, IdentitiSection, IdentityHeader, MetaLine, ReadableText } from "@/features/identiti/identiti-chrome";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
+import { brandPublicHref } from "@/lib/domain/identiti-routes";
 import { product } from "@/lib/config";
 import type { NetworkProject, OrgCredential, OrgService, Organisation, PublicProfile } from "@/lib/types/identity";
 
@@ -27,59 +29,91 @@ export async function PublicBusinessPassportView({
 }) {
   const url = `${origin}/org/${org.slug}/passport`;
   const verified = credentials.some((item) => item.verificationState === "verified");
+  const verifiedCount = credentials.filter((item) => item.verificationState === "verified").length;
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <Card className="overflow-hidden print:shadow-none">
-        <CoverBand tone="office" className="h-28" src={org.coverPath} />
-        <div className="px-5 pb-5">
-          <div className="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <InitialsAvatar initials={initialsFromName(org.name)} hue={hueFromId(org.id)} size={88} className="rounded-2xl ring-4 ring-white" src={org.logoPath} />
-            <div className="hidden print:block">
-              <PassportQr url={url} />
-            </div>
-          </div>
-          <p className="mt-4 text-[11px] font-semibold tracking-[0.16em] text-indigo-800 uppercase">
-            {product.name} business passport
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{org.name}</h1>
-          {org.tagline ? <p className="mt-1 text-sm">{org.tagline}</p> : null}
-          <p className="mt-2 text-sm text-muted-foreground">
-            {organisationTypeLabel(org.type)}
-            {org.city ? ` · ${org.city}` : ""}
-          </p>
-          {verified ? (
-            <Badge variant="verify" className="mt-2">
-              Business verification on file
-            </Badge>
-          ) : (
-            <p className="mt-2 text-xs text-muted-foreground">Verification has not been completed yet.</p>
-          )}
-          <div className="mt-4 sm:hidden print:hidden">
+    <div className="mx-auto max-w-3xl space-y-5 pb-14 sm:space-y-6 print:max-w-none print:space-y-4">
+      <IdentityHeader
+        cover={org.coverPath}
+        demoId={org.id}
+        eyebrow={`${product.name} business passport`}
+        title={org.name}
+        avatar={
+          <InitialsAvatar
+            initials={initialsFromName(org.name)}
+            hue={hueFromId(org.id)}
+            size={88}
+            className="rounded-lg bg-white ring-4 ring-white shadow-sm"
+            src={org.logoPath}
+          />
+        }
+        headline={org.tagline}
+        meta={
+          <MetaLine
+            items={[
+              { key: "type", content: <span className="capitalize">{organisationTypeLabel(org.type)}</span> },
+              { key: "city", icon: <MapPin />, content: org.city },
+            ]}
+          />
+        }
+        evidence={
+          <EvidenceChips
+            emptyLabel="Verification has not been completed yet."
+            items={[{ key: "business", label: "Business verification on file", show: verified }]}
+          />
+        }
+        footer={
+          <EvidenceStrip
+            label="Business passport summary"
+            items={[
+              { label: "Verified credentials", value: verifiedCount ? String(verifiedCount) : null },
+              { label: "Services", value: services.length ? String(services.length) : null },
+              { label: "Projects", value: projects.length ? String(projects.length) : null },
+              { label: "Public people", value: people.length ? String(people.length) : null },
+            ]}
+          />
+        }
+      >
+        <div className="mt-5 flex flex-col gap-4 rounded-lg border border-border bg-surface-muted/60 p-4 sm:flex-row sm:items-center print:hidden">
+          <div className="shrink-0 self-start rounded-md bg-white p-2">
             <PassportQr url={url} />
           </div>
+          <div className="min-w-0 text-sm">
+            <p className="type-card">Scan to verify this passport</p>
+            <p className="mt-1 leading-6 text-muted-foreground">
+              Shows only opted-in company identity and verification states. Documents are never public.
+            </p>
+            <Link
+              href={brandPublicHref(org.passportKind ?? "other", org.slug)}
+              className="mt-2 inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0"
+            >
+              Open full profile
+            </Link>
+          </div>
         </div>
-      </Card>
+        <div className="mt-4 hidden print:block">
+          <PassportQr url={url} />
+        </div>
+      </IdentityHeader>
+
       {org.about ? (
-        <Card className="p-4 text-sm leading-6">{org.about}</Card>
+        <IdentitiSection boxed eyebrow="Overview" title={`About ${org.name}`}>
+          <ReadableText>{org.about}</ReadableText>
+        </IdentitiSection>
       ) : (
         <EmptyState title="No overview yet" body="This public business passport shows only opted-in company identity." />
       )}
+
       <BusinessPassport org={org} credentials={credentials} />
-      <section>
-        <h2 className="mb-3 text-[15px] font-semibold">Services</h2>
+
+      <IdentitiSection boxed eyebrow="Catalogue" title="Services">
         <ServiceCatalogue services={services} />
-      </section>
-      <section>
-        <h2 className="mb-3 text-[15px] font-semibold">Projects</h2>
+      </IdentitiSection>
+      <IdentitiSection boxed eyebrow="Proof" title="Projects">
         <OrganisationProjectGrid projects={projects} />
-      </section>
-      <section>
-        <h2 className="mb-3 text-[15px] font-semibold">Credentials</h2>
+      </IdentitiSection>
+      <IdentitiSection boxed eyebrow="Evidence" title="Credentials">
         <OrganisationCredentials credentials={credentials} />
-      </section>
-      {people.length > 0 ? (
-        <p className="text-sm text-muted-foreground">{people.length} public people on this organisation.</p>
-      ) : null}
+      </IdentitiSection>
     </div>
   );
 }

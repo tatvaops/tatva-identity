@@ -14,13 +14,14 @@ export function PendingConnections({ items }: { items: PendingConnection[] }) {
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <div key={item.id} className="space-y-2">
+        <div key={item.id} className="flex min-w-0 flex-col gap-2">
           <PersonCard profile={item.profile} connectionState="pending" />
-          <div className="flex gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <Button
               size="sm"
-              className="flex-1"
+              className="h-11 sm:h-9"
               disabled={pending}
+              aria-label={`Accept connection request from ${item.profile.fullName}`}
               onClick={() =>
                 start(async () => {
                   const result = await acceptConnection(item.id);
@@ -34,8 +35,9 @@ export function PendingConnections({ items }: { items: PendingConnection[] }) {
             <Button
               size="sm"
               variant="outline"
-              className="flex-1"
+              className="h-11 sm:h-9"
               disabled={pending}
+              aria-label={`Decline connection request from ${item.profile.fullName}`}
               onClick={() =>
                 start(async () => {
                   const result = await declineConnection(item.id);
@@ -50,7 +52,7 @@ export function PendingConnections({ items }: { items: PendingConnection[] }) {
         </div>
       ))}
       {error ? (
-        <p className="text-sm text-rose-700 sm:col-span-2" role="alert">
+        <p className="text-sm text-destructive sm:col-span-2 lg:col-span-3" role="alert">
           {error}
         </p>
       ) : null}

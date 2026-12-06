@@ -1,4 +1,5 @@
 import { mapPublicProfile } from "@/lib/data/mappers";
+import { errorFields, logEvent } from "@/lib/observability/log";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import type { PublicProfile } from "@/lib/types/identity";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -22,11 +23,15 @@ export async function ensureProfileForUser(
   const user = await admin.auth.admin.getUserById(userId);
   const fullName =
     (user.data.user?.user_metadata?.full_name as string | undefined)?.trim() || "New professional";
-  await admin.from("profiles").insert({
+  const inserted = await admin.from("profiles").insert({
     id: userId,
     handle: generated,
     full_name: fullName,
   });
+  // A duplicate (23505) just means another request created the row first.
+  if (inserted.error && inserted.error.code !== "23505") {
+    logEvent("error", "auth.ensure_profile_failed", { rpc_failed: Boolean(rpc.error), ...errorFields(inserted.error) });
+  }
   const repaired = await admin.from("public_profiles").select("*").eq("id", userId).maybeSingle();
   return repaired.data ? mapPublicProfile(repaired.data) : null;
 }

@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
+import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateGigForm, AdminCreateJobForm } from "@/features/admin/admin-create-forms";
 import { CopyJobLinkButton } from "@/features/admin/copy-job-link-button";
@@ -11,8 +13,21 @@ import { listAdminChoices, listAdminGigs, listAdminJobs } from "@/lib/admin/data
 
 export const metadata: Metadata = { title: "Jobs & gigs" };
 
-export default async function AdminOpportunitiesPage() {
-  const [jobs, gigs, choices] = await Promise.all([listAdminJobs(), listAdminGigs(), listAdminChoices()]);
+export default async function AdminOpportunitiesPage({
+  searchParams,
+}: Readonly<{
+  searchParams: Promise<{ q?: string; jobsPage?: string; gigsPage?: string }>;
+}>) {
+  const params = await searchParams;
+  const query = parseAdminQuery(params.q);
+  const jobsPage = parseAdminPage(params.jobsPage);
+  const gigsPage = parseAdminPage(params.gigsPage);
+  const [jobs, gigs, choices] = await Promise.all([
+    listAdminJobs(query, jobsPage),
+    listAdminGigs(query, gigsPage),
+    listAdminChoices(),
+  ]);
+  const keep = { q: query, jobsPage: params.jobsPage, gigsPage: params.gigsPage };
   return (
     <div>
       <AdminHeader
@@ -21,19 +36,39 @@ export default async function AdminOpportunitiesPage() {
       />
       <AdminCreateJobForm organisations={choices.organisations} />
       <AdminCreateGigForm organisations={choices.organisations} projects={choices.projects} />
+      <AdminSearch
+        action="/admin/opportunities"
+        defaultValue={query}
+        placeholder="Title, city, trade or site"
+        label="Search jobs and gigs"
+      />
       <h2 className="mb-3 text-lg font-semibold">Jobs</h2>
-      {jobs.length === 0 ? (
-        <EmptyState title="No jobs" body="Publish a job above. Open listings appear on the public jobs directory." />
+      {jobs.rows.length === 0 ? (
+        <EmptyState
+          title={query ? "No jobs matched" : "No jobs"}
+          body={query ? "Try a different title or city." : "Publish a job above. Open listings appear on the public jobs directory."}
+        />
       ) : (
-        <AdminTable headers={["Job", "Organisation", "City", "Type", "State", "Created", "Actions"]}>
-          {jobs.map((row) => (
+        <AdminTable caption="Jobs" headers={["Job", "Organisation", "City", "Type", "State", "Created", "Actions"]}>
+          {jobs.rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
-                <Link href={`/jobs/${row.id}`} className="font-medium hover:text-primary">
-                  {row.title}
-                </Link>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link href={`/jobs/${row.id}`} className="font-medium hover:text-primary">
+                    {row.title}
+                  </Link>
+                  <DemoBadge id={row.id} />
+                </div>
               </td>
-              <td className="px-3 py-3 text-muted-foreground">{row.organisation?.name ?? "—"}</td>
+              <td className="px-3 py-3 text-muted-foreground">
+                {row.organisation ? (
+                  <Link href={`/admin/organisations/${row.organisation.id}`} className="hover:text-primary">
+                    {row.organisation.name}
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
               <td className="px-3 py-3">{row.employment_type}</td>
               <td className="px-3 py-3">
@@ -41,29 +76,62 @@ export default async function AdminOpportunitiesPage() {
               </td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <AdminActionButton
-                  label={row.closed_at ? "Reopen" : "Close"}
-                  action={adminCloseJob.bind(null, row.id, !row.closed_at)}
-                />
-                <CopyJobLinkButton jobId={row.id} />
+                <div className="flex flex-wrap items-start gap-1">
+                  <AdminActionButton
+                    label={row.closed_at ? "Reopen" : "Close"}
+                    variant={row.closed_at ? "outline" : "destructive"}
+                    action={adminCloseJob.bind(null, row.id, !row.closed_at)}
+                    confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}
+                    confirmBody={
+                      row.closed_at
+                        ? "The listing is marked open again."
+                        : "The listing is marked closed. Applications already received are not deleted."
+                    }
+                    successMessage={row.closed_at ? "Job reopened" : "Job closed"}
+                  />
+                  <CopyJobLinkButton jobId={row.id} />
+                </div>
               </td>
             </tr>
           ))}
         </AdminTable>
       )}
+      <AdminPager
+        page={jobsPage}
+        total={jobs.total}
+        pageSize={ADMIN_PAGE_SIZE}
+        href="/admin/opportunities"
+        params={keep}
+        pageParam="jobsPage"
+        label="Job pages"
+      />
       <h2 className="mb-3 mt-8 text-lg font-semibold">Gigs</h2>
-      {gigs.length === 0 ? (
-        <EmptyState title="No gigs" body="Publish a gig above. Open listings appear on the public gigs directory." />
+      {gigs.rows.length === 0 ? (
+        <EmptyState
+          title={query ? "No gigs matched" : "No gigs"}
+          body={query ? "Try a different title, trade or site." : "Publish a gig above. Open listings appear on the public gigs directory."}
+        />
       ) : (
-        <AdminTable headers={["Gig", "Organisation", "Trade", "Site", "State", "Created", "Actions"]}>
-          {gigs.map((row) => (
+        <AdminTable caption="Gigs" headers={["Gig", "Organisation", "Trade", "Site", "State", "Created", "Actions"]}>
+          {gigs.rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
-                <Link href={`/gigs/${row.id}`} className="font-medium hover:text-primary">
-                  {row.title}
-                </Link>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Link href={`/gigs/${row.id}`} className="font-medium hover:text-primary">
+                    {row.title}
+                  </Link>
+                  <DemoBadge id={row.id} />
+                </div>
               </td>
-              <td className="px-3 py-3 text-muted-foreground">{row.organisation?.name ?? "—"}</td>
+              <td className="px-3 py-3 text-muted-foreground">
+                {row.organisation ? (
+                  <Link href={`/admin/organisations/${row.organisation.id}`} className="hover:text-primary">
+                    {row.organisation.name}
+                  </Link>
+                ) : (
+                  "—"
+                )}
+              </td>
               <td className="px-3 py-3">{row.trade}</td>
               <td className="px-3 py-3 text-muted-foreground">{row.site_name ?? "—"}</td>
               <td className="px-3 py-3">
@@ -73,13 +141,30 @@ export default async function AdminOpportunitiesPage() {
               <td className="px-3 py-3">
                 <AdminActionButton
                   label={row.closed_at ? "Reopen" : "Close"}
+                  variant={row.closed_at ? "outline" : "destructive"}
                   action={adminCloseGig.bind(null, row.id, !row.closed_at)}
+                  confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}
+                  confirmBody={
+                    row.closed_at
+                      ? "The listing is marked open again."
+                      : "The listing is marked closed. Applications already received are not deleted."
+                  }
+                  successMessage={row.closed_at ? "Gig reopened" : "Gig closed"}
                 />
               </td>
             </tr>
           ))}
         </AdminTable>
       )}
+      <AdminPager
+        page={gigsPage}
+        total={gigs.total}
+        pageSize={ADMIN_PAGE_SIZE}
+        href="/admin/opportunities"
+        params={keep}
+        pageParam="gigsPage"
+        label="Gig pages"
+      />
     </div>
   );
 }
