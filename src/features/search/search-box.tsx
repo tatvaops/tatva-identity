@@ -125,6 +125,7 @@ export function SearchBox({
           onChange={(e) => setQ(e.target.value)}
           onFocus={openPanel}
           placeholder={searchPlaceholder}
+          role="combobox"
           aria-label="Search people, companies, projects, jobs and skills"
           aria-autocomplete="list"
           aria-expanded={open}
