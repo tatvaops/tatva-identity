@@ -71,17 +71,22 @@ describe("schema guard rails", () => {
     });
   });
 
-  it("every view in public runs with the caller's privileges (security_invoker)", async (t) => {
+  it("only public_profiles runs with its owner's rights, and it applies the profile row rules itself", async (t) => {
     if (!available) return t.skip(SKIP_REASON);
     await withRollback(async (db) => {
-      // A view owned by the migration role would otherwise read its base tables
-      // with that role's rights and silently bypass their row level security.
+      // A view that does not run as the caller reads its base tables with the
+      // owner's rights and bypasses their row level security, so it must filter
+      // rows itself. public_profiles is the single deliberate case: the base
+      // profiles table hides audience-controlled columns from API roles.
       const rows = await db.query<{ relname: string }>(
         `select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where n.nspname = 'public' and c.relkind = 'v'
            and not coalesce(c.reloptions, '{}') @> array['security_invoker=true'] order by 1`,
       );
-      assert.deepEqual(rows.map((row) => row.relname), []);
+      assert.deepEqual(rows.map((row) => row.relname), ["public_profiles"]);
+      const definition = await db.one<{ def: string }>(`select pg_get_viewdef('public.public_profiles'::regclass) as def`);
+      assert.match(definition.def, /seed_visible\('profile'/);
+      assert.match(definition.def, /admin_hidden/);
     });
   });
 });
