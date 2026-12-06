@@ -84,3 +84,14 @@ Chronological, one entry per commit on `sprint/ultimate-hardening` after baselin
 ## Uncommitted work in the tree (other workstreams, not part of this log)
 
 `README.md` (pre-existing documentation rewrite, preserved), `src/lib/auth/kv.ts`, `src/features/admin/admin-list.ts` (+ test), `src/lib/i18n/dictionaries/`, `supabase/migrations/20261206110000_site_journals_link_only.sql`.
+
+## Final integration (6 December 2026)
+
+| Commit | What |
+| --- | --- |
+| `4c145d6` | Migrations: link-only site journals, profile handle history, recommendation-request inbox (82 database tests, both grant regimes) |
+| `5975bfc` | Ten parallel workstreams integrated: visual redesign (landing, cards, directories, passports, jobs, journals, feed, messaging, onboarding), accessibility and mobile chrome, SEO (robots, sitemap, manifest, noindex, JSON-LD), i18n (7 languages, review pending), reliability and logging, admin console UX; features: remove connection, mute, recommendation inbox, renamed-handle redirects, report takedown |
+| `8aff555` | This documentation set |
+| `82d9cfa` | Full gigs show "Full" on cards |
+
+Final gate on the integrated tree: typecheck clean, lint clean, `npm test` 260/260, `npm run test:db` 82/82 (classic and no-default-grants), `npm run build` succeeds, `npx playwright test` 38/38 with no axe violations.

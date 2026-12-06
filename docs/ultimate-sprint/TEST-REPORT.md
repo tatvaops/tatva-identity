@@ -4,9 +4,9 @@
 
 | Suite | Command | Baseline (`fb005a2`) | Now | Notes |
 | --- | --- | --- | --- | --- |
-| Unit | `npm test` | 83 passed, 26 files | **124 / 124 passed**, 33 files | Node test runner via `tsx`, glob `src/**/*.test.ts` |
-| Database | `npm run test:db` | 27 tests: 3 passed, 24 failed (did not exist in the repository; first run on the new harness against the unmodified migrations) | **59 / 59 passed** under the classic Supabase default-grant regime **and** under a no-default-grants regime | Local PostgreSQL 17 built from the migrations |
-| Browser (public, read-only) | `npx playwright test` | none | **8 passed, 30 failed** of 38 on the only run, made before `d1a062f`; both failure causes were addressed afterwards; **not re-run** | Desktop 1440x900 and Pixel 7 |
+| Unit | `npm test` | 83 passed, 26 files | **260 / 260 passed** | Node test runner via `tsx`, glob `src/**/*.test.ts` |
+| Database | `npm run test:db` | 27 tests: 3 passed, 24 failed (did not exist in the repository; first run on the new harness against the unmodified migrations) | **82 / 82 passed** under the classic Supabase default-grant regime **and** under a no-default-grants regime | Local PostgreSQL 17 built from the migrations |
+| Browser (public, read-only) | `npx playwright test` | none | first run 8 passed / 30 failed; **final build: 38 / 38 passed, zero axe violations** | Desktop 1440x900 and Pixel 7 |
 | Typecheck | `npm run typecheck` | 0 errors | Pass | |
 | Lint | `npm run lint` | 0 errors, 0 warnings | Pass | |
 | Production build | `npm run build` | Succeeded (Next.js 16.3.4) | Pass (Next.js 16.4.6) | |

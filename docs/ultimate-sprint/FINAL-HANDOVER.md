@@ -25,7 +25,7 @@ From [FEATURE-MATRIX.md](FEATURE-MATRIX.md) (42 rows): **9 restored** (were brok
 
 ## 5. Bugs fixed
 
-Audit findings across all severities: **89 fixed, 67 partially fixed, 138 open, 4 open but in progress elsewhere** ([SECURITY-REPORT.md](SECURITY-REPORT.md) summary). The 24 failing database assertions now pass (59/59 total). The critical axe violation is fixed (not re-run). The migration chain installs.
+Audit findings across all severities: **89 fixed, 67 partially fixed, 138 open, 4 open but in progress elsewhere** ([SECURITY-REPORT.md](SECURITY-REPORT.md) summary). The 24 failing database assertions now pass (82/82 total, both grant regimes). The browser suite was re-run on the final build: 38/38 passed with no axe violations of any severity. The migration chain installs.
 
 ## 6. Security issues found
 
@@ -39,22 +39,22 @@ Of the 161 P0/P1 findings: **76 fixed** (P0 44, P1 32), **52 partially fixed** (
 
 | Kind | Added |
 | --- | --- |
-| Unit | 7 new files (`route-gate`, `tatva-vision`, `forum`, `upload-rules`, `demo`, `post-types`, `log`), 3 extended (`bootstrap`, `next-path`, `site-journal`). 83 → 124 tests |
-| Database | New harness `tests/db/` and 4 test files (`function-privileges`, `hardening`, `smoke-read`, `demo-ids`): 59 tests |
+| Unit | 83 → **260 tests** (new suites for the route gate, OTP provider, forum redirects, upload rules, demo ids, post types, logger, SEO, i18n, OTP/KV reliability, request guards, admin lists, sign-in logic) |
+| Database | New harness `tests/db/` and 7 test files (`function-privileges`, `hardening`, `smoke-read`, `demo-ids`, `journals`, `handle-history`, `recommendation-requests`): 82 tests |
 | Browser | `e2e/public/public-routes.spec.ts`: 38 tests (read-only) |
 | Tools | `tests/db/catalog-snapshot.mjs`, `catalog-diff.mjs` (read-only live comparison) |
 
 ## 9. Unit test results
 
-`npm test`: **124 / 124 passed** (baseline 83 / 83).
+`npm test`: **260 / 260 passed** (baseline 83 / 83).
 
 ## 10. E2E results
 
-Public suite, one run before `d1a062f`: **8 passed, 30 failed** of 38. Both failure causes were addressed after the run; **not re-run**, so the current pass rate is unknown. **No signed-in E2E exists** (needs a disposable Supabase project).
+Public suite: first run **8 passed, 30 failed** of 38; on the final build (`5975bfc`) **38 / 38 passed with zero axe violations** (critical, serious, moderate or minor) on every public route, desktop and Pixel 7. **No signed-in E2E exists** (needs a disposable Supabase project).
 
 ## 11. Database test results
 
-`npm run test:db`: **59 / 59 passed** under the classic Supabase default-grant regime and under a no-default-grants regime (baseline: 3 / 27).
+`npm run test:db`: **82 / 82 passed** under the classic Supabase default-grant regime and under a no-default-grants regime (baseline: 3 / 27).
 
 ## 12. Typecheck
 
@@ -101,7 +101,7 @@ Every non-fixed finding is listed by area in REMAINING-GAPS.md section 4 (209 ro
 3. Blocks enforced only for notifications and new conversation peers.
 4. No operator control for GST / KYC, so no live organisation can unlock "Recruiters" audiences or earn verified badges; `project_organisations` has no writer, so organisation reviews are never possible for live organisations.
 5. Private rates cannot be read back by their owner and are erased on Availability save.
-6. Site journals: operator / AI columns writable through the table API; no edit / delete; unlisted journals enumerable through the table API (database fix in progress).
+6. Site journals: operator / AI columns writable through the table API; no edit / delete; unlisted journals are now link-only at the database level (fixed in `4c145d6`).
 7. Operator console: verification approvals change nothing, moderation queue is a dead end, AI review pulse is hand-typed, `adminCreatePerson` can overwrite an existing member.
 8. OTP: empty 2xx replies accepted; verify limit per phone+IP; account bootstrap trusts the synthetic e-mail.
 9. Handle changes break old URLs (no history).
