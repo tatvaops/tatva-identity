@@ -9,10 +9,9 @@ import { alreadyExists, isValidHandle, splitList, suggestedHandle } from "@/lib/
 import { e164India, normalizeIndianMobile, phoneIdentityKey, phoneLoginEmail } from "@/lib/auth/phone";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { slugify } from "@/lib/domain/slug";
+import { isSafeStoragePath } from "@/lib/media/upload-rules";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 
-const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
 const OCCUPATION_MODES = new Set(["white_collar", "blue_collar", "freelancer", "contractor"]);
 const PASSPORT_KINDS = new Set(["service_brand", "product_brand", "other"]);
 const PROJECT_STATUSES = new Set(["completed", "in_progress", "handover"]);
@@ -49,18 +48,10 @@ function optionalMediaRef(value: string): { ok: true; value: string | null } | {
       return { ok: false, error: "Enter a valid https URL." };
     }
   }
-  if (/^[a-zA-Z0-9/_.-]+$/.test(trimmed)) return { ok: true, value: trimmed };
+  if (isSafeStoragePath(trimmed)) return { ok: true, value: trimmed };
   return { ok: false, error: "Use an https URL or a storage path." };
 }
 
-function extensionFor(type: string) {
-  if (type === "image/png") return "png";
-  if (type === "image/webp") return "webp";
-  if (type === "image/gif") return "gif";
-  if (type === "video/webm") return "webm";
-  if (type === "video/mp4") return "mp4";
-  return "jpg";
-}
 
 async function operatorAudit(
   admin: SupabaseClient,
@@ -78,10 +69,11 @@ async function operatorAudit(
 }
 
 async function gated() {
-  const limited = await limitAction("admin-write", 80, 60_000);
-  if (limited) return { ok: false as const, result: limited };
+  // Operator check first, then a per-operator budget (see lib/admin/actions.ts).
   const gate = await requirePlatformAdminResult();
   if (!gate.ok) return gate;
+  const limited = await limitAction(`admin-write:${gate.auth.ctx.userId}`, 120, 60_000);
+  if (limited) return { ok: false as const, result: limited };
   if (!gate.auth.ctx.userId) return { ok: false as const, result: fail("This console is only for platform operators.") };
   return { ok: true as const, auth: gate.auth, actorId: gate.auth.ctx.userId };
 }
@@ -128,30 +120,6 @@ async function findOrCreateAuthUser(
   }
   const link = await admin.auth.admin.generateLink({ type: "magiclink", email });
   return link.data.user?.id ?? null;
-}
-
-export async function adminUploadPublicFile(formData: FormData): Promise<ActionResult> {
-  const gate = await gated();
-  if (!gate.ok) return gate.result;
-  const file = formData.get("file");
-  const kind = String(formData.get("kind") ?? "image");
-  const video = kind === "video" || VIDEO_TYPES.has(file instanceof File ? file.type : "");
-  if (!(file instanceof File) || file.size === 0) return fail(video ? "Choose a video first." : "Choose an image first.");
-  if (video) {
-    if (file.size > 50 * 1024 * 1024) return fail("Keep videos under 50 MB.");
-    if (!VIDEO_TYPES.has(file.type)) return fail("Use an MP4 or WebM video.");
-  } else {
-    if (file.size > 5 * 1024 * 1024) return fail("Keep images under 5 MB.");
-    if (!IMAGE_TYPES.has(file.type)) return fail("Use a JPEG, PNG, WebP or GIF image.");
-  }
-  const path = `${gate.actorId}/admin-${Date.now()}.${extensionFor(file.type)}`;
-  const uploaded = await gate.auth.admin.storage.from("identity-public").upload(path, file, {
-    upsert: true,
-    contentType: file.type,
-  });
-  if (uploaded.error) return fail(video ? "Could not store that video. Try a shorter MP4." : "Could not store that image. Try a smaller JPEG or PNG.");
-  await operatorAudit(gate.auth.admin, gate.actorId, "upload_public_file", "storage", path);
-  return { ok: true, id: path };
 }
 
 export async function adminCreatePerson(input: {
@@ -590,7 +558,8 @@ export async function adminCreateOrgCredential(input: {
       organisation_id: input.organisationId,
       name: input.name.trim(),
       category: input.category?.trim() || "licence",
-      verification_state: "self_declared",
+      // Allowed values: verified, pending, expired, not_submitted. Operators set the state afterwards.
+      verification_state: "not_submitted",
     })
     .select("id")
     .single();

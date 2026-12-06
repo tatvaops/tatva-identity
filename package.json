@@ -7,7 +7,14 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "npx --yes tsx --test src/lib/domain/search-rank.test.ts src/lib/admin/search.test.ts src/lib/admin/create-helpers.test.ts src/lib/domain/forum-token.test.ts src/lib/domain/requirement-fit.test.ts src/lib/domain/trust-score.test.ts src/lib/domain/ai-review.test.ts src/lib/domain/forum-env.test.ts src/lib/domain/identiti-routes.test.ts src/lib/domain/application-lifecycle.test.ts src/lib/media/public-url.test.ts src/lib/media/youtube.test.ts src/lib/admin/bootstrap.test.ts src/lib/domain/onboarding.test.ts src/lib/domain/visibility.test.ts src/lib/domain/recommendations.test.ts src/lib/domain/evidence.test.ts src/lib/domain/authorization.test.ts src/lib/auth/next-path.test.ts src/lib/data/profile-write.test.ts src/lib/domain/notifications.test.ts src/lib/domain/search-appearances.test.ts src/lib/domain/messaging-rules.test.ts src/lib/domain/site-journal.test.ts src/lib/domain/site-journal-routes.test.ts src/lib/domain/career-routes.test.ts"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:db": "tsx --test \"tests/db/**/*.test.ts\"",
+    "test:e2e": "playwright test",
+    "db:serve": "node tests/db/local-db.mjs serve",
+    "db:reset": "node tests/db/local-db.mjs reset",
+    "db:status": "node tests/db/local-db.mjs status",
+    "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
@@ -49,14 +56,19 @@
     "zod": "^4.1.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.1",
     "@tailwindcss/postcss": "^4.1.13",
     "@types/node": "^24.3.1",
+    "@types/pg": "^8.23.1",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19.1.12",
     "@types/react-dom": "^19.1.9",
     "eslint": "^9.35.0",
-    "eslint-config-next": "^16.3.4",
+    "eslint-config-next": "^16.4.6",
+    "pg": "^8.23.1",
     "tailwindcss": "^4.1.13",
+    "tsx": "^4.23.15",
     "tw-animate-css": "^1.3.8",
     "typescript": "^5.9.2"
   }

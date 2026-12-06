@@ -10,6 +10,7 @@ import {
   type ListResult,
 } from "@/lib/data/query";
 import { publicErrorMessage } from "@/lib/public-error";
+import { isUuid } from "@/lib/domain/messaging-rules";
 import {
   mapHealthToUi,
   sanitizeJournalSearchTerm,
@@ -33,7 +34,6 @@ const SITE_JOURNAL_COLUMNS =
   "id, slug, title, description, cover_media, project_type, city, region, budget_range, timeline_start_date, status, health_status, owner_id, tags, visibility, ai_summary, featured, moderation_status, created_at, updated_at";
 const SITE_JOURNAL_ENTRY_COLUMNS =
   "id, journal_id, week_number, entry_type, title, content, media, location_city, location_region, location_area, risk_level, tags, ai_insight, related_discussion_ids, created_by, moderation_status, created_at";
-const FIELD_NOTE_COLUMNS = "id, entry_id, parent_id, author_id, content, deleted_at, created_at";
 
 function asJournal(row: Record<string, unknown>): SiteJournalRow {
   return row as unknown as SiteJournalRow;
@@ -41,6 +41,36 @@ function asJournal(row: Record<string, unknown>): SiteJournalRow {
 
 function asEntry(row: Record<string, unknown>): SiteJournalEntryRow {
   return row as unknown as SiteJournalEntryRow;
+}
+
+type FieldNoteRow = {
+  id: string;
+  entry_id: string;
+  parent_id: string | null;
+  author_id: string;
+  content: string;
+  deleted_at: string | null;
+  created_at: string;
+};
+
+function rpcRows(data: unknown): Record<string, unknown>[] {
+  return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+}
+
+/**
+ * Field notes for the given entries. Unlisted journals are link-only: their
+ * entries and notes are hidden from table reads by anyone but the owner and
+ * contributors, so notes are read through journal_field_notes_for, which
+ * returns notes for any journal the caller could open by slug (and never for
+ * restricted entries or private journals of other people).
+ */
+async function fieldNoteRows(entryIds: string[]): Promise<{ rows: FieldNoteRow[]; error: string | null }> {
+  if (entryIds.length === 0) return { rows: [], error: null };
+  const supabase = await createServerSupabase();
+  if (!supabase) return { rows: [], error: null };
+  const { data, error } = await supabase.rpc("journal_field_notes_for", { p_entry_ids: entryIds });
+  if (error) return { rows: [], error: publicErrorMessage(error.message) };
+  return { rows: rpcRows(data) as unknown as FieldNoteRow[], error: null };
 }
 
 function withoutParentId(note: {
@@ -76,9 +106,22 @@ async function peopleByIds(ids: string[]) {
   return map;
 }
 
-async function noteCountsForEntries(entryIds: string[]) {
+function countRootNotes(rows: FieldNoteRow[]) {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    if (row.deleted_at || row.parent_id) continue;
+    counts[row.entry_id] = (counts[row.entry_id] ?? 0) + 1;
+  }
+  return counts;
+}
+
+async function noteCountsForEntries(entryIds: string[], viaLink = false) {
   const counts: Record<string, number> = {};
   if (entryIds.length === 0) return { counts, error: null as string | null };
+  if (viaLink) {
+    const notes = await fieldNoteRows(entryIds);
+    return { counts: countRootNotes(notes.rows), error: notes.error };
+  }
   const supabase = await createServerSupabase();
   if (!supabase) return { counts, error: null as string | null };
   const { data, error } = await supabase
@@ -108,6 +151,15 @@ async function loadEntries(journalIds: string[]) {
   return { entries: (data ?? []).map((row) => asEntry(row as Record<string, unknown>)), error: null as string | null };
 }
 
+/** Entries of one journal opened by slug (unlisted ones included) via journal_entries_for. */
+async function loadEntriesViaLink(journalId: string) {
+  const supabase = await createServerSupabase();
+  if (!supabase) return { entries: [] as SiteJournalEntryRow[], error: null as string | null };
+  const { data, error } = await supabase.rpc("journal_entries_for", { p_journal_id: journalId });
+  if (error) return { entries: [] as SiteJournalEntryRow[], error: publicErrorMessage(error.message) };
+  return { entries: rpcRows(data).map(asEntry), error: null as string | null };
+}
+
 function matchesRisk(journal: SiteJournalRow, risk?: JournalListFilters["risk"]) {
   if (!risk || risk === "all") return true;
   return mapHealthToUi(journal.health_status) === risk;
@@ -118,11 +170,11 @@ export async function listSiteJournals(filters: JournalListFilters = {}): Promis
   if (!supabase) return unconfiguredList();
   const session = await getAuthContext();
   let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(80);
+  // Only your own journals include drafts and unlisted ones. Listing someone
+  // else's by ownerId used to reveal their unlisted (link-only) journals.
   if (!filters.includeUnpublished) {
     query = query.eq("status", "published").eq("visibility", "public");
-  } else if (filters.ownerId) {
-    query = query.eq("owner_id", filters.ownerId);
-  } else if (session.userId) {
+  } else if (session.userId && (!filters.ownerId || filters.ownerId === session.userId)) {
     query = query.eq("owner_id", session.userId);
   } else {
     query = query.eq("status", "published").eq("visibility", "public");
@@ -165,14 +217,23 @@ export async function getSiteJournalBySlug(slug: string, includeUnpublished = fa
   const session = await getAuthContext();
   const { data, error } = await supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).eq("slug", slug).maybeSingle();
   if (error) return { data: null, meta: emptyMeta(publicErrorMessage(error.message)) };
-  if (!data) return itemOk<SiteJournalProject>(null);
-  const journal = asJournal(data as Record<string, unknown>);
+  let journalRow = data as Record<string, unknown> | null;
+  // Table reads only show public journals to outsiders. An unlisted (link-only)
+  // journal is still readable by whoever holds its slug, through the RPC.
+  const viaLink = !journalRow;
+  if (!journalRow) {
+    const linked = await supabase.rpc("journal_get_by_slug", { p_slug: slug });
+    if (linked.error) return { data: null, meta: emptyMeta(publicErrorMessage(linked.error.message)) };
+    journalRow = rpcRows(linked.data)[0] ?? null;
+  }
+  if (!journalRow) return itemOk<SiteJournalProject>(null);
+  const journal = asJournal(journalRow);
   if (!includeUnpublished && journal.status !== "published" && journal.owner_id !== session.userId) {
     return itemOk<SiteJournalProject>(null);
   }
-  const entriesResult = await loadEntries([journal.id]);
+  const entriesResult = viaLink ? await loadEntriesViaLink(journal.id) : await loadEntries([journal.id]);
   if (entriesResult.error) return { data: null, meta: emptyMeta(entriesResult.error) };
-  const notesResult = await noteCountsForEntries(entriesResult.entries.map((row) => row.id));
+  const notesResult = await noteCountsForEntries(entriesResult.entries.map((row) => row.id), viaLink);
   if (notesResult.error) return { data: null, meta: emptyMeta(notesResult.error) };
   const entries = entriesResult.entries;
   const notes = notesResult.counts;
@@ -244,24 +305,21 @@ export async function getSiteJournalDirectory(filters: JournalListFilters = {}) 
   };
 }
 
-export async function listFieldNotes(entryId: string) {
+export async function listFieldNotes(entryId: string): Promise<ListResult<FieldNoteView>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
-  const { data, error } = await supabase
-    .from("site_journal_field_notes")
-    .select(FIELD_NOTE_COLUMNS)
-    .eq("entry_id", entryId)
-    .order("created_at");
-  if (error) return { data: [], meta: emptyMeta(publicErrorMessage(error.message)) };
-  const people = await peopleByIds((data ?? []).map((row) => row.author_id));
-  const notes = (data ?? []).map((row) => ({
+  if (!isUuid(entryId)) return listOk([]);
+  const { rows, error } = await fieldNoteRows([entryId]);
+  if (error) return { data: [], meta: emptyMeta(error) };
+  const people = await peopleByIds(rows.map((row) => row.author_id));
+  const notes = rows.map((row) => ({
     id: row.id,
     author_name: row.deleted_at ? "Removed" : people[row.author_id]?.name ?? "Member",
     content: row.deleted_at ? "This field note was removed." : row.content,
     identity_key: row.author_id,
     created_at: row.created_at,
     deleted: Boolean(row.deleted_at),
-    parent_id: row.parent_id as string | null,
+    parent_id: row.parent_id,
   }));
   const roots = notes.filter((note) => !note.parent_id).map((note) => ({
     ...withoutParentId(note),
@@ -273,24 +331,19 @@ export async function listFieldNotes(entryId: string) {
 export async function listFieldNotesByEntries(entryIds: string[]) {
   const grouped: Record<string, FieldNoteView[]> = {};
   for (const id of entryIds) grouped[id] = [];
-  if (entryIds.length === 0) return grouped;
-  const supabase = await createServerSupabase();
-  if (!supabase) return grouped;
-  const { data } = await supabase
-    .from("site_journal_field_notes")
-    .select(FIELD_NOTE_COLUMNS)
-    .in("entry_id", entryIds)
-    .order("created_at");
-  const people = await peopleByIds((data ?? []).map((row) => row.author_id));
-  const notes = (data ?? []).map((row) => ({
+  const validIds = entryIds.filter(isUuid);
+  if (validIds.length === 0) return grouped;
+  const { rows } = await fieldNoteRows(validIds);
+  const people = await peopleByIds(rows.map((row) => row.author_id));
+  const notes = rows.map((row) => ({
     id: row.id,
-    entryId: row.entry_id as string,
+    entryId: row.entry_id,
     author_name: row.deleted_at ? "Removed" : people[row.author_id]?.name ?? "Member",
     content: row.deleted_at ? "This field note was removed." : row.content,
     identity_key: row.author_id,
     created_at: row.created_at,
     deleted: Boolean(row.deleted_at),
-    parent_id: row.parent_id as string | null,
+    parent_id: row.parent_id,
   }));
   for (const note of notes.filter((row) => !row.parent_id)) {
     grouped[note.entryId] = grouped[note.entryId] ?? [];

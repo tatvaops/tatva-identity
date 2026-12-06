@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { AUTH_NEXT_COOKIE, safeNextPath } from "@/lib/auth/next-path";
+import { errorFields, logEvent } from "@/lib/observability/log";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
@@ -44,6 +45,7 @@ export async function GET(request: NextRequest) {
     : await supabase.auth.verifyOtp({ type: type!, token_hash: tokenHash! });
 
   if (result.error) {
+    logEvent("warn", "auth.callback_failed", { flow: code ? "code" : "token_hash", ...errorFields(result.error) });
     const fail = NextResponse.redirect(failed);
     fail.cookies.delete(AUTH_NEXT_COOKIE);
     return fail;

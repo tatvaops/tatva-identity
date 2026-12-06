@@ -1,15 +1,15 @@
 "use server";
 
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
-import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
 import { recommendationRequestSchema, recommendationSchema } from "@/lib/domain/workspace-schemas";
 import { notify, limitAction } from "@/lib/actions/notify";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { normalizeHandle } from "@/lib/domain/onboarding";
+import { firstPartyAnalyticsEnabled } from "@/lib/config";
 
 export async function recordProfileViewAction(viewedProfileId: string): Promise<ActionResult> {
+  if (!firstPartyAnalyticsEnabled()) return { ok: true };
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return { ok: true };
   if (auth.ctx.userId === viewedProfileId) return { ok: true };
@@ -66,6 +66,14 @@ export async function writeRecommendation(input: unknown): Promise<ActionResult>
     body: parsed.data.body,
   });
   if (error) return fail(error.message);
+  // Writing the recommendation answers any open request from that person.
+  await auth.supabase
+    .from("recommendation_requests")
+    .update({ status: "fulfilled" })
+    .eq("from_profile_id", parsed.data.toProfileId)
+    .eq("to_profile_id", auth.ctx.userId)
+    .eq("status", "pending");
+  revalidatePath("/passport");
   const person = await auth.supabase
     .from("public_profiles")
     .select("handle, occupation_mode")
@@ -120,6 +128,7 @@ export async function requestRecommendationByHandle(handle: string): Promise<Act
 }
 
 export async function recordOrganisationView(organisationId: string): Promise<ActionResult> {
+  if (!firstPartyAnalyticsEnabled()) return { ok: true };
   const auth = await requireUser();
   if (!auth.supabase) return { ok: true };
   await auth.supabase.from("organisation_views").insert({
@@ -156,6 +165,7 @@ export async function markAllNotificationsRead(): Promise<ActionResult> {
 }
 
 export async function recordProjectView(projectId: string): Promise<ActionResult> {
+  if (!firstPartyAnalyticsEnabled()) return { ok: true };
   const auth = await requireUser();
   if (!auth.supabase) return { ok: true };
   if (auth.ctx.userId) {
@@ -169,9 +179,21 @@ export async function recordProjectView(projectId: string): Promise<ActionResult
   return { ok: true };
 }
 
-export async function setLocale(locale: string): Promise<ActionResult> {
-  const jar = await cookies();
-  jar.set(LOCALE_COOKIE, parseLocale(locale), { path: "/", maxAge: 60 * 60 * 24 * 365 });
-  revalidatePath("/");
+
+/** Decline a recommendation request you received. The asker is not notified. */
+export async function dismissRecommendationRequest(requestId: string): Promise<ActionResult> {
+  if (!/^[0-9a-f-]{36}$/i.test(requestId)) return fail("That request is no longer available.");
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const { data, error } = await auth.supabase
+    .from("recommendation_requests")
+    .update({ status: "declined" })
+    .eq("id", requestId)
+    .eq("to_profile_id", auth.ctx.userId)
+    .eq("status", "pending")
+    .select("id");
+  if (error) return fail(error.message);
+  if (!data?.length) return fail("That request is no longer open.");
+  revalidatePath("/passport");
   return { ok: true };
 }

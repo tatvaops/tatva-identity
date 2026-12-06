@@ -4,22 +4,17 @@ import { SiteJournalView } from "@/features/journals/journal-view";
 import { getSiteJournalBySlug, listFieldNotesByEntries } from "@/lib/data/site-journals";
 import { getAuthContext } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { getJournalSeo } from "@/lib/seo/loaders";
+import { journalMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const journal = await getSiteJournalBySlug(slug, true);
-  if (journal.data) {
-    return entityMetadata({
-      title: journal.data.title,
-      description: journal.data.aiSummary,
-      path: `/journals/${journal.data.slug}`,
-      image: journal.data.mediaCover || null,
-    });
-  }
-  return { title: "Site journal" };
+  const journal = await getJournalSeo(slug);
+  if (journal) return journalMetadata(journal);
+  return missingRecordMetadata("Site journal");
 }
 
 export default async function SiteJournalPage({ params }: PageProps) {

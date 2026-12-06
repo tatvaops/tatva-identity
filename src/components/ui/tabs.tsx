@@ -18,7 +18,8 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-brand data-[state=active]:text-foreground",
+        // Inset ring: the list scrolls horizontally, which would clip an offset focus ring.
+        "min-h-11 shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:text-foreground",
         className,
       )}
       {...props}

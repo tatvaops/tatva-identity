@@ -86,7 +86,7 @@ export async function PersonProfileView({
   const signals = reputationSignals({ profile, recommendations, certifications, projects });
 
   return (
-    <div className="space-y-4 pb-24 lg:pb-0">
+    <div className="content-wrap space-y-5 pb-28 sm:space-y-6 md:pb-14">
       <ProfileHeader
         profile={profile}
         org={org}
@@ -99,8 +99,8 @@ export async function PersonProfileView({
       />
       <ProfileMetricStrip metrics={metrics} />
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="space-y-4">
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-5 sm:space-y-6">
           {hasSection(config, "about") && <AboutSection profile={profile} />}
           <ReputationSection signals={signals} />
           {hasSection(config, "passport") && <PassportSection strength={passport} handle={profile.handle} />}
@@ -129,7 +129,7 @@ export async function PersonProfileView({
         <ProfileSidebar profile={profile} org={org} canEdit={isOwner} />
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-white p-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-white/95 px-3 py-2.5 backdrop-blur-md md:hidden [&_a]:h-11 [&_button]:h-11">
         <ProfileActionBar
           profile={profile}
           connectionState={connectionState}

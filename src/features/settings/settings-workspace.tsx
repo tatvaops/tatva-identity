@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -18,17 +19,40 @@ const AUDIENCES: { value: VisibilityAudience; label: string }[] = [
   { value: "private", label: "Only me" },
 ];
 
+const SECTIONS = [
+  ["account", "Account"],
+  ["profile", "Profile"],
+  ["privacy", "Privacy"],
+  ["notifications", "Notifications"],
+  ["security", "Security"],
+  ["organisation", "Organisation"],
+  ["preferences", "Language"],
+] as const;
+
+type SectionKey = "account" | "profile" | "privacy" | "notifications" | "security";
+
+const TAP = "h-11 sm:h-9";
+const LINK_CLASS =
+  "inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
+
 function Select({
+  id,
   name,
   defaultValue,
   options,
 }: {
+  id: string;
   name: string;
   defaultValue: string;
   options: { value: string; label: string }[];
 }) {
   return (
-    <select name={name} defaultValue={defaultValue} className="mt-1 h-10 w-full rounded-lg border border-input bg-white px-3 text-sm">
+    <select
+      id={id}
+      name={name}
+      defaultValue={defaultValue}
+      className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:w-56"
+    >
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -36,6 +60,48 @@ function Select({
       ))}
     </select>
   );
+}
+
+function SectionCard({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section id={id} className="scroll-mt-24" aria-labelledby={`${id}-title`}>
+      <Card className="p-5 sm:p-6">
+        <h2 id={`${id}-title`} className="type-section">
+          {title}
+        </h2>
+        {description ? <p className="mt-1 text-sm leading-6 text-text-secondary">{description}</p> : null}
+        <div className="mt-4">{children}</div>
+      </Card>
+    </section>
+  );
+}
+
+function Feedback({ error, saved }: { error: string | null; saved: boolean }) {
+  if (error) {
+    return (
+      <p className="text-sm text-destructive" role="alert">
+        {error}
+      </p>
+    );
+  }
+  if (saved) {
+    return (
+      <p className="text-sm text-success" role="status">
+        Saved.
+      </p>
+    );
+  }
+  return null;
 }
 
 export function SettingsWorkspace({
@@ -56,92 +122,140 @@ export function SettingsWorkspace({
   organisations: { id: string; slug: string; name: string }[];
 }) {
   const router = useRouter();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ key: SectionKey; message: string } | null>(null);
+  const [saved, setSaved] = useState<SectionKey | null>(null);
+  const [busy, setBusy] = useState<SectionKey | null>(null);
   const [pending, start] = useTransition();
 
+  function run(key: SectionKey, action: () => Promise<{ ok: boolean; error?: string } | void>, after?: () => void) {
+    setBusy(key);
+    setSaved(null);
+    setError(null);
+    start(async () => {
+      const result = await action();
+      setBusy(null);
+      if (result && !result.ok) {
+        setError({ key, message: result.error ?? "Something went wrong. Try again." });
+        return;
+      }
+      setSaved(key);
+      if (after) after();
+      else router.refresh();
+    });
+  }
+
+  const isBusy = (key: SectionKey) => pending && busy === key;
+  const errorFor = (key: SectionKey) => (error?.key === key ? error.message : null);
+
   return (
-    <div className="mx-auto max-w-xl space-y-6">
-      <section id="account" className="scroll-mt-24">
-        <Card className="space-y-3 p-5">
-          <h2 className="font-semibold">Account</h2>
-          <p className="text-sm text-muted-foreground">
-            You sign in with WhatsApp OTP. IDENTITI does not use email/password on this product.
-          </p>
+    <div className="mx-auto max-w-2xl space-y-5">
+      <nav aria-label="Settings sections" className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
+        <ul className="flex gap-1.5">
+          {SECTIONS.map(([id, label]) => (
+            <li key={id} className="shrink-0">
+              <a
+                href={`#${id}`}
+                className="inline-flex min-h-11 items-center rounded-full border border-border bg-white px-3.5 text-sm text-text-secondary hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+              >
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <SectionCard
+        id="account"
+        title="Account"
+        description="You sign in with WhatsApp OTP. IDENTITI does not use email/password on this product."
+      >
+        <div className="space-y-3">
           <Button
             variant="outline"
+            className={TAP}
             disabled={pending}
+            aria-busy={isBusy("account")}
             onClick={() =>
-              start(async () => {
-                const result = await signOut();
-                if (!result.ok) {
-                  setError(result.error);
-                  return;
-                }
-                router.push("/");
-                router.refresh();
-              })
+              run(
+                "account",
+                () => signOut(),
+                () => {
+                  router.push("/");
+                  router.refresh();
+                },
+              )
             }
           >
-            Sign out
+            {isBusy("account") ? "Signing out…" : "Sign out"}
           </Button>
-        </Card>
-      </section>
+          <Feedback error={errorFor("account")} saved={false} />
+        </div>
+      </SectionCard>
 
-      <section id="profile" className="scroll-mt-24">
-        <Card className="space-y-3 p-5">
-          <h2 className="font-semibold">Profile</h2>
-          <p className="text-sm text-muted-foreground">Public handle and passport workspace.</p>
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const handle = String(new FormData(event.currentTarget).get("handle") ?? "");
-              start(async () => {
-                const result = await updateProfileHandle(handle);
-                if (!result.ok) setError(result.error);
-                else router.refresh();
-              });
-            }}
-          >
-            <label className="block text-sm">
-              <span className="font-medium">Handle</span>
-              <Input name="handle" defaultValue={profile.handle} className="mt-1" />
+      <SectionCard id="profile" title="Profile" description="Your public handle is the address of your passport.">
+        <form
+          className="space-y-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const handle = String(new FormData(event.currentTarget).get("handle") ?? "");
+            run("profile", () => updateProfileHandle(handle));
+          }}
+        >
+          <div>
+            <label htmlFor="settings-handle" className="block text-sm font-medium text-foreground">
+              Handle
             </label>
-            <Button type="submit" disabled={pending}>
-              Save handle
+            <Input
+              id="settings-handle"
+              name="handle"
+              defaultValue={profile.handle}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-describedby="settings-handle-hint"
+              className="mt-1.5 h-11 sm:h-10"
+            />
+            <p id="settings-handle-hint" className="mt-1.5 text-xs text-muted-foreground">
+              3–64 letters, numbers or hyphens. Changing it changes your public passport link.
+            </p>
+          </div>
+          <Feedback error={errorFor("profile")} saved={saved === "profile"} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button type="submit" className={TAP} disabled={pending} aria-busy={isBusy("profile")}>
+              {isBusy("profile") ? "Saving…" : "Save handle"}
             </Button>
-          </form>
-          <Link className="inline-block text-sm text-primary hover:underline" href="/passport">
-            Open passport workspace
-          </Link>
-        </Card>
-      </section>
+            <Link className={LINK_CLASS} href="/passport">
+              Open passport workspace
+              <ArrowUpRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+        </form>
+      </SectionCard>
 
-      <section id="privacy" className="scroll-mt-24">
-        <Card className="p-5">
-          <h2 className="font-semibold">Privacy</h2>
-          <p className="mt-1 text-sm text-muted-foreground">These controls are enforced when someone views your public passport.</p>
-          <form
-            className="mt-3 space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              start(async () => {
-                const result = await updatePrivacy({
-                  aboutVisibleTo: String(form.get("aboutVisibleTo")),
-                  locationVisibleTo: String(form.get("locationVisibleTo")),
-                  emailVisibleTo: String(form.get("emailVisibleTo")),
-                  availabilityVisibleTo: String(form.get("availabilityVisibleTo")),
-                  connectionsVisibleTo: String(form.get("connectionsVisibleTo")),
-                  activityVisibleTo: String(form.get("activityVisibleTo")),
-                  projectsVisibleTo: String(form.get("projectsVisibleTo")),
-                  experienceVisibleTo: String(form.get("experienceVisibleTo")),
-                });
-                if (!result.ok) setError(result.error);
-                else router.refresh();
-              });
-            }}
-          >
+      <SectionCard
+        id="privacy"
+        title="Privacy"
+        description="These controls are enforced when someone views your public passport."
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            run("privacy", () =>
+              updatePrivacy({
+                aboutVisibleTo: String(form.get("aboutVisibleTo")),
+                locationVisibleTo: String(form.get("locationVisibleTo")),
+                emailVisibleTo: String(form.get("emailVisibleTo")),
+                availabilityVisibleTo: String(form.get("availabilityVisibleTo")),
+                connectionsVisibleTo: String(form.get("connectionsVisibleTo")),
+                activityVisibleTo: String(form.get("activityVisibleTo")),
+                projectsVisibleTo: String(form.get("projectsVisibleTo")),
+                experienceVisibleTo: String(form.get("experienceVisibleTo")),
+              }),
+            );
+          }}
+        >
+          <div className="divide-y divide-border border-y border-border">
             {(
               [
                 ["aboutVisibleTo", "About", profile.aboutVisibleTo],
@@ -153,14 +267,19 @@ export function SettingsWorkspace({
                 ["connectionsVisibleTo", "Connections", profile.connectionsVisibleTo],
               ] as const
             ).map(([name, label, value]) => (
-              <label key={name} className="block text-sm">
-                <span className="font-medium">{label}</span>
-                <Select name={name} defaultValue={value} options={AUDIENCES} />
-              </label>
+              <div key={name} className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <label htmlFor={`privacy-${name}`} className="text-sm font-medium text-foreground">
+                  {label}
+                </label>
+                <Select id={`privacy-${name}`} name={name} defaultValue={value} options={AUDIENCES} />
+              </div>
             ))}
-            <label className="block text-sm">
-              <span className="font-medium">Contact preference</span>
+            <div className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+              <label htmlFor="privacy-emailVisibleTo" className="text-sm font-medium text-foreground">
+                Contact preference
+              </label>
               <Select
+                id="privacy-emailVisibleTo"
                 name="emailVisibleTo"
                 defaultValue={profile.emailVisibleTo}
                 options={[
@@ -169,117 +288,120 @@ export function SettingsWorkspace({
                   { value: "recruiters", label: "Recruiters" },
                 ]}
               />
-            </label>
-            <Button type="submit" disabled={pending}>
-              Save privacy
+            </div>
+          </div>
+          <div className="mt-4 space-y-3">
+            <Feedback error={errorFor("privacy")} saved={saved === "privacy"} />
+            <Button type="submit" className={TAP} disabled={pending} aria-busy={isBusy("privacy")}>
+              {isBusy("privacy") ? "Saving…" : "Save privacy"}
             </Button>
-          </form>
-        </Card>
-      </section>
+          </div>
+        </form>
+      </SectionCard>
 
-      <section id="notifications" className="scroll-mt-24">
-        <Card className="p-5">
-          <h2 className="font-semibold">Notifications</h2>
-          <form
-            className="mt-3 space-y-2 text-sm"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              start(async () => {
-                const result = await updateNotificationPrefs({
-                  notifyConnections: form.get("notifyConnections") === "on",
-                  notifyMessages: form.get("notifyMessages") === "on",
-                  notifyApplications: form.get("notifyApplications") === "on",
-                  notifySocial: form.get("notifySocial") === "on",
-                  notifyOrganisation: form.get("notifyOrganisation") === "on",
-                });
-                if (!result.ok) setError(result.error);
-                else router.refresh();
-              });
-            }}
-          >
-            {[
-              ["notifyConnections", "Connections", notificationPrefs.notifyConnections],
-              ["notifyMessages", "Messages", notificationPrefs.notifyMessages],
-              ["notifyApplications", "Applications", notificationPrefs.notifyApplications],
-              ["notifySocial", "Comments and reactions", notificationPrefs.notifySocial],
-              ["notifyOrganisation", "Organisation activity", notificationPrefs.notifyOrganisation],
-            ].map(([name, label, checked]) => (
-              <label key={String(name)} className="flex items-center gap-2">
-                <input type="checkbox" name={String(name)} defaultChecked={Boolean(checked)} />
-                {label}
-              </label>
+      <SectionCard id="notifications" title="Notifications" description="Choose which events create a notification.">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            run("notifications", () =>
+              updateNotificationPrefs({
+                notifyConnections: form.get("notifyConnections") === "on",
+                notifyMessages: form.get("notifyMessages") === "on",
+                notifyApplications: form.get("notifyApplications") === "on",
+                notifySocial: form.get("notifySocial") === "on",
+                notifyOrganisation: form.get("notifyOrganisation") === "on",
+              }),
+            );
+          }}
+        >
+          <fieldset>
+            <legend className="sr-only">Notify me about</legend>
+            <div className="divide-y divide-border border-y border-border">
+              {(
+                [
+                  ["notifyConnections", "Connections", notificationPrefs.notifyConnections],
+                  ["notifyMessages", "Messages", notificationPrefs.notifyMessages],
+                  ["notifyApplications", "Applications", notificationPrefs.notifyApplications],
+                  ["notifySocial", "Comments and reactions", notificationPrefs.notifySocial],
+                  ["notifyOrganisation", "Organisation activity", notificationPrefs.notifyOrganisation],
+                ] as const
+              ).map(([name, label, checked]) => (
+                <label
+                  key={name}
+                  className="flex min-h-12 cursor-pointer items-center justify-between gap-3 py-2 text-sm text-foreground"
+                >
+                  <span>{label}</span>
+                  <input type="checkbox" name={name} defaultChecked={checked} className="size-5 shrink-0 accent-brand" />
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div className="mt-4 space-y-3">
+            <Feedback error={errorFor("notifications")} saved={saved === "notifications"} />
+            <Button type="submit" className={TAP} disabled={pending} aria-busy={isBusy("notifications")}>
+              {isBusy("notifications") ? "Saving…" : "Save notifications"}
+            </Button>
+          </div>
+        </form>
+      </SectionCard>
+
+      <SectionCard
+        id="security"
+        title="Security"
+        description="Session is a Supabase cookie after WhatsApp OTP. There is no email/password on this product. Sign out from Account if this device should no longer stay signed in. Blocked people cannot message you. Reports go to operators."
+      >
+        <p className="type-micro mb-2">Blocked accounts</p>
+        {blocked.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No blocked accounts.</p>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {blocked.map((person) => (
+              <li key={person.id} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate text-sm text-foreground">{person.fullName}</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-11 shrink-0 sm:h-8"
+                  disabled={pending}
+                  onClick={() =>
+                    run("security", async () => {
+                      await toggleBlock(person.id, true);
+                    })
+                  }
+                >
+                  Unblock
+                </Button>
+              </li>
             ))}
-            <Button type="submit" disabled={pending}>
-              Save notifications
-            </Button>
-          </form>
-        </Card>
-      </section>
+          </ul>
+        )}
+      </SectionCard>
 
-      <section id="security" className="scroll-mt-24">
-        <Card className="space-y-2 p-5 text-sm">
-          <h2 className="font-semibold">Security</h2>
-          <p className="text-muted-foreground">
-            Session is a Supabase cookie after WhatsApp OTP. There is no email/password on this product. Sign out from
-            Account if this device should no longer stay signed in. Blocked people cannot message you. Reports go to operators.
-          </p>
-          {blocked.length === 0 ? (
-            <p className="text-muted-foreground">No blocked accounts.</p>
-          ) : (
-            <ul className="space-y-2">
-              {blocked.map((person) => (
-                <li key={person.id} className="flex items-center justify-between gap-2">
-                  <span>{person.fullName}</span>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() =>
-                      start(async () => {
-                        await toggleBlock(person.id, true);
-                        router.refresh();
-                      })
-                    }
-                  >
-                    Unblock
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
-
-      <section id="organisation" className="scroll-mt-24">
-        <Card className="space-y-2 p-5 text-sm">
-          <h2 className="font-semibold">Organisation</h2>
-          {organisations.length === 0 ? (
-            <p className="text-muted-foreground">
-              You have not created an organisation.{" "}
-              <Link className="text-primary hover:underline" href="/companies/new">
-                Create one
-              </Link>
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {organisations.map((org) => (
-                <li key={org.id}>
-                  <Link className="text-primary hover:underline" href={`/companies/${org.slug}/edit`}>
-                    {org.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </section>
-
-      {error ? (
-        <p className="text-sm text-rose-700" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <SectionCard id="organisation" title="Organisation">
+        {organisations.length === 0 ? (
+          <div className="space-y-1">
+            <p className="text-sm text-muted-foreground">You have not created an organisation.</p>
+            <Link className={LINK_CLASS} href="/companies/new">
+              Create one
+            </Link>
+          </div>
+        ) : (
+          <ul className="divide-y divide-border border-y border-border">
+            {organisations.map((org) => (
+              <li key={org.id}>
+                <Link
+                  className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm font-medium text-foreground hover:text-brand focus-visible:text-brand focus-visible:outline-none"
+                  href={`/companies/${org.slug}/edit`}
+                >
+                  <span className="min-w-0 truncate">{org.name}</span>
+                  <span className="shrink-0 text-xs font-normal text-muted-foreground">Edit</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
     </div>
   );
 }

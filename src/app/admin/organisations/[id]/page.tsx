@@ -20,6 +20,8 @@ import {
 import { AdminCreateOrgCredentialForm } from "@/features/admin/admin-create-forms";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { DemoBadge } from "@/components/identity/demo-badge";
+import { adminOrganisationPublicHref } from "@/features/admin/admin-list";
 import { adminHideOrganisation, adminSetProjectVerified } from "@/lib/admin/actions";
 import { getAdminOrganisation } from "@/lib/admin/data";
 
@@ -32,18 +34,13 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
   const { organisation, credentials, projects, ai, review, products, performance, strengths, videos, people } = data;
   return (
     <div>
-      <AdminHeader title={organisation.name} body={`${organisation.tagline || organisation.about || "Business passport"} · /${organisation.slug}`} />
+      <AdminHeader
+        title={organisation.name}
+        body={`${organisation.tagline || organisation.about || "Business passport"} · /${organisation.slug}`}
+        badge={<DemoBadge id={organisation.id} />}
+      />
       <div className="mb-6 flex flex-wrap gap-3 text-sm">
-        <Link
-          href={
-            organisation.passport_kind === "product_brand"
-              ? `/product-brands/${organisation.slug}`
-              : organisation.passport_kind === "service_brand"
-                ? `/service-brands/${organisation.slug}`
-                : `/companies/${organisation.slug}`
-          }
-          className="text-primary hover:underline"
-        >
+        <Link href={adminOrganisationPublicHref(organisation.passport_kind, organisation.slug)} className="text-primary hover:underline">
           Open public company
         </Link>
         <span className="text-muted-foreground">
@@ -61,6 +58,17 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
             label={organisation.admin_hidden ? "Unhide organisation" : "Hide from discovery"}
             variant={organisation.admin_hidden ? "outline" : "destructive"}
             action={adminHideOrganisation.bind(null, organisation.id, !organisation.admin_hidden)}
+            confirm={
+              organisation.admin_hidden
+                ? `Return ${organisation.name} to public discovery?`
+                : `Hide ${organisation.name} from public discovery?`
+            }
+            confirmBody={
+              organisation.admin_hidden
+                ? "The organisation page becomes discoverable again."
+                : "The organisation page leaves public directories and search. Nothing is deleted."
+            }
+            successMessage={organisation.admin_hidden ? "Organisation visible again" : "Organisation hidden"}
           />
         </div>
         {organisation.admin_hidden ? <Badge variant="warning" className="mt-3">Hidden</Badge> : null}
@@ -101,9 +109,12 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
               {projects.map((project) => (
                 <li key={project.id} className="flex items-center justify-between gap-3">
                   <div>
-                    <Link href={`/projects/${project.slug}`} className="text-sm font-medium hover:text-primary">
-                      {project.name}
-                    </Link>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <Link href={`/projects/${project.slug}`} className="text-sm font-medium hover:text-primary">
+                        {project.name}
+                      </Link>
+                      <DemoBadge id={project.id} />
+                    </span>
                     <p className="text-xs text-muted-foreground">
                       {project.city} · {project.status}
                       {project.verified ? " · verified" : ""}
@@ -112,6 +123,9 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
                   <AdminActionButton
                     label={project.verified ? "Clear verified" : "Mark verified"}
                     action={adminSetProjectVerified.bind(null, project.id, !project.verified)}
+                    confirm={project.verified ? `Clear the verified mark on ${project.name}?` : `Mark ${project.name} verified?`}
+                    confirmBody="This changes the public Verified badge on the project page immediately."
+                    successMessage={project.verified ? "Project verified mark cleared" : "Project marked verified"}
                   />
                 </li>
               ))}

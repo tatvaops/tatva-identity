@@ -5,19 +5,16 @@ import { getGig, getOrganisationById } from "@/lib/data/network";
 import { getMyGigApplication, isSaved, userCanManageOrganisation } from "@/lib/data/workspace";
 import { getAuthContext } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { openingMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const gig = await getGig(id);
-  if (!gig.data) return { title: "Gig" };
-  return entityMetadata({
-    title: gig.data.title,
-    description: gig.data.description,
-    path: `/gigs/${gig.data.id}`,
-  });
+  if (!gig.data) return missingRecordMetadata("Gig");
+  return openingMetadata("gig", gig.data);
 }
 
 export default async function GigPage({ params }: PageProps) {

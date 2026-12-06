@@ -1,14 +1,152 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Briefcase,
+  Building2,
+  ChevronRight,
+  FileCheck2,
+  Hammer,
+  HardHat,
+  IdCard,
+  Layers,
+  MessagesSquare,
+  NotebookPen,
+  Package,
+  UserRound,
+  type LucideIcon,
+} from "lucide-react";
+import { CardMeta, publicCardFacts } from "@/components/cards/entity-cards";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
-import { AvailabilityBadge } from "@/components/identity/verification";
+import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchBox } from "@/features/search/search-box";
-import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
+import { brandPublicHref, isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { organisationTypeLabel } from "@/lib/domain/org-config";
+import { flagsFromProfile, headerFlags } from "@/lib/domain/verification";
 import type { IdentitiBrand, IdentitiProject } from "@/lib/data/identiti";
 import type { GigPost, JobPost, Post, PublicProfile } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
+
+/* Directory entry points. Copy describes what each directory holds, never how much. */
+const EXPLORE: { href: string; label: string; detail: string; icon: LucideIcon }[] = [
+  { href: "/professionals", label: "Professionals", detail: "Career passports, roles and named projects", icon: UserRound },
+  { href: "/gig-workers", label: "Gig workers", detail: "Trade, availability and completed site work", icon: HardHat },
+  { href: "/service-brands", label: "Service brands", detail: "Contractors and interior teams, judged by delivery", icon: Building2 },
+  { href: "/product-brands", label: "Product brands", detail: "Product families and application proof", icon: Package },
+  { href: "/projects", label: "Projects", detail: "Delivered work with labelled verification", icon: Layers },
+  { href: "/journals", label: "Site journals", detail: "Execution diaries from live sites", icon: NotebookPen },
+  { href: "/careers", label: "Careers", detail: "Open roles with shareable apply links", icon: Briefcase },
+  { href: "/gigs", label: "Gigs", detail: "Short site work with shift and pay", icon: Hammer },
+];
+
+/* The three evidence labels a passport uses. Explanatory copy, not data. */
+const EVIDENCE_LADDER = [
+  {
+    label: "Claimed",
+    variant: "muted" as const,
+    icon: IdCard,
+    body: "Stated by the member: role, trade, city and experience.",
+  },
+  {
+    label: "Evidence-backed",
+    variant: "primary" as const,
+    icon: FileCheck2,
+    body: "Supported by attached projects, photos, certificates or memberships.",
+  },
+  {
+    label: "Verified",
+    variant: "verify" as const,
+    icon: BadgeCheck,
+    body: "A completed check, labelled with what was checked. Document numbers are never shown.",
+  },
+];
+
+const PILLARS: { title: string; body: string; icon: LucideIcon }[] = [
+  {
+    title: "Identity",
+    icon: IdCard,
+    body: "A professional or brand passport with role, location and capability — not a social wall.",
+  },
+  {
+    title: "Evidence",
+    icon: Layers,
+    body: "Projects, media, certifications and memberships that support claims with first-party proof.",
+  },
+  {
+    title: "Trust",
+    icon: BadgeCheck,
+    body: "Labelled verification for identity, employment and trade. No mysterious score.",
+  },
+  {
+    title: "Opportunity",
+    icon: Briefcase,
+    body: "Careers, jobs and gigs connected to real organisations — apply without inventing hiring.",
+  },
+];
+
+const STEPS = [
+  {
+    step: "01",
+    title: "Create your passport",
+    body: "Sign in with WhatsApp OTP and publish the identity sections you choose to make public.",
+  },
+  {
+    step: "02",
+    title: "Attach delivered work",
+    body: "Add experience, projects, skills and certifications. Evidence stays labelled — claimed, evidence-backed or verified.",
+  },
+  {
+    step: "03",
+    title: "Find opportunity",
+    body: "Explore careers, jobs and gigs, or let organisations discover you through public proof — not a hidden score.",
+  },
+];
+
+const FOOTER_COLUMNS: { title: string; links: [string, string][] }[] = [
+  {
+    title: "People",
+    links: [
+      ["/professionals", "Professionals"],
+      ["/gig-workers", "Gig workers"],
+    ],
+  },
+  {
+    title: "Brands",
+    links: [
+      ["/service-brands", "Service brands"],
+      ["/product-brands", "Product brands"],
+    ],
+  },
+  {
+    title: "Proof",
+    links: [
+      ["/projects", "Projects"],
+      ["/journals", "Site journals"],
+    ],
+  },
+  {
+    title: "Opportunity",
+    links: [
+      ["/careers", "Careers"],
+      ["/gigs", "Gigs"],
+    ],
+  },
+  {
+    title: "Community",
+    links: [
+      ["/forums", "Brand forum"],
+      ["/search", "Search"],
+    ],
+  },
+];
+
+type ShelfItem = { key: string; title: string; body: string; href: string; action: string; icon: LucideIcon };
 
 export function MarketingHome({
   serviceBrands,
@@ -36,483 +174,769 @@ export function MarketingHome({
   ].slice(0, 4);
   const heroProject = projects[0] ?? null;
 
+  // Gig workers already shown in "People" are not repeated in the gig-worker strip.
+  const shownPeople = new Set([featured?.id, ...supportingPeople.map((person) => person.id)]);
+  const moreGigWorkers = gigWorkers.filter((person) => !shownPeople.has(person.id)).slice(0, 4);
+
+  const hasPeople = Boolean(featured) || supportingPeople.length > 0;
+  const hasBrands = serviceBrands.length > 0 || productBrands.length > 0;
+
+  // Sections with nothing published yet collapse into one honest "being published" shelf.
+  const shelfCandidates: Array<ShelfItem | false> = [
+    !hasPeople && {
+      key: "people",
+      title: "Professional passports",
+      body: "Executives, designers, delivery leads and tradespeople appear here once they publish a passport.",
+      href: "/auth/sign-in",
+      action: "Create your passport",
+      icon: UserRound,
+    },
+    serviceBrands.length === 0 &&
+      productBrands.length === 0 && {
+        key: "brands",
+        title: "Service and product brands",
+        body: "Contractors, interior teams and manufacturers appear here with their delivered work once an organisation publishes.",
+        href: "/companies/new",
+        action: "Publish an organisation",
+        icon: Building2,
+      },
+    projects.length === 0 && {
+      key: "projects",
+      title: "Proof of work",
+      body: "Projects with a cover photo, city and labelled verification become the evidence layer of every passport.",
+      href: "/projects",
+      action: "Browse projects",
+      icon: Layers,
+    },
+  ];
+  const shelf = shelfCandidates.filter((item): item is ShelfItem => Boolean(item));
+
   return (
     <div>
-      <section className="ink-wash relative overflow-hidden text-white">
-        <div className="page-wrap relative grid items-end gap-10 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-14">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-white/55">Tatva IDENTITI</p>
-            <h1 className="type-display mt-5 max-w-3xl text-4xl text-white sm:text-5xl lg:text-[3.4rem]">
+      {/* ------------------------------------------------------------ Hero */}
+      <section className="ink-wash relative text-white">
+        <div className="page-wrap grid gap-10 px-4 pt-12 pb-14 sm:px-6 md:pt-20 md:pb-20 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-16">
+          <div className="min-w-0">
+            <p className="type-micro text-white/65">Tatva IDENTITI</p>
+            <h1 className="type-display mt-4 max-w-[17ch] text-[2.25rem] text-white min-[400px]:text-[2.5rem] sm:text-5xl lg:text-[3.5rem]">
               Proof-led professional identity for the built world.
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-white/72">
-              Passports, delivered work and labelled verification for construction, interiors, manufacturing and allied trades.
+            <p className="mt-5 max-w-xl text-base leading-7 text-white/75 sm:text-lg sm:leading-8">
+              Passports, delivered work and labelled verification for construction, interiors, manufacturing and allied
+              trades.
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button size="lg" asChild className="bg-white text-ink hover:bg-white/90">
-                <Link href="/professionals">Explore the network</Link>
+            <div className="mt-8 max-w-xl rounded-xl bg-white p-1.5 text-foreground shadow-[var(--shadow-md)] sm:p-2">
+              <SearchBox size="page" />
+            </div>
+            <div className="mt-5 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
+              <Button size="lg" asChild className="h-11 bg-white px-5 text-ink hover:bg-white/90">
+                <Link href="/auth/sign-in">Create your passport</Link>
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 asChild
-                className="border-white/30 bg-transparent text-white hover:bg-white/10"
+                className="h-11 border-white/25 bg-transparent px-5 text-white hover:bg-white/10"
               >
-                <Link href="/auth/sign-in">Create your passport</Link>
+                <Link href="/professionals">
+                  Explore the network
+                  <ArrowRight aria-hidden />
+                </Link>
               </Button>
             </div>
           </div>
-          <div className="relative hidden min-h-[280px] lg:block">
-            {heroProject ? (
-              <Link href={`/projects/${heroProject.slug}`} className="group absolute inset-0 block overflow-hidden">
-                <PhotoFrame src={heroProject.coverImageUrl} alt={heroProject.name} className="h-full min-h-[320px]" />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
-                  <p className="type-micro text-white/70">Featured proof</p>
-                  <p className="mt-1 text-lg font-semibold text-white group-hover:underline">{heroProject.name}</p>
-                  <p className="mt-1 text-sm text-white/70">
-                    {[heroProject.city, heroProject.valueLabel].filter(Boolean).join(" · ")}
-                  </p>
-                </div>
-              </Link>
-            ) : featured ? (
-              <Link
-                href={personPublicHref(featured.handle, featured.occupationMode)}
-                className="group absolute inset-0 block overflow-hidden bg-white/5"
-              >
-                <PhotoFrame
-                  src={featured.coverPath || featured.avatarPath}
-                  alt={featured.fullName}
-                  className="h-full min-h-[320px]"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent p-5">
-                  <p className="type-micro text-white/70">Featured passport</p>
-                  <p className="mt-1 text-lg font-semibold text-white group-hover:underline">{featured.fullName}</p>
-                  <p className="mt-1 line-clamp-2 text-sm text-white/70">{featured.headline}</p>
-                </div>
-              </Link>
-            ) : (
-              <div className="absolute inset-0 flex items-end border border-white/10 bg-white/5 p-6">
-                <div>
-                  <p className="type-micro text-white/55">Evidence first</p>
-                  <p className="mt-2 max-w-sm text-sm leading-6 text-white/75">
-                    When professionals and brands publish delivered work, it becomes the public proof layer of IDENTITI.
-                  </p>
-                </div>
-              </div>
-            )}
+          <div className="hidden min-w-0 lg:block">
+            <HeroProof project={heroProject} person={featured} />
           </div>
         </div>
       </section>
 
-      <section className="border-b border-border bg-white">
-        <div className="page-wrap px-4 py-6 sm:px-6">
-          <div className="mx-auto max-w-3xl">
-            <SearchBox size="page" />
-          </div>
-          <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-            {[
-              ["/service-brands", "Service brands"],
-              ["/product-brands", "Product brands"],
-              ["/professionals", "Professionals"],
-              ["/gig-workers", "Gig workers"],
-              ["/projects", "Projects"],
-              ["/journals", "Site journals"],
-              ["/careers", "Careers"],
-              ["/gigs", "Gigs"],
-            ].map(([href, label]) => (
-              <Link key={href} href={href} className="hover:text-foreground">
-                {label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="page-wrap px-4 py-14 sm:px-6">
-        <SectionIntro
-          eyebrow="Why IDENTITI"
-          title="Identity judged by evidence, not a brochure."
-          body="Every passport shows what someone claims, what they have delivered, and what has been labelled as verified."
-        />
-        <div className="mt-10 grid gap-8 md:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              title: "Identity",
-              body: "A professional or brand passport with role, location and capability — not a social wall.",
-            },
-            {
-              title: "Evidence",
-              body: "Projects, media, certifications and memberships that support claims with first-party proof.",
-            },
-            {
-              title: "Trust",
-              body: "Labelled verification for identity, employment and trade. No mysterious score.",
-            },
-            {
-              title: "Opportunity",
-              body: "Careers, jobs and gigs connected to real organisations — apply without inventing hiring.",
-            },
-          ].map((item) => (
-            <div key={item.title} className="border-t border-border pt-5">
-              <h3 className="text-[15px] font-semibold tracking-tight">{item.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">{item.body}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-border bg-white">
-        <div className="page-wrap px-4 py-14 sm:px-6">
-          <SectionIntro
-            eyebrow="Proof ecosystem"
-            title="People, brands, projects and careers in one network."
-            body="Discover who works where, what they have delivered, and which roles are open across the Tatva ecosystem."
-            actionHref="/search"
-            actionLabel="Search the network"
+      {/* --------------------------------------------------------- Explore */}
+      <section aria-labelledby="home-explore" className="border-b border-border bg-white">
+        <div className="page-wrap px-4 py-10 sm:px-6 md:py-14">
+          <SectionHead
+            id="home-explore"
+            eyebrow="Explore"
+            title="People, brands, proof and opportunity in one network."
+            href="/search"
+            action="Search the network"
           />
-          <div className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {[
-              { href: "/professionals", label: "Professionals", detail: "Career passports and experience" },
-              { href: "/gig-workers", label: "Gig workers", detail: "Trade, availability and site work" },
-              { href: "/service-brands", label: "Service brands", detail: "Execution capability and delivered projects" },
-              { href: "/product-brands", label: "Product brands", detail: "Product families and application proof" },
-              { href: "/projects", label: "Projects", detail: "Verified proof of delivered work" },
-              { href: "/careers", label: "Careers", detail: "Shareable apply links for open roles" },
-            ].map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="lift group border border-border bg-surface-muted/40 px-5 py-5 hover:bg-white"
-              >
-                <p className="font-semibold tracking-tight group-hover:text-brand">{item.label}</p>
-                <p className="mt-1 text-sm text-text-secondary">{item.detail}</p>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="page-wrap px-4 py-14 sm:px-6">
-        <SectionHead title="Featured people" href="/professionals" action="View professionals" />
-        {!featured && supportingPeople.length === 0 ? (
-          <EmptyCopy
-            title="People"
-            body="No professional passports are public yet. When a person publishes their identity, they appear here."
-          />
-        ) : (
-          <div className="mt-8 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-            {featured ? <FeaturedPerson person={featured} /> : null}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              {supportingPeople.map((person) => (
-                <PersonRow key={person.id} person={person} />
-              ))}
-            </div>
-          </div>
-        )}
-      </section>
-
-      <section className="page-wrap px-4 py-14 sm:px-6">
-        <SectionHead title="Service brands" href="/service-brands" />
-        {serviceBrands.length === 0 ? (
-          <EmptyCopy
-            title="Service brands"
-            body="No service brands are public yet. Published organisations appear here with their delivered work."
-          />
-        ) : (
-          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {serviceBrands.slice(0, 3).map((brand) => (
-              <BrandTile key={brand.id} brand={brand} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="border-y border-border bg-white">
-        <div className="page-wrap px-4 py-14 sm:px-6">
-          <SectionHead title="Proof of work" href="/projects" action="View projects" />
-          {projects.length === 0 ? (
-            <EmptyCopy
-              title="Projects"
-              body="No delivered work has been added yet. Projects become the evidence layer of a professional or brand passport."
-            />
-          ) : (
-            <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {projects.slice(0, 3).map((project) => (
-                <Link key={project.id} href={`/projects/${project.slug}`} className="group block">
-                  <PhotoFrame src={project.coverImageUrl} alt={project.name} className="h-56 md:h-64" />
-                  <div className="mt-4">
-                    {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
-                    <h3 className="mt-2 text-lg font-semibold tracking-tight group-hover:text-brand">{project.name}</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {[project.city, project.valueLabel].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
+          <ul className="mt-6 grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
+            {EXPLORE.map((item) => (
+              <li key={item.href} className="min-w-0">
+                <Link
+                  href={item.href}
+                  className="group pressable flex h-full min-h-11 min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-white p-3 hover:border-border-strong hover:bg-surface-muted/60 sm:flex-row sm:items-start sm:gap-3 sm:p-4"
+                >
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-brand">
+                    <item.icon className="size-4" aria-hidden />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block break-words text-sm font-semibold text-foreground group-hover:text-brand">
+                      {item.label}
+                    </span>
+                    <span className="mt-0.5 hidden text-xs leading-5 text-muted-foreground sm:block">{item.detail}</span>
+                  </span>
                 </Link>
-              ))}
-            </div>
-          )}
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
-      <section className="page-wrap px-4 py-14 sm:px-6">
-        <SectionIntro
+      {/* ------------------------------------------------------------- Why */}
+      <section aria-labelledby="home-why" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+          <SectionHead
+            id="home-why"
+            eyebrow="Why IDENTITI"
+            title="Identity judged by evidence, not a brochure."
+            body="Every passport shows what someone claims, what they have delivered, and what has been labelled as verified."
+          />
+          <ul className="grid gap-x-8 gap-y-7 sm:grid-cols-2">
+            {PILLARS.map((item) => (
+              <li key={item.title} className="border-t border-border pt-5">
+                <item.icon className="size-5 text-brand" aria-hidden />
+                <h3 className="type-section mt-3">{item.title}</h3>
+                <p className="mt-1.5 text-sm leading-6 text-text-secondary">{item.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------- Proof of work */}
+      {projects.length > 0 ? (
+        <section aria-labelledby="home-proof" className="border-y border-border bg-white">
+          <div className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+            <SectionHead
+              id="home-proof"
+              eyebrow="Proof of work"
+              title="Delivered work, on the record."
+              body="Projects carry the city, value and verification label their owners published. Nothing is ranked or scored."
+              href="/projects"
+              action="View projects"
+            />
+            <div
+              className={cn(
+                "mt-8 grid gap-4 sm:gap-5",
+                projects.length > 1 && "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]",
+              )}
+            >
+              <ProjectFeature project={projects[0]} wide={projects.length === 1} />
+              {projects.length > 1 ? (
+                <ul className="grid content-start gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-1">
+                  {projects.slice(1, 3).map((project) => (
+                    <li key={project.id} className="min-w-0">
+                      <ProjectRow project={project} />
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <JournalsNote />
+          </div>
+        </section>
+      ) : null}
+
+      {/* ----------------------------------------------------------- People */}
+      {hasPeople ? (
+        <section aria-labelledby="home-people" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+          <SectionHead
+            id="home-people"
+            eyebrow="People"
+            title="Passports with named work behind them."
+            href="/professionals"
+            action="View professionals"
+          />
+          <div className="mt-8 grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+            {featured ? <FeaturedPerson person={featured} /> : null}
+            {supportingPeople.length > 0 ? (
+              <ul className="grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
+                {supportingPeople.map((person) => (
+                  <li key={person.id} className="min-w-0">
+                    <PersonRow person={person} />
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {/* ----------------------------------------------------------- Brands */}
+      {hasBrands ? <BrandsSection serviceBrands={serviceBrands} productBrands={productBrands} /> : null}
+
+      {/* ----------------------------------------------------- Gig workers */}
+      {moreGigWorkers.length > 0 ? (
+        <section aria-labelledby="home-gig-workers" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+          <SectionHead
+            id="home-gig-workers"
+            eyebrow="Gig workers"
+            title="Trades shown by completed site work."
+            href="/gig-workers"
+            action="View gig workers"
+          />
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {moreGigWorkers.map((person) => (
+              <li key={person.id} className="min-w-0">
+                <PersonRow person={person} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {/* ------------------------------------------------------ Opportunity */}
+      <OpportunitySection jobs={jobs} gigs={gigs} />
+
+      {/* -------------------------------------------- Being published shelf */}
+      {shelf.length > 0 ? (
+        <section aria-labelledby="home-shelf" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+          <SectionHead
+            id="home-shelf"
+            eyebrow="Being published"
+            title="These parts of the network fill as members publish."
+            body="IDENTITI shows only real, published records. Until something is published, we say so instead of showing placeholders."
+          />
+          <ul className={cn("mt-8 grid gap-4 sm:grid-cols-2", shelf.length > 2 && "lg:grid-cols-3")}>
+            {shelf.map((item) => (
+              <li
+                key={item.key}
+                className="flex min-w-0 flex-col rounded-lg border border-dashed border-border-strong bg-surface-muted/60 p-5"
+              >
+                <span className="grid size-9 place-items-center rounded-md bg-white text-brand ring-1 ring-border">
+                  <item.icon className="size-4" aria-hidden />
+                </span>
+                <h3 className="type-section mt-4">{item.title}</h3>
+                <p className="mt-1.5 flex-1 text-sm leading-6 text-text-secondary">{item.body}</p>
+                <Link
+                  href={item.href}
+                  className="mt-4 inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+                >
+                  {item.action}
+                  <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+          {projects.length === 0 ? <JournalsNote /> : null}
+        </section>
+      ) : null}
+
+      {/* ---------------------------------------------------- How it works */}
+      <section
+        aria-labelledby="home-how"
+        className={cn("page-wrap px-4 py-14 sm:px-6 md:py-20", shelf.length > 0 && "border-t border-border")}
+      >
+        <SectionHead
+          id="home-how"
           eyebrow="How it works"
           title="Build a passport. Attach proof. Share with confidence."
           body="IDENTITI does not invent verification or forum threads. It publishes first-party identity and evidence operators and members actually control."
         />
-        <ol className="mt-10 grid gap-6 md:grid-cols-3">
-          {[
-            {
-              step: "01",
-              title: "Create your passport",
-              body: "Sign in with WhatsApp OTP and publish the identity sections you choose to make public.",
-            },
-            {
-              step: "02",
-              title: "Attach delivered work",
-              body: "Add experience, projects, skills and certifications. Evidence stays labelled — claimed, evidence-backed or verified.",
-            },
-            {
-              step: "03",
-              title: "Find opportunity",
-              body: "Explore careers, jobs and gigs, or let organisations discover you through public proof — not a hidden score.",
-            },
-          ].map((item) => (
-            <li key={item.step} className="border-t border-border pt-5">
-              <p className="type-micro text-brand">{item.step}</p>
-              <h3 className="mt-2 text-[15px] font-semibold tracking-tight">{item.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-text-secondary">{item.body}</p>
+        <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+          {STEPS.map((item) => (
+            <li key={item.step} className="border-t-2 border-foreground pt-5">
+              <p className="font-display text-2xl font-semibold text-brand" aria-hidden>
+                {item.step}
+              </p>
+              <h3 className="type-section mt-2">{item.title}</h3>
+              <p className="mt-1.5 text-sm leading-6 text-text-secondary">{item.body}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section className="border-y border-border bg-white">
-        <div className="page-wrap grid gap-12 px-4 py-14 sm:px-6 lg:grid-cols-2">
-          <div>
-            <SectionHead title="Open careers" href="/careers" action="View careers" />
-            {jobs.length === 0 ? (
-              <EmptyCopy title="Careers" body="No open roles are published yet. When HR posts a job, the shareable apply link appears here." />
-            ) : (
-              <ul className="mt-6 divide-y divide-border">
-                {jobs.slice(0, 4).map((job) => (
-                  <li key={job.id} className="py-4">
-                    <Link href={`/careers/${job.id}`} className="block hover:text-brand">
-                      <p className="font-semibold">{job.title}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {[job.city, job.employmentType.replaceAll("_", " "), job.salaryLabel].filter(Boolean).join(" · ")}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div>
-            <SectionHead title="Open gigs" href="/gigs" />
-            {gigs.length === 0 ? (
-              <EmptyCopy title="Gigs" body="No open gigs are published yet." />
-            ) : (
-              <ul className="mt-6 divide-y divide-border">
-                {gigs.slice(0, 4).map((gig) => (
-                  <li key={gig.id} className="py-4">
-                    <Link href={`/gigs/${gig.id}`} className="block hover:text-brand">
-                      <p className="font-semibold">{gig.title}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {[gig.trade, gig.siteName, gig.payLabel].filter(Boolean).join(" · ")}
-                      </p>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </section>
+      {/* ------------------------------------------- Activity and Vantage */}
+      <ActivitySection posts={posts} />
 
-      <section className="page-wrap px-4 py-14 sm:px-6">
-        <SectionHead title="Gig workers" href="/gig-workers" />
-        {gigWorkers.length === 0 ? (
-          <EmptyCopy
-            title="Gig workers"
-            body="No gig-worker passports are public yet. Trade, availability and completed work appear here when published."
-          />
-        ) : (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {gigWorkers.slice(0, 4).map((person) => (
-              <PersonRow key={person.id} person={person} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="page-wrap px-4 py-14 sm:px-6">
-        <SectionHead title="Product brands" href="/product-brands" />
-        {productBrands.length === 0 ? (
-          <EmptyCopy title="Product brands" body="No product brands are public yet." />
-        ) : (
-          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {productBrands.slice(0, 4).map((brand) => (
-              <BrandTile key={brand.id} brand={brand} compact />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="border-y border-border bg-white">
-        <div className="page-wrap px-4 py-14 sm:px-6">
-          <SectionHead title="Network activity" href="/feed" action="View feed" />
-          {posts.length === 0 ? (
-            <EmptyCopy
-              title="Activity"
-              body="No public posts yet. When people publish updates, they appear here from the live feed."
-            />
-          ) : (
-            <div className="mt-8 grid gap-px bg-border md:grid-cols-2">
-              {posts.slice(0, 4).map((post) => (
-                <article key={post.id} className="bg-white p-6">
-                  <p className="line-clamp-4 text-sm leading-6 text-text-secondary">{post.body}</p>
-                  <p className="mt-4 text-xs text-muted-foreground">{new Date(post.createdAt).toLocaleDateString()}</p>
-                </article>
-              ))}
+      {/* -------------------------------------------------------- Final CTA */}
+      <section aria-labelledby="home-start" className="ink-wash text-white">
+        <div className="page-wrap px-4 py-16 sm:px-6 md:py-24">
+          <div className="max-w-2xl">
+            <p className="type-micro text-white/65">Start here</p>
+            <h2 id="home-start" className="type-display mt-4 text-3xl text-white sm:text-[2.5rem]">
+              Create a professional passport you can share with confidence.
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-7 text-white/75">
+              Publish identity, attach proof, and keep private documents off the public record.
+            </p>
+            <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
+              <Button size="lg" asChild className="h-11 bg-white px-5 text-ink hover:bg-white/90">
+                <Link href="/auth/sign-in">Create your passport</Link>
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                asChild
+                className="h-11 border-white/25 bg-transparent px-5 text-white hover:bg-white/10"
+              >
+                <Link href="/careers">Browse careers</Link>
+              </Button>
             </div>
-          )}
-          <div className="mt-10 border border-border bg-surface-muted/50 p-6 sm:p-8">
-            <p className="type-micro text-brand">Vantage</p>
-            <h2 className="mt-2 type-section">Brand discussion stays on Vantage</h2>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-text-secondary">
-              IDENTITI maps a brand or product to a Vantage thread. Starting a discussion is signed and never auto-published.
-              If no thread exists yet, we show that honestly.
-            </p>
-            <Button className="mt-5" variant="secondary" asChild>
-              <Link href="/forums">Open brand forum</Link>
-            </Button>
           </div>
         </div>
       </section>
 
-      <section className="ink-wash text-white">
-        <div className="page-wrap px-4 py-16 sm:px-6 md:py-20">
-          <p className="type-micro text-white/55">Start here</p>
-          <h2 className="type-display mt-4 max-w-2xl text-3xl text-white sm:text-4xl">
-            Create a professional passport you can share with confidence.
-          </h2>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-white/70">
-            Publish identity, attach proof, and keep private documents off the public record.
+      {/* ----------------------------------------------------------- Footer */}
+      <footer className="bg-white">
+        <div className="page-wrap px-4 pt-12 pb-10 sm:px-6 md:pt-16">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Tatva</p>
+              <p className="mt-1 text-[15px] font-semibold tracking-[0.14em] text-foreground">IDENTITI</p>
+              <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
+                Professional identity, proof of work and opportunity for the Tatva ecosystem.
+              </p>
+              <Link
+                href="/auth/sign-in"
+                className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+              >
+                Create your passport
+                <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            </div>
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+              {FOOTER_COLUMNS.map((column) => (
+                <div key={column.title} className="min-w-0">
+                  <h2 className="type-micro">{column.title}</h2>
+                  <ul className="mt-3 space-y-1">
+                    {column.links.map(([href, label]) => (
+                      <li key={href}>
+                        <Link
+                          href={href}
+                          className="inline-flex min-h-11 items-center text-sm text-text-secondary hover:text-foreground sm:min-h-8"
+                        >
+                          {label}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+          </div>
+          <p className="type-meta mt-12 border-t border-border pt-6">
+            Records marked Demo are demonstration data that show how IDENTITI works. They are not real people, companies,
+            projects or openings.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button size="lg" asChild className="bg-white text-ink hover:bg-white/90">
-              <Link href="/auth/sign-in">Create your passport</Link>
-            </Button>
-            <Button
-              size="lg"
-              variant="outline"
-              asChild
-              className="border-white/30 bg-transparent text-white hover:bg-white/10"
-            >
-              <Link href="/careers">Browse careers</Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
-      <footer className="border-t border-border bg-white">
-        <div className="page-wrap flex flex-col gap-8 px-4 py-12 sm:px-6 md:flex-row md:items-end md:justify-between">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Tatva</p>
-            <p className="mt-1 text-[15px] font-semibold tracking-[0.14em]">IDENTITI</p>
-            <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">
-              Professional identity, proof of work and opportunity for the Tatva ecosystem.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-5 text-sm text-muted-foreground">
-            <Link href="/auth/sign-in" className="hover:text-foreground">
-              Create your passport
-            </Link>
-            <Link href="/careers" className="hover:text-foreground">
-              Careers
-            </Link>
-            <Link href="/forums" className="hover:text-foreground">
-              Brand forum
-            </Link>
-          </div>
         </div>
       </footer>
     </div>
   );
 }
 
-function SectionIntro({
+function BrandsSection({
+  serviceBrands,
+  productBrands,
+}: Readonly<{ serviceBrands: IdentitiBrand[]; productBrands: IdentitiBrand[] }>) {
+  return (
+    <section aria-labelledby="home-brands" className="border-y border-border bg-white">
+      <div className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+        <SectionHead
+          id="home-brands"
+          eyebrow="Brands"
+          title="Organisations judged by what they delivered."
+          body="Service brands show execution capability and projects. Product brands show product families and where they were applied."
+        />
+        <div className="mt-10">
+          <SubHead title="Service brands" href="/service-brands" />
+          {serviceBrands.length === 0 ? (
+            <EmptyNote
+              body="No service brands are public yet. Contractors and interior teams appear here once they publish."
+              href="/companies/new"
+              action="Publish an organisation"
+            />
+          ) : (
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+              {serviceBrands.slice(0, 3).map((brand) => (
+                <li key={brand.id} className="min-w-0">
+                  <BrandTile brand={brand} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="mt-12">
+          <SubHead title="Product brands" href="/product-brands" />
+          {productBrands.length === 0 ? (
+            <EmptyNote
+              body="No product brands are public yet. Manufacturers appear here with their product families once they publish."
+              href="/companies/new"
+              action="Publish an organisation"
+            />
+          ) : (
+            <ul className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+              {productBrands.slice(0, 4).map((brand) => (
+                <li key={brand.id} className="min-w-0">
+                  <BrandTile brand={brand} compact />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function OpportunitySection({ jobs, gigs }: Readonly<{ jobs: JobPost[]; gigs: GigPost[] }>) {
+  return (
+    <section aria-labelledby="home-opportunity" className="border-y border-border bg-white">
+      <div className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+        <SectionHead
+          id="home-opportunity"
+          eyebrow="Opportunity"
+          title="Open roles and site work from real organisations."
+          body="Careers carry a shareable apply link. Gigs show trade, shift and pay as the organisation published them."
+        />
+        <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-12">
+          <div className="min-w-0">
+            <SubHead title="Careers" href="/careers" action="View careers" />
+            {jobs.length === 0 ? (
+              <EmptyNote
+                body="No open roles are published yet. When an organisation posts a job, its shareable apply link appears here."
+                href="/careers"
+                action="Browse careers"
+              />
+            ) : (
+              <ul className="mt-3 divide-y divide-border border-y border-border">
+                {jobs.slice(0, 4).map((job) => (
+                  <li key={job.id}>
+                    <OpportunityRow
+                      href={`/careers/${job.id}`}
+                      id={job.id}
+                      title={job.title}
+                      meta={[job.city, job.employmentType.replaceAll("_", " "), job.salaryLabel]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="min-w-0">
+            <SubHead title="Gigs" href="/gigs" action="View gigs" />
+            {gigs.length === 0 ? (
+              <EmptyNote
+                body="No open gigs are published yet. Site gigs list the trade, shift, seats and pay once a contractor posts one."
+                href="/gigs"
+                action="Browse gigs"
+              />
+            ) : (
+              <ul className="mt-3 divide-y divide-border border-y border-border">
+                {gigs.slice(0, 4).map((gig) => (
+                  <li key={gig.id}>
+                    <OpportunityRow
+                      href={`/gigs/${gig.id}`}
+                      id={gig.id}
+                      title={gig.title}
+                      meta={[gig.trade, gig.siteName, gig.payLabel]}
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ActivitySection({ posts }: Readonly<{ posts: Post[] }>) {
+  return (
+    <section className="border-y border-border bg-white">
+      <div className="page-wrap grid gap-10 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-12">
+        <section aria-labelledby="home-activity" className="min-w-0">
+          <SectionHead id="home-activity" eyebrow="From the feed" title="Network activity" href="/feed" action="View feed" />
+          {posts.length === 0 ? (
+            <EmptyNote
+              body="No public posts yet. When members publish updates, they appear here from the live feed."
+              href="/feed"
+              action="Open the feed"
+            />
+          ) : (
+            <ul className="mt-6 grid gap-3 md:grid-cols-2">
+              {posts.slice(0, 4).map((post) => (
+                <li key={post.id} className="surface-card flex min-w-0 flex-col p-4 sm:p-5">
+                  <p className="line-clamp-4 flex-1 break-words text-sm leading-6 text-text-secondary">{post.body}</p>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <DemoBadge id={post.id} />
+                    <time dateTime={post.createdAt} className="type-meta">
+                      {new Date(post.createdAt).toLocaleDateString()}
+                    </time>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <aside className="flex min-w-0 flex-col rounded-xl border border-border bg-surface-muted/60 p-6 sm:p-8">
+          <span className="grid size-10 place-items-center rounded-md bg-white text-brand ring-1 ring-border">
+            <MessagesSquare className="size-5" aria-hidden />
+          </span>
+          <p className="type-micro mt-5 text-brand">Vantage</p>
+          <h2 className="type-display mt-2 text-2xl text-foreground">Brand discussion stays on Vantage</h2>
+          <p className="mt-3 text-sm leading-6 text-text-secondary">
+            IDENTITI maps a brand or product to a Vantage thread. Starting a discussion is signed and never
+            auto-published. If no thread exists yet, we show that honestly.
+          </p>
+          <Button className="mt-6 h-11 w-full sm:w-fit" variant="secondary" asChild>
+            <Link href="/forums">Open brand forum</Link>
+          </Button>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+/* ====================================================================== */
+/* Building blocks                                                         */
+/* ====================================================================== */
+
+function SectionHead({
+  id,
   eyebrow,
   title,
   body,
-  actionHref,
-  actionLabel,
+  href,
+  action = "View all",
 }: Readonly<{
-  eyebrow: string;
+  id?: string;
+  eyebrow?: string;
   title: string;
-  body: string;
-  actionHref?: string;
-  actionLabel?: string;
+  body?: string;
+  href?: string;
+  action?: string;
 }>) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="max-w-2xl">
-        <p className="type-micro text-brand">{eyebrow}</p>
-        <h2 className="type-display mt-3 text-3xl text-foreground sm:text-[2rem]">{title}</h2>
-        <p className="mt-3 text-sm leading-6 text-text-secondary sm:text-[15px]">{body}</p>
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-6">
+      <div className="min-w-0 max-w-2xl">
+        {eyebrow ? <p className="type-micro text-brand">{eyebrow}</p> : null}
+        <h2 id={id} className="type-display mt-3 text-[1.75rem] text-foreground sm:text-[2rem]">
+          {title}
+        </h2>
+        {body ? <p className="mt-3 text-[15px] leading-7 text-text-secondary">{body}</p> : null}
       </div>
-      {actionHref && actionLabel ? (
-        <Link href={actionHref} className="text-sm font-medium text-brand hover:underline">
-          {actionLabel}
-        </Link>
-      ) : null}
+      {href ? <ArrowLink href={href}>{action}</ArrowLink> : null}
     </div>
   );
 }
 
-function SectionHead({ title, href, action = "View all" }: Readonly<{ title: string; href: string; action?: string }>) {
+function SubHead({ title, href, action = "View all" }: Readonly<{ title: string; href: string; action?: string }>) {
   return (
-    <div className="flex items-end justify-between gap-3">
-      <h2 className="type-section">{title}</h2>
-      <Link href={href} className="text-sm font-medium text-brand hover:underline">
+    <div className="flex items-center justify-between gap-3">
+      <h3 className="type-section">{title}</h3>
+      <ArrowLink href={href}>{action}</ArrowLink>
+    </div>
+  );
+}
+
+function ArrowLink({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
+  return (
+    <Link
+      href={href}
+      className="group/arrow inline-flex min-h-11 w-fit shrink-0 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+    >
+      {children}
+      <ArrowRight className="size-3.5 transition-transform duration-200 group-hover/arrow:translate-x-0.5" aria-hidden />
+    </Link>
+  );
+}
+
+/** Honest, compact empty state with a real next action. */
+function EmptyNote({ body, href, action }: Readonly<{ body: string; href: string; action: string }>) {
+  return (
+    <div className="mt-3 rounded-lg border border-dashed border-border-strong bg-surface-muted/60 px-5 py-6">
+      <p className="max-w-xl text-sm leading-6 text-text-secondary">{body}</p>
+      <Link
+        href={href}
+        className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+      >
         {action}
+        <ArrowRight className="size-3.5" aria-hidden />
       </Link>
     </div>
   );
 }
 
-function EmptyCopy({ title, body }: Readonly<{ title: string; body: string }>) {
+/** Site journals are execution diaries, explicitly not verified projects. */
+function JournalsNote() {
   return (
-    <div className="mt-6 border border-dashed border-border-strong bg-surface-muted/40 px-5 py-8">
-      <p className="type-micro">{title}</p>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-text-secondary">{body}</p>
+    <div className="mt-8 flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex min-w-0 items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-white text-brand ring-1 ring-border">
+          <NotebookPen className="size-4" aria-hidden />
+        </span>
+        <p className="min-w-0 text-sm leading-6 text-text-secondary">
+          <span className="font-semibold text-foreground">Site journals</span> are day-by-day execution diaries from live
+          sites. They show progress as recorded, not a verified project.
+        </p>
+      </div>
+      <ArrowLink href="/journals">Browse site journals</ArrowLink>
     </div>
   );
 }
 
+/** Right side of the hero: a real published record, or an explanation of the evidence labels. */
+function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | null; person: PublicProfile | null }>) {
+  if (project) {
+    return (
+      <Link
+        href={`/projects/${project.slug}`}
+        className="group relative block overflow-hidden rounded-xl border border-white/10 bg-ink-soft"
+      >
+        <PhotoFrame src={project.coverImageUrl} alt="" className="aspect-[4/3] w-full" />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/90 via-ink/45 to-transparent p-6 pt-20">
+          <div className="flex flex-wrap gap-1.5 empty:hidden">
+            <DemoBadge id={project.id} />
+            {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
+          </div>
+          <p className="type-micro mt-3 text-white/70">Delivered work</p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-white underline-offset-4 group-hover:underline">
+            {project.name}
+          </p>
+          <p className="mt-1 text-sm text-white/75">{[project.city, project.valueLabel].filter(Boolean).join(" · ")}</p>
+        </div>
+      </Link>
+    );
+  }
+  if (person) {
+    const facts = publicCardFacts(person);
+    return (
+      <Link
+        href={personPublicHref(person.handle, person.occupationMode)}
+        className="group relative block overflow-hidden rounded-xl border border-white/10 bg-ink-soft"
+      >
+        <PhotoFrame src={person.coverPath || person.avatarPath} alt="" className="aspect-[4/3] w-full" />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/90 via-ink/45 to-transparent p-6 pt-20">
+          <div className="flex flex-wrap gap-1.5 empty:hidden">
+            <DemoBadge id={person.id} />
+            {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
+          </div>
+          <p className="type-micro mt-3 text-white/70">
+            {isGigOccupation(person.occupationMode) ? "Gig worker passport" : "Professional passport"}
+          </p>
+          <p className="mt-1 text-xl font-semibold tracking-tight text-white underline-offset-4 group-hover:underline">
+            {person.fullName}
+          </p>
+          {person.headline ? <p className="mt-1 line-clamp-2 text-sm text-white/75">{person.headline}</p> : null}
+        </div>
+      </Link>
+    );
+  }
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.04] p-6 xl:p-8">
+      <p className="type-micro text-white/65">How a passport reads</p>
+      <p className="type-display mt-2 text-2xl text-white">Every claim carries its label.</p>
+      <ol className="mt-6 space-y-3">
+        {EVIDENCE_LADDER.map((step) => (
+          <li key={step.label} className="flex gap-4 rounded-lg border border-white/10 bg-white/[0.03] p-4">
+            <step.icon className="mt-0.5 size-5 shrink-0 text-white/70" aria-hidden />
+            <div className="min-w-0">
+              <Badge variant={step.variant}>{step.label}</Badge>
+              <p className="mt-2 text-sm leading-6 text-white/75">{step.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function ProjectFeature({ project, wide }: Readonly<{ project: IdentitiProject; wide: boolean }>) {
+  const meta = [project.city, project.valueLabel, project.durationLabel, project.sizeLabel].filter(Boolean);
+  return (
+    <Link
+      href={`/projects/${project.slug}`}
+      className={cn("surface-card lift group flex min-w-0 flex-col overflow-hidden", wide && "lg:flex-row")}
+    >
+      <PhotoFrame
+        src={project.coverImageUrl}
+        alt=""
+        className={cn("aspect-[16/10] w-full", wide && "lg:aspect-auto lg:min-h-[360px] lg:w-3/5")}
+      />
+      <div className={cn("flex min-w-0 flex-1 flex-col p-5 sm:p-6", wide && "lg:justify-center lg:p-10")}>
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
+          <DemoBadge id={project.id} />
+          {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
+          {project.type ? <Badge variant="outline">{project.type}</Badge> : null}
+        </div>
+        <h3 className="mt-3 break-words text-xl font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-2xl">
+          {project.name}
+        </h3>
+        {meta.length > 0 ? <p className="mt-1.5 text-sm text-muted-foreground">{meta.join(" · ")}</p> : null}
+        {project.summary ? (
+          <p className="mt-3 line-clamp-3 text-sm leading-6 text-text-secondary">{project.summary}</p>
+        ) : null}
+      </div>
+    </Link>
+  );
+}
+
+function ProjectRow({ project }: Readonly<{ project: IdentitiProject }>) {
+  return (
+    <Link
+      href={`/projects/${project.slug}`}
+      className="surface-card lift group flex h-full min-w-0 flex-col overflow-hidden lg:flex-row"
+    >
+      <PhotoFrame src={project.coverImageUrl} alt="" className="aspect-[16/10] w-full lg:aspect-[4/3] lg:w-44 lg:shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
+          <DemoBadge id={project.id} />
+          {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
+        </div>
+        <h3 className="type-card mt-2 break-words text-foreground transition-colors group-hover:text-brand sm:text-base">
+          {project.name}
+        </h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {[project.city, project.valueLabel].filter(Boolean).join(" · ")}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
 function FeaturedPerson({ person }: Readonly<{ person: PublicProfile }>) {
+  const facts = publicCardFacts(person);
+  const flags = headerFlags(flagsFromProfile(person)).slice(0, 2);
   return (
     <Link
       href={personPublicHref(person.handle, person.occupationMode)}
-      className="group block overflow-hidden border border-border bg-white"
+      className="surface-card lift group flex min-w-0 flex-col overflow-hidden"
     >
-      <PhotoFrame src={person.coverPath || person.avatarPath} alt="" className="h-64" />
-      <div className="flex items-start gap-4 p-5 sm:p-6">
+      <PhotoFrame src={person.coverPath || person.avatarPath} alt="" className="aspect-[16/9] w-full" />
+      <div className="flex min-w-0 flex-1 flex-col px-5 pb-6 sm:px-6">
         <InitialsAvatar
           initials={initialsFromName(person.fullName)}
           hue={hueFromId(person.id)}
-          size={64}
+          size={72}
           src={person.avatarPath}
+          className="-mt-9"
         />
-        <div className="min-w-0">
-          <p className="type-micro">Professional passport</p>
-          <h3 className="mt-1 text-2xl font-semibold tracking-tight group-hover:text-brand">{person.fullName}</h3>
-          <p className="mt-1 text-sm text-text-secondary">{person.headline}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <AvailabilityBadge status={person.availabilityStatus} />
-            {person.city ? <span className="text-xs text-muted-foreground">{person.city}</span> : null}
-          </div>
+        <p className="type-micro mt-4">
+          {isGigOccupation(person.occupationMode) ? "Gig worker passport" : "Professional passport"}
+        </p>
+        <h3 className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-2xl">
+          {person.fullName}
+        </h3>
+        {person.headline ? (
+          <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-text-secondary">{person.headline}</p>
+        ) : null}
+        <CardMeta
+          className="mt-3"
+          items={[
+            facts.city ? { key: "city", label: facts.city } : null,
+            facts.trade ? { key: "trade", label: facts.trade } : null,
+          ]}
+        />
+        <div className="mt-4 flex flex-wrap items-center gap-1.5 empty:hidden">
+          <DemoBadge id={person.id} />
+          {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
+          {flags.map((flag) => (
+            <VerificationBadge key={flag.kind} flag={flag} />
+          ))}
         </div>
       </div>
     </Link>
@@ -520,33 +944,83 @@ function FeaturedPerson({ person }: Readonly<{ person: PublicProfile }>) {
 }
 
 function PersonRow({ person }: Readonly<{ person: PublicProfile }>) {
+  const facts = publicCardFacts(person);
   return (
     <Link
       href={personPublicHref(person.handle, person.occupationMode)}
-      className="lift flex items-start gap-3 border border-border bg-white p-4"
+      className="surface-card lift group flex h-full min-w-0 items-start gap-3 p-4"
     >
-      <InitialsAvatar
-        initials={initialsFromName(person.fullName)}
-        hue={hueFromId(person.id)}
-        size={48}
-        src={person.avatarPath}
-      />
-      <div className="min-w-0">
-        <p className="truncate font-semibold">{person.fullName}</p>
-        <p className="mt-0.5 line-clamp-2 text-sm text-text-secondary">{person.headline || person.city}</p>
+      <InitialsAvatar initials={initialsFromName(person.fullName)} hue={hueFromId(person.id)} size={48} src={person.avatarPath} />
+      <div className="min-w-0 flex-1">
+        <p className="type-card truncate text-foreground transition-colors group-hover:text-brand">{person.fullName}</p>
+        {person.headline ? (
+          <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{person.headline}</p>
+        ) : null}
+        <CardMeta className="mt-1.5" items={[facts.city ? { key: "city", label: facts.city } : null]} />
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+          <DemoBadge id={person.id} />
+          {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
+        </div>
       </div>
     </Link>
   );
 }
 
 function BrandTile({ brand, compact = false }: Readonly<{ brand: IdentitiBrand; compact?: boolean }>) {
+  const category = brand.categoryLabel ?? (brand.type ? organisationTypeLabel(brand.type) : null);
   return (
-    <Link href={brandPublicHref(brand.passportKind, brand.slug)} className="group block overflow-hidden border border-border bg-white">
-      <PhotoFrame src={brand.coverPath} alt="" className={compact ? "h-32" : "h-44"} />
-      <div className="p-4">
-        <h3 className="font-semibold tracking-tight group-hover:text-brand">{brand.name}</h3>
-        <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{brand.tagline || brand.city}</p>
+    <Link
+      href={brandPublicHref(brand.passportKind, brand.slug)}
+      className="surface-card lift group flex h-full min-w-0 flex-col overflow-hidden"
+    >
+      <PhotoFrame src={brand.coverPath} alt="" className={cn("w-full", compact ? "aspect-[4/3]" : "aspect-[16/9]")} />
+      <div className="flex min-w-0 flex-1 flex-col px-4 pb-4">
+        <InitialsAvatar
+          initials={initialsFromName(brand.name)}
+          hue={250}
+          size={44}
+          src={brand.logoPath}
+          className="-mt-5 rounded-md"
+        />
+        <h4 className="type-card mt-2.5 break-words text-foreground transition-colors group-hover:text-brand sm:text-base">
+          {brand.name}
+        </h4>
+        {category ? <p className="type-meta mt-0.5">{category}</p> : null}
+        {brand.tagline || brand.city ? (
+          <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-text-secondary">{brand.tagline || brand.city}</p>
+        ) : null}
+        <div className="mt-auto flex flex-wrap gap-1.5 pt-3 empty:hidden">
+          <DemoBadge id={brand.id} />
+          {brand.gstVerified ? <Badge variant="verify">GST verified</Badge> : null}
+          {brand.kycVerified ? <Badge variant="verify">KYC verified</Badge> : null}
+        </div>
       </div>
+    </Link>
+  );
+}
+
+function OpportunityRow({
+  href,
+  id,
+  title,
+  meta,
+}: Readonly<{ href: string; id: string; title: string; meta: Array<string | null | undefined> }>) {
+  const line = meta.filter(Boolean).join(" · ");
+  return (
+    <Link href={href} className="group flex min-h-11 items-center gap-4 py-4">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 break-words font-semibold text-foreground transition-colors group-hover:text-brand">
+            {title}
+          </p>
+          <DemoBadge id={id} />
+        </div>
+        {line ? <p className="mt-1 break-words text-sm text-muted-foreground">{line}</p> : null}
+      </div>
+      <ChevronRight
+        className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand"
+        aria-hidden
+      />
     </Link>
   );
 }

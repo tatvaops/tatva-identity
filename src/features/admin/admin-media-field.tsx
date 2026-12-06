@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Input } from "@/components/ui/input";
-import { adminUploadPublicFile } from "@/lib/admin/create-actions";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 
 export function AdminMediaField({
   name,
@@ -46,9 +46,9 @@ export function AdminMediaField({
             if (!file) return;
             const form = new FormData();
             form.set("file", file);
-            form.set("kind", kind);
+            form.set("kind", video ? "video" : "media");
             start(async () => {
-              const result = await adminUploadPublicFile(form);
+              const result = await uploadPublicMedia(form);
               if (!result.ok) setError(result.error);
               else {
                 setError(null);

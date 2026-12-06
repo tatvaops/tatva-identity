@@ -1,3 +1,4 @@
+import { JsonLd, organizationJsonLd } from "@/lib/seo/json-ld";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ProductBrandView } from "@/features/identiti/product-brand-view";
@@ -5,20 +6,16 @@ import { QueryNotice } from "@/components/states/empty-state";
 import { getAuthContext } from "@/lib/data/query";
 import { getBrandAi, getIdentitiBrand, listBrandPeople, listBrandProducts, listBrandVideos, listIdentitiProjects, listProductProjectUses, recordIdentitiEvent } from "@/lib/data/identiti";
 import { listSavedItems } from "@/lib/data/workspace";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { organisationMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const brand = await getIdentitiBrand(slug);
-  if (!brand.data) return { title: "Product brand" };
-  return entityMetadata({
-    title: brand.data.name,
-    description: brand.data.tagline ?? brand.data.about,
-    path: `/product-brands/${brand.data.slug}`,
-    image: brand.data.coverPath ?? brand.data.logoPath,
-  });
+  if (!brand.data) return missingRecordMetadata("Product brand");
+  return organisationMetadata(brand.data, { preferCover: true });
 }
 
 export default async function ProductBrandPage({ params }: PageProps) {
@@ -41,6 +38,8 @@ export default async function ProductBrandPage({ params }: PageProps) {
   ]);
   await recordIdentitiEvent("brand_profile_view", "organisation", brand.data.id);
   return (
+    <>
+      <JsonLd data={organizationJsonLd(brand.data)} />
     <ProductBrandView
       brand={brand.data}
       products={products}
@@ -52,5 +51,6 @@ export default async function ProductBrandPage({ params }: PageProps) {
       saved={saved.data.some((row) => row.entityKind === "organisation" && row.entityId === brand.data!.id)}
       signedIn={Boolean(session.userId)}
     />
+    </>
   );
 }

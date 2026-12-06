@@ -58,7 +58,8 @@
   --secondary: #eef0fb;
   --secondary-foreground: #1c2bb3;
   --muted: #f6f7fa;
-  --muted-foreground: #6a708c;
+  /* #5f6582: 5.25:1 on #f4f5f8, 5.34:1 on #f6f7fa, 5.04:1 on #eef0fb, 5.72:1 on white (was #6a708c, 4.47:1 on #f4f5f8). */
+  --muted-foreground: #5f6582;
   --accent: #eef0fb;
   --accent-foreground: #111a42;
   --destructive: #be123c;
@@ -94,6 +95,14 @@
   html {
     scroll-behavior: smooth;
     overflow-x: clip;
+    /* Keep anchor targets and focused controls clear of the sticky header (WCAG 2.4.11). */
+    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top));
+  }
+  @media (max-width: 1023.98px) {
+    html {
+      /* ...and of the fixed mobile bottom nav. */
+      scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+    }
   }
   body {
     @apply bg-background text-foreground font-sans antialiased;
@@ -129,6 +138,18 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+/*
+ * Phones: text fields below 16px make iOS Safari zoom the page on focus. Unlayered so it wins over
+ * text-xs/text-sm utilities on fields; only applies below the md breakpoint.
+ */
+@media (max-width: 767.98px) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+  textarea,
+  select {
+    font-size: 16px;
   }
 }
 
@@ -258,6 +279,20 @@
   transform: translateY(-1px);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
+}
+
+/* Extends a small control's pointer target to at least 44x44px without changing its visual size. */
+@utility hit-area {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
 }
 
 @utility hairline {

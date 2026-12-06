@@ -1,17 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
+import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreatePostForm } from "@/features/admin/admin-create-forms";
-import { adminHidePost, adminResolveReport } from "@/lib/admin/actions";
+import { adminHidePost, adminResolveReport, adminTakeDownReported } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminPosts, listAdminReports } from "@/lib/admin/data";
 
 export const metadata: Metadata = { title: "Moderation" };
 
-export default async function AdminModerationPage() {
-  const [reports, posts, choices] = await Promise.all([listAdminReports(), listAdminPosts(), listAdminChoices()]);
+export default async function AdminModerationPage({
+  searchParams,
+}: Readonly<{
+  searchParams: Promise<{ q?: string; reportsPage?: string; postsPage?: string }>;
+}>) {
+  const params = await searchParams;
+  const query = parseAdminQuery(params.q);
+  const reportsPage = parseAdminPage(params.reportsPage);
+  const postsPage = parseAdminPage(params.postsPage);
+  const [reports, posts, choices] = await Promise.all([
+    listAdminReports(reportsPage),
+    listAdminPosts(query, postsPage),
+    listAdminChoices(),
+  ]);
+  const keep = { q: query, reportsPage: params.reportsPage, postsPage: params.postsPage };
   return (
     <div>
       <AdminHeader
@@ -20,11 +35,11 @@ export default async function AdminModerationPage() {
       />
       <AdminCreatePostForm people={choices.people} organisations={choices.organisations} />
       <h2 className="mb-3 text-lg font-semibold">Reports</h2>
-      {reports.length === 0 ? (
+      {reports.rows.length === 0 ? (
         <EmptyState title="No reports" body="People can report a post from the feed. Open reports stay here until an operator acts." />
       ) : (
-        <AdminTable headers={["Reporter", "Target", "Reason", "Status", "When", "Actions"]}>
-          {reports.map((row) => (
+        <AdminTable caption="Reports" headers={["Reporter", "Target", "Reason", "Status", "When", "Actions"]}>
+          {reports.rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
                 {row.reporter ? (
@@ -46,8 +61,34 @@ export default async function AdminModerationPage() {
               <td className="px-3 py-3">
                 {row.status === "open" ? (
                   <div className="flex flex-wrap gap-1">
-                    <AdminActionButton label="Actioned" action={adminResolveReport.bind(null, row.id, "actioned")} />
-                    <AdminActionButton label="Dismiss" action={adminResolveReport.bind(null, row.id, "dismissed")} />
+                    {["post", "profile", "organisation", "job", "gig"].includes(row.entity_kind) ? (
+                      <AdminActionButton
+                        label="Take down"
+                        variant="destructive"
+                        action={adminTakeDownReported.bind(null, row.id)}
+                        confirm={`Take down this ${row.entity_kind} and close the report?`}
+                        confirmBody={
+                          row.entity_kind === "job" || row.entity_kind === "gig"
+                            ? "The listing is closed to new applications and the report is marked actioned. Both steps are audited."
+                            : "It is hidden from everyone except its owner and the report is marked actioned. Both steps are audited and can be undone from the record's admin page."
+                        }
+                        successMessage="Taken down and report closed"
+                      />
+                    ) : null}
+                    <AdminActionButton
+                      label="Actioned"
+                      action={adminResolveReport.bind(null, row.id, "actioned")}
+                      confirm="Mark this report actioned?"
+                      confirmBody="This only closes the report. Take the action itself (hide the post, profile or organisation) separately first."
+                      successMessage="Report marked actioned"
+                    />
+                    <AdminActionButton
+                      label="Dismiss"
+                      action={adminResolveReport.bind(null, row.id, "dismissed")}
+                      confirm="Dismiss this report?"
+                      confirmBody="The report is closed with no action and leaves the open queue."
+                      successMessage="Report dismissed"
+                    />
                   </div>
                 ) : (
                   "—"
@@ -57,21 +98,37 @@ export default async function AdminModerationPage() {
           ))}
         </AdminTable>
       )}
+      <AdminPager
+        page={reportsPage}
+        total={reports.total}
+        pageSize={ADMIN_PAGE_SIZE}
+        href="/admin/moderation"
+        params={keep}
+        pageParam="reportsPage"
+        label="Report pages"
+      />
       <h2 className="mb-3 mt-8 text-lg font-semibold">Posts</h2>
-      {posts.length === 0 ? (
-        <EmptyState title="No posts" body="Publish a post above, or hide a row once the feed has updates." />
+      <AdminSearch action="/admin/moderation" defaultValue={query} placeholder="Words in the post" label="Search posts" />
+      {posts.rows.length === 0 ? (
+        <EmptyState
+          title={query ? "No posts matched" : "No posts"}
+          body={query ? "Try different words from the post." : "Publish a post above, or hide a row once the feed has updates."}
+        />
       ) : (
-        <AdminTable headers={["Author", "Type", "Body", "State", "When", "Actions"]}>
-          {posts.map((row) => (
+        <AdminTable caption="Posts" headers={["Author", "Type", "Body", "State", "When", "Actions"]}>
+          {posts.rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
-                {row.author ? (
-                  <Link href={`/admin/people/${row.author_profile_id}`} className="font-medium hover:text-primary">
-                    {row.author.full_name}
-                  </Link>
-                ) : (
-                  "—"
-                )}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {row.author ? (
+                    <Link href={`/admin/people/${row.author_profile_id}`} className="font-medium hover:text-primary">
+                      {row.author.full_name}
+                    </Link>
+                  ) : (
+                    "—"
+                  )}
+                  <DemoBadge id={row.id} />
+                </div>
               </td>
               <td className="px-3 py-3">{row.post_type.replaceAll("_", " ")}</td>
               <td className="max-w-sm px-3 py-3 text-muted-foreground">{row.body.slice(0, 140)}</td>
@@ -80,13 +137,30 @@ export default async function AdminModerationPage() {
               <td className="px-3 py-3">
                 <AdminActionButton
                   label={row.hidden_at ? "Unhide" : "Hide"}
+                  variant={row.hidden_at ? "outline" : "destructive"}
                   action={adminHidePost.bind(null, row.id, !row.hidden_at)}
+                  confirm={row.hidden_at ? "Return this post to the feed?" : "Hide this post from the feed?"}
+                  confirmBody={
+                    row.hidden_at
+                      ? "The post becomes visible in the feed again."
+                      : "The post leaves the public feed. Its author can still see it."
+                  }
+                  successMessage={row.hidden_at ? "Post visible again" : "Post hidden"}
                 />
               </td>
             </tr>
           ))}
         </AdminTable>
       )}
+      <AdminPager
+        page={postsPage}
+        total={posts.total}
+        pageSize={ADMIN_PAGE_SIZE}
+        href="/admin/moderation"
+        params={keep}
+        pageParam="postsPage"
+        label="Post pages"
+      />
     </div>
   );
 }

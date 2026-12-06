@@ -17,10 +17,11 @@ import { SITE_JOURNALS_PATH } from "@/lib/domain/site-journal-routes";
 import { generateGroqJournalContent } from "@/lib/integrations/groq";
 
 async function gated() {
-  const limited = await limitAction("admin-write", 80, 60_000);
-  if (limited) return { ok: false as const, result: limited };
+  // Operator check first, then a per-operator budget (see lib/admin/actions.ts).
   const gate = await requirePlatformAdminResult();
   if (!gate.ok) return gate;
+  const limited = await limitAction(`admin-write:${gate.auth.ctx.userId}`, 120, 60_000);
+  if (limited) return { ok: false as const, result: limited };
   if (!gate.auth.ctx.userId || !gate.auth.admin) {
     return { ok: false as const, result: fail("This console is only for platform operators.") };
   }

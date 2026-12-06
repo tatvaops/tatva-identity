@@ -1,9 +1,190 @@
-import type { ReactNode } from "react";
-import { Star } from "lucide-react";
-import { PhotoFrame } from "@/components/identity/media-photo";
+import type { CSSProperties, ReactNode } from "react";
+import { BadgeCheck, ShieldQuestion, Star } from "lucide-react";
+import { PhotoFrame, SafeMediaImg } from "@/components/identity/media-photo";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
-import { Section } from "@/components/ui/section";
+import { publicMediaUrl } from "@/lib/media/public-url";
 import { cn } from "@/lib/utils";
+
+/*
+ * Shared presentation building blocks for passport-style profile pages
+ * (professional, gig worker, service brand, product brand, company, project).
+ * Pure presentation: no hooks, no data fetching, safe in server and client trees.
+ */
+
+/** Light drafting-paper fallback used when a cover image is missing or fails to load. */
+const COVER_FALLBACK: CSSProperties = {
+  backgroundImage: [
+    "radial-gradient(ellipse 70% 120% at 0% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%)",
+    "linear-gradient(to right, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
+    "linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
+  ].join(", "),
+  backgroundSize: "100% 100%, 28px 28px, 28px 28px",
+};
+
+/**
+ * Cover band for identity headers. Fixed height (no layout shift). Without a usable
+ * image it renders a quiet, light drafting grid instead of an empty dark panel.
+ */
+export function ProfileCover({ src, className }: { src?: string | null; className?: string }) {
+  const image = publicMediaUrl(src);
+  return (
+    <div
+      className={cn("relative h-28 overflow-hidden border-b border-border bg-surface-muted sm:h-40 lg:h-48", className)}
+      aria-hidden
+    >
+      <div className="absolute inset-0" style={COVER_FALLBACK} />
+      {image ? <SafeMediaImg src={image} alt="" className="absolute inset-0 h-full w-full object-cover" /> : null}
+    </div>
+  );
+}
+
+/**
+ * Identity header shell: cover, avatar/logo, eyebrow + demo label, name (the page h1),
+ * headline, meta, labelled evidence chips and the primary action row.
+ */
+export function IdentityHeader({
+  cover,
+  avatar,
+  eyebrow,
+  demoId,
+  title,
+  headline,
+  meta,
+  evidence,
+  actions,
+  children,
+  footer,
+}: {
+  cover?: string | null;
+  avatar: ReactNode;
+  eyebrow: ReactNode;
+  demoId: string;
+  title: string;
+  headline?: ReactNode;
+  meta?: ReactNode;
+  evidence?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <section className="surface-card overflow-hidden" aria-label={`${title} identity`}>
+      <ProfileCover src={cover} />
+      <div className="px-4 pb-5 sm:px-7 sm:pb-7">
+        <div className="relative -mt-10 sm:-mt-12">{avatar}</div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <p className="type-micro text-brand">{eyebrow}</p>
+          <DemoBadge id={demoId} />
+        </div>
+        <h1 className="type-display mt-2 break-words text-[2rem] text-foreground sm:text-[2.5rem] lg:text-[2.75rem]">
+          {title}
+        </h1>
+        {headline ? <div className="mt-2 max-w-2xl text-base leading-7 text-text-secondary sm:text-[17px]">{headline}</div> : null}
+        {meta ? <div className="mt-3">{meta}</div> : null}
+        {evidence ? <div className="mt-4">{evidence}</div> : null}
+        {children}
+        {actions ? <div className="mt-5">{actions}</div> : null}
+      </div>
+      {footer}
+    </section>
+  );
+}
+
+/** Icon + text meta line (location, role, employer...). Empty entries are dropped. */
+export function MetaLine({ items }: { items: { key: string; icon?: ReactNode; content: ReactNode | null | undefined | false }[] }) {
+  const visible = items.filter((item) => Boolean(item.content));
+  if (visible.length === 0) return null;
+  return (
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+      {visible.map((item) => (
+        <li key={item.key} className="inline-flex min-w-0 items-center gap-1.5">
+          {item.icon ? <span className="shrink-0 text-muted-foreground [&_svg]:size-3.5" aria-hidden>{item.icon}</span> : null}
+          <span className="min-w-0 break-words">{item.content}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Labelled evidence chips. Each chip names what was verified; when nothing is on file
+ * the row says so plainly instead of hiding the section.
+ */
+export function EvidenceChips({
+  items,
+  emptyLabel = "No verification on file yet",
+  extra,
+}: {
+  items: { key: string; label: string; show: boolean }[];
+  emptyLabel?: string;
+  extra?: ReactNode;
+}) {
+  const visible = items.filter((item) => item.show);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {visible.map((item) => (
+        <Badge key={item.key} variant="verify" className="px-2 py-1 text-xs">
+          <BadgeCheck className="size-3.5" aria-hidden />
+          {item.label}
+        </Badge>
+      ))}
+      {visible.length === 0 ? (
+        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+          <ShieldQuestion className="size-3.5" aria-hidden />
+          {emptyLabel}
+        </span>
+      ) : null}
+      {extra}
+    </div>
+  );
+}
+
+export type EvidenceStat = { label: string; value: string | null | undefined; hint?: string | null };
+
+/**
+ * Proof strip built from real values only: items without a value are omitted, and the
+ * whole strip disappears when nothing is evidenced yet.
+ */
+export function EvidenceStrip({ items, label = "Evidence summary" }: { items: EvidenceStat[]; label?: string }) {
+  const visible = items.filter((item) => item.value != null && item.value !== "" && item.value !== "0");
+  if (visible.length === 0) return null;
+  return (
+    <dl
+      aria-label={label}
+      className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-border px-4 py-4 sm:grid-cols-3 sm:px-7 sm:py-5 lg:flex lg:flex-wrap lg:gap-x-12"
+    >
+      {visible.map((item) => (
+        <div key={item.label} className="min-w-0">
+          <dt className="type-micro">{item.label}</dt>
+          <dd className="mt-1 break-words text-base font-semibold tracking-tight text-foreground tabular-nums sm:text-lg">
+            {item.value}
+          </dd>
+          {item.hint ? <dd className="mt-0.5 text-xs leading-5 text-muted-foreground">{item.hint}</dd> : null}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Mobile-first action row: two-column grid of 44px targets on phones, a wrapped row from sm up. */
+export function ActionRow({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center",
+        "[&>*]:min-w-0 [&_a]:h-11 [&_button]:h-11 sm:[&_a]:h-9 sm:[&_button]:h-9",
+        "[&>a]:w-full [&>button]:w-full sm:[&>a]:w-auto sm:[&>button]:w-auto",
+        // Long labels ("Sign in to connect") wrap onto two lines inside the 44px target at 320px.
+        "[&>a]:whitespace-normal [&>button]:whitespace-normal [&>a]:px-2.5 [&>button]:px-2.5 [&>a]:text-center [&>button]:text-center [&>a]:leading-tight [&>button]:leading-tight",
+        "sm:[&>a]:whitespace-nowrap sm:[&>button]:whitespace-nowrap sm:[&>a]:px-3.5 sm:[&>button]:px-3.5",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function IdentitiSection({
   eyebrow,
@@ -12,6 +193,8 @@ export function IdentitiSection({
   children,
   className,
   boxed = false,
+  description,
+  id,
 }: {
   eyebrow?: string;
   title: string;
@@ -19,11 +202,56 @@ export function IdentitiSection({
   children: ReactNode;
   className?: string;
   boxed?: boolean;
+  description?: string;
+  id?: string;
 }) {
   return (
-    <Section eyebrow={eyebrow} title={title} action={action} className={className} boxed={boxed}>
+    <section id={id} className={cn("min-w-0 scroll-mt-24", boxed ? "surface-card p-4 sm:p-6" : "space-y-4", className)}>
+      <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-2", boxed && "mb-4 sm:mb-5")}>
+        <div className="min-w-0">
+          {eyebrow ? <p className="type-micro mb-1 text-brand">{eyebrow}</p> : null}
+          <h2 className="type-section sm:text-xl">{title}</h2>
+          {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
       {children}
-    </Section>
+    </section>
+  );
+}
+
+/** Long-form text with a comfortable measure; keeps the author's paragraph breaks. */
+export function ReadableText({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <p className={cn("max-w-[68ch] whitespace-pre-line break-words text-[15px] leading-7 text-text-secondary sm:text-base sm:leading-8", className)}>
+      {children}
+    </p>
+  );
+}
+
+/** Two-column definition list for "at a glance" side panels. Rows without a value are dropped. */
+export function FactList({ rows }: { rows: { label: string; value: ReactNode | null | undefined | false }[] }) {
+  const visible = rows.filter((row) => Boolean(row.value));
+  if (visible.length === 0) return null;
+  return (
+    <dl className="divide-y divide-border text-sm">
+      {visible.map((row) => (
+        <div key={row.label} className="grid grid-cols-[minmax(0,7.5rem)_minmax(0,1fr)] gap-3 py-2.5 first:pt-0 last:pb-0">
+          <dt className="text-muted-foreground">{row.label}</dt>
+          <dd className="min-w-0 break-words font-medium text-foreground">{row.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Media card frame with a fixed aspect ratio so grids never shift while images load. */
+export function MediaCardImage({ src, alt, ratio = "aspect-[16/10]", children }: { src?: string | null; alt: string; ratio?: string; children?: ReactNode }) {
+  return (
+    <div className={cn("relative overflow-hidden", ratio)}>
+      <PhotoFrame src={src} alt={alt} className="absolute inset-0 h-full w-full" />
+      {children}
+    </div>
   );
 }
 
@@ -31,11 +259,11 @@ export function StarRating({ value, count }: { value: number | null; count?: num
   if (value == null) return null;
   const filled = Math.round(Math.max(0, Math.min(5, value)));
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="font-semibold tabular-nums">{value.toFixed(1)}</span>
-      <span className="flex text-warning" aria-label={`${value.toFixed(1)} out of 5`}>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      <span className="font-semibold tabular-nums text-foreground">{value.toFixed(1)}</span>
+      <span className="flex text-warning" role="img" aria-label={`${value.toFixed(1)} out of 5`}>
         {Array.from({ length: 5 }, (_, index) => (
-          <Star key={index} className={cn("size-3.5", index < filled ? "fill-current" : "text-border-strong")} />
+          <Star key={index} className={cn("size-3.5", index < filled ? "fill-current" : "text-border-strong")} aria-hidden />
         ))}
       </span>
       {count != null ? <span className="text-muted-foreground">{count} verified reviews</span> : null}
@@ -43,6 +271,10 @@ export function StarRating({ value, count }: { value: number | null; count?: num
   );
 }
 
+/**
+ * Image-led hero with the identity text overlaid. Kept for compatibility; profile pages
+ * now use IdentityHeader so text never depends on an image for contrast.
+ */
 export function OverlayHero({
   src,
   alt,
@@ -55,11 +287,11 @@ export function OverlayHero({
   action?: ReactNode;
 }) {
   return (
-    <div className="relative h-56 overflow-hidden sm:h-72 lg:h-80">
+    <div className="relative h-56 overflow-hidden bg-ink sm:h-72 lg:h-80">
       <PhotoFrame src={src} alt={alt} className="absolute inset-0 h-full w-full" imgClassName="object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-[#0f173c]/88 via-[#0f173c]/25 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/30 to-transparent" />
       {action ? <div className="absolute right-4 top-4 z-10">{action}</div> : null}
-      <div className="absolute bottom-5 left-5 z-10 text-white sm:bottom-7 sm:left-7">{children}</div>
+      <div className="absolute bottom-5 left-5 right-5 z-10 text-white sm:bottom-7 sm:left-7">{children}</div>
     </div>
   );
 }
@@ -83,7 +315,7 @@ export function visibleAbout(about?: string | null) {
 
 export function IdentitiChip({ children, active = false }: { children: ReactNode; active?: boolean }) {
   return (
-    <Badge variant={active ? "primary" : "outline"} className="rounded-sm px-2 py-1 text-xs font-medium">
+    <Badge variant={active ? "primary" : "outline"} className="rounded-sm bg-white px-2 py-1 text-xs font-medium">
       {children}
     </Badge>
   );

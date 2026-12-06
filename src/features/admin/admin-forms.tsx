@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -29,26 +30,40 @@ import {
   adminSetProjectMedia,
 } from "@/lib/admin/actions";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
+import { AdminConfirmDialog } from "@/features/admin/admin-confirm";
 
 export function AdminGrantForm() {
   const router = useRouter();
   const [handle, setHandle] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
+  const cleaned = handle.replace(/^@/, "").trim();
+  const grant = () => {
+    start(async () => {
+      const result = await adminGrantOperator(handle);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setError(null);
+      setConfirming(false);
+      setHandle("");
+      toast.success(`@${cleaned} is now an operator`);
+      router.refresh();
+    });
+  };
   return (
     <form
       className="max-w-md space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        start(async () => {
-          const result = await adminGrantOperator(handle);
-          if (!result.ok) setError(result.error);
-          else {
-            setError(null);
-            setHandle("");
-            router.refresh();
-          }
-        });
+        if (!cleaned) {
+          setError("Enter a profile handle.");
+          return;
+        }
+        setError(null);
+        setConfirming(true);
       }}
     >
       <div className="flex gap-2">
@@ -62,7 +77,17 @@ export function AdminGrantForm() {
           {pending ? "Granting…" : "Grant access"}
         </Button>
       </div>
-      {error ? (
+      <AdminConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Grant operations access to @${cleaned}?`}
+        body="They can open this console, change verification flags, hide records and grant or revoke other operators. Every change they make is audited."
+        confirmLabel="Grant access"
+        pending={pending}
+        error={error}
+        onConfirm={grant}
+      />
+      {error && !confirming ? (
         <p className="text-xs text-rose-700" role="alert">
           {error}
         </p>
@@ -71,19 +96,23 @@ export function AdminGrantForm() {
   );
 }
 
-export function AdminReviewForm({ requestId }: { requestId: string }) {
+export function AdminReviewForm({ requestId }: Readonly<{ requestId: string }>) {
   const router = useRouter();
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<"approve" | "decline" | null>(null);
   const [pending, start] = useTransition();
   const run = (approve: boolean) => {
     start(async () => {
       const result = await adminReviewVerification({ requestId, approve, note });
-      if (!result.ok) setError(result.error);
-      else {
-        setError(null);
-        router.refresh();
+      if (!result.ok) {
+        setError(result.error);
+        return;
       }
+      setError(null);
+      setConfirming(null);
+      toast.success(approve ? "Request approved" : "Request declined");
+      router.refresh();
     });
   };
   return (
@@ -92,17 +121,54 @@ export function AdminReviewForm({ requestId }: { requestId: string }) {
         value={note}
         onChange={(event) => setNote(event.target.value)}
         placeholder="Reviewer note (optional)"
+        aria-label="Reviewer note"
         className="min-h-16"
       />
       <div className="flex flex-wrap gap-2">
-        <Button type="button" size="sm" disabled={pending} onClick={() => run(true)}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={pending}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setError(null);
+            setConfirming("approve");
+          }}
+        >
           Approve
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run(false)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          aria-haspopup="dialog"
+          onClick={() => {
+            setError(null);
+            setConfirming("decline");
+          }}
+        >
           Decline
         </Button>
       </div>
-      {error ? (
+      <AdminConfirmDialog
+        open={confirming !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirming(null);
+        }}
+        title={confirming === "decline" ? "Decline this verification request?" : "Approve this verification request?"}
+        body={
+          confirming === "decline"
+            ? "The request is closed as declined and the public flag is not set. The note is saved with the decision."
+            : "Approval sets the matching public verification flag on their passport immediately."
+        }
+        confirmLabel={confirming === "decline" ? "Decline" : "Approve"}
+        destructive={confirming === "decline"}
+        pending={pending}
+        error={error}
+        onConfirm={() => run(confirming === "approve")}
+      />
+      {error && confirming === null ? (
         <p className="text-xs text-rose-700" role="alert">
           {error}
         </p>
@@ -113,12 +179,14 @@ export function AdminReviewForm({ requestId }: { requestId: string }) {
 
 const CERT_STATES = ["verified", "pending", "expired", "revoked", "not_submitted", "self_declared"] as const;
 const ORG_CRED_STATES = ["verified", "pending", "expired", "not_submitted"] as const;
+/** States that take a credential off someone's public record; picking one asks for confirmation first. */
+const CONFIRM_STATES: ReadonlySet<string> = new Set(["revoked", "expired"]);
 
-export function AdminCertificationState({ id, current }: { id: string; current: string }) {
+export function AdminCertificationState({ id, current }: Readonly<{ id: string; current: string }>) {
   return <AdminStateSelect id={id} current={current} options={CERT_STATES} action={adminSetCertificationState} />;
 }
 
-export function AdminOrgCredentialState({ id, current }: { id: string; current: string }) {
+export function AdminOrgCredentialState({ id, current }: Readonly<{ id: string; current: string }>) {
   return <AdminStateSelect id={id} current={current} options={ORG_CRED_STATES} action={adminSetOrgCredentialState} />;
 }
 
@@ -127,32 +195,49 @@ function AdminStateSelect({
   current,
   options,
   action,
-}: {
+}: Readonly<{
   id: string;
   current: string;
   options: readonly string[];
   action: (id: string, state: string) => Promise<{ ok: true } | { ok: false; error: string }>;
-}) {
+}>) {
   const router = useRouter();
+  const [value, setValue] = useState(current);
+  const [proposed, setProposed] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const save = (state: string, revertTo?: string) => {
+    start(async () => {
+      const result = await action(id, state);
+      if (!result.ok) {
+        setError(result.error);
+        if (revertTo !== undefined) setValue(revertTo);
+        return;
+      }
+      setError(null);
+      setValue(state);
+      setProposed(null);
+      toast.success(`Marked ${state.replaceAll("_", " ")}`);
+      router.refresh();
+    });
+  };
   return (
     <div className="space-y-1">
       <select
         className="h-8 rounded-lg border border-input bg-white px-2 text-xs"
-        defaultValue={current}
+        value={proposed ?? value}
         disabled={pending}
         aria-label="Credential state"
         onChange={(event) => {
           const state = event.target.value;
-          start(async () => {
-            const result = await action(id, state);
-            if (!result.ok) setError(result.error);
-            else {
-              setError(null);
-              router.refresh();
-            }
-          });
+          setError(null);
+          if (CONFIRM_STATES.has(state)) {
+            setProposed(state);
+            return;
+          }
+          const previous = value;
+          setValue(state);
+          save(state, previous);
         }}
       >
         {options.map((option) => (
@@ -161,7 +246,22 @@ function AdminStateSelect({
           </option>
         ))}
       </select>
-      {error ? (
+      <AdminConfirmDialog
+        open={proposed !== null}
+        onOpenChange={(open) => {
+          if (!open) setProposed(null);
+        }}
+        title={`Mark this credential ${proposed ?? ""}?`}
+        body="The credential stops showing as current on the public record. You can change the state again later."
+        confirmLabel={`Mark ${proposed ?? ""}`}
+        destructive
+        pending={pending}
+        error={error}
+        onConfirm={() => {
+          if (proposed) save(proposed);
+        }}
+      />
+      {error && proposed === null ? (
         <p className="text-xs text-rose-700" role="alert">
           {error}
         </p>

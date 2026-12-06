@@ -3,6 +3,8 @@
 import { limitAction, notify } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
+import { isValidThreadSlug, isVantageThreadUrl } from "@/lib/domain/forum";
+import { isSafeStoragePath } from "@/lib/media/upload-rules";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -33,7 +35,7 @@ function optionalMediaRef(value: string): { ok: true; value: string | null } | {
       return { ok: false, error: "Enter a valid https URL." };
     }
   }
-  if (/^[a-zA-Z0-9/_.-]+$/.test(trimmed)) return { ok: true, value: trimmed };
+  if (isSafeStoragePath(trimmed)) return { ok: true, value: trimmed };
   return { ok: false, error: "Use an https URL or a storage path." };
 }
 
@@ -53,10 +55,12 @@ async function operatorAudit(
 }
 
 async function gated() {
-  const limited = await limitAction("admin-write", 80, 60_000);
-  if (limited) return { ok: false as const, result: limited };
+  // Operator check first, then a per-operator budget: a shared bucket charged before
+  // authentication let anyone lock every operator out of writes.
   const gate = await requirePlatformAdminResult();
   if (!gate.ok) return gate;
+  const limited = await limitAction(`admin-write:${gate.auth.ctx.userId}`, 120, 60_000);
+  if (limited) return { ok: false as const, result: limited };
   if (!gate.auth.ctx.userId) return { ok: false as const, result: fail("This console is only for platform operators.") };
   return { ok: true as const, auth: gate.auth, actorId: gate.auth.ctx.userId };
 }
@@ -324,6 +328,14 @@ export async function adminSaveForumLink(input: {
   const gate = await gated();
   if (!gate.ok) return gate.result;
   if (!["service_brand", "product_brand", "product"].includes(input.entityType)) return fail("Choose a valid entity type.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.entityId)) return fail("Enter the entity UUID.");
+  if (input.threadSlug && !isValidThreadSlug(input.threadSlug)) {
+    return fail("Thread slugs use letters, numbers and hyphens only.");
+  }
+  if (input.canonicalUrl && !isVantageThreadUrl(input.canonicalUrl)) {
+    return fail("The thread URL must be an https link on the Vantage Forums site.");
+  }
+  if (!["pending", "active", "failed"].includes(input.status)) return fail("Choose a valid status.");
   const patch = {
     entity_type: input.entityType,
     entity_id: input.entityId,
@@ -677,6 +689,48 @@ export async function adminLinkProductProject(input: {
   });
   if (error) return fail(error.message);
   await operatorAudit(gate.auth.admin, gate.actorId, "link_product_project", "product", input.productId);
+  revalidateAdmin();
+  return { ok: true };
+}
+
+/**
+ * Act on what a report points at, then close the report as actioned. Posts are
+ * hidden, people and organisations are hidden by an operator, jobs and gigs are
+ * closed to new applications. Every step is audited.
+ */
+export async function adminTakeDownReported(reportId: string): Promise<ActionResult> {
+  const gate = await gated();
+  if (!gate.ok) return gate.result;
+  if (!/^[0-9a-f-]{36}$/i.test(reportId)) return fail("That report is no longer available.");
+  const report = await gate.auth.admin
+    .from("content_reports")
+    .select("id, entity_kind, entity_id, status")
+    .eq("id", reportId)
+    .maybeSingle();
+  if (!report.data) return fail("That report is no longer available.");
+  if (report.data.status !== "open") return fail("This report is already closed.");
+  const { entity_kind: kind, entity_id: entityId } = report.data as { entity_kind: string; entity_id: string };
+  const now = new Date().toISOString();
+  let result: { error: unknown } | null = null;
+  if (kind === "post") {
+    result = await gate.auth.admin.from("posts").update({ hidden_at: now }).eq("id", entityId);
+  } else if (kind === "profile") {
+    if (entityId === gate.actorId) return fail("You cannot hide your own profile.");
+    result = await gate.auth.admin.from("profiles").update({ admin_hidden: true }).eq("id", entityId);
+  } else if (kind === "organisation") {
+    result = await gate.auth.admin.from("organisations").update({ admin_hidden: true }).eq("id", entityId);
+  } else if (kind === "job") {
+    result = await gate.auth.admin.from("job_posts").update({ closed_at: now }).eq("id", entityId);
+  } else if (kind === "gig") {
+    result = await gate.auth.admin.from("gig_posts").update({ closed_at: now }).eq("id", entityId);
+  } else {
+    return fail("This kind of report has no automatic takedown. Act on it manually, then mark it actioned.");
+  }
+  if (result?.error) return fail("Could not take that down. Try again.");
+  await operatorAudit(gate.auth.admin, gate.actorId, `takedown_${kind}`, kind, entityId);
+  const closed = await gate.auth.admin.from("content_reports").update({ status: "actioned" }).eq("id", reportId);
+  if (closed.error) return fail("Taken down, but the report could not be closed. Mark it actioned.");
+  await operatorAudit(gate.auth.admin, gate.actorId, "report_actioned", "content_report", reportId);
   revalidateAdmin();
   return { ok: true };
 }

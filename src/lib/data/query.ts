@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { mapPublicProfile } from "@/lib/data/mappers";
 import { publicErrorMessage } from "@/lib/public-error";
-import { isBootstrapAdmin, isPlatformAdminOpenToSignedIn } from "@/lib/admin/bootstrap";
+import { isBootstrapAdminById, isPlatformAdminOpenToSignedIn } from "@/lib/admin/bootstrap";
 import { ensureProfileForUser } from "@/lib/auth/ensure-profile";
 import type { AuthContext, ListOptions, PublicProfile, QueryMeta } from "@/lib/types/identity";
 
@@ -10,66 +11,60 @@ export function emptyMeta(error: string | null = null): QueryMeta {
   return { configured: supabaseConfigured(), error };
 }
 
-export async function getAuthContext(): Promise<AuthContext> {
+/**
+ * Who is making this request. Memoised per server render with React `cache()`,
+ * so the layout, the page and every loader share one lookup instead of each
+ * repeating the session check and three queries. Server actions and route
+ * handlers run outside a render pass, where `cache()` does not memoise, so
+ * mutations always see a fresh context. Nothing is shared between requests.
+ */
+export const getAuthContext = cache(async function getAuthContext(): Promise<AuthContext> {
   const configured = supabaseConfigured();
+  const signedOut: AuthContext = {
+    userId: null,
+    profile: null,
+    configured,
+    isPlatformAdmin: false,
+    unreadNotificationCount: 0,
+  };
   const supabase = await createServerSupabase();
-  if (!supabase) return { userId: null, profile: null, configured, isPlatformAdmin: false, unreadNotificationCount: 0 };
+  if (!supabase) return signedOut;
 
   const {
     data: { user },
     error: authError,
   } = await supabase.auth.getUser();
-  if (authError || !user) return { userId: null, profile: null, configured, isPlatformAdmin: false, unreadNotificationCount: 0 };
+  if (authError || !user) return signedOut;
 
-  const [{ data, error }, unread] = await Promise.all([
+  const [profileResult, unread, adminRow] = await Promise.all([
     supabase.from("public_profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase
       .from("notifications")
       .select("id", { count: "exact", head: true })
       .eq("profile_id", user.id)
       .is("read_at", null),
+    supabase.from("platform_admins").select("profile_id").eq("profile_id", user.id).maybeSingle(),
   ]);
-  const unreadNotificationCount = unread.count ?? 0;
-  let row = data;
-  if (error || !row) {
-    row = null;
-    const repaired = await ensureProfileForUser(supabase, user.id);
-    if (repaired) {
-      const profile = repaired;
-      const adminRow = await supabase.from("platform_admins").select("profile_id").eq("profile_id", user.id).maybeSingle();
-      return {
-        userId: user.id,
-        profile,
-        configured,
-        isPlatformAdmin:
-          isPlatformAdminOpenToSignedIn() ||
-          Boolean(adminRow.data?.profile_id) ||
-          isBootstrapAdmin({ userId: user.id, handle: profile.handle }),
-        unreadNotificationCount,
-      };
-    }
-    return {
-      userId: user.id,
-      profile: null,
-      configured,
-      isPlatformAdmin: isPlatformAdminOpenToSignedIn() || isBootstrapAdmin({ userId: user.id }),
-      unreadNotificationCount,
-    };
-  }
 
-  const profile = mapPublicProfile(row);
-  const adminRow = await supabase.from("platform_admins").select("profile_id").eq("profile_id", user.id).maybeSingle();
+  // Drives the "Admin" navigation link only. The console itself re-checks with
+  // the service role on every request (see lib/admin/access.ts). A handle match
+  // is deliberately not enough here: handles bootstrap the first operator only.
+  const isPlatformAdmin =
+    isPlatformAdminOpenToSignedIn() || Boolean(adminRow.data?.profile_id) || isBootstrapAdminById(user.id);
+
+  const profile =
+    profileResult.error || !profileResult.data
+      ? await ensureProfileForUser(supabase, user.id)
+      : mapPublicProfile(profileResult.data);
+
   return {
     userId: user.id,
     profile,
     configured,
-    isPlatformAdmin:
-      isPlatformAdminOpenToSignedIn() ||
-      Boolean(adminRow.data?.profile_id) ||
-      isBootstrapAdmin({ userId: user.id, handle: profile.handle }),
-    unreadNotificationCount,
+    isPlatformAdmin,
+    unreadNotificationCount: unread.count ?? 0,
   };
-}
+});
 
 export type ListResult<T> = { data: T[]; meta: QueryMeta; total?: number };
 export type ItemResult<T> = { data: T | null; meta: QueryMeta };

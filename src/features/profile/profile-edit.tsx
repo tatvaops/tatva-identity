@@ -24,7 +24,7 @@ import {
   updateAvailability,
   updateProfileAbout,
 } from "@/lib/actions/profile";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import {
   aboutSchema,
   availabilitySchema,
@@ -723,7 +723,7 @@ function PhotoDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
     const data = new FormData();
     data.set("file", file);
     data.set("kind", kind);
-    const result = await uploadPublicImage(data);
+    const result = await uploadPublicMedia(data);
     setPending(false);
     if (!result.ok) {
       setServerError(result.error);
@@ -804,7 +804,7 @@ function EvidenceDialog({ open, onClose }: { open: boolean; onClose: () => void 
               const data = new FormData();
               data.set("file", file);
               data.set("kind", "portfolio");
-              const uploaded = await uploadPublicImage(data);
+              const uploaded = await uploadPublicMedia(data);
               setPending(false);
               if (!uploaded.ok) {
                 setServerError(uploaded.error);

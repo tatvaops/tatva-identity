@@ -1,3 +1,4 @@
+import { JsonLd, organizationJsonLd } from "@/lib/seo/json-ld";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ServiceBrandView } from "@/features/identiti/service-brand-view";
@@ -14,20 +15,16 @@ import {
   recordIdentitiEvent,
 } from "@/lib/data/identiti";
 import { listSavedItems } from "@/lib/data/workspace";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { organisationMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const brand = await getIdentitiBrand(slug);
-  if (!brand.data) return { title: "Service brand" };
-  return entityMetadata({
-    title: brand.data.name,
-    description: brand.data.tagline ?? brand.data.about,
-    path: `/service-brands/${brand.data.slug}`,
-    image: brand.data.coverPath ?? brand.data.logoPath,
-  });
+  if (!brand.data) return missingRecordMetadata("Service brand");
+  return organisationMetadata(brand.data, { preferCover: true });
 }
 
 export default async function ServiceBrandPage({ params }: PageProps) {
@@ -51,6 +48,8 @@ export default async function ServiceBrandPage({ params }: PageProps) {
   ]);
   await recordIdentitiEvent("brand_profile_view", "organisation", current.id);
   return (
+    <>
+      <JsonLd data={organizationJsonLd(current)} />
     <ServiceBrandView
       brand={current}
       projects={projects}
@@ -62,5 +61,6 @@ export default async function ServiceBrandPage({ params }: PageProps) {
       saved={saved.data.some((row) => row.entityKind === "organisation" && row.entityId === current.id)}
       signedIn={Boolean(session.userId)}
     />
+    </>
   );
 }

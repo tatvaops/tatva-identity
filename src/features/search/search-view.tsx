@@ -8,6 +8,7 @@ import { getAuthContext } from "@/lib/data/query";
 import { getConnectionStates } from "@/lib/data/network";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { searchAppearanceProfileIds } from "@/lib/domain/search-appearances";
+import { firstPartyAnalyticsEnabled } from "@/lib/config";
 
 const ENTITY_FILTERS = [
   ["all", "All"],
@@ -56,7 +57,7 @@ export async function SearchView({
     session.userId,
     results.people.map((person) => person.id),
   );
-  if (initialQuery.trim() && results.people.length > 0) {
+  if (firstPartyAnalyticsEnabled() && initialQuery.trim() && results.people.length > 0) {
     const supabase = await createServerSupabase();
     const ids = searchAppearanceProfileIds(
       results.people.map((person) => person.id),
@@ -86,21 +87,24 @@ export async function SearchView({
     <div className="space-y-6">
       <div className="space-y-3">
         <SearchBox key={`${initialQuery}-${entity}`} initialQuery={initialQuery} size="page" entity={entity} />
-        <div className="flex flex-wrap gap-2" role="tablist" aria-label="Search category">
-          {ENTITY_FILTERS.map(([value, label]) => (
-            <Link
-              key={value}
-              href={`/search?q=${encodeURIComponent(initialQuery)}&type=${value}`}
-              role="tab"
-              aria-selected={entity === value}
-              className={`border px-3 py-1 text-sm ${
-                entity === value ? "border-brand bg-secondary text-brand" : "border-border text-text-secondary"
-              }`}
-            >
-              {label}
-            </Link>
-          ))}
-        </div>
+        {/* These are links to filtered result pages, not tabs with panels, so they use nav + aria-current. */}
+        <nav aria-label="Search category">
+          <ul className="flex flex-wrap gap-2">
+            {ENTITY_FILTERS.map(([value, label]) => (
+              <li key={value}>
+                <Link
+                  href={`/search?q=${encodeURIComponent(initialQuery)}&type=${value}`}
+                  aria-current={entity === value ? "page" : undefined}
+                  className={`inline-flex min-h-11 items-center border px-3 py-1 text-sm sm:min-h-8 ${
+                    entity === value ? "border-brand bg-secondary text-brand" : "border-border text-text-secondary"
+                  }`}
+                >
+                  {label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
       <QueryNotice configured={results.meta.configured} error={results.meta.error} />
       {empty ? (

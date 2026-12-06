@@ -6,6 +6,8 @@ import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import { notify, trackEvent, limitAction } from "@/lib/actions/notify";
 import { canApplyToListing } from "@/lib/domain/application-lifecycle";
 import { canReadConversation, isUuid } from "@/lib/domain/messaging-rules";
+import { isPostType, POST_BODY_MAX } from "@/lib/domain/post-types";
+import { isOwnObjectPath } from "@/lib/media/upload-rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 async function notifyOrgStaff(
@@ -30,9 +32,12 @@ async function notifyOrgStaff(
 }
 
 export async function requestConnection(addresseeId: string): Promise<ActionResult> {
+  if (!isUuid(addresseeId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (auth.ctx.userId === addresseeId) return fail("You cannot connect to yourself.");
+  const limited = await limitAction(`connect:${auth.ctx.userId}`, 20, 60_000);
+  if (limited) return limited;
   const existing = await auth.supabase
     .from("connections")
     .select("id, status, requester_id, addressee_id")
@@ -73,6 +78,7 @@ export async function requestConnection(addresseeId: string): Promise<ActionResu
 }
 
 export async function acceptConnection(connectionId: string): Promise<ActionResult> {
+  if (!isUuid(connectionId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { data, error } = await auth.supabase
@@ -93,6 +99,7 @@ export async function acceptConnection(connectionId: string): Promise<ActionResu
 }
 
 export async function declineConnection(connectionId: string): Promise<ActionResult> {
+  if (!isUuid(connectionId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { data, error } = await auth.supabase
@@ -110,6 +117,7 @@ export async function declineConnection(connectionId: string): Promise<ActionRes
 }
 
 export async function toggleFollowPerson(personId: string, following: boolean): Promise<ActionResult> {
+  if (!isUuid(personId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (following) {
@@ -135,6 +143,7 @@ export async function toggleFollowPerson(personId: string, following: boolean): 
 }
 
 export async function toggleFollowOrganisation(organisationId: string, following: boolean): Promise<ActionResult> {
+  if (!isUuid(organisationId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (following) {
@@ -163,8 +172,13 @@ export async function createPost(
 ): Promise<ActionResult> {
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const trimmed = body.trim();
+  const trimmed = String(body ?? "").trim();
   if (!trimmed) return fail("Write something before posting.");
+  if (trimmed.length > POST_BODY_MAX) return fail("Keep posts under 3,000 characters.");
+  if (!isPostType(postType)) return fail("Choose a post type.");
+  if (mediaPath && !isOwnObjectPath(auth.ctx.userId, mediaPath, "public")) return fail("Upload the photo again.");
+  const limited = await limitAction(`post:${auth.ctx.userId}`, 10, 60_000);
+  if (limited) return limited;
   const { isPlayableVideoRef } = await import("@/lib/media/youtube");
   const video = youtubeUrl?.trim() ? youtubeUrl.trim() : null;
   if (video && !isPlayableVideoRef(video)) return fail("Use a YouTube URL or upload an MP4/WebM video.");
@@ -203,6 +217,7 @@ export async function createPost(
 }
 
 export async function applyToJob(jobId: string): Promise<ActionResult> {
+  if (!isUuid(jobId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const limited = await limitAction(`apply:${auth.ctx.userId}`, 20, 60_000);
@@ -251,6 +266,7 @@ export async function applyToJob(jobId: string): Promise<ActionResult> {
 }
 
 export async function applyToGig(gigId: string): Promise<ActionResult> {
+  if (!isUuid(gigId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const limited = await limitAction(`apply:${auth.ctx.userId}`, 20, 60_000);
@@ -339,10 +355,14 @@ export async function sendMessage(conversationId: string, body: string): Promise
 }
 
 export async function addComment(postId: string, body: string): Promise<ActionResult> {
+  if (!isUuid(postId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const trimmed = body.trim();
+  const trimmed = String(body ?? "").trim();
   if (!trimmed) return fail("Write a comment first.");
+  if (trimmed.length > 2000) return fail("Keep comments under 2,000 characters.");
+  const limited = await limitAction(`comment:${auth.ctx.userId}`, 20, 60_000);
+  if (limited) return limited;
   const { error } = await auth.supabase.from("comments").insert({
     post_id: postId,
     author_profile_id: auth.ctx.userId,
@@ -356,6 +376,7 @@ export async function addComment(postId: string, body: string): Promise<ActionRe
 }
 
 export async function withdrawConnection(otherId: string): Promise<ActionResult> {
+  if (!isUuid(otherId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase
@@ -372,6 +393,7 @@ export async function withdrawConnection(otherId: string): Promise<ActionResult>
 }
 
 export async function deleteOwnPost(postId: string): Promise<ActionResult> {
+  if (!isUuid(postId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase.from("posts").delete().eq("id", postId).eq("author_profile_id", auth.ctx.userId);
@@ -381,6 +403,7 @@ export async function deleteOwnPost(postId: string): Promise<ActionResult> {
 }
 
 export async function reportEntity(entityKind: string, entityId: string, reason: string): Promise<ActionResult> {
+  if (!isUuid(entityId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const trimmed = reason.trim().slice(0, 280);
@@ -407,6 +430,7 @@ export async function reportPost(postId: string, reason: string): Promise<Action
 }
 
 export async function togglePostReaction(postId: string, reacting: boolean): Promise<ActionResult> {
+  if (!isUuid(postId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (reacting) {
@@ -431,6 +455,7 @@ export async function togglePostReaction(postId: string, reacting: boolean): Pro
 }
 
 export async function removeConnection(otherId: string): Promise<ActionResult> {
+  if (!isUuid(otherId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase
@@ -445,6 +470,7 @@ export async function removeConnection(otherId: string): Promise<ActionResult> {
 }
 
 export async function toggleBlock(personId: string, blocked: boolean): Promise<ActionResult> {
+  if (!isUuid(personId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (blocked) {
@@ -469,6 +495,7 @@ export async function toggleBlock(personId: string, blocked: boolean): Promise<A
 }
 
 export async function toggleMute(personId: string, muted: boolean): Promise<ActionResult> {
+  if (!isUuid(personId)) return fail("That item is no longer available.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   if (muted) {

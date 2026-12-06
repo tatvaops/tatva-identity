@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { formatDistanceToNow, isToday } from "date-fns";
-import { Button } from "@/components/ui/button";
+import { Bell, Briefcase, Hammer, MessageCircle, ShieldCheck, Users } from "lucide-react";
 import { EmptyState } from "@/components/states/empty-state";
-import { markAllNotificationsRead, markNotificationRead } from "@/lib/actions/growth";
+import { markNotificationRead } from "@/lib/actions/growth";
 import { cn } from "@/lib/utils";
 import type { NotificationRow } from "@/lib/types/identity";
 
-function kindLabel(kind: string) {
+type KindKey = "Message" | "Network" | "Opportunity" | "Verification" | "Work" | "Update";
+
+function kindLabel(kind: string): KindKey {
   if (/message/i.test(kind)) return "Message";
   if (/connect|follow|network|endors|recommend|org_invite/i.test(kind)) return "Network";
   if (/job|gig|hire|quote|opportunit|application/i.test(kind)) return "Opportunity";
@@ -18,14 +20,36 @@ function kindLabel(kind: string) {
   return "Update";
 }
 
-export function NotificationsView({ items }: { items: NotificationRow[] }) {
-  const [pending, start] = useTransition();
+const KIND_ICON: Record<KindKey, typeof Bell> = {
+  Message: MessageCircle,
+  Network: Users,
+  Opportunity: Briefcase,
+  Verification: ShieldCheck,
+  Work: Hammer,
+  Update: Bell,
+};
+
+function relativeTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : formatDistanceToNow(date, { addSuffix: true });
+}
+
+export function NotificationsView({ items }: Readonly<{ items: NotificationRow[] }>) {
+  const [, start] = useTransition();
   const unread = items.filter((item) => !item.readAt).length;
   if (items.length === 0) {
     return (
       <EmptyState
-        title="Notifications"
-        body="Follows, connection requests, messages, applications and verification updates appear here when they happen in the database."
+        title="No notifications yet"
+        body="Follows, connection requests, messages, application updates and verification results appear here as they happen. Nothing is generated to fill the list."
+        action={
+          <Link
+            href="/settings#notifications"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+          >
+            Choose what you are notified about
+          </Link>
+        }
       />
     );
   }
@@ -35,18 +59,15 @@ export function NotificationsView({ items }: { items: NotificationRow[] }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      {unread > 0 ? (
-        <div className="mb-4 flex justify-end">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => start(async () => { await markAllNotificationsRead(); })}
-          >
-            Mark all as read
-          </Button>
-        </div>
-      ) : null}
+      <p className="mb-4 text-sm text-text-secondary" role="status">
+        {unread > 0 ? (
+          <>
+            <span className="font-semibold text-foreground">{unread} unread</span> · newest first
+          </>
+        ) : (
+          "All caught up · newest first"
+        )}
+      </p>
       <Group title="Today" rows={today} start={start} />
       <Group title="Earlier" rows={earlier} start={start} />
     </div>
@@ -57,34 +78,68 @@ function Group({
   title,
   rows,
   start,
-}: {
+}: Readonly<{
   title: string;
   rows: NotificationRow[];
   start: ReturnType<typeof useTransition>[1];
-}) {
+}>) {
   if (rows.length === 0) return null;
   return (
-    <section className="mb-8">
-      <h2 className="mb-3 type-micro">{title}</h2>
-      <ul className="divide-y divide-border border border-border bg-white">
-        {rows.map((n) => (
-          <li key={n.id}>
-            <Link
-              href={n.href || "/notifications"}
-              className={cn("block px-4 py-4 hover:bg-surface-muted", !n.readAt && "bg-secondary/40")}
-              onClick={() => {
-                if (!n.readAt) start(async () => { await markNotificationRead(n.id); });
-              }}
-            >
-              <p className="type-micro">{kindLabel(n.kind)}</p>
-              <p className="mt-1 text-sm font-medium">{n.title}</p>
-              {n.body ? <p className="mt-1 text-sm text-text-secondary">{n.body}</p> : null}
-              <p className="mt-2 text-xs text-muted-foreground">
-                {formatDistanceToNow(new Date(n.createdAt), { addSuffix: true })}
-              </p>
-            </Link>
-          </li>
-        ))}
+    <section className="mb-8" aria-labelledby={`notifications-${title.toLowerCase()}`}>
+      <h2 id={`notifications-${title.toLowerCase()}`} className="type-micro mb-3">
+        {title}
+      </h2>
+      <ul className="surface-card divide-y divide-border overflow-hidden">
+        {rows.map((n) => {
+          const kind = kindLabel(n.kind);
+          const Icon = KIND_ICON[kind];
+          const isUnread = !n.readAt;
+          return (
+            <li key={n.id}>
+              <Link
+                href={n.href || "/notifications"}
+                className={cn(
+                  "relative flex gap-3 px-4 py-4 hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5",
+                  isUnread && "bg-secondary/50 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand",
+                )}
+                onClick={() => {
+                  if (!n.readAt) start(async () => { await markNotificationRead(n.id); });
+                }}
+              >
+                <span
+                  className={cn(
+                    "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border",
+                    isUnread ? "border-brand/20 bg-white text-brand" : "border-border bg-surface-muted text-muted-foreground",
+                  )}
+                  aria-hidden
+                >
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="type-micro">{kind}</span>
+                    <span className={cn("shrink-0 text-xs", isUnread ? "font-medium text-brand" : "text-muted-foreground")}>
+                      {relativeTime(n.createdAt)}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "mt-1 block break-words text-sm",
+                      isUnread ? "font-semibold text-foreground" : "font-medium text-text-secondary",
+                    )}
+                  >
+                    {isUnread ? <span className="sr-only">Unread: </span> : null}
+                    {n.title}
+                  </span>
+                  {n.body ? (
+                    <span className="mt-1 line-clamp-3 block break-words text-sm leading-6 text-text-secondary">{n.body}</span>
+                  ) : null}
+                </span>
+                {isUnread ? <span className="mt-2 size-2 shrink-0 rounded-full bg-brand" aria-hidden /> : null}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

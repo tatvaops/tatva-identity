@@ -1,19 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { BadgeCheck, CirclePlay } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ArrowUpRight, CirclePlay, MapPin, Sparkles } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PhotoFrame } from "@/components/identity/media-photo";
+import { EmptyState } from "@/components/states/empty-state";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { SaveButton } from "@/components/identity/save-button";
 import { VendorContactForm } from "@/features/company/vendor-contact-form";
 import { PersonCard } from "@/components/cards/entity-cards";
 import { presentAiReview } from "@/lib/domain/ai-review";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import type { IdentitiBrand, IdentitiProject } from "@/lib/data/identiti";
 import type { AiReviewRecord, AiReviewSource } from "@/lib/domain/ai-review";
 import type { PublicProfile } from "@/lib/types/identity";
-import { IdentitiChip, IdentitiSection, OverlayHero, StarRating } from "@/features/identiti/identiti-chrome";
+import {
+  ActionRow,
+  EvidenceChips,
+  EvidenceStrip,
+  IdentitiChip,
+  IdentitiSection,
+  IdentityHeader,
+  MediaCardImage,
+  MetaLine,
+  ReadableText,
+  StarRating,
+} from "@/features/identiti/identiti-chrome";
+import { cn } from "@/lib/utils";
 
 type Product = {
   id: string;
@@ -34,6 +49,24 @@ type ProductUse = {
   product: Product | null;
   project: IdentitiProject | null;
 };
+
+function FilterPill({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "pressable min-h-11 shrink-0 rounded-md border px-3.5 text-sm font-medium sm:min-h-9",
+        active
+          ? "border-brand bg-secondary text-brand"
+          : "border-border bg-white text-text-secondary hover:border-border-strong hover:text-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function ProductBrandView({
   brand,
@@ -63,37 +96,49 @@ export function ProductBrandView({
   const visible = family === "all" ? products : products.filter((product) => product.application_family === family);
   const discuss = signedIn ? `/forum/new/product_brand/${brand.id}` : `/auth/sign-in?next=/product-brands/${brand.slug}`;
   const factory = videos[0];
+  const factoryHref = factory ? publicMediaUrl(factory.youtube_url) ?? factory.youtube_url : null;
+  const serving = brand.servingRegions ?? brand.serviceAreas[0] ?? null;
+  const proofRows: ProductUse[] = proof.length
+    ? proof
+    : projects.map((project) => ({ id: project.id, product: null, project, application: null, location: project.city, endorsement: null }));
 
   return (
-    <div className="space-y-6 pb-14">
-      <section className="overflow-hidden border border-border bg-white">
-        <OverlayHero src={brand.coverPath} alt={`${brand.name} materials`}>
-          <div className="mb-2 flex flex-wrap gap-2">
-            {brand.gstVerified ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                <BadgeCheck className="size-3" /> TatvaOps verified
-              </span>
-            ) : null}
-            <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold backdrop-blur">
-              {brand.categoryLabel ?? "Product brand"}
-            </span>
-          </div>
-          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">{brand.name}</h1>
-        </OverlayHero>
-        <div className="grid gap-6 p-5 sm:p-7 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div>
-            <StarRating value={brand.averageRating} count={brand.verifiedReviewCount || null} />
-            <p className="mt-3 max-w-3xl text-[15px] leading-7 text-[#555c78]">{brand.about}</p>
-          </div>
-          <div className="flex flex-wrap gap-3">
-            {signedIn ? (
-              <SaveButton kind="organisation" id={brand.id} saved={saved} />
-            ) : (
-              <Button asChild variant="outline" className="rounded-xl px-5 py-3 font-bold">
-                <Link href={`/auth/sign-in?next=/product-brands/${brand.slug}`}>Save brand</Link>
-              </Button>
-            )}
-            <Button asChild className="rounded-xl px-5 py-3 font-bold">
+    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+      <IdentityHeader
+        cover={brand.coverPath}
+        demoId={brand.id}
+        eyebrow={brand.categoryLabel ?? "Product brand"}
+        title={brand.name}
+        avatar={
+          <InitialsAvatar
+            initials={initialsFromName(brand.name)}
+            hue={hueFromId(brand.id)}
+            size={88}
+            src={brand.logoPath}
+            className="rounded-lg bg-white ring-4 ring-white shadow-sm"
+          />
+        }
+        headline={brand.tagline}
+        meta={
+          <MetaLine
+            items={[
+              { key: "city", icon: <MapPin />, content: brand.city },
+              { key: "serving", content: serving ? `Serving ${serving}` : null },
+            ]}
+          />
+        }
+        evidence={
+          <EvidenceChips
+            emptyLabel="Business verification not completed yet"
+            items={[
+              { key: "gst", label: "GST verified", show: brand.gstVerified },
+              { key: "kyc", label: "KYC verified", show: brand.kycVerified },
+            ]}
+          />
+        }
+        actions={
+          <ActionRow>
+            <Button asChild className="col-span-2 sm:col-span-1">
               <Link href={discuss}>Ask the community</Link>
             </Button>
             {!brand.isOwner ? (
@@ -107,81 +152,144 @@ export function ProductBrandView({
                 variant="outline"
               />
             ) : null}
+            {signedIn ? (
+              <SaveButton kind="organisation" id={brand.id} saved={saved} />
+            ) : (
+              <Button asChild variant="outline">
+                <Link href={`/auth/sign-in?next=/product-brands/${brand.slug}`}>Save brand</Link>
+              </Button>
+            )}
             {brand.website ? (
-              <Button asChild variant="outline" className="rounded-xl px-5 py-3 font-bold">
+              <Button asChild variant="outline">
                 <a href={brand.website} target="_blank" rel="noreferrer">
-                  Download catalogue
+                  Website
+                  <ArrowUpRight aria-hidden />
+                  <span className="sr-only"> (opens in a new tab)</span>
                 </a>
               </Button>
             ) : null}
+          </ActionRow>
+        }
+        footer={
+          <EvidenceStrip
+            label="Brand record"
+            items={[
+              { label: "Products listed", value: products.length ? String(products.length) : null },
+              { label: "Project uses", value: proof.length ? String(proof.length) : null },
+              {
+                label: "Average rating",
+                value: brand.averageRating != null ? `${brand.averageRating.toFixed(1)}/5` : null,
+                hint: brand.verifiedReviewCount ? `From ${brand.verifiedReviewCount} verified reviews` : null,
+              },
+              { label: "Based in", value: brand.city },
+            ]}
+          />
+        }
+      >
+        {brand.averageRating != null ? (
+          <div className="mt-4">
+            <StarRating value={brand.averageRating} count={brand.verifiedReviewCount || null} />
           </div>
-        </div>
-        <div className="grid grid-cols-2 gap-y-5 border-t border-[#eceef4] px-5 py-5 sm:grid-cols-3 sm:px-7">
-          <Stat value={brand.city ?? "—"} label="In the market" />
-          <Stat value={brand.servingRegions ?? brand.serviceAreas[0] ?? "—"} label="Dealer points" />
-          <Stat value={brand.averageRating != null ? `${brand.averageRating.toFixed(1)}/5` : "—"} label="Installer rating" />
-        </div>
-      </section>
+        ) : null}
+      </IdentityHeader>
 
-      <IdentitiSection eyebrow="Choose by application" title="Product families">
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setFamily("all")}
-            className={`rounded-full border px-3 py-2 text-sm font-semibold ${family === "all" ? "border-[#2437d4] bg-[#eef0ff] text-[#2437d4]" : "border-[#dfe2eb] text-[#656b85]"}`}
-          >
-            All families
-          </button>
-          {families.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => setFamily(item)}
-              className={`rounded-full border px-3 py-2 text-sm font-semibold ${family === item ? "border-[#2437d4] bg-[#eef0ff] text-[#2437d4]" : "border-[#dfe2eb] text-[#656b85]"}`}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          {visible.map((product) => (
-            <Link key={product.id} href={`/product-brands/${brand.slug}/products/${product.slug}`} className="overflow-hidden rounded-2xl border border-[#e4e6ef]">
-              <PhotoFrame src={product.photo_url} alt="" className="h-40" />
-              <div className="p-5">
-                <p className="text-xs text-[#7a7f99]">{product.category ?? product.application_family}</p>
-                <h3 className="mt-1 text-lg font-bold text-[#111a42]">{product.name}</h3>
-                <p className="mt-2 text-sm text-[#747a95]">{product.description}</p>
-                {product.indicative_price_label ? <p className="mt-3 text-sm font-medium">Indicative retail · {product.indicative_price_label}</p> : null}
-              </div>
-            </Link>
-          ))}
-        </div>
+      {brand.about ? (
+        <IdentitiSection boxed eyebrow="About" title={`About ${brand.name}`}>
+          <ReadableText>{brand.about}</ReadableText>
+        </IdentitiSection>
+      ) : null}
+
+      <IdentitiSection boxed eyebrow="Choose by application" title="Product families">
+        {products.length === 0 ? (
+          <EmptyState
+            title="No products listed yet"
+            body="Products appear here when the brand publishes its catalogue on this passport. Indicative prices are shown only when the brand provides them."
+            action={
+              <Link href={discuss} className="text-sm font-medium text-brand hover:underline">
+                Ask the community about this brand
+              </Link>
+            }
+          />
+        ) : (
+          <>
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Filter by application family">
+              <FilterPill active={family === "all"} onClick={() => setFamily("all")}>
+                All families
+              </FilterPill>
+              {families.map((item) => (
+                <FilterPill key={item} active={family === item} onClick={() => setFamily(item)}>
+                  {item}
+                </FilterPill>
+              ))}
+            </div>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {visible.map((product) => (
+                <Link
+                  key={product.id}
+                  href={`/product-brands/${brand.slug}/products/${product.slug}`}
+                  className="group lift flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white"
+                >
+                  <MediaCardImage src={product.photo_url} alt="" ratio="aspect-[4/3]" />
+                  <div className="flex flex-1 flex-col p-4">
+                    <p className="type-micro">{product.category ?? product.application_family}</p>
+                    <h3 className="type-card mt-1 break-words group-hover:text-brand sm:text-base">{product.name}</h3>
+                    {product.description ? (
+                      <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-muted-foreground">{product.description}</p>
+                    ) : null}
+                    {product.indicative_price_label ? (
+                      <p className="mt-auto pt-3 text-sm font-medium text-foreground">
+                        <span className="text-muted-foreground">Indicative retail · </span>
+                        {product.indicative_price_label}
+                      </p>
+                    ) : null}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
       </IdentitiSection>
 
-      {(proof.length > 0 || projects.length > 0) && (
-        <IdentitiSection eyebrow="Application proof" title="See the material in real projects">
-          <p className="mb-4 text-sm text-[#747a95]">
-            Projects where this brand’s products were used, tagged by professionals and interior teams.
-          </p>
-          <div className="grid gap-4 md:grid-cols-2">
-            {(proof.length ? proof : projects.map((project) => ({ id: project.id, product: null, project, application: null, location: project.city, endorsement: null }))).map((row) => (
-              <Link key={row.id} href={`/projects/${row.project!.slug}`} className="overflow-hidden rounded-2xl border border-[#e4e6ef]">
-                <PhotoFrame src={row.project!.coverImageUrl} alt="" className="h-40" />
-                <div className="p-5">
-                  <IdentitiChip>{row.product?.name ?? "Verified project uploads"}</IdentitiChip>
-                  <h3 className="mt-3 text-lg font-bold text-[#111a42]">{row.project!.name}</h3>
-                  <p className="text-sm text-[#747a95]">{row.application || row.location || row.project!.city}</p>
-                  {row.endorsement ? <p className="mt-2 text-sm text-[#555c78]">{row.endorsement}</p> : null}
-                </div>
-              </Link>
-            ))}
+      {proofRows.length > 0 ? (
+        <IdentitiSection
+          boxed
+          eyebrow="Application proof"
+          title="See the material in real projects"
+          description="Projects where this brand’s products were used, tagged by professionals and interior teams."
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            {proofRows.map((row) =>
+              row.project ? (
+                <Link
+                  key={row.id}
+                  href={`/projects/${row.project.slug}`}
+                  className="group lift flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white"
+                >
+                  <MediaCardImage src={row.project.coverImageUrl} alt="">
+                    {row.project.verified ? (
+                      <span className="absolute left-3 top-3">
+                        <Badge variant="verify" className="bg-white px-2 py-1 shadow-sm">Verified project</Badge>
+                      </span>
+                    ) : null}
+                  </MediaCardImage>
+                  <div className="p-4">
+                    <IdentitiChip>{row.product?.name ?? "Linked project"}</IdentitiChip>
+                    <h3 className="type-card mt-2.5 break-words group-hover:text-brand sm:text-base">{row.project.name}</h3>
+                    {row.application || row.location || row.project.city ? (
+                      <p className="mt-1 text-sm text-muted-foreground">{row.application || row.location || row.project.city}</p>
+                    ) : null}
+                    {row.endorsement ? <p className="mt-2 text-sm leading-6 text-text-secondary">“{row.endorsement}”</p> : null}
+                  </div>
+                </Link>
+              ) : null,
+            )}
           </div>
         </IdentitiSection>
-      )}
+      ) : null}
 
       {people.length > 0 ? (
-        <IdentitiSection eyebrow="Used by verified professionals" title="People who specify or install this brand">
-          <div className="grid gap-3 md:grid-cols-2">
+        <IdentitiSection boxed eyebrow="Used by verified professionals" title="People who specify or install this brand">
+          <div className="grid gap-3 sm:grid-cols-2">
             {people.map((person) => (
               <PersonCard key={person.id} profile={person} />
             ))}
@@ -189,38 +297,49 @@ export function ProductBrandView({
         </IdentitiSection>
       ) : null}
 
-      {factory ? (
-        <a href={publicMediaUrl(factory.youtube_url) ?? factory.youtube_url} target="_blank" rel="noreferrer" className="grid gap-3 rounded-2xl bg-[#111a42] p-5 text-white sm:grid-cols-[1fr_auto] sm:items-center">
-          <div className="flex items-center gap-4">
-            <CirclePlay className="size-8" />
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#aeb7ff]">
+      {factory && factoryHref ? (
+        <a
+          href={factoryHref}
+          target="_blank"
+          rel="noreferrer"
+          className="group grid gap-3 rounded-lg bg-ink p-4 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5"
+        >
+          <span className="flex min-w-0 items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/10">
+              <CirclePlay className="size-6" aria-hidden />
+            </span>
+            <span className="min-w-0">
+              <span className="type-micro block text-white/70">
                 Factory tour{factory.duration_label ? ` · ${factory.duration_label}` : ""}
-              </p>
-              <p className="mt-1 font-bold">{factory.title}</p>
-            </div>
-          </div>
-          <span className="rounded-xl bg-white px-4 py-2.5 text-center text-sm font-bold text-[#111a42]">Watch videos</span>
+              </span>
+              <span className="mt-1 block break-words font-semibold">{factory.title}</span>
+            </span>
+          </span>
+          <span className="inline-flex min-h-11 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold text-foreground transition-colors group-hover:bg-surface-muted sm:min-h-9">
+            Watch videos
+            <span className="sr-only"> (opens YouTube in a new tab)</span>
+          </span>
         </a>
       ) : null}
 
-      <IdentitiSection eyebrow="AI review" title="What customers are saying">
-        <IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>
+      <IdentitiSection
+        boxed
+        eyebrow="AI review"
+        title="What customers are saying"
+        action={<IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>}
+      >
         {pulse.state === "ready" && pulse.review ? (
-          <p className="mt-4 text-[15px] leading-7 text-[#303757]">{pulse.review.summary}</p>
+          <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-5">
+            <p className="inline-flex items-center gap-1.5 type-micro text-brand">
+              <Sparkles className="size-3.5" aria-hidden />
+              AI-generated summary
+            </p>
+            <p className="mt-2 max-w-[68ch] text-[15px] leading-7 text-text-secondary">{pulse.review.summary}</p>
+          </div>
         ) : (
-          <p className="mt-4 text-sm text-[#747a95]">Not enough eligible sources for a labelled summary yet.</p>
+          <p className="text-sm leading-6 text-muted-foreground">Not enough eligible sources for a labelled summary yet.</p>
         )}
       </IdentitiSection>
-    </div>
-  );
-}
-
-function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-xl font-extrabold tracking-tight text-[#111a42]">{value}</div>
-      <div className="mt-1 text-xs leading-5 text-[#7a7f99]">{label}</div>
     </div>
   );
 }

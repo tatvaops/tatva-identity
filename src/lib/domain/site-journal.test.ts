@@ -114,3 +114,13 @@ describe("site journal mapping", () => {
     assert.equal(canAddEntry("published"), true);
   });
 });
+
+describe("member journal entries", () => {
+  it("cannot be typed as AI observations", async () => {
+    const { createSiteJournalEntrySchema, MEMBER_ENTRY_TYPES } = await import("./site-journal");
+    const base = { week_number: 3, title: "Slab poured", content: "Level 2 slab poured today." };
+    assert.equal(createSiteJournalEntrySchema.safeParse({ ...base, entry_type: "AI Observation" }).success, false);
+    assert.equal(createSiteJournalEntrySchema.safeParse({ ...base, entry_type: "Execution Update" }).success, true);
+    assert.equal(MEMBER_ENTRY_TYPES.includes("AI Observation" as never), false);
+  });
+});

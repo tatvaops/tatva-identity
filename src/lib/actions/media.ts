@@ -1,27 +1,23 @@
 "use server";
 
+import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { limitAction } from "@/lib/actions/notify";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
+import {
+  checkDocumentUpload,
+  checkPublicUpload,
+  documentObjectPath,
+  isOrganisationKind,
+  isOwnObjectPath,
+  isPublicKind,
+  PRIVATE_BUCKET,
+  PUBLIC_BUCKET,
+  publicObjectPath,
+  storedObjectAcceptable,
+} from "@/lib/media/upload-rules";
+import { errorFields, logEvent } from "@/lib/observability/log";
 import type { SupabaseClient } from "@supabase/supabase-js";
-
-const PUBLIC_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-const VIDEO_TYPES = new Set(["video/mp4", "video/webm"]);
-const PRIVATE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
-
-function formValue(formData: FormData, name: string, fallback = "") {
-  const value = formData.get(name);
-  return typeof value === "string" ? value : fallback;
-}
-
-function extensionFor(type: string) {
-  if (type === "image/png") return "png";
-  if (type === "image/webp") return "webp";
-  if (type === "image/gif") return "gif";
-  if (type === "application/pdf") return "pdf";
-  if (type === "video/webm") return "webm";
-  if (type === "video/mp4") return "mp4";
-  return "jpg";
-}
 
 async function organisationIdIfStaff(supabase: SupabaseClient, slug: string, userId: string) {
   const org = await supabase.from("organisations").select("id, created_by").eq("slug", slug).maybeSingle();
@@ -31,86 +27,154 @@ async function organisationIdIfStaff(supabase: SupabaseClient, slug: string, use
   return staff.data ? (org.data.id as string) : null;
 }
 
-export async function uploadPublicImage(formData: FormData): Promise<ActionResult> {
-  const auth = await requireUser();
-  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const file = formData.get("file");
-  const kind = formValue(formData, "kind", "avatar");
-  const video = kind === "video" || VIDEO_TYPES.has(file instanceof File ? file.type : "");
-  if (!(file instanceof File) || file.size === 0) return fail(video ? "Choose a video first." : "Choose an image first.");
-  if (video) {
-    if (file.size > 50 * 1024 * 1024) return fail("Keep videos under 50 MB.");
-    if (!VIDEO_TYPES.has(file.type)) return fail("Use an MP4 or WebM video.");
-  } else {
-    if (file.size > 5 * 1024 * 1024) return fail("Keep images under 5 MB.");
-    if (!PUBLIC_TYPES.has(file.type)) return fail("Use a JPEG, PNG or WebP image.");
-  }
-  let organisationId: string | null = null;
-  if (!video && (kind === "org-logo" || kind === "org-cover")) {
-    const slug = formValue(formData, "slug").trim();
-    if (!slug) return fail("Choose the organisation first.");
-    organisationId = await organisationIdIfStaff(auth.supabase, slug, auth.ctx.userId);
-    if (!organisationId) return fail("You cannot update this organisation.");
-  }
-  const path = `${auth.ctx.userId}/${kind}-${Date.now()}.${extensionFor(file.type)}`;
-  const uploaded = await auth.supabase.storage.from("identity-public").upload(path, file, {
-    upsert: true,
-    contentType: file.type,
-  });
-  if (uploaded.error) return fail(uploaded.error.message);
-  if (!video && kind === "avatar") {
-    const updated = await auth.supabase.from("profiles").update({ avatar_path: path }).eq("id", auth.ctx.userId);
-    if (updated.error) {
-      await auth.supabase.storage.from("identity-public").remove([path]);
-      return fail("The image uploaded, but the profile could not be updated.");
-    }
-  }
-  if (!video && kind === "cover") {
-    const updated = await auth.supabase.from("profiles").update({ cover_path: path }).eq("id", auth.ctx.userId);
-    if (updated.error) {
-      await auth.supabase.storage.from("identity-public").remove([path]);
-      return fail("The image uploaded, but the profile could not be updated.");
-    }
-  }
-  if (!video && (kind === "org-logo" || kind === "org-cover")) {
-    const updated = await auth.supabase
-      .from("organisations")
-      .update(kind === "org-logo" ? { logo_path: path } : { cover_path: path })
-      .eq("id", organisationId);
-    if (updated.error) {
-      await auth.supabase.storage.from("identity-public").remove([path]);
-      return fail("The image uploaded, but the organisation could not be updated.");
-    }
-  }
-  revalidatePath("/people");
-  revalidatePath("/professionals");
-  revalidatePath("/gig-workers");
-  revalidatePath("/passport");
-  revalidatePath("/companies");
-  return { ok: true, id: path };
+// ---------------------------------------------------------------------------
+// Direct-to-storage uploads.
+//
+// The browser asks for a signed upload URL (prepare*), sends the bytes straight
+// to Supabase Storage, then asks the server to attach the file (finish*). The
+// server checks the rules before issuing the URL and checks the stored object's
+// real size and type again before using it; a rejected object is deleted.
+// Storage policies still require every path to sit in the uploader's folder.
+// ---------------------------------------------------------------------------
+
+export type PreparedUpload = { ok: true; path: string; token: string } | { ok: false; error: string };
+
+function uploadStamp() {
+  return `${Date.now().toString(36)}${randomBytes(6).toString("hex")}`;
 }
 
-export async function uploadPrivateDocument(formData: FormData): Promise<ActionResult> {
+async function verifyStoredObject(
+  supabase: SupabaseClient,
+  bucket: string,
+  path: string,
+  expected: { contentType: string; size: number },
+) {
+  const info = await supabase.storage.from(bucket).info(path);
+  if (info.error || !info.data) return false;
+  return storedObjectAcceptable(expected, { contentType: info.data.contentType, size: info.data.size });
+}
+
+export async function prepareMediaUpload(input: {
+  kind: string;
+  contentType: string;
+  size: number;
+  organisationSlug?: string;
+}): Promise<PreparedUpload> {
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return { ok: false, error: auth.error ?? "Unavailable" };
+  if (!isPublicKind(input.kind)) return { ok: false, error: "That upload is not supported." };
+  const limited = await limitAction(`upload:${auth.ctx.userId}`, 30, 60_000);
+  if (limited && !limited.ok) return limited;
+  const check = checkPublicUpload(input.kind, String(input.contentType ?? ""), Number(input.size));
+  if (!check.ok) return check;
+  if (isOrganisationKind(input.kind)) {
+    const slug = String(input.organisationSlug ?? "").trim();
+    if (!slug || !(await organisationIdIfStaff(auth.supabase, slug, auth.ctx.userId))) {
+      return { ok: false, error: "You cannot update this organisation." };
+    }
+  }
+  const path = publicObjectPath(auth.ctx.userId, input.kind, input.contentType, uploadStamp());
+  const signed = await auth.supabase.storage.from(PUBLIC_BUCKET).createSignedUploadUrl(path);
+  if (signed.error || !signed.data) {
+    logEvent("warn", "storage.signed_upload_failed", { bucket: PUBLIC_BUCKET, ...errorFields(signed.error) });
+    return { ok: false, error: "Uploads are unavailable right now. Try again in a moment." };
+  }
+  return { ok: true, path: signed.data.path ?? path, token: signed.data.token };
+}
+
+export async function finishMediaUpload(input: {
+  kind: string;
+  path: string;
+  contentType: string;
+  size: number;
+  organisationSlug?: string;
+}): Promise<ActionResult> {
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const file = formData.get("file");
-  const label = formValue(formData, "label", "Document").trim() || "Document";
-  if (!(file instanceof File) || file.size === 0) return fail("Choose a file first.");
-  if (file.size > 10 * 1024 * 1024) return fail("Keep files under 10 MB.");
-  if (!PRIVATE_TYPES.has(file.type)) return fail("Use a JPEG, PNG, WebP or PDF.");
-  const path = `${auth.ctx.userId}/documents/${Date.now()}.${extensionFor(file.type)}`;
-  const uploaded = await auth.supabase.storage.from("identity-private").upload(path, file, {
-    upsert: true,
-    contentType: file.type,
-  });
-  if (uploaded.error) return fail(uploaded.error.message);
+  if (!isPublicKind(input.kind) || !isOwnObjectPath(auth.ctx.userId, input.path, "public")) {
+    return fail("That upload is not available.");
+  }
+  const storage = auth.supabase.storage.from(PUBLIC_BUCKET);
+  const check = checkPublicUpload(input.kind, input.contentType, Number(input.size));
+  if (!check.ok || !(await verifyStoredObject(auth.supabase, PUBLIC_BUCKET, input.path, input))) {
+    await storage.remove([input.path]);
+    return fail(check.ok ? "The upload did not match the file you chose. Try again." : check.error);
+  }
+
+  let organisationId: string | null = null;
+  if (isOrganisationKind(input.kind)) {
+    organisationId = await organisationIdIfStaff(auth.supabase, String(input.organisationSlug ?? "").trim(), auth.ctx.userId);
+    if (!organisationId) {
+      await storage.remove([input.path]);
+      return fail("You cannot update this organisation.");
+    }
+  }
+
+  // Avatars, covers and organisation images are attached here; other kinds
+  // (post, journal, portfolio, video) return the path for the caller's own save.
+  let attach: PromiseLike<{ error: unknown }> | null = null;
+  if (input.kind === "avatar") {
+    attach = auth.supabase.from("profiles").update({ avatar_path: input.path }).eq("id", auth.ctx.userId);
+  } else if (input.kind === "cover") {
+    attach = auth.supabase.from("profiles").update({ cover_path: input.path }).eq("id", auth.ctx.userId);
+  } else if (organisationId) {
+    const patch = input.kind === "org-logo" ? { logo_path: input.path } : { cover_path: input.path };
+    attach = auth.supabase.from("organisations").update(patch).eq("id", organisationId);
+  }
+  if (attach) {
+    const updated = await attach;
+    if (updated.error) {
+      await storage.remove([input.path]);
+      return fail("The file uploaded, but it could not be saved. Try again.");
+    }
+    revalidatePath("/people");
+    revalidatePath("/professionals");
+    revalidatePath("/gig-workers");
+    revalidatePath("/passport");
+    revalidatePath("/companies");
+  }
+  return { ok: true, id: input.path };
+}
+
+export async function prepareDocumentUpload(input: { contentType: string; size: number }): Promise<PreparedUpload> {
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return { ok: false, error: auth.error ?? "Unavailable" };
+  const limited = await limitAction(`upload:${auth.ctx.userId}`, 30, 60_000);
+  if (limited && !limited.ok) return limited;
+  const check = checkDocumentUpload(String(input.contentType ?? ""), Number(input.size));
+  if (!check.ok) return check;
+  const path = documentObjectPath(auth.ctx.userId, input.contentType, uploadStamp());
+  const signed = await auth.supabase.storage.from(PRIVATE_BUCKET).createSignedUploadUrl(path);
+  if (signed.error || !signed.data) {
+    logEvent("warn", "storage.signed_upload_failed", { bucket: PRIVATE_BUCKET, ...errorFields(signed.error) });
+    return { ok: false, error: "Uploads are unavailable right now. Try again in a moment." };
+  }
+  return { ok: true, path: signed.data.path ?? path, token: signed.data.token };
+}
+
+export async function finishDocumentUpload(input: {
+  path: string;
+  label: string;
+  contentType: string;
+  size: number;
+}): Promise<ActionResult> {
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  if (!isOwnObjectPath(auth.ctx.userId, input.path, "document")) return fail("That upload is not available.");
+  const storage = auth.supabase.storage.from(PRIVATE_BUCKET);
+  const check = checkDocumentUpload(input.contentType, Number(input.size));
+  if (!check.ok || !(await verifyStoredObject(auth.supabase, PRIVATE_BUCKET, input.path, input))) {
+    await storage.remove([input.path]);
+    return fail(check.ok ? "The upload did not match the file you chose. Try again." : check.error);
+  }
+  const label = String(input.label ?? "").trim().slice(0, 120) || "Document";
   const { error } = await auth.supabase.from("profile_documents").insert({
     profile_id: auth.ctx.userId,
     label,
-    storage_path: path,
+    storage_path: input.path,
   });
   if (error) {
-    await auth.supabase.storage.from("identity-private").remove([path]);
+    await storage.remove([input.path]);
     return fail("The document uploaded, but it could not be registered.");
   }
   revalidatePath("/passport");

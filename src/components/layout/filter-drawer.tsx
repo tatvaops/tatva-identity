@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer";
 
 export function FilterDrawer({
   title,
@@ -23,7 +23,13 @@ export function FilterDrawer({
         </Button>
         <Drawer open={open} onOpenChange={setOpen}>
           <DrawerContent>
-            <DrawerTitle className="text-base font-semibold">{title}</DrawerTitle>
+            <div className="flex items-center justify-between gap-3">
+              <DrawerTitle className="min-w-0 text-base font-semibold break-words">{title}</DrawerTitle>
+              <DrawerClose className="-mr-2 grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+                <X className="size-4" aria-hidden />
+                <span className="sr-only">Close</span>
+              </DrawerClose>
+            </div>
             <div className="mt-4">{children}</div>
           </DrawerContent>
         </Drawer>

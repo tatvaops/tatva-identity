@@ -1,61 +1,140 @@
 import Link from "next/link";
-import { PersonCard } from "@/components/cards/entity-cards";
+import { MapPin } from "lucide-react";
+import { DemoBadge } from "@/components/identity/demo-badge";
+import {
+  CARD_SHELL_LINKED,
+  CARD_TITLE,
+  CardMeta,
+  PersonCard,
+  STRETCHED_LINK,
+  publicCardFacts,
+} from "@/components/cards/entity-cards";
 import { EmptyState } from "@/components/states/empty-state";
 import { SafePhotoStrip } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
+import { AvailabilityBadge } from "@/components/identity/verification";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
 import { Input } from "@/components/ui/input";
 import { isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { getAuthContext } from "@/lib/data/query";
 import { getConnectionStates } from "@/lib/data/network";
+import { cn } from "@/lib/utils";
 import type { PublicProfile } from "@/lib/types/identity";
+
+const AVAILABILITY_OPTIONS: [string, string][] = [
+  ["open_to_gigs", "Open to gigs"],
+  ["open_to_jobs", "Open to jobs"],
+  ["available_immediately", "Available immediately"],
+  ["open_to_opportunities", "Open to opportunities"],
+  ["not_looking", "Not looking"],
+];
+
+const fieldLabel = "text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground";
 
 function DirectoryFilters({
   query,
   city,
   availability,
   skill,
-}: {
+}: Readonly<{
   query?: string;
   city?: string;
   availability?: string;
   skill?: string;
-}) {
+}>) {
   return (
     <form className="space-y-4" method="get">
-      <label className="block space-y-1 text-sm">
-        <span className="font-semibold">Name or headline</span>
-        <Input name="q" defaultValue={query} placeholder="Name, trade, skill" />
+      <label className="block space-y-1.5 text-sm">
+        <span className={fieldLabel}>Name or headline</span>
+        <Input name="q" defaultValue={query} placeholder="Name, trade, skill" className="h-11 lg:h-10" />
       </label>
-      <label className="block space-y-1 text-sm">
-        <span className="font-semibold">Skill or trade</span>
-        <Input name="skill" defaultValue={skill} placeholder="Skill or trade" />
+      <label className="block space-y-1.5 text-sm">
+        <span className={fieldLabel}>Skill or trade</span>
+        <Input name="skill" defaultValue={skill} placeholder="Skill or trade" className="h-11 lg:h-10" />
       </label>
-      <label className="block space-y-1 text-sm">
-        <span className="font-semibold">City</span>
-        <Input name="city" defaultValue={city} placeholder="City" />
+      <label className="block space-y-1.5 text-sm">
+        <span className={fieldLabel}>City</span>
+        <Input name="city" defaultValue={city} placeholder="City" className="h-11 lg:h-10" />
       </label>
-      <label className="block space-y-1 text-sm">
-        <span className="font-semibold">Availability</span>
+      <label className="block space-y-1.5 text-sm">
+        <span className={fieldLabel}>Availability</span>
         <select
           name="availability"
           defaultValue={availability}
-          className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground lg:h-10"
         >
           <option value="">Any availability</option>
-          <option value="open_to_gigs">Open to gigs</option>
-          <option value="open_to_jobs">Open to jobs</option>
-          <option value="available_immediately">Available immediately</option>
-          <option value="open_to_opportunities">Open to opportunities</option>
-          <option value="not_looking">Not looking</option>
+          {AVAILABILITY_OPTIONS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
       </label>
-      <button type="submit" className="h-10 w-full rounded-lg bg-primary text-sm font-medium text-white">
+      <button
+        type="submit"
+        className="pressable h-11 w-full rounded-md bg-brand text-sm font-medium text-primary-foreground hover:bg-brand-hover lg:h-10"
+      >
         Apply filters
       </button>
     </form>
   );
+}
+
+/** Title, intro, and a one-line summary of what is showing. Sits above the filter column so phones read it first. */
+function DirectoryHeader({
+  title,
+  body,
+  count,
+  noun,
+  filters,
+}: Readonly<{
+  title: string;
+  body: string;
+  count: number;
+  noun: [string, string];
+  filters: Array<[string, string | undefined]>;
+}>) {
+  const active = filters.filter((entry): entry is [string, string] => Boolean(entry[1]));
+  return (
+    <header className="min-w-0 lg:col-span-2">
+      <h1 className="type-page text-foreground">{title}</h1>
+      <p className="mt-2 max-w-3xl text-[15px] leading-7 text-text-secondary">{body}</p>
+      {count > 0 || active.length > 0 ? (
+        <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="type-meta">
+            Showing {count} {count === 1 ? noun[0] : noun[1]}
+            {active.length > 0 ? " for" : ""}
+          </p>
+          {active.map(([label, value]) => (
+            <span
+              key={label}
+              className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm border border-border bg-white px-2 py-0.5 text-xs text-text-secondary"
+            >
+              <span className="text-muted-foreground">{label}:</span>
+              <span className="truncate font-medium text-foreground">{value}</span>
+            </span>
+          ))}
+          {active.length > 0 ? (
+            <form method="get">
+              <button
+                type="submit"
+                className="inline-flex min-h-11 items-center text-xs font-medium text-brand hover:underline sm:min-h-0"
+              >
+                Clear filters
+              </button>
+            </form>
+          ) : null}
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+function availabilityLabel(value?: string) {
+  if (!value) return undefined;
+  return AVAILABILITY_OPTIONS.find(([key]) => key === value)?.[1] ?? value;
 }
 
 export async function IdentitiPeopleDirectory({
@@ -66,7 +145,7 @@ export async function IdentitiPeopleDirectory({
   city,
   availability,
   skill,
-}: {
+}: Readonly<{
   title: string;
   body: string;
   people: PublicProfile[];
@@ -74,36 +153,57 @@ export async function IdentitiPeopleDirectory({
   city?: string;
   availability?: string;
   skill?: string;
-}) {
+}>) {
   const session = await getAuthContext();
   const states = await getConnectionStates(session.userId, people.map((person) => person.id));
   const filtered = Boolean(query || city || availability || skill);
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <DirectoryHeader
+        title={title}
+        body={body}
+        count={people.length}
+        noun={["passport", "passports"]}
+        filters={[
+          ["Search", query],
+          ["Skill", skill],
+          ["City", city],
+          ["Availability", availabilityLabel(availability)],
+        ]}
+      />
       <FilterDrawer title="Filters">
-        <div className="h-fit border border-border bg-white p-4">
+        <div className="surface-card h-fit p-4">
           <DirectoryFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
-      <div>
-        <h1 className="type-page">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">{body}</p>
+      <div className="min-w-0">
         {people.length === 0 ? (
           <EmptyState
-            className="mt-6"
             title={filtered ? "No matching professionals" : "No people yet"}
             body={
               filtered
-                ? "Try another city, skill or availability."
-                : "When a professional publishes a passport, they appear here."
+                ? "No published passport matches these filters. Try another city, skill or availability, or clear the filters."
+                : "When a professional publishes a passport, they appear here with their headline, city and labelled verification."
+            }
+            action={
+              filtered ? null : (
+                <Link
+                  href="/auth/sign-in"
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
+                >
+                  Create your passport
+                </Link>
+              )
             }
           />
         ) : (
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
             {people.map((person) => (
-              <PersonCard key={person.id} profile={person} connectionState={states.get(person.id) ?? "connect"} />
+              <li key={person.id} className="min-w-0">
+                <PersonCard profile={person} connectionState={states.get(person.id) ?? "connect"} />
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>
@@ -117,62 +217,108 @@ export function GigWorkerDirectory({
   city,
   availability,
   skill,
-}: {
+}: Readonly<{
   people: PublicProfile[];
   portfolios: Record<string, { image_url: string; caption: string | null }[]>;
   query?: string;
   city?: string;
   availability?: string;
   skill?: string;
-}) {
+}>) {
   const workers = people.filter((person) => isGigOccupation(person.occupationMode));
   const filtered = Boolean(query || city || availability || skill);
   return (
-    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <DirectoryHeader
+        title="Gig workers"
+        body="Tradespeople shown by delivered work, availability and supervisor reviews."
+        count={workers.length}
+        noun={["gig worker", "gig workers"]}
+        filters={[
+          ["Search", query],
+          ["Trade", skill],
+          ["City", city],
+          ["Availability", availabilityLabel(availability)],
+        ]}
+      />
       <FilterDrawer title="Filters">
-        <div className="h-fit border border-border bg-white p-4">
+        <div className="surface-card h-fit p-4">
           <DirectoryFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
-      <div>
-        <h1 className="type-page">Gig workers</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">Tradespeople shown by delivered work, availability and supervisor reviews.</p>
+      <div className="min-w-0">
         {workers.length === 0 ? (
           <EmptyState
-            className="mt-6"
             title={filtered ? "No matching gig workers" : "No gig workers yet"}
-            body={filtered ? "Try another city, trade or availability." : "When a worker publishes photos, they appear here."}
+            body={
+              filtered
+                ? "No published gig-worker passport matches these filters. Try another city, trade or availability."
+                : "When a worker publishes a passport with site photos, they appear here with their trade and city."
+            }
+            action={
+              filtered ? null : (
+                <Link
+                  href="/auth/sign-in"
+                  className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
+                >
+                  Create your passport
+                </Link>
+              )
+            }
           />
         ) : (
-          <div className="mt-6 grid gap-4 md:grid-cols-2">
-            {workers.map((person) => {
-              const photos = (portfolios[person.id] ?? []).map((photo) => photo.image_url);
-              return (
-                <Link
-                  key={person.id}
-                  href={personPublicHref(person.handle, person.occupationMode)}
-              className="overflow-hidden border border-border bg-white"
-                >
-                  <SafePhotoStrip urls={photos} />
-                  <div className="flex items-start gap-3 p-4">
-                    <InitialsAvatar
-                      initials={initialsFromName(person.fullName)}
-                      hue={hueFromId(person.id)}
-                      size={48}
-                      src={person.avatarPath}
-                    />
-                    <div className="min-w-0">
-                      <p className="font-semibold">{person.fullName}</p>
-                      <p className="text-sm text-muted-foreground">{person.headline}</p>
-                      <p className="mt-1 text-sm text-muted-foreground">{person.city}</p>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+          <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+            {workers.map((person) => (
+              <li key={person.id} className="min-w-0">
+                <GigWorkerCard person={person} photos={(portfolios[person.id] ?? []).map((photo) => photo.image_url)} />
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </div>
+  );
+}
+
+function GigWorkerCard({ person, photos }: Readonly<{ person: PublicProfile; photos: string[] }>) {
+  const facts = publicCardFacts(person);
+  return (
+    <article className={CARD_SHELL_LINKED}>
+      <SafePhotoStrip urls={photos} className="h-32 sm:h-36" />
+      <div className="flex min-w-0 flex-1 items-start gap-3 p-4">
+        <InitialsAvatar
+          initials={initialsFromName(person.fullName)}
+          hue={hueFromId(person.id)}
+          size={48}
+          src={person.avatarPath}
+        />
+        <div className="min-w-0 flex-1">
+          <h2 className="min-w-0">
+            <Link
+              href={personPublicHref(person.handle, person.occupationMode)}
+              className={cn(CARD_TITLE, STRETCHED_LINK, "truncate")}
+            >
+              {person.fullName}
+            </Link>
+          </h2>
+          {person.headline ? (
+            <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{person.headline}</p>
+          ) : null}
+          <CardMeta
+            className="mt-2"
+            items={[
+              facts.city
+                ? { key: "city", icon: <MapPin className="size-3.5 shrink-0" aria-hidden />, label: facts.city }
+                : null,
+              facts.trade ? { key: "trade", label: facts.trade } : null,
+            ]}
+          />
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+            <DemoBadge id={person.id} />
+            {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
+          </div>
+        </div>
+      </div>
+    </article>
   );
 }

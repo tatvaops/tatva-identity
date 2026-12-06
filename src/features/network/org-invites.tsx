@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { InitialsAvatar } from "@/components/identity/visuals";
+import { initialsFromName } from "@/lib/domain/passport-strength";
 import { respondToOrganisationInvite } from "@/lib/actions/organisation";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
 import type { Organisation } from "@/lib/types/identity";
@@ -20,17 +22,31 @@ export function OrganisationInvites({
   return (
     <div className="space-y-3">
       {items.map((item) => (
-        <Card key={item.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div>
-            <p className="font-semibold">{item.organisation.name}</p>
-            <p className="text-sm text-muted-foreground">{item.roleTitle || "Member invitation"}</p>
-            <a className="text-xs text-primary hover:underline" href={brandPublicHref(item.organisation.passportKind, item.organisation.slug)}>
-              View organisation
-            </a>
+        <Card key={item.id} className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <InitialsAvatar
+              initials={initialsFromName(item.organisation.name)}
+              hue={250}
+              size={44}
+              className="rounded-md"
+              src={item.organisation.logoPath}
+            />
+            <div className="min-w-0">
+              <p className="type-micro">Team invitation</p>
+              <p className="type-card mt-1 break-words text-foreground">{item.organisation.name}</p>
+              <p className="mt-0.5 text-sm text-text-secondary">{item.roleTitle || "Member invitation"}</p>
+              <a
+                className="mt-1 inline-flex min-h-11 items-center text-xs font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+                href={brandPublicHref(item.organisation.passportKind, item.organisation.slug)}
+              >
+                View organisation
+              </a>
+            </div>
           </div>
-          <div className="flex gap-2">
+          <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex">
             <Button
               size="sm"
+              className="h-11 sm:h-9"
               disabled={pending}
               onClick={() =>
                 start(async () => {
@@ -45,6 +61,7 @@ export function OrganisationInvites({
             <Button
               size="sm"
               variant="outline"
+              className="h-11 sm:h-9"
               disabled={pending}
               onClick={() =>
                 start(async () => {
@@ -60,7 +77,7 @@ export function OrganisationInvites({
         </Card>
       ))}
       {error ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}

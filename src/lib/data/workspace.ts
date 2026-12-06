@@ -822,3 +822,40 @@ export async function isPersonBlocked(blockerId: string, blockedId: string) {
     .maybeSingle();
   return Boolean(data);
 }
+
+export type IncomingRecommendationRequest = {
+  id: string;
+  createdAt: string;
+  requester: PublicProfile;
+};
+
+/** Open recommendation requests other people sent to this person, newest first. */
+export async function listIncomingRecommendationRequests(
+  profileId: string,
+): Promise<ListResult<IncomingRecommendationRequest>> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredList();
+  const { data, error } = await supabase
+    .from("recommendation_requests")
+    .select("id, from_profile_id, created_at")
+    .eq("to_profile_id", profileId)
+    .eq("status", "pending")
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) return listFail(error.message);
+  const rows = data ?? [];
+  if (rows.length === 0) return listOk([]);
+  const people = await supabase
+    .from("public_profiles")
+    .select("*")
+    .in("id", rows.map((row) => row.from_profile_id));
+  const byId = new Map((people.data ?? []).map((row) => [row.id as string, mapPublicProfile(row)]));
+  return listOk(
+    rows
+      .map((row) => {
+        const requester = byId.get(row.from_profile_id as string);
+        return requester ? { id: row.id as string, createdAt: row.created_at as string, requester } : null;
+      })
+      .filter((row): row is IncomingRecommendationRequest => row !== null),
+  );
+}

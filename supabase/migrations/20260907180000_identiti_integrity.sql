@@ -18,10 +18,10 @@ where a.ctid < b.ctid
   and a.viewer_profile_id is not null
   and a.viewed_profile_id = b.viewed_profile_id
   and a.viewer_profile_id = b.viewer_profile_id
-  and a.created_at::date = b.created_at::date;
+  and (a.created_at at time zone 'UTC')::date = (b.created_at at time zone 'UTC')::date;
 
-create unique index if not exists profile_views_daily_unique
-  on public.profile_views (viewed_profile_id, viewer_profile_id, (created_at::date))
+create unique index if not exists profile_views_daily_unique -- UTC day: a bare timestamptz::date cast is not immutable and cannot be indexed
+  on public.profile_views (viewed_profile_id, viewer_profile_id, ((created_at at time zone 'UTC')::date))
   where viewer_profile_id is not null;
 
 -- ---------------------------------------------------------------------------

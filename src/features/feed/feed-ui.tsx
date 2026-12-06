@@ -1,17 +1,16 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { Award, Briefcase, FolderKanban, ImageIcon, Video } from "lucide-react";
+import { useId, useRef, useState, useTransition } from "react";
+import { Award, Briefcase, Flag, FolderKanban, ImageIcon, MessageSquare, ThumbsUp, Trash2, Video } from "lucide-react";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/components/providers/session-provider";
 import { addComment, createPost, deleteOwnPost, reportPost, togglePostReaction } from "@/lib/actions/network";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
@@ -20,6 +19,9 @@ import type { Post, PostComment, PublicProfile } from "@/lib/types/identity";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
+import { DemoBadge } from "@/components/identity/demo-badge";
+import { POST_TYPE_LABEL } from "@/lib/domain/post-types";
+import { cn } from "@/lib/utils";
 
 const POST_TYPES = [
   ["update", "Professional update"],
@@ -36,23 +38,13 @@ const POST_TYPES = [
   ["project_milestone", "Project update"],
 ] as const;
 
-const POST_TYPE_LABEL: Record<string, string> = {
-  update: "Professional update",
-  project_completion: "Project",
-  before_after: "Project",
-  hiring: "Hiring",
-  gig_requirement: "Gig",
-  job_vacancy: "Job",
-  certification: "Credential",
-  new_employee: "Professional update",
-  work_anniversary: "Professional update",
-  project_milestone: "Project",
-  vendor_completion: "Project",
-  case_study: "Project",
-  product_service: "Service",
-  site_progress: "Project",
-  skill_achievement: "Achievement",
-};
+const SELECT_CLASS =
+  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
+
+function relativeTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : formatDistanceToNow(date, { addSuffix: true });
+}
 
 export function PostComposer({ openOnMount = false }: { openOnMount?: boolean }) {
   const { profile } = useSession();
@@ -62,46 +54,59 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
   const [postType, setPostType] = useState("update");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [uploading, setUploading] = useState<"photo" | "video" | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const [photoPath, setPhotoPath] = useState<string | null>(null);
   const [youtubeUrl, setYoutubeUrl] = useState("");
+  const bodyId = useId();
 
   if (!profile) {
     return (
-      <Card className="p-4 text-sm">
-        <Link href="/auth/sign-in?next=/feed" className="text-primary hover:underline">
-          Sign in
-        </Link>{" "}
-        to share an update, project, achievement or opportunity.
+      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="min-w-0">
+          <p className="type-card">Share your work with the network</p>
+          <p className="mt-1 text-sm leading-6 text-text-secondary">
+            Sign in to post an update, project, achievement or opportunity from your passport.
+          </p>
+        </div>
+        <Button asChild className="h-11 shrink-0 sm:h-9">
+          <Link href="/auth/sign-in?next=/feed">Sign in</Link>
+        </Button>
       </Card>
     );
   }
 
+  const quick = [
+    ["Photo", ImageIcon],
+    ["Video", Video],
+    ["Project", FolderKanban],
+    ["Job", Briefcase],
+    ["Credential", Award],
+  ] as const;
+
   return (
     <>
-      <Card className="p-4">
-        <div className="flex gap-3">
+      <Card className="p-3 sm:p-4">
+        <div className="flex items-center gap-3">
           <InitialsAvatar initials={initialsFromName(profile.fullName)} hue={hueFromId(profile.id)} size={44} src={profile.avatarPath} />
           <button
-            className="h-11 flex-1 border border-border bg-surface-muted px-4 text-left text-sm text-muted-foreground hover:bg-muted"
+            type="button"
+            className="pressable flex h-11 min-w-0 flex-1 items-center rounded-full border border-border bg-surface-muted px-4 text-left text-sm text-muted-foreground hover:border-border-strong hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => setOpen(true)}
           >
-            Share an update, project, achievement or opportunity...
+            <span className="truncate">Share an update, project or opportunity…</span>
           </button>
         </div>
-        <div className="mt-3 flex flex-wrap gap-1">
-          {[
-            ["Photo", ImageIcon],
-            ["Video", Video],
-            ["Project", FolderKanban],
-            ["Job", Briefcase],
-            ["Credential", Award],
-          ].map(([label, Icon]) => (
+        <div className="mt-2 grid grid-cols-5 gap-1 border-t border-border pt-2 sm:flex sm:flex-wrap">
+          {quick.map(([label, Icon]) => (
             <Button
-              key={label as string}
+              key={label}
+              type="button"
               variant="ghost"
               size="sm"
+              disabled={pending && (label === "Photo" || label === "Video")}
+              className="h-12 flex-col gap-0.5 px-1 text-[11px] sm:h-9 sm:flex-row sm:gap-2 sm:px-2.5 sm:text-xs"
               onClick={() => {
                 if (label === "Photo") photoInput.current?.click();
                 else if (label === "Video") videoInput.current?.click();
@@ -117,8 +122,8 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
                 } else setOpen(true);
               }}
             >
-              <Icon />
-              {label as string}
+              <Icon aria-hidden />
+              {label}
             </Button>
           ))}
           <input
@@ -126,14 +131,17 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
             className="hidden"
+            aria-label="Upload a photo"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (!file) return;
+              setUploading("photo");
               start(async () => {
                 const data = new FormData();
                 data.set("file", file);
                 data.set("kind", "post");
-                const result = await uploadPublicImage(data);
+                const result = await uploadPublicMedia(data);
+                setUploading(null);
                 if (!result.ok) {
                   setError(result.error);
                   return;
@@ -148,14 +156,17 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
             type="file"
             accept="video/mp4,video/webm"
             className="hidden"
+            aria-label="Upload a video"
             onChange={(event) => {
               const file = event.target.files?.[0];
               if (!file) return;
+              setUploading("video");
               start(async () => {
                 const data = new FormData();
                 data.set("file", file);
                 data.set("kind", "video");
-                const result = await uploadPublicImage(data);
+                const result = await uploadPublicMedia(data);
+                setUploading(null);
                 if (!result.ok) {
                   setError(result.error);
                   return;
@@ -167,70 +178,110 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
             }}
           />
         </div>
+        {uploading ? (
+          <p className="mt-2 px-1 text-xs text-muted-foreground" role="status">
+            Uploading {uploading}…
+          </p>
+        ) : null}
+        {error && !open ? (
+          <p className="mt-2 px-1 text-sm text-destructive" role="alert">
+            {error}
+          </p>
+        ) : null}
       </Card>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogTitle>Share with the work network</DialogTitle>
-          <label className="mt-3 block text-sm font-medium" htmlFor="post-type">
-            Type
-          </label>
-          <select
-            id="post-type"
-            className="mt-1 h-10 w-full rounded-lg border border-input px-3 text-sm"
-            value={postType}
-            onChange={(e) => setPostType(e.target.value)}
-          >
-            {POST_TYPES.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-          <Textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="What did you complete, hire for, or verify?"
-            className="mt-3 min-h-32"
-          />
-          <label className="mt-3 block text-sm font-medium" htmlFor="post-video">
-            Video (optional)
-          </label>
-          <Input
-            id="post-video"
-            value={youtubeUrl}
-            onChange={(event) => setYoutubeUrl(event.target.value)}
-            placeholder="https://www.youtube.com/watch?v=… or upload from this device"
-            className="mt-1"
-          />
-          <input
-            type="file"
-            accept="video/mp4,video/webm"
-            className="mt-2 block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-zinc-100 file:px-2 file:py-1 file:text-xs"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              start(async () => {
-                const data = new FormData();
-                data.set("file", file);
-                data.set("kind", "video");
-                const result = await uploadPublicImage(data);
-                if (!result.ok) {
-                  setError(result.error);
-                  return;
-                }
-                setYoutubeUrl(result.id ?? "");
-              });
-            }}
-          />
-          <p className="mt-1 text-xs text-muted-foreground">Upload from this device (MP4 or WebM, under 50 MB)</p>
-          {photoPath ? <p className="mt-2 text-xs text-muted-foreground">Photo attached and will publish with this update.</p> : null}
-          {youtubeUrl && !youtubeUrl.startsWith("http") ? (
-            <p className="mt-2 text-xs text-muted-foreground">Video attached and will publish with this update.</p>
-          ) : null}
-          {error && <p className="mt-2 text-sm text-rose-700">{error}</p>}
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-foreground" htmlFor="post-type">
+                Type
+              </label>
+              <select
+                id="post-type"
+                className={cn(SELECT_CLASS, "mt-1.5")}
+                value={postType}
+                onChange={(e) => setPostType(e.target.value)}
+              >
+                {POST_TYPES.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-foreground" htmlFor={bodyId}>
+                Post
+              </label>
+              <Textarea
+                id={bodyId}
+                value={body}
+                onChange={(e) => setBody(e.target.value)}
+                placeholder="What did you complete, hire for, or verify?"
+                className="mt-1.5 min-h-32 text-[15px] leading-6"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-foreground" htmlFor="post-video">
+                Video <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
+              <Input
+                id="post-video"
+                value={youtubeUrl}
+                onChange={(event) => setYoutubeUrl(event.target.value)}
+                placeholder="https://www.youtube.com/watch?v=…"
+                aria-describedby="post-video-hint"
+                className="mt-1.5 h-11 sm:h-10"
+              />
+              <input
+                type="file"
+                accept="video/mp4,video/webm"
+                aria-label="Upload a video from this device"
+                className="mt-2 block w-full min-w-0 text-sm text-text-secondary file:mr-3 file:h-11 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-white file:px-3 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface-muted sm:file:h-9"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  setUploading("video");
+                  start(async () => {
+                    const data = new FormData();
+                    data.set("file", file);
+                    data.set("kind", "video");
+                    const result = await uploadPublicMedia(data);
+                    setUploading(null);
+                    if (!result.ok) {
+                      setError(result.error);
+                      return;
+                    }
+                    setYoutubeUrl(result.id ?? "");
+                  });
+                }}
+              />
+              <p id="post-video-hint" className="mt-1.5 text-xs text-muted-foreground">
+                Paste a YouTube link, or upload from this device (MP4 or WebM, under 50 MB).
+              </p>
+            </div>
+            {photoPath || (youtubeUrl && !youtubeUrl.startsWith("http")) || uploading ? (
+              <ul className="space-y-1 rounded-md bg-surface-muted px-3 py-2 text-xs text-text-secondary" aria-live="polite">
+                {uploading ? <li>Uploading {uploading}…</li> : null}
+                {photoPath ? <li>Photo attached and will publish with this update.</li> : null}
+                {youtubeUrl && !youtubeUrl.startsWith("http") ? <li>Video attached and will publish with this update.</li> : null}
+              </ul>
+            ) : null}
+            {error ? (
+              <p className="text-sm text-destructive" role="alert">
+                {error}
+              </p>
+            ) : null}
+          </div>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="ghost" className="h-11 sm:h-9" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
             <Button
+              className="h-11 sm:h-9 sm:px-5"
               disabled={pending}
+              aria-busy={pending}
               onClick={() =>
                 start(async () => {
                   const result = await createPost(body, postType, photoPath, youtubeUrl);
@@ -241,12 +292,13 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
                   setBody("");
                   setPhotoPath(null);
                   setYoutubeUrl("");
+                  setError(null);
                   setOpen(false);
                   router.refresh();
                 })
               }
             >
-              Post
+              {pending ? (uploading ? "Uploading…" : "Posting…") : "Post"}
             </Button>
           </div>
         </DialogContent>
@@ -254,6 +306,8 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
     </>
   );
 }
+
+const ACTION = "h-11 flex-1 gap-1.5 px-2 text-text-secondary sm:h-9 sm:flex-none sm:px-3";
 
 export function PostCard({
   post,
@@ -281,9 +335,12 @@ export function PostCard({
   const [count, setCount] = useState(likeCount);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const commentRef = useRef<HTMLTextAreaElement>(null);
+  const when = relativeTime(post.createdAt);
+  const subtitle = [author?.headline, author?.classification].filter(Boolean).join(" · ");
   return (
-    <article className="border border-border bg-white p-4">
-      <div className="flex gap-3">
+    <article className="surface-card p-4 sm:p-5">
+      <header className="flex gap-3">
         <InitialsAvatar
           initials={initialsFromName(name)}
           hue={author ? hueFromId(author.id) : 250}
@@ -292,143 +349,215 @@ export function PostCard({
           className={!author ? "rounded-md" : undefined}
         />
         <div className="min-w-0 flex-1">
-          {author ? (
-            <Link href={href} className="text-sm font-semibold hover:text-primary">
-              {name}
-            </Link>
-          ) : (
-            <p className="text-sm font-semibold">{name}</p>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {[author?.headline, author?.classification, formatDistanceToNow(new Date(post.createdAt), { addSuffix: true })]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          <Badge variant="outline" className="mt-2">
-            {POST_TYPE_LABEL[post.postType] ?? post.postType.replaceAll("_", " ")}
-          </Badge>
-          <p className="mt-3 text-sm leading-6">{post.body}</p>
-          {post.mediaPath ? <PhotoFrame src={post.mediaPath} alt="" className="mt-3 h-64" /> : null}
-          <YoutubeEmbed url={post.youtubeUrl} title={`${name} video`} />
-          {comments.length > 0 ? (
-            <ul className="mt-4 space-y-3 border-t border-border pt-3">
-              {comments.map((comment) => {
-                const commentAuthor = commentAuthors.find((person) => person.id === comment.authorId);
-                return (
-                  <li key={comment.id} className="text-sm">
-                    {commentAuthor ? (
-                      <Link href={personPublicHref(commentAuthor.handle, commentAuthor.occupationMode)} className="font-medium hover:text-primary">
-                        {commentAuthor.fullName}
-                      </Link>
-                    ) : (
-                      <span className="font-medium">Member</span>
-                    )}
-                    <p className="mt-0.5 text-muted-foreground">{comment.body}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : null}
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
-            <Button
-              type="button"
-              size="sm"
-              variant={likedState ? "secondary" : "outline"}
-              disabled={!userId || pending}
-              onClick={() =>
-                start(async () => {
-                  const result = await togglePostReaction(post.id, likedState);
-                  if (!result.ok) {
-                    setError(result.error);
-                    return;
-                  }
-                  setLiked(!likedState);
-                  setCount((value) => Math.max(0, value + (likedState ? -1 : 1)));
-                  router.refresh();
-                })
-              }
-            >
-              {likedState ? "Liked" : "Like"}
-              {count > 0 ? ` · ${count}` : ""}
-            </Button>
-            {userId === post.authorProfileId ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={pending}
-                onClick={() =>
-                  start(async () => {
-                    const result = await deleteOwnPost(post.id);
-                    if (!result.ok) setError(result.error);
-                    else router.refresh();
-                  })
-                }
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {author ? (
+              <Link
+                href={href}
+                className="truncate text-sm font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline focus-visible:underline focus-visible:outline-none"
               >
-                Delete
-              </Button>
-            ) : null}
-            {userId ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={pending}
-                onClick={() => {
-                  if (!window.confirm("Report this post to platform operators?")) return;
-                  start(async () => {
-                    const result = await reportPost(post.id, "inappropriate");
-                    if (!result.ok) {
-                      setError(result.error);
-                      return;
-                    }
-                    setError(null);
-                    router.refresh();
-                  });
-                }}
-              >
-                Report
-              </Button>
-            ) : null}
+                {name}
+              </Link>
+            ) : (
+              <p className="truncate text-sm font-semibold text-foreground">{name}</p>
+            )}
+            <DemoBadge id={post.id} />
           </div>
-          {userId ? (
-            <form
-              className="mt-3 space-y-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                start(async () => {
-                  const result = await addComment(post.id, comment);
-                  if (!result.ok) {
-                    setError(result.error);
-                    return;
-                  }
-                  setComment("");
-                  router.refresh();
-                });
-              }}
-            >
-              <label className="sr-only" htmlFor={`comment-${post.id}`}>
-                Comment
-              </label>
-              <Textarea
-                id={`comment-${post.id}`}
-                value={comment}
-                onChange={(event) => setComment(event.target.value)}
-                placeholder="Write a comment"
-                className="min-h-16"
-              />
-              <Button type="submit" size="sm" disabled={pending}>
-                Comment
-              </Button>
-            </form>
-          ) : null}
-          {error ? (
-            <p className="mt-2 text-sm text-rose-700" role="alert">
-              {error}
-            </p>
-          ) : null}
+          {subtitle ? <p className="line-clamp-1 text-xs text-muted-foreground">{subtitle}</p> : null}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+            <span className="font-medium text-text-secondary">
+              {POST_TYPE_LABEL[post.postType] ?? post.postType.replaceAll("_", " ")}
+            </span>
+            {when ? (
+              <>
+                <span aria-hidden>·</span>
+                <time dateTime={post.createdAt}>{when}</time>
+              </>
+            ) : null}
+          </p>
         </div>
+      </header>
+
+      {post.body ? (
+        <p className="mt-3 whitespace-pre-line break-words text-[15px] leading-7 text-foreground">{post.body}</p>
+      ) : null}
+      {post.mediaPath ? (
+        <PhotoFrame
+          src={post.mediaPath}
+          alt={`Photo shared by ${name}`}
+          className="mt-3 aspect-[4/3] w-full rounded-md sm:aspect-[16/10]"
+          fallback={false}
+        />
+      ) : null}
+      <YoutubeEmbed url={post.youtubeUrl} title={`${name} video`} />
+
+      {count > 0 || comments.length > 0 ? (
+        <p className="mt-3 flex gap-3 text-xs text-muted-foreground">
+          {count > 0 ? (
+            <span>
+              {count} {count === 1 ? "like" : "likes"}
+            </span>
+          ) : null}
+          {comments.length > 0 ? (
+            <span>
+              {comments.length} {comments.length === 1 ? "comment" : "comments"}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+
+      <div className="mt-3 flex flex-wrap gap-1 border-t border-border pt-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className={cn(ACTION, likedState && "text-brand hover:text-brand")}
+          aria-pressed={likedState}
+          disabled={!userId || pending}
+          title={userId ? undefined : "Sign in to like posts"}
+          onClick={() =>
+            start(async () => {
+              const result = await togglePostReaction(post.id, likedState);
+              if (!result.ok) {
+                setError(result.error);
+                return;
+              }
+              setLiked(!likedState);
+              setCount((value) => Math.max(0, value + (likedState ? -1 : 1)));
+              router.refresh();
+            })
+          }
+        >
+          <ThumbsUp className={likedState ? "fill-current" : undefined} aria-hidden />
+          {likedState ? "Liked" : "Like"}
+        </Button>
+        {userId ? (
+          <Button type="button" size="sm" variant="ghost" className={ACTION} onClick={() => commentRef.current?.focus()}>
+            <MessageSquare aria-hidden />
+            Comment
+          </Button>
+        ) : null}
+        {userId === post.authorProfileId ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={ACTION}
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const result = await deleteOwnPost(post.id);
+                if (!result.ok) setError(result.error);
+                else router.refresh();
+              })
+            }
+          >
+            <Trash2 aria-hidden />
+            Delete
+          </Button>
+        ) : null}
+        {userId ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className={ACTION}
+            disabled={pending}
+            onClick={() => {
+              if (!window.confirm("Report this post to platform operators?")) return;
+              start(async () => {
+                const result = await reportPost(post.id, "inappropriate");
+                if (!result.ok) {
+                  setError(result.error);
+                  return;
+                }
+                setError(null);
+                router.refresh();
+              });
+            }}
+          >
+            <Flag aria-hidden />
+            Report
+          </Button>
+        ) : null}
       </div>
+
+      {comments.length > 0 ? (
+        <ul className="mt-3 space-y-3 border-t border-border pt-3" aria-label="Comments">
+          {comments.map((comment) => {
+            const commentAuthor = commentAuthors.find((person) => person.id === comment.authorId);
+            const commentName = commentAuthor?.fullName ?? "Member";
+            return (
+              <li key={comment.id} className="flex gap-2.5">
+                <InitialsAvatar
+                  initials={initialsFromName(commentName)}
+                  hue={hueFromId(comment.authorId)}
+                  size={32}
+                  src={commentAuthor?.avatarPath}
+                />
+                <div className="min-w-0 flex-1 rounded-lg bg-surface-muted px-3 py-2 text-sm">
+                  {commentAuthor ? (
+                    <Link
+                      href={personPublicHref(commentAuthor.handle, commentAuthor.occupationMode)}
+                      className="font-semibold text-foreground underline-offset-4 hover:text-brand hover:underline focus-visible:underline focus-visible:outline-none"
+                    >
+                      {commentAuthor.fullName}
+                    </Link>
+                  ) : (
+                    <span className="font-semibold text-foreground">Member</span>
+                  )}
+                  <p className="mt-0.5 whitespace-pre-line break-words leading-6 text-text-secondary">{comment.body}</p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {userId ? (
+        <form
+          className="mt-3 flex items-end gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            start(async () => {
+              const result = await addComment(post.id, comment);
+              if (!result.ok) {
+                setError(result.error);
+                return;
+              }
+              setComment("");
+              router.refresh();
+            });
+          }}
+        >
+          <label className="sr-only" htmlFor={`comment-${post.id}`}>
+            Comment
+          </label>
+          <Textarea
+            id={`comment-${post.id}`}
+            ref={commentRef}
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            placeholder="Write a comment"
+            rows={1}
+            className="min-h-11 flex-1 resize-none py-2.5"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            variant="outline"
+            className="h-11 shrink-0 px-3.5"
+            disabled={pending || !comment.trim()}
+            aria-busy={pending}
+          >
+            {pending ? "Posting…" : "Post"}
+          </Button>
+        </form>
+      ) : null}
+      {error ? (
+        <p className="mt-2 text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
     </article>
   );
 }

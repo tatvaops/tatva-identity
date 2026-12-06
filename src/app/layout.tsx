@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { AppProviders } from "@/components/providers/app-providers";
 import { product } from "@/lib/config";
 import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
+import { SITE_SHORT_NAME, TITLE_TEMPLATE, metadataBase } from "@/lib/seo/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -18,11 +19,14 @@ const display = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
+  metadataBase: metadataBase(),
   title: {
     default: product.name,
-    template: `%s · ${product.name}`,
+    template: TITLE_TEMPLATE,
   },
   description: product.tagline,
+  applicationName: SITE_SHORT_NAME,
+  openGraph: { siteName: product.name, type: "website" },
 };
 
 export const viewport: Viewport = {

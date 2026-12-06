@@ -1,19 +1,20 @@
 import Link from "next/link";
+import { Briefcase, Languages, Lock, MapPin } from "lucide-react";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
-import { CoverBand, InitialsAvatar } from "@/components/identity/visuals";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { PassportQr } from "@/components/identity/passport-qr";
 import { CredentialCard } from "@/components/identity/credential-card";
 import { PassportStrength, ProjectCard } from "@/components/cards/entity-cards";
 import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { calculatePassportStrength } from "@/lib/domain/passport-strength";
 import { CREDENTIAL_CATEGORIES } from "@/lib/domain/credentials";
 import { headerFlags, flagsFromEvidence, SKILL_LEVEL_LABEL } from "@/lib/domain/verification";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { product } from "@/lib/config";
+import { IdentitiSection, IdentityHeader, MetaLine, ReadableText } from "@/features/identiti/identiti-chrome";
 import type {
   Experience,
   NetworkProject,
@@ -62,37 +63,36 @@ export async function PublicPassportView({
   });
   const flags = headerFlags(flagsFromEvidence({ profile, skills, certifications, projects }));
   const verifiedExperience = experiences.filter((e) => e.source === "organisation_verified");
+  const fullProfileHref = personPublicHref(profile.handle, profile.occupationMode);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <article className="overflow-hidden border border-border bg-white print:shadow-none">
-        {profile.coverPath ? <CoverBand tone="site" className="h-36" src={profile.coverPath} /> : (
-          <div className="h-28 ink-wash" aria-hidden />
-        )}
-        <div className="px-5 pb-6 sm:px-6">
-          <div className="-mt-12 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <InitialsAvatar
-              initials={initialsFromName(profile.fullName)}
-              hue={hueFromId(profile.id)}
-              size={96}
-              className="ring-4 ring-white"
-              src={profile.avatarPath}
-            />
-            <div className="hidden print:block">
-              <PassportQr url={url} />
-            </div>
-          </div>
-          <p className="type-micro mt-5 text-brand">{product.name} professional passport</p>
-          <h1 className="type-display mt-2 text-3xl text-foreground sm:text-4xl">{profile.fullName}</h1>
-          {profile.headline ? <p className="mt-2 text-[15px] leading-6 text-text-secondary">{profile.headline}</p> : null}
-          {profile.city || profile.languages.length > 0 || profile.specialisation ? (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {[profile.city, profile.specialisation, profile.languages.length > 0 ? profile.languages.join(", ") : null]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          ) : null}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div className="mx-auto max-w-3xl space-y-5 pb-14 sm:space-y-6 print:max-w-none print:space-y-4">
+      <IdentityHeader
+        cover={profile.coverPath}
+        demoId={profile.id}
+        eyebrow={`${product.name} professional passport`}
+        title={profile.fullName}
+        avatar={
+          <InitialsAvatar
+            initials={initialsFromName(profile.fullName)}
+            hue={hueFromId(profile.id)}
+            size={96}
+            className="ring-4 ring-white shadow-sm"
+            src={profile.avatarPath}
+          />
+        }
+        headline={profile.headline}
+        meta={
+          <MetaLine
+            items={[
+              { key: "city", icon: <MapPin />, content: profile.city },
+              { key: "specialisation", icon: <Briefcase />, content: profile.specialisation },
+              { key: "languages", icon: <Languages />, content: profile.languages.length > 0 ? profile.languages.join(", ") : null },
+            ]}
+          />
+        }
+        evidence={
+          <div className="flex flex-wrap items-center gap-2">
             {showAvailability ? <AvailabilityBadge status={profile.availabilityStatus} /> : null}
             {flags.length === 0 ? (
               <p className="text-xs text-muted-foreground">Verification has not been completed yet.</p>
@@ -100,100 +100,118 @@ export async function PublicPassportView({
               flags.map((flag) => <VerificationBadge key={flag.kind} flag={flag} />)
             )}
           </div>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            Limited public view. Identity documents, rates and private files are never shown here.
-          </p>
+        }
+      >
+        <p className="mt-4 flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>Limited public view. Identity documents, rates and private files are never shown here.</span>
+        </p>
+        <div className="mt-4 hidden print:block">
+          <PassportQr url={url} />
         </div>
-      </article>
+      </IdentityHeader>
 
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
+      <div className="grid gap-5 sm:gap-6 md:grid-cols-[minmax(0,1fr)_220px]">
         <PassportStrength
           completeness={passport.completeness}
           components={passport.components}
           hrefFor={(id) => `#${id}`}
         />
-        <Card className="flex flex-col items-center p-4 print:hidden">
-          <PassportQr url={url} />
-          <p className="mt-2 text-center text-xs text-muted-foreground">Scan to open this passport</p>
-          <Button className="mt-3 w-full" variant="outline" asChild>
-            <Link href={personPublicHref(profile.handle, profile.occupationMode)}>Full profile</Link>
+        <section
+          className="surface-card flex flex-col items-center p-4 text-center sm:p-5 print:hidden"
+          aria-labelledby="passport-qr-heading"
+        >
+          <h2 id="passport-qr-heading" className="type-micro">
+            Share this passport
+          </h2>
+          <div className="mt-3 rounded-md border border-border bg-white p-2">
+            <PassportQr url={url} />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Scan to open this passport</p>
+          <Button className="mt-3 h-11 w-full sm:h-9" variant="outline" asChild>
+            <Link href={fullProfileHref}>Full profile</Link>
           </Button>
-        </Card>
+        </section>
       </div>
 
-      <section id="identity" className="scroll-mt-20">
-        <h2 className="mb-2 text-[15px] font-semibold">Identity</h2>
-        <Card className="p-4 text-sm">
-          <p>
-            {profile.identityVerified
-              ? "Identity is verified. Document numbers stay private."
-              : "Identity is not verified yet."}
-          </p>
-          {profile.about ? <p className="mt-2 text-muted-foreground">{profile.about}</p> : null}
-        </Card>
-      </section>
+      <IdentitiSection boxed id="identity" eyebrow="Checks" title="Identity">
+        <p className="text-sm text-foreground">
+          {profile.identityVerified
+            ? "Identity is verified. Document numbers stay private."
+            : "Identity is not verified yet."}
+        </p>
+        {profile.about ? <ReadableText className="mt-3">{profile.about}</ReadableText> : null}
+      </IdentitiSection>
 
-      <section id="employment" className="scroll-mt-20">
-        <h2 className="mb-2 text-[15px] font-semibold">Employment</h2>
+      <IdentitiSection
+        boxed
+        id="employment"
+        eyebrow="Career"
+        title="Employment"
+        description={verifiedExperience.length > 0 ? "Showing organisation-verified roles." : undefined}
+      >
         {verifiedExperience.length === 0 && experiences.length === 0 ? (
           <EmptyState title="No employment on this passport" body="Organisation-verified roles appear here when confirmed." />
         ) : (
-          <div className="space-y-2">
+          <ul className="divide-y divide-border">
             {(verifiedExperience.length > 0 ? verifiedExperience : experiences).map((exp) => (
-              <Card key={exp.id} className="p-4">
-                <p className="text-sm font-semibold">{exp.title}</p>
-                <p className="text-sm text-muted-foreground">{exp.organisationNameText}</p>
-                <p className="mt-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                  {exp.isCurrent ? "Current · " : ""}
-                  {exp.source === "organisation_verified" ? "Organisation verified" : "Self declared"}
-                </p>
-              </Card>
+              <li key={exp.id} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="type-card break-words">{exp.title}</p>
+                  <p className="text-sm text-muted-foreground">{exp.organisationNameText}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {exp.isCurrent ? <Badge variant="primary">Current</Badge> : null}
+                  {exp.source === "organisation_verified" ? (
+                    <Badge variant="verify">Organisation verified</Badge>
+                  ) : (
+                    <Badge variant="muted">Self declared</Badge>
+                  )}
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </section>
+      </IdentitiSection>
 
-      <section id="skills" className="scroll-mt-20">
-        <h2 className="mb-2 text-[15px] font-semibold">Skills</h2>
+      <IdentitiSection boxed id="skills" eyebrow="Expertise" title="Skills">
         {skills.length === 0 ? (
           <EmptyState title="No skills on this passport" body="Public skills and their verification level will appear here." />
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <ul className="flex flex-wrap gap-2">
             {skills.map((skill) => (
-              <div key={skill.id} className="rounded-xl border border-border bg-white px-3 py-2">
-                <p className="text-sm font-medium">{skill.skillName}</p>
+              <li key={skill.id} className="rounded-md border border-border bg-white px-3 py-2">
+                <p className="text-sm font-medium text-foreground">{skill.skillName}</p>
                 <p className="text-[11px] text-muted-foreground">{SKILL_LEVEL_LABEL[skill.verificationLevel]}</p>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
-      </section>
+      </IdentitiSection>
 
-      <section id="projects" className="scroll-mt-20">
-        <h2 className="mb-2 text-[15px] font-semibold">Projects</h2>
+      <IdentitiSection boxed id="projects" eyebrow="Work" title="Projects">
         {projects.length === 0 ? (
           <EmptyState title="No verified projects yet" body="Opted-in project work links to the canonical project page." />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2">
             {projects.map((project) => (
               <ProjectCard key={project.id} project={project} />
             ))}
           </div>
         )}
-      </section>
+      </IdentitiSection>
 
-      <section id="credentials" className="scroll-mt-20">
-        <h2 className="mb-2 text-[15px] font-semibold">Credentials</h2>
+      <IdentitiSection boxed id="credentials" eyebrow="Evidence" title="Credentials" description="Credential files stay private. Only the public state is shown.">
         {certifications.length === 0 ? (
           <EmptyState title="No public credentials yet" body="Credential files stay private. Only public state is shown." />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-5">
             {CREDENTIAL_CATEGORIES.map((category) => {
               const items = certifications.filter((c) => c.category === category.id);
               if (items.length === 0) return null;
               return (
                 <div key={category.id}>
-                  <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{category.label}</p>
+                  <h3 className="type-micro mb-2">{category.label}</h3>
                   <div className="grid gap-3 sm:grid-cols-2">
                     {items.map((item) => (
                       <CredentialCard key={item.id} credential={item} />
@@ -204,54 +222,49 @@ export async function PublicPassportView({
             })}
           </div>
         )}
-      </section>
+      </IdentitiSection>
 
       {education.length > 0 ? (
-        <section id="education" className="scroll-mt-20">
-          <h2 className="mb-2 text-[15px] font-semibold">Education and training</h2>
-          <div className="space-y-2">
+        <IdentitiSection boxed id="education" eyebrow="Learning" title="Education and training">
+          <ul className="divide-y divide-border">
             {education.map((item) => (
-              <Card key={item.id} className="p-4 text-sm">
-                <p className="font-semibold">{item.institution}</p>
+              <li key={item.id} className="py-3 text-sm first:pt-0 last:pb-0">
+                <p className="type-card break-words">{item.institution}</p>
                 <p className="text-muted-foreground">{[item.qualification, item.course, item.fieldOfStudy].filter(Boolean).join(" · ")}</p>
-              </Card>
+              </li>
             ))}
-          </div>
-        </section>
+          </ul>
+        </IdentitiSection>
       ) : null}
 
-      <section id="references" className="scroll-mt-20">
-        <h2 className="mb-2 text-[15px] font-semibold">References</h2>
+      <IdentitiSection boxed id="references" eyebrow="Peers" title="References">
         {recommendations.length === 0 ? (
           <EmptyState title="No public references yet" body="Verified references will appear on this passport." />
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-3">
             {recommendations.map((row) => (
-              <Card key={row.id} className="p-4 text-sm">
-                “{row.body}”
-                <p className="mt-1 text-xs text-muted-foreground">{row.relationship}</p>
-              </Card>
+              <figure key={row.id} className="rounded-lg border-l-2 border-l-brand bg-surface-muted px-4 py-4">
+                <blockquote className="text-[15px] leading-7 text-text-secondary">“{row.body}”</blockquote>
+                {row.relationship ? <figcaption className="type-micro mt-2 text-brand">{row.relationship}</figcaption> : null}
+              </figure>
             ))}
           </div>
         )}
-      </section>
+      </IdentitiSection>
 
       {showAvailability ? (
-        <section id="availability" className="scroll-mt-20">
-          <h2 className="mb-2 text-[15px] font-semibold">Availability</h2>
-          <Card className="p-4">
-            <AvailabilityBadge status={profile.availabilityStatus} />
-            {profile.preferredRoles.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1">
-                {profile.preferredRoles.map((role) => (
-                  <Badge key={role} variant="outline">
-                    {role}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </Card>
-        </section>
+        <IdentitiSection boxed id="availability" eyebrow="Status" title="Availability">
+          <AvailabilityBadge status={profile.availabilityStatus} />
+          {profile.preferredRoles.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {profile.preferredRoles.map((role) => (
+                <Badge key={role} variant="outline">
+                  {role}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </IdentitiSection>
       ) : null}
     </div>
   );

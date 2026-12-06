@@ -18,7 +18,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     redirect("/auth/sign-in?next=/admin");
   }
   if (auth.denied) {
-    return <AdminDenied message={auth.error} />;
+    return <AdminDenied message={auth.error} profileId={auth.ctx.userId} />;
   }
   return (
     <SessionProvider
@@ -33,8 +33,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AdminShell profile={auth.ctx.profile}>
         {isPlatformAdminOpenToSignedIn() ? (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
-            Operator access is temporarily open to every signed-in account. Turn this off in environment
-            settings when you are ready to restrict the console to named operators.
+            Development open mode: every signed-in account on this machine is an operator because
+            PLATFORM_ADMIN_OPEN=true. Production builds ignore that setting and admit named operators only.
           </p>
         ) : null}
         {children}

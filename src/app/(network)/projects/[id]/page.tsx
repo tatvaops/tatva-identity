@@ -9,22 +9,16 @@ import { isSaved, listProjectCompanies, listProjectMedia, listProjectPeople } fr
 import { listFeedPosts } from "@/lib/data/discovery";
 import { getAuthContext } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { projectMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const project = await getProjectBySlug(id);
-  if (project.data) {
-    return entityMetadata({
-      title: project.data.name,
-      description: project.data.summary,
-      path: `/projects/${project.data.slug}`,
-      image: project.data.coverImageUrl,
-    });
-  }
-  return { title: "Project" };
+  if (project.data) return projectMetadata(project.data);
+  return missingRecordMetadata("Project");
 }
 
 export default async function ProjectPage({ params }: PageProps) {

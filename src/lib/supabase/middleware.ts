@@ -1,8 +1,14 @@
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
-import { safeNextPath } from "@/lib/auth/next-path";
+import { nextFromRequest, safeNextPath } from "@/lib/auth/next-path";
+import { requiresSignIn, skipsOnboardingGate } from "@/lib/auth/route-gate";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 
+/**
+ * Runs on every page request (see src/proxy.ts): refreshes the Supabase session
+ * cookie, sends signed-out visitors of protected pages to sign-in, and sends
+ * signed-in people without a name to onboarding.
+ */
 export async function updateSession(request: NextRequest) {
   const url = supabaseUrl();
   const key = supabaseAnonKey();
@@ -32,53 +38,34 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  /** Redirect while keeping any session cookie the refresh above just wrote. */
+  const redirectTo = (target: URL) => {
+    const redirect = NextResponse.redirect(target);
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    return redirect;
+  };
+
   if (user && pathname.startsWith("/auth/sign-in")) {
-    const destination = request.nextUrl.clone();
-    destination.pathname = safeNextPath(request.nextUrl.searchParams.get("next"));
-    destination.search = "";
-    return NextResponse.redirect(destination);
+    return redirectTo(new URL(safeNextPath(request.nextUrl.searchParams.get("next")), request.url));
   }
 
   if (pathname.startsWith("/auth/")) return response;
 
-  const protectedPrefixes = [
-    "/admin",
-    "/messages",
-    "/notifications",
-    "/settings",
-    "/insights",
-    "/saved",
-    "/jobs/create",
-    "/gigs/create",
-    "/companies/new",
-    "/graph",
-    "/onboarding",
-    "/applications",
-    "/profile",
-    "/passport/documents",
-  ];
-  const needsAuth =
-    protectedPrefixes.some((p) => pathname.startsWith(p)) ||
-    pathname === "/passport" ||
-    pathname.endsWith("/applications") ||
-    pathname.endsWith("/edit");
-  if (needsAuth && !user) {
-    const redirect = request.nextUrl.clone();
-    redirect.pathname = "/auth/sign-in";
-    redirect.searchParams.set("next", safeNextPath(pathname));
-    return NextResponse.redirect(redirect);
+  if (!user && requiresSignIn(pathname)) {
+    const signIn = new URL("/auth/sign-in", request.url);
+    signIn.searchParams.set("next", nextFromRequest(pathname, request.nextUrl.search));
+    return redirectTo(signIn);
   }
 
-  if (user && !pathname.startsWith("/onboarding") && !pathname.startsWith("/api/")) {
+  if (user && !skipsOnboardingGate(pathname)) {
     const { data, error } = await supabase.from("public_profiles").select("full_name").eq("id", user.id).maybeSingle();
     if (!error) {
       const unnamed = !data?.full_name?.trim() || data.full_name === "New professional";
       if (unnamed) {
-        const setup = request.nextUrl.clone();
-        setup.pathname = "/onboarding";
-        const intended = safeNextPath(pathname);
-        setup.search = intended !== "/feed" && intended !== "/onboarding" ? `?next=${encodeURIComponent(intended)}` : "";
-        return NextResponse.redirect(setup);
+        const setup = new URL("/onboarding", request.url);
+        const intended = nextFromRequest(pathname, request.nextUrl.search);
+        if (intended !== "/feed" && intended !== "/onboarding") setup.searchParams.set("next", intended);
+        return redirectTo(setup);
       }
     }
   }

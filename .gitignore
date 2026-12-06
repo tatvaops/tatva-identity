@@ -42,3 +42,11 @@ next-env.d.ts
 
 # supabase CLI
 supabase/.temp/
+
+# local test stack, browser tests and isolated build output
+/tests/.cache/
+/.next-e2e/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

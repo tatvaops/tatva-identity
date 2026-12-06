@@ -5,12 +5,13 @@ import {
   visionFetchMe,
   visionOtpEnabled,
   visionSendOtp,
+  visionVerificationAccepted,
   visionVerifyOtp,
 } from "@/lib/auth/tatva-vision";
 
 export async function sendPhoneOtp(digits: string) {
   if (!visionOtpEnabled()) {
-    if (process.env.NODE_ENV === "production" && !process.env.OTP_HMAC_SECRET?.trim() && !process.env.REDIS_URL?.trim()) {
+    if (process.env.NODE_ENV === "production" && !process.env.OTP_HMAC_SECRET?.trim()) {
       return {
         ok: false as const,
         error: "Local sign-in codes are not configured for this deployment.",
@@ -40,7 +41,7 @@ export async function verifyPhoneOtp(digits: string, otp: string): Promise<Verif
   }
 
   const result = await visionVerifyOtp(digits, otp);
-  if (!result.ok) {
+  if (!visionVerificationAccepted(result.status, result.json)) {
     return { ok: false, error: "That code is wrong or expired. Request a new one.", status: 401 };
   }
 

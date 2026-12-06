@@ -1,13 +1,25 @@
 import Link from "next/link";
+import { BadgeCheck, Camera, HardHat, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { PhotoFrame } from "@/components/identity/media-photo";
-import { InitialsAvatar, CoverBand } from "@/components/identity/visuals";
-import { ProofStrip } from "@/components/ui/section";
+import { EmptyState } from "@/components/states/empty-state";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { IdentitiNetworkBar } from "@/features/identiti/identiti-network-bar";
-import { IdentitiChip, IdentitiSection, visibleAbout } from "@/features/identiti/identiti-chrome";
+import {
+  ActionRow,
+  EvidenceChips,
+  EvidenceStrip,
+  FactList,
+  IdentitiSection,
+  IdentityHeader,
+  MediaCardImage,
+  MetaLine,
+  ReadableText,
+  visibleAbout,
+} from "@/features/identiti/identiti-chrome";
 import { RecommendForm } from "@/features/profile/recommend-form";
+import { ProfileShareButton } from "@/features/profile/profile-share";
 import { availabilityLabel } from "@/lib/domain/availability";
 import { showAvailability, viewerFromNetwork } from "@/lib/domain/visibility";
 import type { Experience, Post, ProfileService, ProfileSkill, PublicProfile, RecommendationRow } from "@/lib/types/identity";
@@ -45,6 +57,12 @@ type SkillFact = {
   tools_owned: string[];
 };
 
+function formatPostDate(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
 export function GigWorkerView({
   profile,
   portfolio,
@@ -62,6 +80,7 @@ export function GigWorkerView({
   isRecruiter = false,
   saved = false,
   blocked = false,
+  muted = false,
 }: {
   profile: PublicProfile;
   portfolio: PortfolioItem[];
@@ -79,235 +98,379 @@ export function GigWorkerView({
   isRecruiter?: boolean;
   saved?: boolean;
   blocked?: boolean;
+  muted?: boolean;
 }) {
   const viewer = viewerFromNetwork({ isOwner, connectionState, isRecruiter });
   const availability = showAvailability(profile, viewer) ? availabilityLabel(profile.availabilityStatus) : null;
-  const rating =
-    reviews.filter((item) => item.quality_rating != null).reduce((sum, item) => sum + (item.quality_rating ?? 0), 0) /
-    Math.max(1, reviews.filter((item) => item.quality_rating != null).length);
-  const hasRating = reviews.some((item) => item.quality_rating != null);
-  const featuredReview = reviews[0];
+  const rated = reviews.filter((item) => item.quality_rating != null);
+  const rating = rated.reduce((sum, item) => sum + (item.quality_rating ?? 0), 0) / Math.max(1, rated.length);
+  const hasRating = rated.length > 0;
+  const [featuredReview, ...otherReviews] = reviews;
   const cover = profile.coverPath || portfolio[0]?.image_url;
   const about = visibleAbout(profile.about);
+  const trade = profile.preferredRoles[0] ?? profile.classification ?? null;
+  const verifiedPhotos = portfolio.filter((item) => item.supervisor_verified || item.brand_verified).length;
 
   return (
-    <div className="space-y-10 pb-14">
-      <section className="overflow-hidden border border-border bg-white">
-        <CoverBand tone="workshop" className="h-40 md:h-52" src={cover} />
-        <div className="px-5 pb-6 sm:px-7">
-          <div className="-mt-10 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <InitialsAvatar
-              initials={initialsFromName(profile.fullName)}
-              hue={hueFromId(profile.id)}
-              size={96}
-              src={profile.avatarPath}
-              className="ring-4 ring-white"
+    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+      <IdentityHeader
+        cover={cover}
+        demoId={profile.id}
+        eyebrow="Gig worker"
+        title={profile.fullName}
+        avatar={
+          <InitialsAvatar
+            initials={initialsFromName(profile.fullName)}
+            hue={hueFromId(profile.id)}
+            size={96}
+            src={profile.avatarPath}
+            className="ring-4 ring-white shadow-sm"
+          />
+        }
+        headline={profile.headline}
+        meta={
+          <MetaLine
+            items={[
+              { key: "trade", icon: <HardHat />, content: trade },
+              { key: "city", icon: <MapPin />, content: profile.city },
+            ]}
+          />
+        }
+        evidence={
+          <EvidenceChips
+            emptyLabel="Trade and identity not verified yet"
+            items={[
+              { key: "trade", label: "Verified trade", show: profile.tradeVerified },
+              { key: "identity", label: "Verified identity", show: profile.identityVerified },
+            ]}
+            extra={availability ? <Badge variant="success" className="px-2 py-1 text-xs">{availability}</Badge> : null}
+          />
+        }
+        actions={
+          <ActionRow>
+            <IdentitiNetworkBar
+              profile={profile}
+              connectionState={connectionState}
+              following={following}
+              signedIn={signedIn}
+              isOwner={isOwner}
+              saved={saved}
+              blocked={blocked}
+              muted={muted}
             />
-            <div className="flex flex-wrap gap-2">
-              <Button asChild variant="secondary">
-                <Link href={`/passport/${profile.handle}`}>Skill passport</Link>
-              </Button>
-              {isOwner ? (
-                <Button asChild>
-                  <Link href="/passport">Edit passport</Link>
-                </Button>
-              ) : null}
-              <IdentitiNetworkBar
-                profile={profile}
-                connectionState={connectionState}
-                following={following}
-                signedIn={signedIn}
-                isOwner={isOwner}
-                saved={saved}
-                blocked={blocked}
-              />
-            </div>
-          </div>
-          <p className="mt-5 type-micro text-brand">Gig worker</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {profile.tradeVerified ? <Badge variant="verify">Verified trade</Badge> : null}
-            {profile.identityVerified ? <Badge variant="verify">Verified identity</Badge> : null}
-            {availability ? <Badge variant="success">{availability}</Badge> : null}
-          </div>
-          <h1 className="type-display mt-3 text-4xl sm:text-5xl">{profile.fullName}</h1>
-          <p className="mt-2 text-base text-text-secondary">{profile.headline}</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {[profile.preferredRoles[0] ?? profile.classification ?? "Site installation", profile.city]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {about ? <p className="mt-4 max-w-3xl text-[15px] leading-7 text-text-secondary">{about}</p> : null}
-        </div>
-        <ProofStrip
-          items={[
-            { label: "Trade", value: profile.preferredRoles[0] ?? profile.classification ?? "—" },
-            { label: "Portfolio", value: String(portfolio.length || "—") },
-            { label: "Verified photos", value: String(portfolio.filter((item) => item.supervisor_verified || item.brand_verified).length || "—") },
-            { label: "Supervisor reviews", value: hasRating ? `${rating.toFixed(1)}/5` : reviews.length ? String(reviews.length) : "—" },
-            { label: "Availability", value: availability ?? "—" },
-          ]}
-        />
-      </section>
-
-      <IdentitiSection eyebrow="Portfolio" title="Completed work">
-        {portfolio.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No public work photos yet.{" "}
             {isOwner ? (
-              <Link href="/passport?section=evidence" className="font-medium text-brand hover:underline">
-                Upload claimed work photos from your passport
-              </Link>
-            ) : (
-              "This space stays empty until real photos exist. Supervisor-verified photos are labelled separately."
-            )}
-          </p>
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {portfolio.map((item) => (
-              <figure key={item.id} className="overflow-hidden border border-border bg-white">
-                <PhotoFrame src={item.image_url} alt={item.caption ?? "Work photo"} className="h-56" />
-                <figcaption className="p-3 text-sm">
-                  <p className="font-semibold">{item.caption ?? item.work_category}</p>
-                  <p className="text-muted-foreground">{[item.location, item.product_used].filter(Boolean).join(" · ")}</p>
-                  {item.project ? (
-                    <Link href={`/projects/${item.project.slug}`} className="mt-1 block text-xs font-medium text-brand hover:underline">
-                      {item.project.name}
+              <Button asChild className="col-span-2 sm:col-span-1">
+                <Link href="/passport">Edit passport</Link>
+              </Button>
+            ) : null}
+            <Button asChild variant="outline">
+              <Link href={`/passport/${profile.handle}`}>Skill passport</Link>
+            </Button>
+            <ProfileShareButton handle={profile.handle} occupationMode={profile.occupationMode} />
+          </ActionRow>
+        }
+        footer={
+          <EvidenceStrip
+            label="Work evidence"
+            items={[
+              { label: "Trade", value: trade },
+              { label: "Work photos", value: portfolio.length ? String(portfolio.length) : null },
+              {
+                label: "Verified photos",
+                value: verifiedPhotos ? String(verifiedPhotos) : null,
+                hint: "Supervisor or brand checked",
+              },
+              hasRating
+                ? {
+                    label: "Supervisor rating",
+                    value: `${rating.toFixed(1)}/5`,
+                    hint: `Average of ${rated.length} rated ${rated.length === 1 ? "review" : "reviews"}`,
+                  }
+                : { label: "Supervisor reviews", value: reviews.length ? String(reviews.length) : null },
+            ]}
+          />
+        }
+      />
+
+      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div className="min-w-0 space-y-5 sm:space-y-6">
+          <IdentitiSection
+            boxed
+            eyebrow="Portfolio"
+            title="Completed work"
+            description="Supervisor- and brand-verified photos are labelled. Every other photo is claimed by the worker."
+          >
+            {portfolio.length === 0 ? (
+              <EmptyState
+                title="No public work photos yet"
+                body={
+                  isOwner
+                    ? "Add photos of finished work from your passport. They show as claimed until a supervisor or brand verifies them."
+                    : "This space stays empty until real work photos are added. Verified photos are labelled separately from claimed ones."
+                }
+                action={
+                  isOwner ? (
+                    <Link href="/passport?section=evidence" className="text-sm font-medium text-brand hover:underline">
+                      Upload claimed work photos from your passport
                     </Link>
+                  ) : undefined
+                }
+              />
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {portfolio.map((item) => {
+                  const verified = item.supervisor_verified || item.brand_verified;
+                  const title = item.caption ?? item.work_category;
+                  return (
+                    <figure key={item.id} className="flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white">
+                      <MediaCardImage
+                        src={item.image_url}
+                        alt={[title ?? "Work photo", item.location].filter(Boolean).join(", ")}
+                        ratio="aspect-[4/3]"
+                      >
+                        <span className="absolute left-2.5 top-2.5">
+                          {verified ? (
+                            <Badge variant="verify" className="bg-white px-2 py-1 shadow-sm">
+                              <BadgeCheck className="size-3.5" aria-hidden />
+                              {item.supervisor_verified ? "Supervisor verified" : "Brand verified"}
+                            </Badge>
+                          ) : (
+                            <Badge variant="muted" className="bg-white/95 px-2 py-1 shadow-sm">
+                              <Camera className="size-3.5" aria-hidden />
+                              Claimed work photo
+                            </Badge>
+                          )}
+                        </span>
+                      </MediaCardImage>
+                      <figcaption className="flex flex-1 flex-col p-3.5 text-sm">
+                        {title ? <p className="type-card break-words">{title}</p> : null}
+                        {item.location || item.product_used ? (
+                          <p className="mt-0.5 text-muted-foreground">{[item.location, item.product_used].filter(Boolean).join(" · ")}</p>
+                        ) : null}
+                        {item.project ? (
+                          <Link
+                            href={`/projects/${item.project.slug}`}
+                            className="mt-2 inline-flex min-h-6 items-center text-xs font-medium text-brand hover:underline"
+                          >
+                            On project: {item.project.name}
+                          </Link>
+                        ) : null}
+                      </figcaption>
+                    </figure>
+                  );
+                })}
+              </div>
+            )}
+          </IdentitiSection>
+
+          {about ? (
+            <IdentitiSection boxed eyebrow="About" title={`About ${profile.fullName.split(" ")[0] ?? profile.fullName}`}>
+              <ReadableText>{about}</ReadableText>
+            </IdentitiSection>
+          ) : null}
+
+          {facts.length > 0 ? (
+            <IdentitiSection boxed eyebrow="Skill passport" title="What they can do on site">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {facts.map((fact) => (
+                  <div key={fact.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <p className="type-card break-words">{fact.skill_name}</p>
+                      {fact.years_experience != null ? (
+                        <span className="text-xs font-medium text-muted-foreground tabular-nums">{fact.years_experience} yrs</span>
+                      ) : null}
+                    </div>
+                    {fact.verified_projects ? (
+                      <p className="mt-1 text-sm font-medium text-verify">
+                        {fact.verified_projects} verified {fact.verified_projects === 1 ? "project" : "projects"}
+                      </p>
+                    ) : fact.proficiency ? (
+                      <p className="mt-1 text-sm text-text-secondary">{fact.proficiency}</p>
+                    ) : null}
+                    {fact.tools_owned.length > 0 ? (
+                      <div className="mt-3">
+                        <p className="type-micro">Tools owned</p>
+                        <p className="mt-1 text-sm text-text-secondary">{fact.tools_owned.join(", ")}</p>
+                      </div>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </IdentitiSection>
+          ) : null}
+
+          {featuredReview ? (
+            <IdentitiSection boxed eyebrow="On-site feedback" title="Supervisor reviews">
+              <figure className="rounded-lg border border-border p-4 sm:p-5">
+                {featuredReview.body ? (
+                  <blockquote className="text-[15px] leading-7 text-text-secondary sm:text-base">“{featuredReview.body}”</blockquote>
+                ) : null}
+                <figcaption className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="type-card">{featuredReview.reviewer_name}</span>
+                  {featuredReview.reviewer_designation || featuredReview.company_name ? (
+                    <span className="text-sm text-muted-foreground">
+                      {[featuredReview.reviewer_designation, featuredReview.company_name].filter(Boolean).join(" · ")}
+                    </span>
                   ) : null}
-                  {item.supervisor_verified || item.brand_verified ? (
-                    <p className="mt-1 text-xs font-medium text-verify">
-                      {item.supervisor_verified ? "Supervisor verified" : "Brand verified"}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-xs text-muted-foreground">Claimed work photo</p>
-                  )}
+                  {featuredReview.quality_rating != null ? (
+                    <Badge variant="outline">Quality {featuredReview.quality_rating}/5</Badge>
+                  ) : null}
+                  {featuredReview.verified_relationship ? <Badge variant="verify">Verified relationship</Badge> : null}
                 </figcaption>
               </figure>
-            ))}
-          </div>
-        )}
-      </IdentitiSection>
-
-      {experiences.length > 0 ? (
-        <IdentitiSection title="Employment">
-          <ol className="relative space-y-4 border-l border-border pl-5">
-            {experiences.map((item) => (
-              <li key={item.id}>
-                <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-brand" aria-hidden />
-                <p className="font-semibold">{item.title}</p>
-                <p className="text-sm text-text-secondary">{item.organisationNameText}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {[item.startDate, item.endDate ?? "Present"].filter(Boolean).join(" — ")}
-                  {item.source === "organisation_verified" ? " · Employer confirmed" : " · Self declared"}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </IdentitiSection>
-      ) : null}
-
-      {skills.length > 0 ? (
-        <IdentitiSection title="Listed skills">
-          <div className="flex flex-wrap gap-2">
-            {skills.map((skill) => (
-              <IdentitiChip key={skill.id}>
-                {skill.skillName} · {SKILL_LEVEL_LABEL[skill.verificationLevel]}
-              </IdentitiChip>
-            ))}
-          </div>
-        </IdentitiSection>
-      ) : null}
-
-      {services.length > 0 ? (
-        <IdentitiSection title="Services">
-          <div className="grid gap-3 md:grid-cols-2">
-            {services.map((service) => (
-              <div key={service.id} className="border border-border p-4">
-                <p className="font-semibold">{service.name}</p>
-                {service.description ? <p className="mt-1 text-sm text-text-secondary">{service.description}</p> : null}
-              </div>
-            ))}
-          </div>
-        </IdentitiSection>
-      ) : null}
-
-      {facts.length > 0 ? (
-        <IdentitiSection eyebrow="Skill passport" title="What they can do on site">
-          <div className="flex flex-wrap gap-2">
-            {facts.map((fact) => (
-              <IdentitiChip key={fact.id}>
-                {fact.skill_name}
-                {fact.years_experience != null ? ` · ${fact.years_experience} yrs` : ""}
-              </IdentitiChip>
-            ))}
-          </div>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {facts.map((fact) => (
-              <div key={`${fact.id}-detail`} className="bg-surface-muted p-4">
-                <p className="font-semibold">{fact.skill_name}</p>
-                <p className="text-sm text-text-secondary">
-                  {fact.verified_projects ? `${fact.verified_projects} verified projects` : fact.proficiency}
-                </p>
-                {fact.tools_owned.length > 0 ? <p className="mt-2 text-sm">{fact.tools_owned.join(", ")}</p> : null}
-              </div>
-            ))}
-          </div>
-        </IdentitiSection>
-      ) : null}
-
-      {featuredReview ? (
-        <IdentitiSection title="Supervisor reviews">
-          <div className="border border-border p-5">
-            <p className="font-semibold">{featuredReview.reviewer_name}</p>
-            <p className="text-sm text-muted-foreground">
-              {[featuredReview.reviewer_designation, featuredReview.company_name].filter(Boolean).join(" · ")}
-              {featuredReview.verified_relationship ? " · Verified relationship" : ""}
-            </p>
-            <p className="mt-3 text-[15px] leading-7 text-text-secondary">{featuredReview.body}</p>
-          </div>
-          {reviews.length > 1 ? (
-            <div className="mt-3 space-y-3">
-              {reviews.slice(1).map((review) => (
-                <div key={review.id} className="bg-surface-muted p-4">
-                  <p className="font-semibold">{review.reviewer_name}</p>
-                  <p className="mt-1 text-sm text-text-secondary">{review.body}</p>
+              {otherReviews.length > 0 ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {otherReviews.map((review) => (
+                    <figure key={review.id} className="min-w-0 rounded-lg bg-surface-muted p-4">
+                      {review.body ? <blockquote className="text-sm leading-6 text-text-secondary">“{review.body}”</blockquote> : null}
+                      <figcaption className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-foreground">{review.reviewer_name}</span>
+                        {review.quality_rating != null ? <Badge variant="outline">Quality {review.quality_rating}/5</Badge> : null}
+                        {review.verified_relationship ? <Badge variant="verify">Verified relationship</Badge> : null}
+                      </figcaption>
+                    </figure>
+                  ))}
                 </div>
-              ))}
-            </div>
+              ) : null}
+            </IdentitiSection>
           ) : null}
-        </IdentitiSection>
-      ) : null}
 
-      {recommendations.length > 0 || (signedIn && !isOwner) ? (
-        <IdentitiSection title="Peer endorsements">
-          <div className="space-y-3">
-            {recommendations.map((item) => (
-              <div key={item.id} className="border-l-2 border-l-brand bg-surface-muted px-4 py-4">
-                <p className="type-micro text-brand">{item.relationship ?? "Peer"}</p>
-                <p className="mt-2 text-sm leading-7 text-text-secondary">{item.body}</p>
+          {experiences.length > 0 ? (
+            <IdentitiSection boxed eyebrow="Career" title="Employment">
+              <ol className="relative ml-1.5 space-y-6 border-l border-border pl-6">
+                {experiences.map((item) => (
+                  <li key={item.id} className="relative min-w-0">
+                    <span
+                      className={
+                        item.source === "organisation_verified"
+                          ? "absolute -left-[30px] top-1.5 size-2.5 rounded-full bg-verify ring-4 ring-white"
+                          : "absolute -left-[30px] top-1.5 size-2.5 rounded-full border-2 border-border-strong bg-white ring-4 ring-white"
+                      }
+                      aria-hidden
+                    />
+                    <p className="type-card break-words">{item.title}</p>
+                    <p className="text-sm text-text-secondary">{item.organisationNameText}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>{[item.startDate, item.endDate ?? "Present"].filter(Boolean).join(" – ")}</span>
+                      {item.source === "organisation_verified" ? (
+                        <Badge variant="verify">Employer confirmed</Badge>
+                      ) : (
+                        <Badge variant="muted">Self declared</Badge>
+                      )}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </IdentitiSection>
+          ) : null}
+
+          {skills.length > 0 ? (
+            <IdentitiSection boxed eyebrow="Expertise" title="Listed skills" description="Each skill shows how it was evidenced.">
+              <ul className="flex flex-wrap gap-2">
+                {skills.map((skill) => (
+                  <li key={skill.id} className="rounded-md border border-border bg-white px-3 py-2">
+                    <p className="text-sm font-medium text-foreground">{skill.skillName}</p>
+                    <p className="text-[11px] text-muted-foreground">{SKILL_LEVEL_LABEL[skill.verificationLevel]}</p>
+                  </li>
+                ))}
+              </ul>
+            </IdentitiSection>
+          ) : null}
+
+          {services.length > 0 ? (
+            <IdentitiSection boxed eyebrow="What they offer" title="Services">
+              <div className="grid gap-3 sm:grid-cols-2">
+                {services.map((service) => (
+                  <div key={service.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
+                    <p className="type-card break-words">{service.name}</p>
+                    {service.description ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{service.description}</p> : null}
+                  </div>
+                ))}
               </div>
-            ))}
-            {signedIn && !isOwner ? <RecommendForm toProfileId={profile.id} /> : null}
-          </div>
-        </IdentitiSection>
-      ) : null}
+            </IdentitiSection>
+          ) : null}
 
-      <IdentitiSection eyebrow="Activity" title="Recent posts">
-        {posts.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No public posts yet. Updates this person publishes will appear here from the live feed.
-          </p>
-        ) : (
-          <ul className="divide-y divide-border border border-border">
-            {posts.slice(0, 6).map((post) => (
-              <li key={post.id} className="p-4">
-                <p className="text-sm leading-6 text-text-secondary">{post.body}</p>
-                <p className="mt-2 text-xs text-muted-foreground">{new Date(post.createdAt).toLocaleDateString()}</p>
+          {recommendations.length > 0 || (signedIn && !isOwner) ? (
+            <IdentitiSection id="recommendations" boxed eyebrow="Peers" title="Peer endorsements">
+              <div className="space-y-3">
+                {recommendations.map((item) => (
+                  <figure key={item.id} className="rounded-lg border-l-2 border-l-brand bg-surface-muted px-4 py-4 sm:px-5">
+                    <blockquote className="text-[15px] leading-7 text-text-secondary">“{item.body}”</blockquote>
+                    <figcaption className="type-micro mt-3 text-brand">{item.relationship ?? "Peer"}</figcaption>
+                  </figure>
+                ))}
+                {recommendations.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No endorsements yet. If you have worked with this person, you can write the first one.</p>
+                ) : null}
+                {signedIn && !isOwner ? <RecommendForm toProfileId={profile.id} /> : null}
+              </div>
+            </IdentitiSection>
+          ) : null}
+
+          <IdentitiSection boxed eyebrow="Activity" title="Recent posts">
+            {posts.length === 0 ? (
+              <EmptyState title="No public posts yet" body="Updates this person publishes to the feed will appear here." />
+            ) : (
+              <ul className="divide-y divide-border">
+                {posts.slice(0, 6).map((post) => {
+                  const date = formatPostDate(post.createdAt);
+                  return (
+                    <li key={post.id} className="py-4 first:pt-0 last:pb-0">
+                      <p className="whitespace-pre-line break-words text-sm leading-6 text-text-secondary">{post.body}</p>
+                      {date ? (
+                        <time dateTime={post.createdAt} className="type-meta mt-2 block">
+                          {date}
+                        </time>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </IdentitiSection>
+        </div>
+
+        <aside className="min-w-0 space-y-5 sm:space-y-6 lg:sticky lg:top-20">
+          {trade || profile.city || availability || profile.languages.length > 0 ? (
+            <section className="surface-card p-4 sm:p-5" aria-labelledby="gig-glance">
+              <h2 id="gig-glance" className="type-micro">At a glance</h2>
+              <div className="mt-3">
+                <FactList
+                  rows={[
+                    { label: "Trade", value: trade },
+                    { label: "Based in", value: profile.city },
+                    { label: "Availability", value: availability },
+                    { label: "Languages", value: profile.languages.length > 0 ? profile.languages.join(", ") : null },
+                  ]}
+                />
+              </div>
+            </section>
+          ) : null}
+          <section className="surface-card p-4 sm:p-5" aria-labelledby="gig-proof-guide">
+            <h2 id="gig-proof-guide" className="type-card">How to read this passport</h2>
+            <ul className="mt-3 space-y-2.5 text-sm leading-6 text-text-secondary">
+              <li className="flex gap-2">
+                <BadgeCheck className="mt-1 size-4 shrink-0 text-verify" aria-hidden />
+                <span>
+                  <strong className="font-medium text-foreground">Verified</strong> photos were checked by a site supervisor or the product brand.
+                </span>
               </li>
-            ))}
-          </ul>
-        )}
-      </IdentitiSection>
+              <li className="flex gap-2">
+                <Camera className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span>
+                  <strong className="font-medium text-foreground">Claimed</strong> photos are added by the worker and not yet checked.
+                </span>
+              </li>
+            </ul>
+            <Link
+              href={`/passport/${profile.handle}`}
+              className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
+            >
+              Open skill passport
+            </Link>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }

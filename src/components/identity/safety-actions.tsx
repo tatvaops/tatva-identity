@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { reportEntity, toggleBlock } from "@/lib/actions/network";
+import { removeConnection, reportEntity, toggleBlock, toggleMute } from "@/lib/actions/network";
 
 export function ReportEntityButton({
   entityKind,
@@ -109,5 +109,88 @@ export function BlockPersonButton({
         </span>
       ) : null}
     </span>
+  );
+}
+
+/** Mute keeps the connection but hides this person's posts from your feed. */
+export function MutePersonButton({ personId, muted }: Readonly<{ personId: string; muted?: boolean }>) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="inline-flex flex-col items-start">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={pending}
+        aria-pressed={Boolean(muted)}
+        onClick={() =>
+          start(async () => {
+            const result = await toggleMute(personId, Boolean(muted));
+            if (!result.ok) setError(result.error);
+            else router.refresh();
+          })
+        }
+      >
+        {muted ? "Unmute" : "Mute posts"}
+      </Button>
+      {error ? (
+        <span className="text-xs text-destructive" role="alert">
+          {error}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Remove an accepted connection, after confirming. Either person can do this. */
+export function RemoveConnectionButton({ personId, name }: Readonly<{ personId: string; name: string }>) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+        Remove connection
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogTitle>Remove {name} from your connections?</DialogTitle>
+          <DialogDescription>
+            You will stop seeing sections they share with connections only, and they will stop seeing yours. They are
+            not notified. You can send a new request later.
+          </DialogDescription>
+          {error ? (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          ) : null}
+          <div className="mt-2 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={pending}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const result = await removeConnection(personId);
+                  if (!result.ok) setError(result.error);
+                  else {
+                    setOpen(false);
+                    router.refresh();
+                  }
+                })
+              }
+            >
+              {pending ? "Removing…" : "Remove"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

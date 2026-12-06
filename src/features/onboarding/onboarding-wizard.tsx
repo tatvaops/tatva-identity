@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   addEvidenceItem,
@@ -17,7 +19,7 @@ import {
   skipRemainingOnboarding,
   updateAvailability,
 } from "@/lib/actions/profile";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { defaultHandleFromName, normalizeHandle, ONBOARDING_STEPS, type OnboardingAccountKind } from "@/lib/domain/onboarding";
 import { PROFESSIONAL_TITLES } from "@/lib/domain/professional-titles";
 import type { AvailabilityStatus, OccupationMode, ProfessionalTitle, PublicProfile } from "@/lib/types/identity";
@@ -36,6 +38,49 @@ const AVAILABILITY: { value: AvailabilityStatus; label: string }[] = [
   { value: "available_immediately", label: "Available immediately" },
   { value: "not_looking", label: "Not looking right now" },
 ];
+
+const STEP_COPY: Record<string, { title: string; body: string }> = {
+  identity: { title: "What is your name?", body: "Name is the only required detail. Everything else can be skipped and added later." },
+  type: { title: "Who is this passport for?", body: "Choose the kind of identity you are setting up." },
+  presence: { title: "How should people find you?", body: "Your handle, headline and location help clients and employers recognise you." },
+  craft: { title: "What do you do?", body: "Your title, specialisation and a first skill decide where you appear in search." },
+  proof: { title: "Add first proof of your work", body: "A photo, a role and a project you delivered. All of it stays claimed until it is confirmed." },
+  availability: { title: "What are you available for?", body: "You can change this any time from your passport." },
+  publish: { title: "Review and publish", body: "Check what will appear on your passport. You can keep editing afterwards." },
+};
+
+const CONTROL = "h-11 sm:h-10";
+const SELECT_CLASS =
+  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
+const CHOICE =
+  "flex min-h-14 cursor-pointer items-start gap-3 rounded-lg border border-border bg-white p-3.5 transition-colors hover:border-border-strong has-[:checked]:border-brand has-[:checked]:bg-secondary/50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring";
+const RADIO = "mt-0.5 size-4 shrink-0 accent-brand";
+
+function FieldLabel({ htmlFor, children, optional = false }: { htmlFor: string; children: React.ReactNode; optional?: boolean }) {
+  return (
+    <label htmlFor={htmlFor} className="flex items-baseline justify-between gap-2 text-sm font-medium text-foreground">
+      <span>{children}</span>
+      {optional ? <span className="text-xs font-normal text-muted-foreground">Optional</span> : null}
+    </label>
+  );
+}
+
+function Hint({ id, children }: { id?: string; children: React.ReactNode }) {
+  return (
+    <p id={id} className="mt-1.5 text-xs leading-5 text-muted-foreground">
+      {children}
+    </p>
+  );
+}
+
+function SubGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
+      <p className="type-micro">{title}</p>
+      {children}
+    </div>
+  );
+}
 
 export function OnboardingWizard({
   profile,
@@ -197,40 +242,84 @@ export function OnboardingWizard({
     setStep(nextStep);
   }
 
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    headingRef.current?.focus();
+  }, [step]);
+  const copy = STEP_COPY[current.id] ?? { title: current.label, body: "" };
+  const total = ONBOARDING_STEPS.length;
+
   return (
-    <div className="mx-auto max-w-xl space-y-4">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#6e7391]">Professional passport</p>
-      <h1 className="text-2xl font-black tracking-tight text-[#111a42]">Set up your IDENTITI passport</h1>
-      <p className="text-sm text-muted-foreground">
-        Step {step + 1} of {ONBOARDING_STEPS.length}: {current.label}. Name is required. Everything else can be skipped
-        and saved later.
-      </p>
-      <div
-        className="flex gap-1"
-        role="progressbar"
-        aria-valuemin={1}
-        aria-valuemax={ONBOARDING_STEPS.length}
-        aria-valuenow={step + 1}
-        aria-label={`Onboarding step ${step + 1} of ${ONBOARDING_STEPS.length}`}
-      >
-        {ONBOARDING_STEPS.map((item, index) => (
-          <span
-            key={item.id}
-            className={`h-1.5 flex-1 rounded-full ${index <= step ? "bg-[#2437d4]" : "bg-[#e2e5ef]"}`}
-          />
-        ))}
+    <div className="mx-auto max-w-xl space-y-5">
+      <header>
+        <p className="type-micro text-brand">Professional passport</p>
+        <h1 className="type-page mt-2 sm:text-[2rem]">Set up your IDENTITI passport</h1>
+      </header>
+
+      <div>
+        <div className="flex items-baseline justify-between gap-3 text-sm">
+          <p className="font-medium text-foreground">
+            Step {step + 1} of {total}
+            <span className="text-muted-foreground"> · {current.label}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">{current.required ? "Required" : "Optional step"}</p>
+        </div>
+        <div
+          className="mt-2.5 flex gap-1"
+          role="progressbar"
+          aria-valuemin={1}
+          aria-valuemax={total}
+          aria-valuenow={step + 1}
+          aria-label={`Onboarding step ${step + 1} of ${total}`}
+        >
+          {ONBOARDING_STEPS.map((item, index) => (
+            <span
+              key={item.id}
+              className={cn(
+                "h-1.5 flex-1 rounded-full transition-colors motion-reduce:transition-none",
+                index < step ? "bg-brand" : index === step ? "bg-brand/60" : "bg-border",
+              )}
+            />
+          ))}
+        </div>
+        <ol className="mt-2 hidden grid-cols-7 gap-1 sm:grid" aria-label="Steps">
+          {ONBOARDING_STEPS.map((item, index) => (
+            <li
+              key={item.id}
+              aria-current={index === step ? "step" : undefined}
+              className={cn(
+                "flex items-center gap-1 truncate text-[11px]",
+                index === step ? "font-semibold text-foreground" : index < step ? "text-text-secondary" : "text-muted-foreground",
+              )}
+            >
+              {index < step ? <Check className="size-3 shrink-0 text-brand" aria-hidden /> : null}
+              <span className="truncate">{item.label}</span>
+              {index < step ? <span className="sr-only"> (done)</span> : null}
+            </li>
+          ))}
+        </ol>
       </div>
-      <Card className="space-y-4 p-5">
+
+      <Card className="p-5 sm:p-6">
+        <h2 ref={headingRef} tabIndex={-1} className="type-section outline-none">
+          {copy.title}
+        </h2>
+        {copy.body ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{copy.body}</p> : null}
         <form
-          className="space-y-4"
+          className="mt-5 space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             start(() => goNext());
           }}
         >
           {current.id === "identity" ? (
-            <label className="block space-y-1 text-sm" htmlFor="onboarding-name">
-              <span className="font-medium">Your name</span>
+            <div>
+              <FieldLabel htmlFor="onboarding-name">Your name</FieldLabel>
               <Input
                 id="onboarding-name"
                 value={fullName}
@@ -238,105 +327,150 @@ export function OnboardingWizard({
                 autoComplete="name"
                 aria-invalid={Boolean(error)}
                 aria-describedby={error ? "onboarding-error" : "onboarding-name-hint"}
+                className={cn(CONTROL, "mt-1.5 text-base sm:text-sm")}
               />
-              <span id="onboarding-name-hint" className="text-xs text-muted-foreground">
-                This is the name clients and employers will see.
-              </span>
-            </label>
+              <Hint id="onboarding-name-hint">This is the name clients and employers will see.</Hint>
+            </div>
           ) : null}
           {current.id === "type" ? (
-            <fieldset className="space-y-3">
-              <legend className="text-sm font-medium">Are you setting up a person or an organisation?</legend>
-              {(
-                [
-                  ["individual", "Individual professional", "A personal passport for work you deliver."],
-                  ["organisation", "Organisation", "A company, brand, contractor or supplier identity."],
-                ] as const
-              ).map(([value, label, hint]) => (
-                <label key={value} className="flex cursor-pointer gap-3 rounded-xl border border-border p-3">
-                  <input type="radio" name="accountKind" checked={accountKind === value} onChange={() => setAccountKind(value)} />
-                  <span>
-                    <span className="block text-sm font-semibold">{label}</span>
-                    <span className="text-xs text-muted-foreground">{hint}</span>
-                  </span>
-                </label>
-              ))}
+            <div className="space-y-5">
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium text-foreground">Are you setting up a person or an organisation?</legend>
+                {(
+                  [
+                    ["individual", "Individual professional", "A personal passport for work you deliver."],
+                    ["organisation", "Organisation", "A company, brand, contractor or supplier identity."],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <label key={value} className={CHOICE}>
+                    <input
+                      type="radio"
+                      name="accountKind"
+                      className={RADIO}
+                      checked={accountKind === value}
+                      onChange={() => setAccountKind(value)}
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-foreground">{label}</span>
+                      <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
               {accountKind === "individual" ? (
-                <div className="space-y-2 pt-2">
-                  <p className="text-sm font-medium">How should the network classify you?</p>
+                <fieldset className="space-y-2 border-t border-border pt-5">
+                  <legend className="mb-2 text-sm font-medium text-foreground">How should the network classify you?</legend>
                   {OCCUPATIONS.map((item) => (
-                    <label key={item.value} className="flex cursor-pointer gap-3 rounded-xl border border-border p-3">
+                    <label key={item.value} className={CHOICE}>
                       <input
                         type="radio"
                         name="occupation"
+                        className={RADIO}
                         checked={occupationMode === item.value}
                         onChange={() => setOccupationMode(item.value)}
                       />
                       <span>
-                        <span className="block text-sm font-semibold">{item.label}</span>
-                        <span className="text-xs text-muted-foreground">{item.hint}</span>
+                        <span className="block text-sm font-semibold text-foreground">{item.label}</span>
+                        <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{item.hint}</span>
                       </span>
                     </label>
                   ))}
-                </div>
+                </fieldset>
               ) : (
-                <p className="text-xs text-muted-foreground">
+                <p className="rounded-md bg-surface-muted px-3 py-2.5 text-sm leading-6 text-text-secondary">
                   Finish a personal identity first. You can create the organisation passport immediately after publishing.
                 </p>
               )}
-            </fieldset>
+            </div>
           ) : null}
           {current.id === "presence" ? (
-            <div className="space-y-3">
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-handle">
-                <span className="font-medium">Public handle</span>
-                <Input
-                  id="onboarding-handle"
-                  value={handle}
-                  onChange={(event) => setHandle(normalizeHandle(event.target.value))}
-                  placeholder={suggested}
-                />
-                <span className="text-xs text-muted-foreground">
-                  identiti.withtatva.ai/{handle || suggested}. Skip to keep a generated handle for now.
-                </span>
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-headline">
-                <span className="font-medium">Professional headline</span>
+            <div className="space-y-4">
+              <div>
+                <FieldLabel htmlFor="onboarding-handle" optional>
+                  Public handle
+                </FieldLabel>
+                <div className="mt-1.5 flex min-w-0 items-center rounded-md border border-input bg-white focus-within:ring-2 focus-within:ring-ring">
+                  <span className="shrink-0 pl-3 text-sm text-muted-foreground" aria-hidden>
+                    @
+                  </span>
+                  <Input
+                    id="onboarding-handle"
+                    value={handle}
+                    onChange={(event) => setHandle(normalizeHandle(event.target.value))}
+                    placeholder={suggested}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    aria-describedby="onboarding-handle-hint"
+                    className={cn(CONTROL, "min-w-0 border-0 pl-1 focus-visible:ring-0")}
+                  />
+                </div>
+                <Hint id="onboarding-handle-hint">
+                  <span className="break-all">identiti.withtatva.ai/{handle || suggested}</span>. Skip to keep a generated
+                  handle for now.
+                </Hint>
+              </div>
+              <div>
+                <FieldLabel htmlFor="onboarding-headline" optional>
+                  Professional headline
+                </FieldLabel>
                 <Input
                   id="onboarding-headline"
                   value={headline}
                   onChange={(event) => setHeadline(event.target.value)}
                   placeholder="Interior fit-out lead · Bengaluru"
+                  className={cn(CONTROL, "mt-1.5")}
                 />
-              </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1 text-sm sm:col-span-2" htmlFor="onboarding-languages">
-                  <span className="font-medium">Languages</span>
+              </div>
+              <div>
+                <FieldLabel htmlFor="onboarding-languages" optional>
+                  Languages
+                </FieldLabel>
+                <Input
+                  id="onboarding-languages"
+                  value={languages}
+                  onChange={(event) => setLanguages(event.target.value)}
+                  placeholder="English, Hindi, Kannada"
+                  className={cn(CONTROL, "mt-1.5")}
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <FieldLabel htmlFor="onboarding-city" optional>
+                    City
+                  </FieldLabel>
                   <Input
-                    id="onboarding-languages"
-                    value={languages}
-                    onChange={(event) => setLanguages(event.target.value)}
-                    placeholder="English, Hindi, Kannada"
+                    id="onboarding-city"
+                    value={city}
+                    autoComplete="address-level2"
+                    onChange={(event) => setCity(event.target.value)}
+                    className={cn(CONTROL, "mt-1.5")}
                   />
-                </label>
-                <label className="block space-y-1 text-sm" htmlFor="onboarding-city">
-                  <span className="font-medium">City</span>
-                  <Input id="onboarding-city" value={city} onChange={(event) => setCity(event.target.value)} />
-                </label>
-                <label className="block space-y-1 text-sm" htmlFor="onboarding-state">
-                  <span className="font-medium">State</span>
-                  <Input id="onboarding-state" value={state} onChange={(event) => setState(event.target.value)} />
-                </label>
+                </div>
+                <div>
+                  <FieldLabel htmlFor="onboarding-state" optional>
+                    State
+                  </FieldLabel>
+                  <Input
+                    id="onboarding-state"
+                    value={state}
+                    autoComplete="address-level1"
+                    onChange={(event) => setState(event.target.value)}
+                    className={cn(CONTROL, "mt-1.5")}
+                  />
+                </div>
               </div>
             </div>
           ) : null}
           {current.id === "craft" ? (
-            <div className="space-y-3">
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-title">
-                <span className="font-medium">Professional title</span>
+            <div className="space-y-4">
+              <div>
+                <FieldLabel htmlFor="onboarding-title" optional>
+                  Professional title
+                </FieldLabel>
                 <select
                   id="onboarding-title"
-                  className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
+                  className={cn(SELECT_CLASS, "mt-1.5")}
                   value={professionalTitle}
                   onChange={(event) => setProfessionalTitle(event.target.value as ProfessionalTitle | "")}
                 >
@@ -347,103 +481,157 @@ export function OnboardingWizard({
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-specialisation">
-                <span className="font-medium">Specialisation</span>
+              </div>
+              <div>
+                <FieldLabel htmlFor="onboarding-specialisation" optional>
+                  Specialisation
+                </FieldLabel>
                 <Input
                   id="onboarding-specialisation"
                   value={specialisation}
                   onChange={(event) => setSpecialisation(event.target.value)}
                   placeholder="Joinery, HVAC, residential interiors…"
+                  className={cn(CONTROL, "mt-1.5")}
                 />
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-skill">
-                <span className="font-medium">A skill you want found for</span>
+              </div>
+              <div>
+                <FieldLabel htmlFor="onboarding-skill" optional>
+                  A skill you want found for
+                </FieldLabel>
                 <Input
                   id="onboarding-skill"
                   value={skill}
                   onChange={(event) => setSkill(event.target.value)}
                   placeholder="Joinery, HVAC, AutoCAD…"
+                  className={cn(CONTROL, "mt-1.5")}
                 />
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-service">
-                <span className="font-medium">A service you offer</span>
+              </div>
+              <div>
+                <FieldLabel htmlFor="onboarding-service" optional>
+                  A service you offer
+                </FieldLabel>
                 <Input
                   id="onboarding-service"
                   value={service}
                   onChange={(event) => setService(event.target.value)}
                   placeholder="Turnkey interiors, steel fabrication…"
+                  aria-describedby="onboarding-service-hint"
+                  className={cn(CONTROL, "mt-1.5")}
                 />
-                <span className="text-xs text-muted-foreground">Skip if you are looking for work rather than selling a service.</span>
-              </label>
+                <Hint id="onboarding-service-hint">Skip if you are looking for work rather than selling a service.</Hint>
+              </div>
             </div>
           ) : null}
           {current.id === "proof" ? (
-            <div className="space-y-3">
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-photo">
-                <span className="font-medium">Profile photograph</span>
-                <Input
-                  id="onboarding-photo"
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    if (!file) return;
-                    start(async () => {
-                      const data = new FormData();
-                      data.set("file", file);
-                      data.set("kind", "avatar");
-                      const result = await uploadPublicImage(data);
-                      if (!result.ok) setError(result.error);
-                      else setPhotoSaved(true);
-                    });
-                  }}
-                />
-                {photoSaved ? <span className="text-xs text-emerald-700">Photograph saved.</span> : null}
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-role">
-                <span className="font-medium">A role you have held</span>
-                <Input id="onboarding-role" value={role} onChange={(event) => setRole(event.target.value)} placeholder="Site supervisor" />
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-org">
-                <span className="font-medium">Organisation</span>
-                <Input id="onboarding-org" value={organisation} onChange={(event) => setOrganisation(event.target.value)} />
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={isCurrent} onChange={(event) => setIsCurrent(event.target.checked)} />
-                This is my current role
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-project">
-                <span className="font-medium">A project you delivered</span>
-                <Input
-                  id="onboarding-project"
-                  value={projectName}
-                  onChange={(event) => setProjectName(event.target.value)}
-                  placeholder="Residence fit-out, Koramangala"
-                />
-              </label>
-              <label className="block space-y-1 text-sm" htmlFor="onboarding-evidence">
-                <span className="font-medium">Evidence note</span>
-                <Input
-                  id="onboarding-evidence"
-                  value={evidenceNote}
-                  onChange={(event) => setEvidenceNote(event.target.value)}
-                  placeholder="Site photos, drawings or a credential you can attach later"
-                />
-                <span className="text-xs text-muted-foreground">
-                  This is claimed until you attach a file from the passport workspace. It will not appear as verified.
-                </span>
-              </label>
+            <div className="space-y-5">
+              <SubGroup title="Photo">
+                <div>
+                  <FieldLabel htmlFor="onboarding-photo" optional>
+                    Profile photograph
+                  </FieldLabel>
+                  <input
+                    id="onboarding-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    aria-describedby="onboarding-photo-status"
+                    className="mt-1.5 block w-full min-w-0 text-sm text-text-secondary file:mr-3 file:h-11 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-white file:px-3 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface-muted sm:file:h-9"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (!file) return;
+                      start(async () => {
+                        const data = new FormData();
+                        data.set("file", file);
+                        data.set("kind", "avatar");
+                        const result = await uploadPublicMedia(data);
+                        if (!result.ok) setError(result.error);
+                        else setPhotoSaved(true);
+                      });
+                    }}
+                  />
+                  <p id="onboarding-photo-status" className="mt-1.5 text-xs" aria-live="polite">
+                    {photoSaved ? (
+                      <span className="font-medium text-success">Photograph saved.</span>
+                    ) : (
+                      <span className="text-muted-foreground">JPG, PNG or WebP. A clear face photo helps people recognise you on site.</span>
+                    )}
+                  </p>
+                </div>
+              </SubGroup>
+              <SubGroup title="Experience">
+                <div>
+                  <FieldLabel htmlFor="onboarding-role" optional>
+                    A role you have held
+                  </FieldLabel>
+                  <Input
+                    id="onboarding-role"
+                    value={role}
+                    onChange={(event) => setRole(event.target.value)}
+                    placeholder="Site supervisor"
+                    className={cn(CONTROL, "mt-1.5")}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="onboarding-org" optional>
+                    Organisation
+                  </FieldLabel>
+                  <Input
+                    id="onboarding-org"
+                    value={organisation}
+                    onChange={(event) => setOrganisation(event.target.value)}
+                    className={cn(CONTROL, "mt-1.5")}
+                  />
+                </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    className="size-4 shrink-0 accent-brand"
+                    checked={isCurrent}
+                    onChange={(event) => setIsCurrent(event.target.checked)}
+                  />
+                  This is my current role
+                </label>
+              </SubGroup>
+              <SubGroup title="Project and evidence">
+                <div>
+                  <FieldLabel htmlFor="onboarding-project" optional>
+                    A project you delivered
+                  </FieldLabel>
+                  <Input
+                    id="onboarding-project"
+                    value={projectName}
+                    onChange={(event) => setProjectName(event.target.value)}
+                    placeholder="Residence fit-out, Koramangala"
+                    className={cn(CONTROL, "mt-1.5")}
+                  />
+                </div>
+                <div>
+                  <FieldLabel htmlFor="onboarding-evidence" optional>
+                    Evidence note
+                  </FieldLabel>
+                  <Input
+                    id="onboarding-evidence"
+                    value={evidenceNote}
+                    onChange={(event) => setEvidenceNote(event.target.value)}
+                    placeholder="Site photos, drawings or a credential you can attach later"
+                    aria-describedby="onboarding-evidence-hint"
+                    className={cn(CONTROL, "mt-1.5")}
+                  />
+                  <Hint id="onboarding-evidence-hint">
+                    This is claimed until you attach a file from the passport workspace. It will not appear as verified.
+                  </Hint>
+                </div>
+              </SubGroup>
             </div>
           ) : null}
           {current.id === "availability" ? (
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium">What are you available for?</legend>
+              <legend className="sr-only">What are you available for?</legend>
               {AVAILABILITY.map((item) => (
-                <label key={item.value} className="flex cursor-pointer gap-3 rounded-xl border border-border p-3 text-sm">
+                <label key={item.value} className={cn(CHOICE, "items-center text-sm font-medium text-foreground")}>
                   <input
                     type="radio"
                     name="availability"
+                    className={cn(RADIO, "mt-0")}
                     checked={availability === item.value}
                     onChange={() => setAvailability(item.value)}
                   />
@@ -453,18 +641,34 @@ export function OnboardingWizard({
             </fieldset>
           ) : null}
           {current.id === "publish" ? (
-            <div className="space-y-2 text-sm">
-              <p className="font-semibold">{fullName || "Unnamed professional"}</p>
-              <p className="text-muted-foreground">{headline || "Add a headline after publishing if you skipped it."}</p>
-              <p className="text-muted-foreground">
-                @{handle || suggested} · {city || "Location later"} ·{" "}
-                {accountKind === "organisation" ? "Organisation next" : occupationMode.replaceAll("_", " ")}
-              </p>
-              <p>This passport is yours. You can keep adding evidence from the workspace.</p>
+            <div className="space-y-4 text-sm">
+              <div className="rounded-lg border border-border bg-surface-muted p-4">
+                <p className="type-card break-words text-foreground">{fullName || "Unnamed professional"}</p>
+                <p className="mt-1 break-words text-text-secondary">
+                  {headline || "Add a headline after publishing if you skipped it."}
+                </p>
+                <dl className="mt-3 grid gap-x-4 gap-y-2 text-xs sm:grid-cols-3">
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Handle</dt>
+                    <dd className="mt-0.5 break-all font-medium text-foreground">@{handle || suggested}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Location</dt>
+                    <dd className="mt-0.5 font-medium text-foreground">{city || "Location later"}</dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-muted-foreground">Type</dt>
+                    <dd className="mt-0.5 font-medium capitalize text-foreground">
+                      {accountKind === "organisation" ? "Organisation next" : occupationMode.replaceAll("_", " ")}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+              <p className="leading-6 text-text-secondary">This passport is yours. You can keep adding evidence from the workspace.</p>
               {accountKind === "organisation" ? (
-                <p>
+                <p className="leading-6 text-text-secondary">
                   After publishing you will be taken to{" "}
-                  <Link className="text-primary hover:underline" href="/companies/new">
+                  <Link className="font-medium text-brand underline-offset-4 hover:underline" href="/companies/new">
                     create the organisation
                   </Link>
                   .
@@ -473,23 +677,26 @@ export function OnboardingWizard({
             </div>
           ) : null}
           {error ? (
-            <p id="onboarding-error" className="text-sm text-rose-700" role="alert">
+            <p id="onboarding-error" className="text-sm text-destructive" role="alert">
               {error}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
+          <div className="sticky bottom-[calc(3.5rem+1px+env(safe-area-inset-bottom))] z-10 -mx-5 flex items-center gap-2 border-t border-border bg-white/95 px-5 py-3 backdrop-blur-md sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-2 sm:backdrop-blur-none">
             {step > 0 ? (
-              <Button type="button" variant="outline" onClick={() => setStep((value) => Math.max(0, value - 1))}>
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 sm:h-10"
+                onClick={() => setStep((value) => Math.max(0, value - 1))}
+              >
                 Back
               </Button>
             ) : null}
-            <Button type="submit" disabled={pending || (current.id === "identity" && fullName.trim().length < 2)}>
-              {pending ? "Saving…" : current.id === "publish" ? "Publish passport" : "Continue"}
-            </Button>
             {step > 0 && current.id !== "publish" ? (
               <Button
                 type="button"
                 variant="ghost"
+                className="h-11 sm:h-10"
                 disabled={pending}
                 onClick={() =>
                   start(async () => {
@@ -504,34 +711,44 @@ export function OnboardingWizard({
                 Skip
               </Button>
             ) : null}
+            <Button
+              type="submit"
+              className="ml-auto h-11 min-w-32 sm:h-10"
+              disabled={pending || (current.id === "identity" && fullName.trim().length < 2)}
+              aria-busy={pending}
+            >
+              {pending ? "Saving…" : current.id === "publish" ? "Publish passport" : "Continue"}
+            </Button>
           </div>
         </form>
       </Card>
       {fullName.trim().length >= 2 ? (
-        <button
-          type="button"
-          className="text-sm text-primary hover:underline disabled:opacity-50"
-          disabled={pending}
-          onClick={() =>
-            start(async () => {
-              setError(null);
-              const saved = await saveOnboardingProgress(progressPayload(false, step));
-              if (!saved.ok) {
-                setError(saved.error);
-                return;
-              }
-              const skipped = await skipRemainingOnboarding();
-              if (!skipped.ok) {
-                setError(skipped.error);
-                return;
-              }
-              router.replace(accountKind === "organisation" ? "/companies/new" : nextPath || "/feed");
-              router.refresh();
-            })
-          }
-        >
-          Finish later and go to the network
-        </button>
+        <div className="text-center">
+          <button
+            type="button"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none disabled:opacity-50"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                setError(null);
+                const saved = await saveOnboardingProgress(progressPayload(false, step));
+                if (!saved.ok) {
+                  setError(saved.error);
+                  return;
+                }
+                const skipped = await skipRemainingOnboarding();
+                if (!skipped.ok) {
+                  setError(skipped.error);
+                  return;
+                }
+                router.replace(accountKind === "organisation" ? "/companies/new" : nextPath || "/feed");
+                router.refresh();
+              })
+            }
+          >
+            Finish later and go to the network
+          </button>
+        </div>
       ) : null}
     </div>
   );

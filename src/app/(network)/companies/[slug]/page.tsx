@@ -1,3 +1,4 @@
+import { JsonLd, organizationJsonLd } from "@/lib/seo/json-ld";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { CompanyProfileView } from "@/features/company/company-profile";
@@ -17,20 +18,16 @@ import {
 } from "@/lib/data/network";
 import { QueryNotice } from "@/components/states/empty-state";
 import { RecordOrgView } from "@/features/company/record-org-view";
-import { entityMetadata } from "@/lib/domain/seo";
+import { missingRecordMetadata } from "@/lib/domain/seo";
+import { organisationMetadata } from "@/lib/seo/metadata";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   const org = await getOrganisationBySlug(slug);
-  if (!org.data) return { title: "Organisation" };
-  return entityMetadata({
-    title: org.data.name,
-    description: org.data.tagline ?? org.data.about,
-    path: `/companies/${org.data.slug}`,
-    image: org.data.logoPath,
-  });
+  if (!org.data) return missingRecordMetadata("Organisation");
+  return organisationMetadata(org.data);
 }
 
 export default async function CompanyPage({ params }: PageProps) {
@@ -58,6 +55,7 @@ export default async function CompanyPage({ params }: PageProps) {
   ]);
   return (
     <>
+      <JsonLd data={organizationJsonLd(org.data)} />
       <RecordOrgView organisationId={org.data.id} />
       <CompanyProfileView
       org={org.data}
