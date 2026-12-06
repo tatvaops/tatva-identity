@@ -1,0 +1,95 @@
+name: Database backup and keep-alive
+
+# Nightly encrypted logical backup of the Supabase database, kept 30 days, plus
+# a daily health ping that doubles as a second keep-alive (the Vercel cron is
+# the first). See docs/OPERATIONS.md for setup and restore.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   SUPABASE_DB_URL     Session pooler connection string (IPv4), including the password:
+#                       postgresql://postgres.<ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+#   BACKUP_PASSPHRASE   Long random passphrase. Store it in your password manager too:
+#                       without it the backups cannot be decrypted.
+# Optional repository variable:
+#   HEALTH_URL          e.g. https://tatva-identity-dev.vercel.app/api/health
+
+on:
+  schedule:
+    - cron: "40 20 * * *" # 02:10 IST every night
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check secrets are configured
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          if [ -z "$DB_URL" ] || [ -z "$PASSPHRASE" ]; then
+            echo "::error::Set SUPABASE_DB_URL and BACKUP_PASSPHRASE repository secrets (docs/OPERATIONS.md)."
+            exit 1
+          fi
+
+      - name: Install PostgreSQL 17 client
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version
+
+      - name: Dump, verify and encrypt
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+          echo "STAMP=$STAMP" >> "$GITHUB_ENV"
+          PGDUMP=/usr/lib/postgresql/17/bin/pg_dump
+          PGRESTORE=/usr/lib/postgresql/17/bin/pg_restore
+          # Application data: public schema (tables, policies, functions) and auth users.
+          "$PGDUMP" "$DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth --file=identiti-$STAMP.dump
+          # Storage object metadata (files themselves live in Supabase Storage).
+          "$PGDUMP" "$DB_URL" --format=custom --no-owner --no-privileges \
+            --schema=storage --data-only --file=identiti-storage-meta-$STAMP.dump
+          # Prove the archive is readable before keeping it.
+          "$PGRESTORE" --list identiti-$STAMP.dump > /dev/null
+          ls -la identiti-*.dump
+          for f in identiti-*.dump; do
+            gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$PASSPHRASE" --output "$f.gpg" "$f"
+            rm "$f"
+          done
+          sha256sum identiti-*.gpg > SHA256SUMS
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: identiti-db-${{ env.STAMP }}
+          path: |
+            identiti-*.gpg
+            SHA256SUMS
+          retention-days: 30
+          if-no-files-found: error
+
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping health endpoint
+        env:
+          HEALTH_URL: ${{ vars.HEALTH_URL }}
+        run: |
+          URL="${HEALTH_URL:-https://tatva-identity-dev.vercel.app/api/health}"
+          curl -fsS --max-time 30 "$URL" || { echo "::warning::Health check failed: $URL"; exit 1; }
