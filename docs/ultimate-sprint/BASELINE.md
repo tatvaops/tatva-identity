@@ -113,8 +113,8 @@ All 12 seeded demo logins carry the same known password.
 
 ### Database test suite at baseline
 
-`npm run test:db`: **27 tests, 3 passing, 24 failing.** The failures are the defects above, written as assertions. They are the regression tests for the hardening migration.
+`npm run test:db`: **27 tests, 3 passing, 24 failing.** The failures are the defects above, written as assertions. They are the regression tests for the hardening migration. (The harness itself was added on the sprint branch in `247f0d8`; this run used it against the unmodified baseline migrations, apart from the one-statement correction above.)
 
 ## Browser baseline
 
-Console errors, failed requests, responsive behaviour, accessibility scans and screenshots are recorded in [VISUAL-REVIEW.md](VISUAL-REVIEW.md), [MOBILE-REPORT.md](MOBILE-REPORT.md) and [ACCESSIBILITY-REPORT.md](ACCESSIBILITY-REPORT.md). There were no browser tests in the repository at baseline.
+There were no browser tests in the repository at baseline, and no browser measurement was taken at `fb005a2`. The first browser run (read-only public smoke suite) was made later on the sprint branch, before commit `d1a062f`; its results are in [MOBILE-REPORT.md](MOBILE-REPORT.md), [ACCESSIBILITY-REPORT.md](ACCESSIBILITY-REPORT.md), [VISUAL-REVIEW.md](VISUAL-REVIEW.md) and [TEST-REPORT.md](TEST-REPORT.md).
