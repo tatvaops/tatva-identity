@@ -8,6 +8,7 @@ import { getAuthContext } from "@/lib/data/query";
 import { getConnectionStates } from "@/lib/data/network";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { searchAppearanceProfileIds } from "@/lib/domain/search-appearances";
+import { firstPartyAnalyticsEnabled } from "@/lib/config";
 
 const ENTITY_FILTERS = [
   ["all", "All"],
@@ -56,7 +57,7 @@ export async function SearchView({
     session.userId,
     results.people.map((person) => person.id),
   );
-  if (initialQuery.trim() && results.people.length > 0) {
+  if (firstPartyAnalyticsEnabled() && initialQuery.trim() && results.people.length > 0) {
     const supabase = await createServerSupabase();
     const ids = searchAppearanceProfileIds(
       results.people.map((person) => person.id),

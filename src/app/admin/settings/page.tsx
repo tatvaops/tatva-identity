@@ -6,7 +6,12 @@ import { AdminGrantForm, AdminMintCredentialForm } from "@/features/admin/admin-
 import { adminRevokeCredential, adminRevokeOperator, adminSetSeedEnabled } from "@/lib/admin/actions";
 import { listAdminCredentials, listAdminOperators, loadAdminStats } from "@/lib/admin/data";
 import { Card } from "@/components/ui/card";
-import { bootstrapAdminHandles, bootstrapAdminUserIds } from "@/lib/admin/bootstrap";
+import {
+  bootstrapAdminHandles,
+  bootstrapAdminUserIds,
+  isPlatformAdminOpenIgnored,
+  isPlatformAdminOpenToSignedIn,
+} from "@/lib/admin/bootstrap";
 import { forumEnvStatus } from "@/lib/domain/forum-env";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -20,7 +25,7 @@ export default async function AdminSettingsPage() {
     <div>
       <AdminHeader
         title="Settings"
-        body="Demonstration data visibility and who can open this console. Access is temporarily open to signed-in users; set PLATFORM_ADMIN_OPEN=false and PLATFORM_ADMIN_HANDLES to lock it down."
+        body="Demonstration data visibility, who can open this console, and integration status. Only named operators can enter; every write here is audited."
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-5">
@@ -37,16 +42,31 @@ export default async function AdminSettingsPage() {
           </div>
         </Card>
         <Card className="p-5">
-          <p className="text-sm font-semibold">Bootstrap list</p>
+          <p className="text-sm font-semibold">Console access</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Handles and user IDs in server env can enter this console on first visit. This is not a public backdoor.
+            Operators are the people listed below. A profile ID in PLATFORM_ADMIN_USER_IDS is admitted on first visit.
+            A handle in PLATFORM_ADMIN_HANDLES is honoured only while no operator exists, because handles can change
+            owner.
           </p>
-          <p className="mt-3 text-sm">
-            Handles: {bootstrapHandles.length ? bootstrapHandles.map((h) => `@${h}`).join(", ") : "none set"}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            User IDs listed: {bootstrapIds.length}
-          </p>
+          <ul className="mt-3 space-y-1 text-sm">
+            <li>
+              Mode:{" "}
+              {isPlatformAdminOpenToSignedIn()
+                ? "development open mode (every signed-in account on this machine)"
+                : "named operators only"}
+            </li>
+            <li>Profile IDs listed: {bootstrapIds.length}</li>
+            <li>
+              Handles listed: {bootstrapHandles.length ? bootstrapHandles.map((h) => `@${h}`).join(", ") : "none"}
+              {bootstrapHandles.length && operators.length > 0 ? " (inactive: an operator already exists)" : ""}
+            </li>
+          </ul>
+          {isPlatformAdminOpenIgnored() ? (
+            <p className="mt-3 text-sm text-amber-800">
+              PLATFORM_ADMIN_OPEN is set on this deployment. Production builds ignore it, so it has no effect here.
+              Remove it from the environment to avoid confusion.
+            </p>
+          ) : null}
         </Card>
       </div>
       <Card className="mt-4 p-5">

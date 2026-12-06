@@ -8,8 +8,10 @@ import { recommendationRequestSchema, recommendationSchema } from "@/lib/domain/
 import { notify, limitAction } from "@/lib/actions/notify";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { normalizeHandle } from "@/lib/domain/onboarding";
+import { firstPartyAnalyticsEnabled } from "@/lib/config";
 
 export async function recordProfileViewAction(viewedProfileId: string): Promise<ActionResult> {
+  if (!firstPartyAnalyticsEnabled()) return { ok: true };
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return { ok: true };
   if (auth.ctx.userId === viewedProfileId) return { ok: true };
@@ -120,6 +122,7 @@ export async function requestRecommendationByHandle(handle: string): Promise<Act
 }
 
 export async function recordOrganisationView(organisationId: string): Promise<ActionResult> {
+  if (!firstPartyAnalyticsEnabled()) return { ok: true };
   const auth = await requireUser();
   if (!auth.supabase) return { ok: true };
   await auth.supabase.from("organisation_views").insert({
@@ -156,6 +159,7 @@ export async function markAllNotificationsRead(): Promise<ActionResult> {
 }
 
 export async function recordProjectView(projectId: string): Promise<ActionResult> {
+  if (!firstPartyAnalyticsEnabled()) return { ok: true };
   const auth = await requireUser();
   if (!auth.supabase) return { ok: true };
   if (auth.ctx.userId) {

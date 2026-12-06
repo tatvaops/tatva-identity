@@ -93,19 +93,37 @@ export function AdminShell({
   );
 }
 
-export function AdminDenied({ message }: { message?: string | null }) {
-  const body =
-    message === "Admin database access is not configured."
-      ? "The operations console needs a service-role key on the server. It is not a public directory."
-      : "This route is only for platform operators. It is not a public directory and it does not bypass Vertex. Ask an existing operator to grant your handle, or set PLATFORM_ADMIN_HANDLES for the first operator.";
+export function AdminDenied({ message, profileId }: { message?: string | null; profileId?: string | null }) {
+  const unconfigured = message === "Admin database access is not configured.";
   return (
-    <div className="mx-auto max-w-lg px-4 py-24">
+    <main id="main" className="mx-auto max-w-lg px-4 py-24">
       <p className="type-micro text-brand">Control room</p>
       <h1 className="mt-2 type-page">Operations console</h1>
-      <p className="mt-2 text-sm leading-6 text-muted-foreground">{body}</p>
+      {unconfigured ? (
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          The operations console needs a service-role key on the server. It is not a public directory.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            This console is only for named platform operators. It is not a public directory and it does not bypass
+            Vertex. Ask an existing operator to grant your handle from Settings.
+          </p>
+          {profileId ? (
+            <div className="mt-5 rounded-lg border border-border bg-card p-4">
+              <p className="text-sm font-medium">Setting up the first operator?</p>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                Add this profile ID to <code className="font-mono text-[0.8125rem]">PLATFORM_ADMIN_USER_IDS</code> in
+                the deployment environment, redeploy, then open this page again.
+              </p>
+              <p className="mt-3 break-all rounded-md bg-muted px-3 py-2 font-mono text-[0.8125rem]">{profileId}</p>
+            </div>
+          ) : null}
+        </>
+      )}
       <Link href="/feed" className="mt-6 inline-block text-sm font-medium text-brand hover:underline">
         Return to the network
       </Link>
-    </div>
+    </main>
   );
 }

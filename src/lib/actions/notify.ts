@@ -1,5 +1,6 @@
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { rateLimit } from "@/lib/auth/rate-limit";
+import { firstPartyAnalyticsEnabled } from "@/lib/config";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export async function notify(
@@ -29,6 +30,7 @@ export async function audit(supabase: SupabaseClient, action: string, entityKind
 }
 
 export async function trackEvent(supabase: SupabaseClient, name: string, entityKind?: string, entityId?: string) {
+  if (!firstPartyAnalyticsEnabled()) return;
   await supabase.rpc("record_product_event", {
     name,
     entity_kind: entityKind ?? null,

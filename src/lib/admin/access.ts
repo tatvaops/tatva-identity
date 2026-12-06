@@ -1,18 +1,68 @@
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
-import { isBootstrapAdmin, isPlatformAdminOpenToSignedIn } from "@/lib/admin/bootstrap";
+import {
+  isBootstrapAdminById,
+  isBootstrapAdminByHandle,
+  isPlatformAdminOpenToSignedIn,
+  mayBootstrapOperator,
+} from "@/lib/admin/bootstrap";
 
-export { bootstrapAdminHandles, bootstrapAdminUserIds, isBootstrapAdmin, isPlatformAdminOpenToSignedIn } from "@/lib/admin/bootstrap";
+export {
+  bootstrapAdminHandles,
+  bootstrapAdminUserIds,
+  isBootstrapAdminByHandle,
+  isBootstrapAdminById,
+  isPlatformAdminOpenIgnored,
+  isPlatformAdminOpenToSignedIn,
+} from "@/lib/admin/bootstrap";
 
+type AdminClient = NonNullable<ReturnType<typeof createAdminSupabase>>;
+
+/**
+ * True when this person may use the console. Fails closed: any lookup error,
+ * missing service role, or unlisted account is a refusal.
+ *
+ * An existing `platform_admins` row always wins. Otherwise the person is
+ * inserted only if the bootstrap rules in `bootstrap.ts` allow it, and that
+ * first entry is written to the audit log.
+ */
 export async function ensurePlatformAdminRecord(userId: string, handle: string | null) {
   if (isPlatformAdminOpenToSignedIn()) return true;
   const admin = createAdminSupabase();
   if (!admin) return false;
+
   const existing = await admin.from("platform_admins").select("profile_id").eq("profile_id", userId).maybeSingle();
+  if (existing.error) return false;
   if (existing.data?.profile_id) return true;
-  if (!isBootstrapAdmin({ userId, handle })) return false;
+
+  const listedById = isBootstrapAdminById(userId);
+  if (!listedById && !isBootstrapAdminByHandle(handle)) return false;
+
+  // A handle only bootstraps the first operator, so the current count matters for handle matches.
+  let existingOperatorCount: number | null = null;
+  if (!listedById) {
+    const counted = await admin.from("platform_admins").select("profile_id", { count: "exact", head: true });
+    existingOperatorCount = counted.error ? null : (counted.count ?? null);
+  }
+  if (!mayBootstrapOperator({ userId, handle, existingOperatorCount })) return false;
+
   const inserted = await admin.from("platform_admins").insert({ profile_id: userId, granted_by: userId });
-  return !inserted.error;
+  if (inserted.error) {
+    // Lost a race with another request for the same person: the row exists, which is what we wanted.
+    const retry = await admin.from("platform_admins").select("profile_id").eq("profile_id", userId).maybeSingle();
+    return Boolean(retry.data?.profile_id);
+  }
+  await recordBootstrap(admin, userId, listedById ? "bootstrap_operator_by_id" : "bootstrap_operator_by_handle");
+  return true;
+}
+
+async function recordBootstrap(admin: AdminClient, userId: string, action: string) {
+  await admin.from("audit_logs").insert({
+    actor_id: userId,
+    action,
+    entity_kind: "profile",
+    entity_id: userId,
+  });
 }
 
 export async function requirePlatformAdmin() {
