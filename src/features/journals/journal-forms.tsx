@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import {
   addFieldNoteAction,
   addSiteJournalEntryAction,
@@ -95,7 +95,7 @@ export function SiteJournalCreateForm() {
                 const data = new FormData();
                 data.set("file", file);
                 data.set("kind", "journal");
-                const uploaded = await uploadPublicImage(data);
+                const uploaded = await uploadPublicMedia(data);
                 if (!uploaded.ok) setError(uploaded.error);
                 else setCover(uploaded.id ?? "");
               });

@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { addOrganisationCredential, addOrganisationService, createOrganisation, inviteOrganisationMember, updateOrganisation, writeOrganisationReview } from "@/lib/actions/organisation";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import type { Organisation } from "@/lib/types/identity";
 
@@ -216,7 +216,7 @@ export function OrganisationLogoUpload({ slug }: { slug: string }) {
           data.set("kind", "org-logo");
           data.set("slug", slug);
           start(async () => {
-            const result = await uploadPublicImage(data);
+            const result = await uploadPublicMedia(data);
             if (!result.ok) setError(result.error);
           });
         }}

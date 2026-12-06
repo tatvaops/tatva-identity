@@ -17,7 +17,7 @@ import {
   skipRemainingOnboarding,
   updateAvailability,
 } from "@/lib/actions/profile";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { defaultHandleFromName, normalizeHandle, ONBOARDING_STEPS, type OnboardingAccountKind } from "@/lib/domain/onboarding";
 import { PROFESSIONAL_TITLES } from "@/lib/domain/professional-titles";
 import type { AvailabilityStatus, OccupationMode, ProfessionalTitle, PublicProfile } from "@/lib/types/identity";
@@ -393,7 +393,7 @@ export function OnboardingWizard({
                       const data = new FormData();
                       data.set("file", file);
                       data.set("kind", "avatar");
-                      const result = await uploadPublicImage(data);
+                      const result = await uploadPublicMedia(data);
                       if (!result.ok) setError(result.error);
                       else setPhotoSaved(true);
                     });

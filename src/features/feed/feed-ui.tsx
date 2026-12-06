@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/components/providers/session-provider";
 import { addComment, createPost, deleteOwnPost, reportPost, togglePostReaction } from "@/lib/actions/network";
-import { uploadPublicImage } from "@/lib/actions/media";
+import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
@@ -133,7 +133,7 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
                 const data = new FormData();
                 data.set("file", file);
                 data.set("kind", "post");
-                const result = await uploadPublicImage(data);
+                const result = await uploadPublicMedia(data);
                 if (!result.ok) {
                   setError(result.error);
                   return;
@@ -155,7 +155,7 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
                 const data = new FormData();
                 data.set("file", file);
                 data.set("kind", "video");
-                const result = await uploadPublicImage(data);
+                const result = await uploadPublicMedia(data);
                 if (!result.ok) {
                   setError(result.error);
                   return;
@@ -213,7 +213,7 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
                 const data = new FormData();
                 data.set("file", file);
                 data.set("kind", "video");
-                const result = await uploadPublicImage(data);
+                const result = await uploadPublicMedia(data);
                 if (!result.ok) {
                   setError(result.error);
                   return;

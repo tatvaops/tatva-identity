@@ -4,6 +4,7 @@ import { limitAction, notify } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { isValidThreadSlug, isVantageThreadUrl } from "@/lib/domain/forum";
+import { isSafeStoragePath } from "@/lib/media/upload-rules";
 import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -34,7 +35,7 @@ function optionalMediaRef(value: string): { ok: true; value: string | null } | {
       return { ok: false, error: "Enter a valid https URL." };
     }
   }
-  if (/^[a-zA-Z0-9/_.-]+$/.test(trimmed)) return { ok: true, value: trimmed };
+  if (isSafeStoragePath(trimmed)) return { ok: true, value: trimmed };
   return { ok: false, error: "Use an https URL or a storage path." };
 }
 

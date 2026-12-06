@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/states/empty-state";
-import { createPrivateDocumentUrl, deletePrivateDocument, uploadPrivateDocument } from "@/lib/actions/media";
+import { createPrivateDocumentUrl, deletePrivateDocument } from "@/lib/actions/media";
+import { uploadPrivateDocumentFile } from "@/lib/media/client-upload";
 
 export function DocumentVault({
   documents,
@@ -27,7 +28,7 @@ export function DocumentVault({
             const form = event.currentTarget;
             const data = new FormData(form);
             start(async () => {
-              const result = await uploadPrivateDocument(data);
+              const result = await uploadPrivateDocumentFile(data);
               if (!result.ok) setError(result.error);
               else {
                 setError(null);
