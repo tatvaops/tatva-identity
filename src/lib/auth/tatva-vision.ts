@@ -88,16 +88,21 @@ export function visionVerificationAccepted(status: number, payload: unknown): bo
   return true;
 }
 
+/** Live Users API routes. The /vision/* paths now 404 on devopsapi.withtatva.ai. */
+export const VISION_SEND_OTP_PATH = "/users/api/auth/send-otp";
+export const VISION_VERIFY_OTP_PATH = "/users/api/auth/verify-otp";
+export const VISION_PROFILE_PATHS = ["/users/api/users/me", "/users/api/auth/me", "/users/api/user/me"] as const;
+
 export async function visionSendOtp(digits: string) {
-  return postJson("/users/api/auth/vision/send-otp", { phoneNumber: digits });
+  return postJson(VISION_SEND_OTP_PATH, { phoneNumber: digits });
 }
 
 export async function visionVerifyOtp(digits: string, otp: string) {
-  return postJson("/users/api/auth/vision/verify-otp", { phoneNumber: digits, otp });
+  return postJson(VISION_VERIFY_OTP_PATH, { phoneNumber: digits, otp });
 }
 
 export async function visionFetchMe(token: string) {
-  const paths = ["/users/api/auth/me", "/users/api/users/me", "/users/api/user/me"];
+  const paths = VISION_PROFILE_PATHS;
   for (const path of paths) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
