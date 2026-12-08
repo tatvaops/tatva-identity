@@ -14,7 +14,9 @@ import { closeGigPost, closeJobPost, reopenGigPost, reopenJobPost } from "@/lib/
 import { SaveButton } from "@/components/identity/save-button";
 import { applicationStatusLabel } from "@/lib/domain/application-lifecycle";
 import { ShareJobButton } from "@/features/jobs/share-job-button";
+import { OpeningFitNote } from "@/features/jobs/opening-fit-note";
 import { cn } from "@/lib/utils";
+import { sharedLabels, type OpeningComparison } from "@/lib/domain/opening-fit";
 import type { GigPost, JobPost, Organisation } from "@/lib/types/identity";
 
 /** 44px tap targets on phones, compact on larger screens. */
@@ -182,6 +184,16 @@ function ManageTools({ children }: { children: ReactNode }) {
   );
 }
 
+const EMPTY_COMPARISON: OpeningComparison = {
+  signedIn: false,
+  hasProfile: false,
+  skillsKnown: true,
+  viewerSkillCount: 0,
+  listingLabelCount: 0,
+  sharedLabels: [],
+  sameCity: false,
+};
+
 export function JobDetail({
   job,
   organisation,
@@ -189,6 +201,9 @@ export function JobDetail({
   saved = false,
   canManage = false,
   appliedStatus = null,
+  comparison = EMPTY_COMPARISON,
+  similarSharesSkills = false,
+  passportSkills = [],
 }: {
   job: JobPost;
   organisation: Organisation | null;
@@ -196,6 +211,11 @@ export function JobDetail({
   saved?: boolean;
   canManage?: boolean;
   appliedStatus?: string | null;
+  comparison?: OpeningComparison;
+  /** True when the related list was ordered by skills this role also names. */
+  similarSharesSkills?: boolean;
+  /** Skill names from the signed-in passport. Empty when signed out or unknown. */
+  passportSkills?: string[];
 }) {
   const { userId } = useSession();
   const router = useRouter();
@@ -312,6 +332,7 @@ export function JobDetail({
               ))}
             </dl>
           ) : null}
+          <OpeningFitNote comparison={comparison} noun="role" />
         </header>
 
         <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Apply">
@@ -346,16 +367,25 @@ export function JobDetail({
           )}
           {job.skills.length > 0 && (
             <ProseSection title="Skills">
-              <div className="flex flex-wrap gap-1.5">
-                {job.skills.map((skill) => (
-                  <span
-                    key={skill}
-                    className="inline-flex items-center rounded-md border border-border bg-white px-2.5 py-1 text-sm text-foreground"
-                  >
-                    {skill}
-                  </span>
-                ))}
-              </div>
+              <ul className="flex flex-wrap gap-1.5">
+                {job.skills.map((skill) => {
+                  const onPassport = comparison.sharedLabels.includes(skill);
+                  return (
+                    <li key={skill}>
+                      <Link
+                        href={`/search?q=${encodeURIComponent(skill)}&type=jobs`}
+                        className={cn(
+                          "inline-flex min-h-11 items-center rounded-md border bg-white px-2.5 py-1 text-sm text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-8",
+                          onPassport ? "border-brand text-brand" : "border-border",
+                        )}
+                      >
+                        {skill}
+                        {onPassport ? <span className="sr-only">, on your passport</span> : null}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </ProseSection>
           )}
           {job.salaryLabel && (
@@ -373,10 +403,15 @@ export function JobDetail({
           ) : null}
           {similar.length > 0 ? (
             <section className="border-t border-border pt-6">
-              <h2 className="type-section">Other roles</h2>
+              <h2 className="type-section">Other open roles</h2>
+              {similarSharesSkills ? (
+                <p className="mt-1 text-sm leading-6 text-text-secondary">
+                  Listed first when they name a skill this role also names. This is not a match score.
+                </p>
+              ) : null}
               <div className="mt-3 grid gap-3">
                 {similar.map((j) => (
-                  <JobCard key={j.id} job={j} />
+                  <JobCard key={j.id} job={j} sharedSkills={sharedLabels(passportSkills, j.skills)} />
                 ))}
               </div>
             </section>
@@ -416,12 +451,14 @@ export function GigDetail({
   saved = false,
   canManage = false,
   appliedStatus = null,
+  comparison = EMPTY_COMPARISON,
 }: {
   gig: GigPost;
   organisation: Organisation | null;
   saved?: boolean;
   canManage?: boolean;
   appliedStatus?: string | null;
+  comparison?: OpeningComparison;
 }) {
   const { userId } = useSession();
   const router = useRouter();
@@ -551,6 +588,7 @@ export function GigDetail({
               {headline.join(" · ")}
             </p>
           ) : null}
+          <OpeningFitNote comparison={comparison} noun="gig" />
         </header>
 
         <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Apply">

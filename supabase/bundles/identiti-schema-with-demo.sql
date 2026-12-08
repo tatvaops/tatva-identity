@@ -1,11 +1,7 @@
--- Tatva IDENTITI: complete database schema (with-demo)
--- Generated from supabase/migrations (the 24 files below, in order) for a NEW, EMPTY Supabase project.
--- Paste into Supabase Dashboard -> SQL Editor -> New query, and Run once.
+-- Tatva IDENTITI: complete database schema (with-demo), 28 migrations in order, for an empty or shared Supabase project.
+-- Supabase Dashboard -> SQL Editor -> paste -> Run once. Generated from supabase/migrations.
 
-
--- ==================================================================
--- 20260902120000_identity_foundation.sql
--- ==================================================================
+-- ======== 20260902120000_identity_foundation.sql ========
 -- Tatva Identity — Professional Network foundation
 -- Vertex operational tables are NOT created here.
 
@@ -794,9 +790,7 @@ grant select, insert, update, delete on public.connections, public.follows,
   public.profile_documents, public.endorsements
   to authenticated;
 
--- ==================================================================
--- 20260903100000_profile_write_grants.sql
--- ==================================================================
+-- ======== 20260903100000_profile_write_grants.sql ========
 -- Allow authenticated professionals to add skills and opted-in public projects.
 -- Catalog rows are names only. Project files and Vertex sites are not created here.
 
@@ -821,9 +815,7 @@ create policy "contributors_update_own"
 
 grant insert, update on public.network_projects, public.project_contributors to authenticated;
 
--- ==================================================================
--- 20260903120000_credential_wallet.sql
--- ==================================================================
+-- ======== 20260903120000_credential_wallet.sql ========
 -- Phase 2: credential wallet categories and revoked state.
 -- Does not store credential files or document numbers.
 
@@ -857,9 +849,7 @@ alter table public.profile_certifications
     'self_declared'
   ));
 
--- ==================================================================
--- 20260903140000_identity_write_paths.sql
--- ==================================================================
+-- ======== 20260903140000_identity_write_paths.sql ========
 -- Remaining Identity write paths. Vertex operational tables are still not created.
 
 create or replace function public.is_org_creator(org_id uuid)
@@ -983,9 +973,7 @@ grant insert on public.recommendations to authenticated;
 grant select, insert on public.profile_views to authenticated;
 grant select, update on public.job_applications, public.gig_applications to authenticated;
 
--- ==================================================================
--- 20260904120000_seed_toggle.sql
--- ==================================================================
+-- ======== 20260904120000_seed_toggle.sql ========
 -- Demo-data switch. Hide without deleting:
 --   update public.platform_settings set seed_data_enabled = false;
 -- Show again:
@@ -1216,9 +1204,7 @@ alter table public.profile_handles
   on update cascade
   on delete cascade;
 
--- ==================================================================
--- 20260904130000_demo_seed_data.sql
--- ==================================================================
+-- ======== 20260904130000_demo_seed_data.sql ========
 -- Demonstration network. Re-runnable.
 -- Hide:  update public.platform_settings set seed_data_enabled = false;
 -- Show:  update public.platform_settings set seed_data_enabled = true;
@@ -1742,9 +1728,7 @@ $$;
 
 select public.seed_demo_data();
 
--- ==================================================================
--- 20260904160000_identity_gap_fill.sql
--- ==================================================================
+-- ======== 20260904160000_identity_gap_fill.sql ========
 -- Identity gap-fill. Does not create Vertex operational tables.
 -- Hide demo rows with seed_visible where those tables are listed in the seed toggle.
 
@@ -2535,9 +2519,7 @@ from public.profiles;
 
 grant select on public.public_profiles to anon, authenticated;
 
--- ==================================================================
--- 20260904180000_platform_admin.sql
--- ==================================================================
+-- ======== 20260904180000_platform_admin.sql ========
 -- Platform operations console. Does not create Vertex tables.
 -- Bootstrap the first operator in SQL or via PLATFORM_ADMIN_HANDLES on the app server.
 
@@ -2644,9 +2626,7 @@ create unique index if not exists content_reports_open_unique
   on public.content_reports (reporter_id, entity_kind, entity_id)
   where status = 'open';
 
--- ==================================================================
--- 20260905120000_identiti_marketplace.sql
--- ==================================================================
+-- ======== 20260905120000_identiti_marketplace.sql ========
 -- IDENTITI marketplace: service/product brands, products, portfolio, forum links, AI review.
 -- Does not create Vertex tables. Sample rows are labelled demonstration data.
 
@@ -2954,9 +2934,7 @@ grant select on
   public.platform_evidence_settings
 to anon, authenticated;
 
--- ==================================================================
--- 20260905121000_identiti_seed.sql
--- ==================================================================
+-- ======== 20260905121000_identiti_seed.sql ========
 -- Labelled IDENTITI demonstration: Aurum Habitat, one product brand, executive, carpenter.
 -- Does not overwrite existing demo orgs. Hide with seed_data_enabled = false.
 
@@ -3150,9 +3128,7 @@ grant execute on function public.seed_identiti_marketplace() to postgres;
 
 select public.seed_identiti_marketplace();
 
--- ==================================================================
--- 20260905130000_identiti_media_connect.sql
--- ==================================================================
+-- ======== 20260905130000_identiti_media_connect.sql ========
 -- Connect IDENTITI demo rows with public photos, product uses, and older project covers.
 -- All media is labelled demonstration data. Does not invent live Vantage threads.
 -- gstin stays off the anonymous and authenticated column grants.
@@ -3321,9 +3297,7 @@ grant execute on function public.seed_identiti_media_connect() to postgres;
 
 select public.seed_identiti_media_connect();
 
--- ==================================================================
--- 20260905140000_identiti_ui_media_repair.sql
--- ==================================================================
+-- ======== 20260905140000_identiti_ui_media_repair.sql ========
 -- Replace seed Unsplash URLs that now 404, and keep IDENTITI columns readable.
 -- gstin stays off anonymous and authenticated column grants.
 
@@ -3374,9 +3348,7 @@ set image_url = replace(
 )
 where image_url like '%photo-1504307651254-35680f356988%';
 
--- ==================================================================
--- 20260907120000_identiti_self_service.sql
--- ==================================================================
+-- ======== 20260907120000_identiti_self_service.sql ========
 -- Owner writes for claimed evidence, staff application access, and feed media.
 
 grant insert, update, delete on public.work_portfolio_items, public.skill_passport_facts to authenticated;
@@ -3488,9 +3460,7 @@ create policy "org_creds_write_staff"
   using (public.is_org_staff(organisation_id))
   with check (public.is_org_staff(organisation_id));
 
--- ==================================================================
--- 20260907140000_identiti_product_complete.sql
--- ==================================================================
+-- ======== 20260907140000_identiti_product_complete.sql ========
 -- Product-complete: profile repair, onboarding, education, evidence, privacy, applications.
 
 -- ---------------------------------------------------------------------------
@@ -3856,9 +3826,7 @@ create index if not exists profiles_occupation_idx on public.profiles (occupatio
 create index if not exists profile_education_profile_idx on public.profile_education (profile_id);
 create index if not exists evidence_items_profile_idx on public.evidence_items (profile_id, claim_kind);
 
--- ==================================================================
--- 20260907160000_identiti_production_hardening.sql
--- ==================================================================
+-- ======== 20260907160000_identiti_production_hardening.sql ========
 -- Production hardening: onboarding progress, current roles, evidence visibility, indexes.
 
 alter table public.profiles
@@ -3897,9 +3865,7 @@ create index if not exists professional_experiences_profile_idx on public.profes
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at);
 create index if not exists notifications_profile_created_idx on public.notifications (profile_id, created_at desc);
 
--- ==================================================================
--- 20260907180000_identiti_integrity.sql
--- ==================================================================
+-- ======== 20260907180000_identiti_integrity.sql ========
 -- Integrity: privacy RLS, notification prefs, search appearance attribution, media indexes.
 
 alter table public.posts
@@ -4114,9 +4080,7 @@ create index if not exists posts_created_idx on public.posts (created_at desc) w
 create index if not exists messages_conversation_created_idx on public.messages (conversation_id, created_at desc);
 create index if not exists connections_status_idx on public.connections (status, addressee_id);
 
--- ==================================================================
--- 20260907180000_profile_owner_grants.sql
--- ==================================================================
+-- ======== 20260907180000_profile_owner_grants.sql ========
 -- Owner-writable profile columns added after the original column grants.
 -- Without these, onboarding / privacy / notification saves fail with schema-cache errors.
 
@@ -4237,9 +4201,7 @@ $$;
 revoke all on function public.unread_message_counts() from public;
 grant execute on function public.unread_message_counts() to authenticated;
 
--- ==================================================================
--- 20260907200000_identiti_security_repair.sql
--- ==================================================================
+-- ======== 20260907200000_identiti_security_repair.sql ========
 -- Security repair: conversation IDOR, GSTIN grants, application withdraw,
 -- staff job/gig updates, connection accept, message body protection.
 
@@ -4561,9 +4523,7 @@ $$;
 revoke all on function public.apply_community_endorsement(uuid) from public;
 grant execute on function public.apply_community_endorsement(uuid) to authenticated;
 
--- ==================================================================
--- 20260908120000_identity_public_video.sql
--- ==================================================================
+-- ======== 20260908120000_identity_public_video.sql ========
 -- Allow operators and members to store walkthrough videos next to photos.
 update storage.buckets
 set
@@ -4571,9 +4531,7 @@ set
   allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'video/mp4', 'video/webm']
 where id = 'identity-public';
 
--- ==================================================================
--- 20260908180000_site_journals.sql
--- ==================================================================
+-- ======== 20260908180000_site_journals.sql ========
 -- Site journals: weekly construction execution diaries.
 -- Separate from network_projects (verified project identity). Vertex stays disconnected.
 
@@ -4776,9 +4734,7 @@ grant insert, update on public.site_journals to authenticated;
 grant insert on public.site_journal_contributors, public.site_journal_entries, public.site_journal_field_notes to authenticated;
 grant update on public.site_journal_field_notes to authenticated;
 
--- ==================================================================
--- 20261206090000_security_hardening.sql
--- ==================================================================
+-- ======== 20261206090000_security_hardening.sql ========
 -- Security and integrity hardening.
 --
 -- Every defect fixed here was reproduced by executing the previous migrations on
@@ -5918,9 +5874,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant all on all functions in schema public to service_role;
 
--- ==================================================================
--- 20261206110000_site_journals_link_only.sql
--- ==================================================================
+-- ======== 20261206110000_site_journals_link_only.sql ========
 -- Site journals: make "unlisted" truly link-only.
 --
 -- Before this migration the site_journals SELECT policy, and the
@@ -6102,9 +6056,7 @@ grant execute on function public.journal_get_by_slug(text) to anon, authenticate
 grant execute on function public.journal_entries_for(uuid) to anon, authenticated, service_role;
 grant execute on function public.journal_field_notes_for(uuid[]) to anon, authenticated, service_role;
 
--- ==================================================================
--- 20261206120000_profile_handle_history.sql
--- ==================================================================
+-- ======== 20261206120000_profile_handle_history.sql ========
 -- Profile handle history.
 --
 -- Changing a handle used to break every shared profile and passport link and
@@ -6189,9 +6141,7 @@ $$;
 revoke all on function public.identity_resolve_handle(text) from public, anon, authenticated;
 grant execute on function public.identity_resolve_handle(text) to anon, authenticated, service_role;
 
--- ==================================================================
--- 20261206130000_recommendation_requests.sql
--- ==================================================================
+-- ======== 20261206130000_recommendation_requests.sql ========
 -- Recommendation requests become a real inbox.
 --
 -- Requests were written but never shown, the update policy had no WITH CHECK
@@ -6256,3 +6206,2635 @@ create unique index if not exists recommendation_requests_one_pending
   on public.recommendation_requests (from_profile_id, to_profile_id)
   where status = 'pending';
 create index if not exists recommendation_requests_to_idx on public.recommendation_requests (to_profile_id, status, created_at desc);
+
+-- ======== 20261206160000_operator_console_trust.sql ========
+-- Operator console: trust decisions carry evidence.
+--
+-- Findings: admin-console-security-07, -08, -09, -13, rls-organisations-16, -17.
+-- Tests: tests/db/operator-console.test.ts.
+--
+-- 1. audit_logs rows can carry the operator's evidence note and a small detail
+--    object describing what changed (operator-only table).
+-- 2. Organisation GST / KYC checks are recorded with an evidence note in an
+--    operator-only history table, optionally with the GSTIN, which never leaves
+--    that table. One service-role function records or revokes a check, sets the
+--    public flag and writes the audit row in one transaction.
+-- 3. Verification requests are reviewed by one service-role function: only
+--    pending requests, approval only for identity / employment / trade (the
+--    kinds that map to a real passport flag) and only with a note, the flag and
+--    the request change together, and the member's notice says what happened.
+-- 4. organisation_ai_reviews rows record where their text came from
+--    (origin 'operator' or 'model') and, for model rows, the source records they
+--    were generated from. source_count is derived from those records and can no
+--    longer be typed. Model rows below the organisation's evidence threshold are
+--    not readable through the API at all.
+-- 5. Operator-entered trust records (supervisor reviews, skill facts, product
+--    uses, strengths, project client notes) are marked as operator-entered so
+--    public pages can label them; members cannot set or keep that mark.
+--    On first application, verified marks minted by the console without
+--    evidence are cleared (demo rows are left as they are).
+--
+-- Idempotent. Every new function is revoked from public, anon and authenticated
+-- and granted explicitly; nothing new is readable by anon or authenticated
+-- except the provenance columns, which exist to be shown publicly.
+
+-- ===========================================================================
+-- 0. First application? Decides whether the one-off backfill in section 5 runs.
+-- ===========================================================================
+create temporary table if not exists console_trust_first_run (first boolean) on commit drop;
+truncate console_trust_first_run;
+insert into console_trust_first_run
+select not exists (
+  select 1 from information_schema.columns
+  where table_schema = 'public' and table_name = 'organisation_strengths' and column_name = 'operator_entered'
+);
+
+-- ===========================================================================
+-- 1. Audit rows with evidence.
+-- ===========================================================================
+alter table public.audit_logs add column if not exists evidence_note text;
+alter table public.audit_logs add column if not exists detail jsonb;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'console_audit_evidence_note_length' and conrelid = 'public.audit_logs'::regclass
+  ) then
+    alter table public.audit_logs
+      add constraint console_audit_evidence_note_length
+      check (evidence_note is null or char_length(evidence_note) <= 2000);
+  end if;
+end
+$$;
+
+create index if not exists console_audit_logs_entity_idx on public.audit_logs (entity_id, created_at desc);
+
+-- ===========================================================================
+-- 2. Organisation GST / KYC checks.
+-- ===========================================================================
+create table if not exists public.organisation_verification_records (
+  id uuid primary key default gen_random_uuid(),
+  organisation_id uuid not null references public.organisations (id) on delete cascade,
+  check_kind text not null,
+  verified boolean not null,
+  evidence_note text not null,
+  gstin text,
+  recorded_by uuid references public.profiles (id) on delete set null,
+  recorded_at timestamptz not null default now(),
+  constraint console_org_check_kind check (check_kind in ('gst', 'kyc')),
+  constraint console_org_check_note check (char_length(btrim(evidence_note)) between 10 and 2000),
+  constraint console_org_check_gstin check (
+    gstin is null
+    or (check_kind = 'gst' and gstin ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$')
+  )
+);
+
+create index if not exists console_org_verification_records_org_idx
+  on public.organisation_verification_records (organisation_id, check_kind, recorded_at desc);
+
+alter table public.organisation_verification_records enable row level security;
+-- Operator-only: no policies, no grants for API roles. The GSTIN lives only here.
+revoke all on public.organisation_verification_records from public, anon, authenticated;
+grant all on public.organisation_verification_records to service_role;
+
+create or replace function public.console_record_organisation_check(
+  p_organisation_id uuid,
+  p_check text,
+  p_verified boolean,
+  p_evidence_note text,
+  p_gstin text,
+  p_actor uuid
+)
+returns jsonb
+language plpgsql
+set search_path = public
+as $$
+declare
+  v_note text := btrim(coalesce(p_evidence_note, ''));
+  v_gstin text := nullif(upper(regexp_replace(coalesce(p_gstin, ''), '\s', '', 'g')), '');
+  current_value boolean;
+begin
+  if not public.security_is_privileged() then
+    raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  if p_check is null or p_check not in ('gst', 'kyc') then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_check');
+  end if;
+  if p_verified is null then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_check');
+  end if;
+  if char_length(v_note) < 10 then
+    return jsonb_build_object('ok', false, 'reason', 'evidence_required');
+  end if;
+  if char_length(v_note) > 2000 then
+    return jsonb_build_object('ok', false, 'reason', 'evidence_too_long');
+  end if;
+  if v_gstin is not null and (p_check <> 'gst' or not p_verified
+     or v_gstin !~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$') then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_gstin');
+  end if;
+
+  select case when p_check = 'gst' then o.gst_verified else o.kyc_verified end
+  into current_value
+  from public.organisations o
+  where o.id = p_organisation_id
+  for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if current_value = p_verified then
+    return jsonb_build_object('ok', false, 'reason', 'unchanged');
+  end if;
+
+  insert into public.organisation_verification_records
+    (organisation_id, check_kind, verified, evidence_note, gstin, recorded_by)
+  values (p_organisation_id, p_check, p_verified, v_note, v_gstin, p_actor);
+
+  if p_check = 'gst' then
+    update public.organisations set gst_verified = p_verified where id = p_organisation_id;
+  else
+    update public.organisations set kyc_verified = p_verified where id = p_organisation_id;
+  end if;
+
+  insert into public.audit_logs (actor_id, action, entity_kind, entity_id, evidence_note, detail)
+  values (
+    p_actor,
+    case when p_verified then 'record_' || p_check || '_verified' else 'revoke_' || p_check || '_verified' end,
+    'organisation',
+    p_organisation_id,
+    v_note,
+    jsonb_build_object('check', p_check, 'verified', p_verified, 'gstin_recorded', v_gstin is not null)
+  );
+  return jsonb_build_object('ok', true);
+end;
+$$;
+
+revoke all on function public.console_record_organisation_check(uuid, text, boolean, text, text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.console_record_organisation_check(uuid, text, boolean, text, text, uuid)
+  to service_role;
+
+-- ===========================================================================
+-- 3. Verification review.
+-- ===========================================================================
+create or replace function public.console_review_verification_request(
+  p_request_id uuid,
+  p_approve boolean,
+  p_note text,
+  p_actor uuid
+)
+returns jsonb
+language plpgsql
+set search_path = public
+as $$
+declare
+  req record;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_flag text;
+  v_label text;
+  next_status text := case when p_approve then 'approved' else 'declined' end;
+begin
+  if not public.security_is_privileged() then
+    raise exception 'Not allowed' using errcode = '42501';
+  end if;
+  if p_approve is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if v_note is not null and char_length(v_note) > 1000 then
+    return jsonb_build_object('ok', false, 'reason', 'note_too_long');
+  end if;
+
+  select * into req from public.verification_requests where id = p_request_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  if req.status <> 'pending' then
+    return jsonb_build_object('ok', false, 'reason', 'not_pending', 'status', req.status);
+  end if;
+
+  v_flag := case req.kind
+    when 'identity' then 'identity_verified'
+    when 'employment' then 'employment_verified'
+    when 'trade' then 'trade_verified'
+  end;
+  v_label := case req.kind
+    when 'identity' then 'Identity'
+    when 'employment' then 'Employment'
+    when 'trade' then 'Trade'
+    when 'skill' then 'Skill'
+    when 'credential' then 'Credential'
+    when 'project' then 'Project'
+    when 'tatva' then 'Tatva'
+    else 'Verification'
+  end;
+
+  if p_approve then
+    if req.profile_id is null then
+      return jsonb_build_object('ok', false, 'reason', 'no_profile');
+    end if;
+    if v_flag is null then
+      return jsonb_build_object('ok', false, 'reason', 'unsupported_kind', 'kind', req.kind);
+    end if;
+    if v_note is null or char_length(v_note) < 10 then
+      return jsonb_build_object('ok', false, 'reason', 'evidence_required');
+    end if;
+  end if;
+
+  update public.verification_requests
+  set status = next_status, reviewer_note = v_note, reviewed_at = now(), reviewed_by = p_actor
+  where id = p_request_id;
+
+  if p_approve then
+    execute format('update public.profiles set %I = true where id = $1', v_flag) using req.profile_id;
+  end if;
+
+  insert into public.audit_logs (actor_id, action, entity_kind, entity_id, evidence_note, detail)
+  values (
+    p_actor,
+    'verification_' || next_status,
+    'verification_request',
+    p_request_id,
+    v_note,
+    jsonb_build_object(
+      'kind', req.kind,
+      'profile_id', req.profile_id,
+      'organisation_id', req.organisation_id,
+      'flag_set', case when p_approve then v_flag end
+    )
+  );
+
+  if req.profile_id is not null then
+    insert into public.notifications (profile_id, kind, title, body, href)
+    values (
+      req.profile_id,
+      'verification',
+      case when p_approve then v_label || ' check approved' else v_label || ' verification request declined' end,
+      case
+        when p_approve then
+          'TatvaOps operations approved your ' || lower(v_label) || ' verification request. The '
+          || v_label || ' verified mark now shows on your passport.'
+        else
+          left(
+            'TatvaOps operations declined your ' || lower(v_label)
+            || ' verification request. Nothing on your passport changed.'
+            || coalesce(' Reviewer note: ' || v_note, ''),
+            600
+          )
+      end,
+      '/passport'
+    );
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'status', next_status,
+    'kind', req.kind,
+    'profile_id', req.profile_id,
+    'flag_set', case when p_approve then v_flag end
+  );
+end;
+$$;
+
+revoke all on function public.console_review_verification_request(uuid, boolean, text, uuid)
+  from public, anon, authenticated;
+grant execute on function public.console_review_verification_request(uuid, boolean, text, uuid)
+  to service_role;
+
+-- ===========================================================================
+-- 4. AI review provenance.
+-- ===========================================================================
+alter table public.organisation_ai_reviews add column if not exists origin text not null default 'operator';
+alter table public.organisation_ai_reviews add column if not exists source_refs text[] not null default '{}';
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'console_ai_review_origin' and conrelid = 'public.organisation_ai_reviews'::regclass
+  ) then
+    alter table public.organisation_ai_reviews
+      add constraint console_ai_review_origin check (origin in ('operator', 'model'));
+  end if;
+end
+$$;
+
+-- source_count is the number of distinct linked source records, never a typed
+-- number. Operator rows have no sources.
+create or replace function public.console_ai_review_provenance()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.origin = 'model' then
+    new.source_refs := coalesce(
+      (select array_agg(distinct btrim(r) order by btrim(r))
+       from unnest(coalesce(new.source_refs, '{}'::text[])) as r
+       where btrim(r) <> ''),
+      '{}'::text[]
+    );
+    new.source_count := cardinality(new.source_refs);
+  else
+    new.source_refs := '{}'::text[];
+    new.source_count := 0;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.console_ai_review_provenance() from public, anon, authenticated;
+
+drop trigger if exists console_ai_review_provenance on public.organisation_ai_reviews;
+create trigger console_ai_review_provenance
+  before insert or update on public.organisation_ai_reviews
+  for each row execute function public.console_ai_review_provenance();
+
+-- Existing rows were all written by hand (seed or console): they are operator rows.
+update public.organisation_ai_reviews set source_count = source_count
+where origin = 'operator' and (source_count <> 0 or cardinality(source_refs) <> 0);
+
+-- The two seeded demonstration rows call themselves an "AI pulse" in their text;
+-- as operator rows they would be shown as an operator note that claims to be AI.
+delete from public.organisation_ai_reviews r
+where r.origin = 'operator'
+  and (r.summary like 'Demonstration AI pulse%' or r.summary like 'Stored demonstration summary%')
+  and exists (
+    select 1 from public.seed_manifest m where m.entity_kind = 'organisation' and m.entity_id = r.organisation_id
+  );
+
+-- Model summaries below the organisation's threshold are not readable at all.
+-- Operator notes are readable: public pages label them as operator notes.
+drop policy if exists "identiti_ai_reviews_read" on public.organisation_ai_reviews;
+create policy "identiti_ai_reviews_read" on public.organisation_ai_reviews for select
+  using (
+    public.seed_visible('organisation', organisation_id)
+    and (
+      origin = 'operator'
+      or exists (
+        select 1
+        from public.organisation_ai_review_settings s
+        where s.organisation_id = organisation_ai_reviews.organisation_id
+          and s.ai_review_enabled
+          and s.ai_review_source = organisation_ai_reviews.source_kind
+          and not s.manual_review_required
+          and organisation_ai_reviews.source_count >= greatest(s.minimum_source_count, 1)
+      )
+    )
+  );
+
+revoke insert, update, delete, truncate, references, trigger on public.organisation_ai_reviews from anon, authenticated;
+grant select on public.organisation_ai_reviews to anon, authenticated;
+grant all on public.organisation_ai_reviews to service_role;
+
+-- ===========================================================================
+-- 5. Operator-entered provenance.
+-- ===========================================================================
+alter table public.supervisor_reviews add column if not exists operator_entered boolean not null default false;
+alter table public.skill_passport_facts add column if not exists operator_entered boolean not null default false;
+alter table public.product_project_uses add column if not exists operator_entered boolean not null default false;
+alter table public.organisation_strengths add column if not exists operator_entered boolean not null default false;
+alter table public.network_projects add column if not exists testimonial_operator_entered boolean not null default false;
+
+-- Members never write operator-entered rows: anything they insert or change is theirs.
+create or replace function public.console_operator_provenance_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  new.operator_entered := false;
+  return new;
+end;
+$$;
+
+revoke all on function public.console_operator_provenance_guard() from public, anon, authenticated;
+
+-- A project's client note keeps its operator mark only while its text is unchanged.
+create or replace function public.console_project_testimonial_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' or new.testimonial is distinct from old.testimonial then
+    new.testimonial_operator_entered := false;
+  else
+    new.testimonial_operator_entered := old.testimonial_operator_entered;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.console_project_testimonial_guard() from public, anon, authenticated;
+
+drop trigger if exists console_provenance_supervisor_reviews on public.supervisor_reviews;
+create trigger console_provenance_supervisor_reviews before insert or update on public.supervisor_reviews
+  for each row execute function public.console_operator_provenance_guard();
+drop trigger if exists console_provenance_skill_passport_facts on public.skill_passport_facts;
+create trigger console_provenance_skill_passport_facts before insert or update on public.skill_passport_facts
+  for each row execute function public.console_operator_provenance_guard();
+drop trigger if exists console_provenance_product_project_uses on public.product_project_uses;
+create trigger console_provenance_product_project_uses before insert or update on public.product_project_uses
+  for each row execute function public.console_operator_provenance_guard();
+drop trigger if exists console_provenance_organisation_strengths on public.organisation_strengths;
+create trigger console_provenance_organisation_strengths before insert or update on public.organisation_strengths
+  for each row execute function public.console_operator_provenance_guard();
+drop trigger if exists console_provenance_project_testimonial on public.network_projects;
+create trigger console_provenance_project_testimonial before insert or update on public.network_projects
+  for each row execute function public.console_project_testimonial_guard();
+
+-- One-off backfill, first application only. These tables have no member write
+-- path (or, for skill facts, members cannot set verified_projects), so their
+-- non-demo rows were written by the console without any evidence record:
+-- mark them operator-entered and clear the verified marks the console minted.
+do $$
+declare
+  first_run boolean := coalesce((select first from console_trust_first_run limit 1), false);
+begin
+  if not first_run then
+    return;
+  end if;
+
+  update public.supervisor_reviews r
+  set operator_entered = true, verified_relationship = false
+  where not exists (
+    select 1 from public.seed_manifest m where m.entity_kind = 'profile' and m.entity_id = r.profile_id
+  );
+
+  update public.organisation_strengths s
+  set operator_entered = true
+  where not exists (
+    select 1 from public.seed_manifest m where m.entity_kind = 'organisation' and m.entity_id = s.organisation_id
+  );
+
+  update public.product_project_uses u
+  set operator_entered = true, verified = false
+  where not exists (
+    select 1
+    from public.brand_products p
+    join public.seed_manifest m on m.entity_kind = 'organisation' and m.entity_id = p.organisation_id
+    where p.id = u.product_id
+  );
+
+  update public.skill_passport_facts f
+  set operator_entered = true
+  where f.verified_projects > 0
+    and not exists (
+      select 1 from public.seed_manifest m where m.entity_kind = 'profile' and m.entity_id = f.profile_id
+    );
+
+  update public.network_projects p
+  set testimonial_operator_entered = true
+  where p.testimonial is not null
+    and exists (
+      select 1 from public.audit_logs a
+      where a.action = 'set_project_media' and a.entity_id = p.id
+    );
+
+  -- Performance figures were typed in the console and stored as 'self_declared'.
+  update public.organisation_performance perf
+  set verification_state = 'operator_entered'
+  where perf.verification_state = 'self_declared'
+    and not exists (
+      select 1 from public.seed_manifest m where m.entity_kind = 'organisation' and m.entity_id = perf.organisation_id
+    );
+end
+$$;
+
+drop table if exists console_trust_first_run;
+
+-- ======== 20261207090000_trust_and_listings.sql ========
+-- Trust, projects, organisations and listings.
+--
+-- Fixes (audit ids in brackets; regression tests in tests/db/trust-listings.test.ts):
+--   1. Project milestones, media and skills: the insert policies compared
+--      project_contributors.project_id with itself, so a contributor on any
+--      project could write to every project.                 [rls-organisations-06]
+--   2. Project <-> organisation links had no writer. Organisation admins and
+--      project creators can now ask for a link; the other side (or an operator)
+--      confirms it. Operator-set client / main contractor ids are mirrored.
+--                                                            [rls-organisations-12]
+--   3. Member-created projects cannot carry a client testimonial, name another
+--      organisation as client or main contractor, or claim a Vertex site.
+--                                                            [rls-organisations-03]
+--   4. People named on a project by someone else stay hidden until they opt in,
+--      and anyone can remove themselves from a project.     [rls-organisations-15]
+--   5. Reviews: one per reviewer per organisation, label derived from evidence,
+--      editable and removable by the author, never by the organisation's own
+--      people.                              [rls-organisations-13, actions-content-17]
+--   6. Organisation roles: recruiters run listings only; admins manage
+--      non-owner members and organisation details; only owners manage owners
+--      and roles; the last active owner cannot be removed or demoted.
+--                                           [actions-content-08, rls-organisations-01]
+--   7. Operator takedown of single jobs and gigs (admin_hidden).
+--                                                            [rls-opportunities-12]
+--   8. Demonstration listings do not accept real applications.
+--                                                            [rls-opportunities-11]
+--
+-- Idempotent; safe whether or not the project grants new objects to anon /
+-- authenticated by default. Every new function, trigger and index is prefixed
+-- trust_. Reuses security_is_privileged(), security_pin_columns(),
+-- security_is_org_owner(), is_org_staff(), is_org_creator(), seed_visible().
+
+-- ===========================================================================
+-- 0. Helpers
+-- ===========================================================================
+
+-- The caller's effective role in an organisation: 'owner' for its creator,
+-- otherwise the role of their active membership, otherwise null.
+create or replace function public.trust_org_role(org_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select case
+    when auth.uid() is null or org_id is null then null
+    when exists (select 1 from public.organisations o where o.id = org_id and o.created_by = auth.uid()) then 'owner'
+    else (
+      select m.org_role from public.organisation_members m
+      where m.organisation_id = org_id and m.profile_id = auth.uid() and m.invite_status = 'active'
+    )
+  end;
+$$;
+
+-- Owners and admins manage organisation details, credentials, services and members.
+create or replace function public.trust_is_org_admin(org_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(public.trust_org_role(org_id) in ('owner', 'admin'), false);
+$$;
+
+-- Is this membership row the only active owner of its organisation?
+create or replace function public.trust_is_last_active_owner(member_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.organisation_members m
+    where m.id = member_id and m.org_role = 'owner' and m.invite_status = 'active'
+      and not exists (
+        select 1 from public.organisation_members other
+        where other.organisation_id = m.organisation_id and other.id <> m.id
+          and other.org_role = 'owner' and other.invite_status = 'active'
+      )
+  );
+$$;
+
+-- Is the person an active member (any role) of the organisation?
+create or replace function public.trust_is_active_member(org_id uuid, person uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.organisation_members m
+    where m.organisation_id = org_id and m.profile_id = person and m.invite_status = 'active'
+  );
+$$;
+
+revoke all on function public.trust_org_role(uuid) from public, anon, authenticated;
+revoke all on function public.trust_is_org_admin(uuid) from public, anon, authenticated;
+revoke all on function public.trust_is_last_active_owner(uuid) from public, anon, authenticated;
+revoke all on function public.trust_is_active_member(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.trust_org_role(uuid) to anon, authenticated, service_role;
+grant execute on function public.trust_is_org_admin(uuid) to anon, authenticated, service_role;
+grant execute on function public.trust_is_last_active_owner(uuid) to authenticated, service_role;
+grant execute on function public.trust_is_active_member(uuid, uuid) to authenticated, service_role;
+
+-- Who created a member-created project. Kept out of network_projects so that a
+-- private passport's projects section is not revealed through a public column.
+create table if not exists public.project_creators (
+  project_id uuid primary key references public.network_projects (id) on delete cascade,
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table public.project_creators enable row level security;
+create index if not exists trust_project_creators_profile_idx on public.project_creators (profile_id);
+revoke all on public.project_creators from anon, authenticated;
+grant select on public.project_creators to authenticated;
+grant all on public.project_creators to service_role;
+drop policy if exists "trust_project_creators_read_own" on public.project_creators;
+create policy "trust_project_creators_read_own" on public.project_creators for select to authenticated
+  using (profile_id = auth.uid());
+
+create or replace function public.trust_is_project_creator(project uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null and exists (
+    select 1 from public.project_creators c where c.project_id = project and c.profile_id = auth.uid()
+  );
+$$;
+
+create or replace function public.trust_project_is_verified(project uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select p.verified from public.network_projects p where p.id = project), false);
+$$;
+
+revoke all on function public.trust_is_project_creator(uuid) from public, anon, authenticated;
+revoke all on function public.trust_project_is_verified(uuid) from public, anon, authenticated;
+grant execute on function public.trust_is_project_creator(uuid) to anon, authenticated, service_role;
+grant execute on function public.trust_project_is_verified(uuid) to anon, authenticated, service_role;
+
+-- Record the creator of a project inserted by a signed-in person.
+create or replace function public.trust_record_project_creator()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and coalesce(auth.role(), '') <> 'service_role' then
+    insert into public.project_creators (project_id, profile_id)
+    values (new.id, auth.uid())
+    on conflict (project_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_record_project_creator() from public, anon, authenticated;
+drop trigger if exists trust_record_project_creator on public.network_projects;
+create trigger trust_record_project_creator after insert on public.network_projects
+  for each row execute function public.trust_record_project_creator();
+
+-- ===========================================================================
+-- 1. Project milestones, media and skills [rls-organisations-06]
+--    Before: `c.project_id = project_id` inside the sub-select bound both sides
+--    to c, so any contributor anywhere could write to every project. Now the
+--    writer must be an opted-in contributor of that very project, and evidence
+--    on an operator-verified project changes only through operators.
+-- ===========================================================================
+create or replace function public.trust_can_add_project_evidence(project uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null
+    and exists (
+      select 1 from public.project_contributors c
+      where c.project_id = project and c.profile_id = auth.uid() and c.opted_in
+    )
+    and not public.trust_project_is_verified(project);
+$$;
+revoke all on function public.trust_can_add_project_evidence(uuid) from public, anon, authenticated;
+grant execute on function public.trust_can_add_project_evidence(uuid) to authenticated, service_role;
+
+alter table public.project_media add column if not exists created_by uuid references public.profiles (id) on delete set null;
+alter table public.project_milestones add column if not exists created_by uuid references public.profiles (id) on delete set null;
+
+-- created_by is the caller, never a value they choose.
+create or replace function public.trust_set_created_by()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.created_by := auth.uid();
+  else
+    new.created_by := old.created_by;
+    new.project_id := old.project_id;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_set_created_by() from public, anon, authenticated;
+drop trigger if exists trust_project_media_created_by on public.project_media;
+create trigger trust_project_media_created_by before insert or update on public.project_media
+  for each row execute function public.trust_set_created_by();
+drop trigger if exists trust_project_milestones_created_by on public.project_milestones;
+create trigger trust_project_milestones_created_by before insert or update on public.project_milestones
+  for each row execute function public.trust_set_created_by();
+
+drop policy if exists "project_milestones_write_contributor" on public.project_milestones;
+create policy "project_milestones_write_contributor" on public.project_milestones for insert to authenticated
+  with check (public.trust_can_add_project_evidence(project_milestones.project_id));
+drop policy if exists "project_media_write_contributor" on public.project_media;
+create policy "project_media_write_contributor" on public.project_media for insert to authenticated
+  with check (public.trust_can_add_project_evidence(project_media.project_id));
+drop policy if exists "project_skills_write_contributor" on public.project_skills;
+create policy "project_skills_write_contributor" on public.project_skills for insert to authenticated
+  with check (public.trust_can_add_project_evidence(project_skills.project_id));
+
+-- Authors can remove what they added.
+drop policy if exists "trust_project_media_delete_own" on public.project_media;
+create policy "trust_project_media_delete_own" on public.project_media for delete to authenticated
+  using (created_by = auth.uid());
+drop policy if exists "trust_project_milestones_delete_own" on public.project_milestones;
+create policy "trust_project_milestones_delete_own" on public.project_milestones for delete to authenticated
+  using (created_by = auth.uid());
+
+grant select, insert, delete on public.project_media, public.project_milestones to authenticated;
+grant select, insert on public.project_skills to authenticated;
+revoke insert, update, delete, truncate, references, trigger
+  on public.project_media, public.project_milestones, public.project_skills, public.project_services from anon;
+-- project_services has no write policy: nobody but operators writes it.
+revoke insert, update, delete, truncate, references, trigger on public.project_services from authenticated;
+
+-- ===========================================================================
+-- 2. Member-created projects [rls-organisations-03 residual]
+--    Testimonial, client / main contractor and Vertex site are operator-set.
+--    Members name organisations through project_organisations instead, which
+--    the named organisation must confirm.
+-- ===========================================================================
+drop trigger if exists trust_pin_network_projects on public.network_projects;
+create trigger trust_pin_network_projects before insert or update on public.network_projects
+  for each row execute function public.security_pin_columns(
+    'testimonial:null', 'client_organisation_id:null', 'main_contractor_id:null', 'vertex_site_id:null'
+  );
+
+-- ===========================================================================
+-- 3. Project <-> organisation links [rls-organisations-12]
+-- ===========================================================================
+alter table public.project_organisations add column if not exists status text not null default 'confirmed';
+alter table public.project_organisations add column if not exists initiated_by text;
+alter table public.project_organisations add column if not exists requested_by uuid references public.profiles (id) on delete set null;
+alter table public.project_organisations add column if not exists confirmed_by uuid references public.profiles (id) on delete set null;
+alter table public.project_organisations add column if not exists created_at timestamptz not null default now();
+alter table public.project_organisations add column if not exists confirmed_at timestamptz;
+
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'trust_project_organisations_status_check') then
+    alter table public.project_organisations add constraint trust_project_organisations_status_check
+      check (status in ('pending', 'confirmed'));
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'trust_project_organisations_initiated_by_check') then
+    alter table public.project_organisations add constraint trust_project_organisations_initiated_by_check
+      check (initiated_by is null or initiated_by in ('organisation', 'project'));
+  end if;
+end
+$$;
+
+create index if not exists trust_project_organisations_org_idx
+  on public.project_organisations (organisation_id, status);
+
+-- Who may confirm a pending link: the side that did not ask. On a project an
+-- operator has verified, only operators change the organisations it names.
+create or replace function public.trust_can_confirm_project_link(project uuid, org uuid, initiator text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null
+    and not public.trust_project_is_verified(project)
+    and case
+      when initiator = 'organisation' then public.trust_is_project_creator(project)
+      else public.trust_is_org_admin(org)
+    end;
+$$;
+revoke all on function public.trust_can_confirm_project_link(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.trust_can_confirm_project_link(uuid, uuid, text) to authenticated, service_role;
+
+create or replace function public.trust_project_org_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    if tg_op = 'UPDATE' and new.status = 'confirmed' and old.status = 'pending' and new.confirmed_at is null then
+      new.confirmed_at := now();
+    end if;
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    if new.initiated_by is null then
+      raise exception 'Say whether the organisation or the project is asking for this link.' using errcode = '42501';
+    end if;
+    new.status := 'pending';
+    new.requested_by := auth.uid();
+    new.confirmed_by := null;
+    new.confirmed_at := null;
+    new.created_at := now();
+    return new;
+  end if;
+
+  -- What a link is about never changes; only a pending link can be confirmed.
+  new.id := old.id;
+  new.project_id := old.project_id;
+  new.organisation_id := old.organisation_id;
+  new.role := old.role;
+  new.scope := old.scope;
+  new.initiated_by := old.initiated_by;
+  new.requested_by := old.requested_by;
+  new.created_at := old.created_at;
+  if new.status is not distinct from old.status then
+    new.confirmed_by := old.confirmed_by;
+    new.confirmed_at := old.confirmed_at;
+    return new;
+  end if;
+  if not (old.status = 'pending' and new.status = 'confirmed') then
+    raise exception 'A confirmed link can only be removed.' using errcode = '42501';
+  end if;
+  if not public.trust_can_confirm_project_link(old.project_id, old.organisation_id, old.initiated_by) then
+    raise exception 'Only the other side of this link can confirm it.' using errcode = '42501';
+  end if;
+  new.confirmed_by := auth.uid();
+  new.confirmed_at := now();
+  return new;
+end;
+$$;
+revoke all on function public.trust_project_org_guard() from public, anon, authenticated;
+drop trigger if exists trust_project_org_guard on public.project_organisations;
+create trigger trust_project_org_guard before insert or update on public.project_organisations
+  for each row execute function public.trust_project_org_guard();
+
+-- Tell the side that has to answer. Best effort: a notification never blocks the link.
+create or replace function public.trust_project_org_notify()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  project_name text;
+  project_slug text;
+  org_name text;
+  org_slug text;
+  target uuid;
+begin
+  if new.status <> 'pending' or auth.uid() is null then
+    return new;
+  end if;
+  select p.name, p.slug into project_name, project_slug from public.network_projects p where p.id = new.project_id;
+  select o.name, o.slug into org_name, org_slug from public.organisations o where o.id = new.organisation_id;
+  begin
+    if new.initiated_by = 'organisation' then
+      select c.profile_id into target from public.project_creators c where c.project_id = new.project_id;
+      perform public.notify_profile(
+        target, 'organisation', 'Project link request',
+        coalesce(org_name, 'An organisation') || ' asked to be shown on ' || coalesce(project_name, 'your project') || '.',
+        '/projects/' || project_slug
+      );
+    else
+      for target in
+        select m.profile_id from public.organisation_members m
+        where m.organisation_id = new.organisation_id and m.invite_status = 'active' and m.org_role in ('owner', 'admin')
+        union
+        select o.created_by from public.organisations o where o.id = new.organisation_id and o.created_by is not null
+      loop
+        perform public.notify_profile(
+          target, 'organisation', 'Project link request',
+          coalesce(project_name, 'A project') || ' names ' || coalesce(org_name, 'your organisation') || '. Confirm or decline it.',
+          '/companies/' || org_slug || '/edit'
+        );
+      end loop;
+    end if;
+  exception when others then
+    null;
+  end;
+  return new;
+end;
+$$;
+revoke all on function public.trust_project_org_notify() from public, anon, authenticated;
+drop trigger if exists trust_project_org_notify on public.project_organisations;
+create trigger trust_project_org_notify after insert on public.project_organisations
+  for each row execute function public.trust_project_org_notify();
+
+-- Operators (the console sets client / main contractor on network_projects)
+-- produce confirmed links. Non-privileged writers cannot set those columns.
+create or replace function public.trust_mirror_project_organisations()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.client_organisation_id is not null then
+    insert into public.project_organisations (project_id, organisation_id, role, status)
+    values (new.id, new.client_organisation_id, 'client', 'confirmed')
+    on conflict (project_id, organisation_id) do nothing;
+  end if;
+  if new.main_contractor_id is not null then
+    insert into public.project_organisations (project_id, organisation_id, role, status)
+    values (new.id, new.main_contractor_id, 'main_contractor', 'confirmed')
+    on conflict (project_id, organisation_id) do nothing;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_mirror_project_organisations() from public, anon, authenticated;
+drop trigger if exists trust_mirror_project_organisations on public.network_projects;
+create trigger trust_mirror_project_organisations
+  after insert or update of client_organisation_id, main_contractor_id on public.network_projects
+  for each row execute function public.trust_mirror_project_organisations();
+
+-- Backfill from the existing columns. Links on verified, seeded or
+-- operator-created projects are confirmed; others (which any member could have
+-- written before this migration) wait for the named organisation to confirm.
+insert into public.project_organisations (project_id, organisation_id, role, status, initiated_by)
+select p.id, x.org_id, x.role,
+       case when trusted.ok then 'confirmed' else 'pending' end,
+       case when trusted.ok then null else 'project' end
+from public.network_projects p
+cross join lateral (
+  values (p.client_organisation_id, 'client'), (p.main_contractor_id, 'main_contractor')
+) as x (org_id, role)
+cross join lateral (
+  select p.verified
+    or exists (select 1 from public.seed_manifest s where s.entity_kind = 'project' and s.entity_id = p.id)
+    or exists (select 1 from public.audit_logs a where a.action = 'create_project' and a.entity_id = p.id) as ok
+) as trusted
+where x.org_id is not null
+on conflict (project_id, organisation_id) do nothing;
+
+drop policy if exists "project_orgs_read" on public.project_organisations;
+create policy "project_orgs_read" on public.project_organisations for select
+  using (
+    public.seed_visible('project_org', id)
+    and (
+      status = 'confirmed'
+      or (
+        auth.uid() is not null
+        and (
+          requested_by = auth.uid()
+          or public.is_org_staff(organisation_id)
+          or public.trust_is_project_creator(project_id)
+        )
+      )
+    )
+  );
+
+drop policy if exists "trust_project_orgs_request" on public.project_organisations;
+create policy "trust_project_orgs_request" on public.project_organisations for insert to authenticated
+  with check (
+    (initiated_by = 'organisation' and public.trust_is_org_admin(organisation_id))
+    or (initiated_by = 'project' and public.trust_is_project_creator(project_id))
+  );
+
+drop policy if exists "trust_project_orgs_confirm" on public.project_organisations;
+create policy "trust_project_orgs_confirm" on public.project_organisations for update to authenticated
+  using (status = 'pending' and public.trust_can_confirm_project_link(project_id, organisation_id, initiated_by))
+  with check (public.trust_can_confirm_project_link(project_id, organisation_id, initiated_by));
+
+-- Decline, withdraw or remove. An organisation can always withdraw a request;
+-- on a verified project confirmed links are operator-managed.
+drop policy if exists "trust_project_orgs_remove" on public.project_organisations;
+create policy "trust_project_orgs_remove" on public.project_organisations for delete to authenticated
+  using (
+    (status = 'pending' and (
+      requested_by = auth.uid()
+      or public.trust_is_org_admin(organisation_id)
+      or public.trust_is_project_creator(project_id)
+    ))
+    or (
+      not public.trust_project_is_verified(project_id)
+      and (public.trust_is_org_admin(organisation_id) or public.trust_is_project_creator(project_id))
+    )
+  );
+
+grant select, insert, update, delete on public.project_organisations to authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.project_organisations from anon;
+revoke truncate, references, trigger on public.project_organisations from authenticated;
+
+-- ===========================================================================
+-- 4. Project contributors and consent [rls-organisations-15]
+-- ===========================================================================
+create or replace function public.trust_contributor_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  -- Migrations and seed functions run as the owner without an API role.
+  trusted boolean := current_user in ('postgres', 'supabase_admin') and coalesce(auth.role(), '') <> 'service_role';
+  is_self boolean;
+begin
+  if trusted then
+    return new;
+  end if;
+
+  if tg_op = 'INSERT' then
+    -- Named by someone else (organisation staff, or an operator through the
+    -- service role): hidden until the person opts in.
+    if auth.uid() is distinct from new.profile_id then
+      new.opted_in := false;
+    end if;
+    return new;
+  end if;
+
+  new.id := old.id;
+  new.project_id := old.project_id;
+  new.profile_id := old.profile_id;
+  is_self := auth.uid() is not distinct from old.profile_id;
+
+  if not is_self and new.opted_in and not old.opted_in then
+    -- Only the person can opt in. Operators may still hide a row.
+    new.opted_in := false;
+  end if;
+
+  -- On a verified project the role and organisation are operator evidence.
+  if not public.security_is_privileged() and public.trust_project_is_verified(old.project_id) then
+    new.organisation_id := old.organisation_id;
+    new.role_title := old.role_title;
+    new.contribution := old.contribution;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_contributor_guard() from public, anon, authenticated;
+drop trigger if exists trust_contributor_guard on public.project_contributors;
+create trigger trust_contributor_guard before insert or update on public.project_contributors
+  for each row execute function public.trust_contributor_guard();
+
+-- Organisation owners and admins can name an active member of their
+-- organisation on an unverified project their organisation is confirmed on.
+create or replace function public.trust_can_name_contributor(project uuid, org uuid, person uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select org is not null
+    and public.trust_is_org_admin(org)
+    and public.trust_is_active_member(org, person)
+    and not public.trust_project_is_verified(project)
+    and exists (
+      select 1 from public.project_organisations po
+      where po.project_id = project and po.organisation_id = org and po.status = 'confirmed'
+    );
+$$;
+revoke all on function public.trust_can_name_contributor(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.trust_can_name_contributor(uuid, uuid, uuid) to authenticated, service_role;
+
+drop policy if exists "trust_contributors_named_by_org" on public.project_contributors;
+create policy "trust_contributors_named_by_org" on public.project_contributors for insert to authenticated
+  with check (
+    profile_id <> auth.uid()
+    and opted_in = false
+    and public.trust_can_name_contributor(project_id, organisation_id, profile_id)
+  );
+
+-- A person can always take themselves off a project (decline or leave).
+drop policy if exists "trust_contributors_delete_self" on public.project_contributors;
+create policy "trust_contributors_delete_self" on public.project_contributors for delete to authenticated
+  using (profile_id = auth.uid());
+
+drop policy if exists "contributors_update_own" on public.project_contributors;
+create policy "contributors_update_own" on public.project_contributors for update to authenticated
+  using (profile_id = auth.uid())
+  with check (profile_id = auth.uid());
+
+grant select, insert, update, delete on public.project_contributors to authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.project_contributors from anon;
+
+-- ===========================================================================
+-- 5. Reviews [rls-organisations-13, actions-content-17]
+-- ===========================================================================
+alter table public.reviews add column if not exists edited_at timestamptz;
+
+-- How a project role ranks along the contract chain: a client engages the
+-- main contractor, who engages subcontractors, vendors and consultants.
+create or replace function public.trust_project_role_rank(role text)
+returns integer
+language sql
+immutable
+set search_path = public
+as $$
+  select case role when 'client' then 0 when 'main_contractor' then 1 else 2 end;
+$$;
+revoke all on function public.trust_project_role_rank(text) from public, anon, authenticated;
+grant execute on function public.trust_project_role_rank(text) to authenticated, service_role;
+
+-- The evidence on which the caller may review an organisation: an
+-- operator-verified project the caller opted into, which the organisation is
+-- confirmed on, and a relationship that follows from it:
+--   verified_employer: the caller worked on it for this organisation;
+--   verified_client:   the caller worked on it for an organisation higher up
+--                      the contract chain (client above main contractor above
+--                      subcontractors, vendors and consultants).
+-- Nobody reviews an organisation they created, belong to or are invited to.
+create or replace function public.trust_review_basis(org_id uuid)
+returns table (project_id uuid, relationship text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select distinct on (c.project_id) c.project_id,
+         case when c.organisation_id = org_id then 'verified_employer' else 'verified_client' end
+  from public.project_contributors c
+  join public.network_projects p on p.id = c.project_id and p.verified
+  join public.project_organisations target
+    on target.project_id = c.project_id and target.organisation_id = org_id and target.status = 'confirmed'
+  where auth.uid() is not null
+    and c.profile_id = auth.uid()
+    and c.opted_in
+    and (
+      c.organisation_id = org_id
+      or exists (
+        select 1 from public.project_organisations mine
+        where mine.project_id = c.project_id
+          and mine.organisation_id = c.organisation_id
+          and mine.status = 'confirmed'
+          and public.trust_project_role_rank(mine.role) < public.trust_project_role_rank(target.role)
+      )
+    )
+    and not exists (select 1 from public.organisations o where o.id = org_id and o.created_by = auth.uid())
+    and not exists (
+      select 1 from public.organisation_members m
+      where m.organisation_id = org_id and m.profile_id = auth.uid() and m.invite_status in ('invited', 'active')
+    )
+  order by c.project_id, (c.organisation_id = org_id) desc;
+$$;
+revoke all on function public.trust_review_basis(uuid) from public, anon, authenticated;
+grant execute on function public.trust_review_basis(uuid) to authenticated, service_role;
+
+create or replace function public.can_review_organisation(org_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.trust_review_basis(org_id));
+$$;
+revoke all on function public.can_review_organisation(uuid) from public, anon, authenticated;
+grant execute on function public.can_review_organisation(uuid) to anon, authenticated, service_role;
+
+-- Reviewer details for the trigger (profiles columns may not be readable by the caller).
+create or replace function public.trust_reviewer_details(project uuid)
+returns table (full_name text, role_title text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select pr.full_name,
+         (select c.role_title from public.project_contributors c where c.project_id = project and c.profile_id = auth.uid())
+  from public.profiles pr
+  where pr.id = auth.uid();
+$$;
+revoke all on function public.trust_reviewer_details(uuid) from public, anon, authenticated;
+grant execute on function public.trust_reviewer_details(uuid) to authenticated, service_role;
+
+create or replace function public.trust_review_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  basis record;
+  details record;
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+
+  if new.rating is null or new.rating <> trunc(new.rating) or new.rating < 1 or new.rating > 5 then
+    raise exception 'Choose a whole-star rating from 1 to 5.' using errcode = '23514';
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.reviewer_profile_id := auth.uid();
+    select b.project_id, b.relationship into basis
+    from public.trust_review_basis(new.organisation_id) b
+    where new.project_id is null or b.project_id = new.project_id
+    order by (b.relationship = 'verified_client') desc, b.project_id
+    limit 1;
+    if basis.project_id is null then
+      raise exception 'You can review an organisation only after working with it on a project an operator has verified.'
+        using errcode = '42501';
+    end if;
+    new.project_id := basis.project_id;
+    new.relationship := basis.relationship;
+    select d.full_name, d.role_title into details from public.trust_reviewer_details(basis.project_id) d;
+    new.reviewer_name := details.full_name;
+    new.reviewer_role := details.role_title;
+    new.created_at := now();
+    new.edited_at := null;
+    return new;
+  end if;
+
+  -- Only the rating and the words change; the evidence stays as derived.
+  new.id := old.id;
+  new.organisation_id := old.organisation_id;
+  new.reviewer_profile_id := old.reviewer_profile_id;
+  new.project_id := old.project_id;
+  new.relationship := old.relationship;
+  new.reviewer_name := old.reviewer_name;
+  new.reviewer_role := old.reviewer_role;
+  new.created_at := old.created_at;
+  if public.trust_org_role(old.organisation_id) is not null
+     or public.trust_is_active_member(old.organisation_id, auth.uid()) then
+    raise exception 'People from this organisation cannot edit a review of it.' using errcode = '42501';
+  end if;
+  if new.rating is distinct from old.rating or new.body is distinct from old.body then
+    new.edited_at := now();
+  else
+    new.edited_at := old.edited_at;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_review_guard() from public, anon, authenticated;
+drop trigger if exists trust_review_guard on public.reviews;
+create trigger trust_review_guard before insert or update on public.reviews
+  for each row execute function public.trust_review_guard();
+
+-- One review per reviewer per organisation: keep the newest, then enforce.
+delete from public.reviews r
+where r.reviewer_profile_id is not null
+  and exists (
+    select 1 from public.reviews newer
+    where newer.organisation_id = r.organisation_id
+      and newer.reviewer_profile_id = r.reviewer_profile_id
+      and (newer.created_at, newer.id) > (r.created_at, r.id)
+  );
+create unique index if not exists trust_reviews_one_per_reviewer
+  on public.reviews (organisation_id, reviewer_profile_id)
+  where reviewer_profile_id is not null;
+
+drop policy if exists "reviews_insert_verified" on public.reviews;
+create policy "reviews_insert_verified" on public.reviews for insert to authenticated
+  with check (reviewer_profile_id = auth.uid() and public.can_review_organisation(organisation_id));
+
+drop policy if exists "trust_reviews_update_own" on public.reviews;
+create policy "trust_reviews_update_own" on public.reviews for update to authenticated
+  using (reviewer_profile_id = auth.uid())
+  with check (reviewer_profile_id = auth.uid());
+
+drop policy if exists "trust_reviews_delete_own" on public.reviews;
+create policy "trust_reviews_delete_own" on public.reviews for delete to authenticated
+  using (reviewer_profile_id = auth.uid());
+
+grant select, insert, update, delete on public.reviews to authenticated;
+revoke insert, update, delete, truncate, references, trigger on public.reviews from anon;
+revoke truncate, references, trigger on public.reviews from authenticated;
+
+-- ===========================================================================
+-- 6. Organisation roles [actions-content-08, rls-organisations-01 residual]
+--    owner     everything, including other owners and every role change
+--    admin     organisation details, credentials, services, non-owner members
+--    recruiter jobs, gigs and their applications only
+--    member    nothing beyond their own membership
+-- ===========================================================================
+drop policy if exists "orgs_update_staff" on public.organisations;
+create policy "orgs_update_staff" on public.organisations for update to authenticated
+  using (public.trust_is_org_admin(id))
+  with check (public.trust_is_org_admin(id));
+
+drop policy if exists "org_creds_write_staff" on public.organisation_credentials;
+create policy "org_creds_write_staff" on public.organisation_credentials for all to authenticated
+  using (public.trust_is_org_admin(organisation_id))
+  with check (public.trust_is_org_admin(organisation_id));
+
+drop policy if exists "services_write_staff" on public.organisation_services;
+create policy "services_write_staff" on public.organisation_services for all to authenticated
+  using (public.trust_is_org_admin(organisation_id))
+  with check (public.trust_is_org_admin(organisation_id));
+
+drop policy if exists "org_members_insert_staff" on public.organisation_members;
+create policy "org_members_insert_staff" on public.organisation_members for insert to authenticated
+  with check (public.trust_is_org_admin(organisation_id));
+
+drop policy if exists "org_members_update_staff" on public.organisation_members;
+create policy "org_members_update_staff" on public.organisation_members for update to authenticated
+  using (public.trust_is_org_admin(organisation_id) or profile_id = auth.uid())
+  with check (public.trust_is_org_admin(organisation_id) or profile_id = auth.uid());
+
+drop policy if exists "org_members_delete_staff" on public.organisation_members;
+create policy "org_members_delete_staff" on public.organisation_members for delete to authenticated
+  using (public.trust_is_org_admin(organisation_id) or profile_id = auth.uid());
+
+-- Owners and admins see every membership row, including private ones and invitations.
+drop policy if exists "trust_org_members_read_admin" on public.organisation_members;
+create policy "trust_org_members_read_admin" on public.organisation_members for select to authenticated
+  using (public.trust_is_org_admin(organisation_id));
+
+-- Runs after security_org_member_guard (triggers fire in name order).
+create or replace function public.trust_org_member_roles()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  is_owner boolean;
+  is_self boolean;
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  is_owner := public.security_is_org_owner(new.organisation_id);
+
+  if tg_op = 'INSERT' then
+    if not public.trust_is_org_admin(new.organisation_id) then
+      raise exception 'Only organisation owners and admins can add members.' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+
+  is_self := old.profile_id = auth.uid();
+  if not is_self then
+    if old.org_role = 'owner' and not is_owner then
+      raise exception 'Only an owner can change another owner''s membership.' using errcode = '42501';
+    end if;
+    if new.org_role is distinct from old.org_role and not is_owner then
+      raise exception 'Only an owner can change roles.' using errcode = '42501';
+    end if;
+  elsif new.org_role is distinct from old.org_role and not is_owner then
+    -- Anyone may step down; only owners raise a role.
+    if not (
+      (old.org_role = 'admin' and new.org_role in ('recruiter', 'member'))
+      or (old.org_role = 'recruiter' and new.org_role = 'member')
+    ) then
+      raise exception 'Only an owner can change roles.' using errcode = '42501';
+    end if;
+  end if;
+
+  if old.org_role = 'owner' and old.invite_status = 'active'
+     and (new.org_role <> 'owner' or new.invite_status <> 'active')
+     and public.trust_is_last_active_owner(old.id) then
+    raise exception 'An organisation needs at least one owner. Make someone else an owner first.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_org_member_roles() from public, anon, authenticated;
+drop trigger if exists trust_org_member_roles on public.organisation_members;
+create trigger trust_org_member_roles before insert or update on public.organisation_members
+  for each row execute function public.trust_org_member_roles();
+
+create or replace function public.trust_org_member_delete_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return old;
+  end if;
+  if old.profile_id <> auth.uid() and old.org_role = 'owner' and not public.security_is_org_owner(old.organisation_id) then
+    raise exception 'Only an owner can remove another owner.' using errcode = '42501';
+  end if;
+  if public.trust_is_last_active_owner(old.id) then
+    raise exception 'An organisation needs at least one owner. Make someone else an owner first.' using errcode = '42501';
+  end if;
+  return old;
+end;
+$$;
+revoke all on function public.trust_org_member_delete_guard() from public, anon, authenticated;
+drop trigger if exists trust_org_member_delete_guard on public.organisation_members;
+create trigger trust_org_member_delete_guard before delete on public.organisation_members
+  for each row execute function public.trust_org_member_delete_guard();
+
+-- ===========================================================================
+-- 7. Operator takedown of listings [rls-opportunities-12]
+-- ===========================================================================
+alter table public.job_posts add column if not exists admin_hidden boolean not null default false;
+alter table public.gig_posts add column if not exists admin_hidden boolean not null default false;
+
+drop trigger if exists trust_pin_job_posts on public.job_posts;
+create trigger trust_pin_job_posts before insert or update on public.job_posts
+  for each row execute function public.security_pin_columns('admin_hidden:false');
+drop trigger if exists trust_pin_gig_posts on public.gig_posts;
+create trigger trust_pin_gig_posts before insert or update on public.gig_posts
+  for each row execute function public.security_pin_columns('admin_hidden:false');
+
+-- Restrictive: applies on top of whatever permissive read policy exists.
+drop policy if exists "trust_jobs_takedown" on public.job_posts;
+create policy "trust_jobs_takedown" on public.job_posts as restrictive for select
+  using (not admin_hidden or public.is_org_staff(organisation_id));
+drop policy if exists "trust_gigs_takedown" on public.gig_posts;
+create policy "trust_gigs_takedown" on public.gig_posts as restrictive for select
+  using (not admin_hidden or public.is_org_staff(organisation_id));
+
+create index if not exists trust_job_posts_hidden_idx on public.job_posts (id) where admin_hidden;
+create index if not exists trust_gig_posts_hidden_idx on public.gig_posts (id) where admin_hidden;
+
+-- ===========================================================================
+-- 8. Applications only to live, real listings
+--    [rls-opportunities-12, rls-opportunities-11 residual]
+-- ===========================================================================
+-- Why a listing refuses this applicant: 'hidden', 'demo' or null.
+create or replace function public.trust_listing_refusal(kind text, listing uuid, applicant uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with l as (
+    select j.id, j.organisation_id, j.admin_hidden from public.job_posts j where kind = 'job' and j.id = listing
+    union all
+    select g.id, g.organisation_id, g.admin_hidden from public.gig_posts g where kind = 'gig' and g.id = listing
+  )
+  select case
+    when l.admin_hidden then 'hidden'
+    when (
+      exists (select 1 from public.seed_manifest s where s.entity_kind = kind and s.entity_id = l.id)
+      or exists (select 1 from public.seed_manifest s where s.entity_kind = 'organisation' and s.entity_id = l.organisation_id)
+    ) and not exists (select 1 from public.seed_manifest s where s.entity_kind = 'profile' and s.entity_id = applicant)
+      then 'demo'
+  end
+  from l;
+$$;
+revoke all on function public.trust_listing_refusal(text, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.trust_listing_refusal(text, uuid, uuid) to authenticated, service_role;
+
+create or replace function public.trust_application_listing_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  kind text := case when tg_table_name = 'job_applications' then 'job' else 'gig' end;
+  listing uuid := (to_jsonb(new) ->> (kind || '_id'))::uuid;
+  refusal text;
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  -- New applications, and re-applying after a withdrawal.
+  if tg_op = 'UPDATE' and not (old.status = 'withdrawn' and new.status = 'submitted') then
+    return new;
+  end if;
+  refusal := public.trust_listing_refusal(kind, listing, new.profile_id);
+  if refusal = 'hidden' then
+    raise exception 'This listing was removed by the platform and no longer accepts applications.' using errcode = '42501';
+  elsif refusal = 'demo' then
+    raise exception 'This is a demonstration listing. Applications are disabled.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.trust_application_listing_guard() from public, anon, authenticated;
+drop trigger if exists trust_job_application_listing on public.job_applications;
+create trigger trust_job_application_listing before insert or update on public.job_applications
+  for each row execute function public.trust_application_listing_guard();
+drop trigger if exists trust_gig_application_listing on public.gig_applications;
+create trigger trust_gig_application_listing before insert or update on public.gig_applications
+  for each row execute function public.trust_application_listing_guard();
+
+-- service_role keeps full access whatever the project's default privileges.
+grant all on public.project_creators, public.project_organisations, public.reviews, public.project_contributors,
+  public.project_media, public.project_milestones, public.project_skills, public.project_services,
+  public.job_posts, public.gig_posts, public.organisation_members to service_role;
+
+-- ======== 20261207091000_social_and_journals.sql ========
+-- Social integrity, privacy of viewers, the operator-hidden cascade, and site
+-- journals end to end.
+--
+-- Every defect fixed here was reproduced on a local PostgreSQL database built
+-- from the previous migrations; regression tests live in
+-- tests/db/social-journals.test.ts.
+--
+--   1. Blocks are enforced by the database, in both directions, for connection
+--      requests, follows, comments, reactions, recommendations, recommendation
+--      requests, skill endorsements and messages in existing threads. One
+--      helper, social_blocked(a, b), answers for the two people involved only.
+--      Blocking also removes the connection and follows between the two people.
+--   2. Profile owners no longer read who viewed them or who searched for what.
+--      profile_views and search_appearances are readable by the service role
+--      only; owners get counts through social_profile_view_stats() and
+--      social_search_appearance_stats().
+--   3. An operator-hidden profile or organisation hides its dependent rows too
+--      (skills, certifications, education, services, evidence, portfolio,
+--      supervisor reviews, skill facts, experiences, recommendations, comments,
+--      reactions, endorsements; organisation services, credentials, products,
+--      videos, posts, members and reviews). Owners and staff keep access.
+--      Implemented as RESTRICTIVE policies so they hold whatever permissive
+--      policy other migrations define.
+--   4. Recommendations: one per author per recipient, editable and deletable by
+--      the author, hideable and removable by the recipient.
+--   5. Site journals: operator-only and AI-labelled columns are pinned, the only
+--      owner status change is draft -> pending_review, contributors join by
+--      accepting an invitation from the owner, owners edit while draft or in
+--      review and delete drafts, entry authors edit and delete their entries
+--      while the journal is open, and field notes stay one level deep.
+--
+-- Idempotent, and safe whether or not the project grants new objects to anon /
+-- authenticated by default: every function gets explicit revokes and grants.
+
+-- ===========================================================================
+-- 1. Blocks.
+-- ===========================================================================
+
+-- Is there a block, in either direction, between a and b? Answers only for a
+-- caller who is one of the two people (or the service role), so nobody can probe
+-- who blocked whom.
+create or replace function public.social_blocked(a uuid, b uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select a is not null
+    and b is not null
+    and a <> b
+    and (coalesce(auth.uid() in (a, b), false) or coalesce(auth.role(), '') = 'service_role')
+    and exists (
+      select 1 from public.profile_blocks pb
+      where (pb.blocker_id = a and pb.blocked_id = b)
+         or (pb.blocker_id = b and pb.blocked_id = a)
+    );
+$$;
+
+-- Is the caller blocked with the author of this post? (Posts may be hidden from
+-- the caller by audience rules, so the author is resolved with definer rights.)
+create or replace function public.social_post_blocked(post uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.posts p
+    where p.id = post
+      and p.author_profile_id is not null
+      and public.social_blocked(auth.uid(), p.author_profile_id)
+  );
+$$;
+
+-- Is the caller blocked with the owner of this profile skill?
+create or replace function public.social_skill_blocked(skill uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.profile_skills ps
+    where ps.id = skill
+      and public.social_blocked(auth.uid(), ps.profile_id)
+  );
+$$;
+
+-- Is the caller blocked with anyone else in this conversation?
+create or replace function public.social_conversation_blocked(conversation uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select public.security_is_conversation_member(conversation)
+    and exists (
+      select 1 from public.conversation_members m
+      where m.conversation_id = conversation
+        and m.profile_id <> auth.uid()
+        and public.social_blocked(auth.uid(), m.profile_id)
+    );
+$$;
+
+revoke all on function public.social_blocked(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.social_post_blocked(uuid) from public, anon, authenticated;
+revoke all on function public.social_skill_blocked(uuid) from public, anon, authenticated;
+revoke all on function public.social_conversation_blocked(uuid) from public, anon, authenticated;
+-- Policies run these as the requesting role.
+grant execute on function public.social_blocked(uuid, uuid) to anon, authenticated, service_role;
+grant execute on function public.social_post_blocked(uuid) to anon, authenticated, service_role;
+grant execute on function public.social_skill_blocked(uuid) to anon, authenticated, service_role;
+grant execute on function public.social_conversation_blocked(uuid) to anon, authenticated, service_role;
+
+-- RESTRICTIVE write policies: AND-ed with whatever permissive policy exists.
+drop policy if exists "social_block_connections_insert" on public.connections;
+create policy "social_block_connections_insert" on public.connections
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_blocked(requester_id, addressee_id));
+
+-- Re-opening a declined request or accepting one is refused across a block.
+drop policy if exists "social_block_connections_update" on public.connections;
+create policy "social_block_connections_update" on public.connections
+  as restrictive for update to anon, authenticated
+  using (true)
+  with check (status not in ('pending', 'accepted') or not public.social_blocked(requester_id, addressee_id));
+
+drop policy if exists "social_block_follows_insert" on public.follows;
+create policy "social_block_follows_insert" on public.follows
+  as restrictive for insert to anon, authenticated
+  with check (person_id is null or not public.social_blocked(follower_id, person_id));
+
+drop policy if exists "social_block_comments_insert" on public.comments;
+create policy "social_block_comments_insert" on public.comments
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_post_blocked(post_id));
+
+drop policy if exists "social_block_reactions_insert" on public.post_reactions;
+create policy "social_block_reactions_insert" on public.post_reactions
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_post_blocked(post_id));
+
+drop policy if exists "social_block_recommendations_insert" on public.recommendations;
+create policy "social_block_recommendations_insert" on public.recommendations
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_blocked(from_profile_id, to_profile_id));
+
+-- An author cannot keep rewriting a recommendation about someone who blocked them.
+drop policy if exists "social_block_recommendations_update" on public.recommendations;
+create policy "social_block_recommendations_update" on public.recommendations
+  as restrictive for update to anon, authenticated
+  using (true)
+  with check (from_profile_id <> auth.uid() or not public.social_blocked(from_profile_id, to_profile_id));
+
+drop policy if exists "social_block_rec_requests_insert" on public.recommendation_requests;
+create policy "social_block_rec_requests_insert" on public.recommendation_requests
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_blocked(from_profile_id, to_profile_id));
+
+drop policy if exists "social_block_endorsements_insert" on public.endorsements;
+create policy "social_block_endorsements_insert" on public.endorsements
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_skill_blocked(profile_skill_id));
+
+drop policy if exists "social_block_skill_verifications_insert" on public.skill_verifications;
+create policy "social_block_skill_verifications_insert" on public.skill_verifications
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_skill_blocked(profile_skill_id));
+
+-- Existing threads: nobody writes into a conversation with someone they blocked
+-- or who blocked them. (Adding a blocked peer was already refused.)
+drop policy if exists "social_block_messages_insert" on public.messages;
+create policy "social_block_messages_insert" on public.messages
+  as restrictive for insert to anon, authenticated
+  with check (not public.social_conversation_blocked(conversation_id));
+
+-- Blocking someone ends the connection and the follows between the two people,
+-- and closes open recommendation requests between them.
+create or replace function public.social_block_cascade()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.connections c
+  where (c.requester_id = new.blocker_id and c.addressee_id = new.blocked_id)
+     or (c.requester_id = new.blocked_id and c.addressee_id = new.blocker_id);
+  delete from public.follows f
+  where (f.follower_id = new.blocker_id and f.person_id = new.blocked_id)
+     or (f.follower_id = new.blocked_id and f.person_id = new.blocker_id);
+  update public.recommendation_requests r
+  set status = 'declined'
+  where r.status = 'pending'
+    and ((r.from_profile_id = new.blocker_id and r.to_profile_id = new.blocked_id)
+      or (r.from_profile_id = new.blocked_id and r.to_profile_id = new.blocker_id));
+  return null;
+end;
+$$;
+
+revoke all on function public.social_block_cascade() from public, anon, authenticated;
+drop trigger if exists social_block_cascade on public.profile_blocks;
+create trigger social_block_cascade after insert on public.profile_blocks
+  for each row execute function public.social_block_cascade();
+
+-- Blocks that already exist: apply the same clean-up once.
+delete from public.connections c
+using public.profile_blocks b
+where (c.requester_id = b.blocker_id and c.addressee_id = b.blocked_id)
+   or (c.requester_id = b.blocked_id and c.addressee_id = b.blocker_id);
+delete from public.follows f
+using public.profile_blocks b
+where (f.follower_id = b.blocker_id and f.person_id = b.blocked_id)
+   or (f.follower_id = b.blocked_id and f.person_id = b.blocker_id);
+
+-- ===========================================================================
+-- 2. Who viewed me / who searched: counts only.
+-- ===========================================================================
+revoke select, update, delete, truncate, references, trigger on public.profile_views from anon, authenticated;
+drop policy if exists "profile_views_own" on public.profile_views;
+
+revoke all on public.search_appearances from anon, authenticated;
+drop policy if exists "search_appearances_own" on public.search_appearances;
+drop policy if exists "search_appearances_insert" on public.search_appearances;
+
+grant all on public.profile_views, public.search_appearances to service_role;
+
+create or replace function public.social_profile_view_stats()
+returns table (total_views integer, unique_viewers integer, views_last_30_days integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    count(*)::integer,
+    count(distinct v.viewer_profile_id)::integer,
+    (count(*) filter (where v.created_at > now() - interval '30 days'))::integer
+  from public.profile_views v
+  where auth.uid() is not null
+    and v.viewed_profile_id = auth.uid();
+$$;
+
+create or replace function public.social_search_appearance_stats()
+returns table (total_appearances integer, appearances_last_7_days integer, appearances_last_30_days integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select
+    count(*)::integer,
+    (count(*) filter (where s.created_at > now() - interval '7 days'))::integer,
+    (count(*) filter (where s.created_at > now() - interval '30 days'))::integer
+  from public.search_appearances s
+  where auth.uid() is not null
+    and s.profile_id = auth.uid();
+$$;
+
+revoke all on function public.social_profile_view_stats() from public, anon, authenticated;
+revoke all on function public.social_search_appearance_stats() from public, anon, authenticated;
+grant execute on function public.social_profile_view_stats() to authenticated, service_role;
+grant execute on function public.social_search_appearance_stats() to authenticated, service_role;
+
+-- ===========================================================================
+-- 3. Operator-hidden profiles and organisations hide their dependent rows.
+-- ===========================================================================
+
+-- Is this profile publicly listed? (exists, not hidden by an operator, and not
+-- demo data that is switched off). Always true for the profile's own owner.
+create or replace function public.social_profile_listed(pid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select pid is not null and (
+    pid = auth.uid()
+    or exists (
+      select 1 from public.profiles p
+      where p.id = pid
+        and not coalesce(p.admin_hidden, false)
+        and public.seed_visible('profile', p.id)
+    )
+  );
+$$;
+
+revoke all on function public.social_profile_listed(uuid) from public, anon, authenticated;
+grant execute on function public.social_profile_listed(uuid) to anon, authenticated, service_role;
+
+do $$
+declare
+  spec text[];
+begin
+  foreach spec slice 1 in array array[
+    -- Profiles: the owner keeps access (social_profile_listed is true for them).
+    ['profile_skills', 'social_hidden_profile_skills', 'public.social_profile_listed(profile_id)'],
+    ['profile_certifications', 'social_hidden_profile_certifications', 'public.social_profile_listed(profile_id)'],
+    ['profile_education', 'social_hidden_profile_education', 'public.social_profile_listed(profile_id)'],
+    ['profile_services', 'social_hidden_profile_services', 'public.social_profile_listed(profile_id)'],
+    ['evidence_items', 'social_hidden_profile_evidence', 'public.social_profile_listed(profile_id)'],
+    ['work_portfolio_items', 'social_hidden_profile_portfolio', 'public.social_profile_listed(profile_id)'],
+    ['supervisor_reviews', 'social_hidden_profile_supervisor_reviews', 'public.social_profile_listed(profile_id)'],
+    ['skill_passport_facts', 'social_hidden_profile_skill_facts', 'public.social_profile_listed(profile_id)'],
+    ['professional_experiences', 'social_hidden_profile_experiences', 'public.social_profile_listed(profile_id)'],
+    ['recommendations', 'social_hidden_profile_recommendations',
+      'public.social_profile_listed(from_profile_id) and public.social_profile_listed(to_profile_id)'],
+    ['comments', 'social_hidden_profile_comments', 'public.social_profile_listed(author_profile_id)'],
+    ['post_reactions', 'social_hidden_profile_reactions', 'public.social_profile_listed(profile_id)'],
+    ['endorsements', 'social_hidden_profile_endorsements', 'public.social_profile_listed(endorser_id)'],
+    -- Organisations: staff keep access (security_org_listed is true for them).
+    ['organisation_services', 'social_hidden_org_services', 'public.security_org_listed(organisation_id)'],
+    ['organisation_credentials', 'social_hidden_org_credentials', 'public.security_org_listed(organisation_id)'],
+    ['brand_products', 'social_hidden_org_products', 'public.security_org_listed(organisation_id)'],
+    ['organisation_videos', 'social_hidden_org_videos', 'public.security_org_listed(organisation_id)'],
+    ['posts', 'social_hidden_org_posts', 'author_organisation_id is null or public.security_org_listed(author_organisation_id)'],
+    ['organisation_members', 'social_hidden_org_members', 'profile_id = auth.uid() or public.security_org_listed(organisation_id)'],
+    ['reviews', 'social_hidden_org_reviews',
+      'public.security_org_listed(organisation_id) and (reviewer_profile_id is null or public.social_profile_listed(reviewer_profile_id))']
+  ] loop
+    if to_regclass('public.' || spec[1]) is not null then
+      execute format('drop policy if exists %I on public.%I', spec[2], spec[1]);
+      execute format(
+        'create policy %I on public.%I as restrictive for select to anon, authenticated using (%s)',
+        spec[2], spec[1], spec[3]
+      );
+    end if;
+  end loop;
+end
+$$;
+
+-- ===========================================================================
+-- 4. Recommendations: one per author per recipient; the author edits or
+--    deletes, the recipient hides or removes.
+-- ===========================================================================
+alter table public.recommendations add column if not exists status text not null default 'published';
+alter table public.recommendations add column if not exists updated_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.recommendations'::regclass and conname = 'social_recommendations_status_check'
+  ) then
+    alter table public.recommendations
+      add constraint social_recommendations_status_check check (status in ('published', 'hidden'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.recommendations'::regclass and conname = 'social_recommendations_size_check'
+  ) then
+    alter table public.recommendations
+      add constraint social_recommendations_size_check
+      check (char_length(body) between 1 and 2000 and (relationship is null or char_length(relationship) <= 120)) not valid;
+  end if;
+end
+$$;
+
+-- Keep the newest recommendation of each author for each recipient.
+delete from public.recommendations r
+using public.recommendations newer
+where newer.from_profile_id = r.from_profile_id
+  and newer.to_profile_id = r.to_profile_id
+  and (newer.created_at, newer.id) > (r.created_at, r.id);
+create unique index if not exists social_recommendations_pair_unique
+  on public.recommendations (from_profile_id, to_profile_id);
+create index if not exists social_recommendations_to_idx
+  on public.recommendations (to_profile_id, created_at desc);
+
+create or replace function public.social_recommendation_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.status := 'published';
+    new.created_at := now();
+    new.updated_at := null;
+    return new;
+  end if;
+
+  new.id := old.id;
+  new.from_profile_id := old.from_profile_id;
+  new.to_profile_id := old.to_profile_id;
+  new.created_at := old.created_at;
+
+  if old.to_profile_id = auth.uid() then
+    -- The recipient decides whether it shows; the words stay the author's.
+    new.relationship := old.relationship;
+    new.body := old.body;
+    new.updated_at := old.updated_at;
+    return new;
+  end if;
+  if old.from_profile_id = auth.uid() then
+    -- The author may correct the words, never the recipient's decision.
+    new.status := old.status;
+    if new.body is distinct from old.body or new.relationship is distinct from old.relationship then
+      new.updated_at := now();
+    else
+      new.updated_at := old.updated_at;
+    end if;
+    return new;
+  end if;
+  raise exception 'Not allowed' using errcode = '42501';
+end;
+$$;
+
+revoke all on function public.social_recommendation_guard() from public, anon, authenticated;
+drop trigger if exists social_recommendation_guard on public.recommendations;
+create trigger social_recommendation_guard before insert or update on public.recommendations
+  for each row execute function public.social_recommendation_guard();
+
+drop policy if exists "social_recommendations_update_author" on public.recommendations;
+create policy "social_recommendations_update_author" on public.recommendations for update to authenticated
+  using (from_profile_id = auth.uid())
+  with check (from_profile_id = auth.uid());
+
+drop policy if exists "social_recommendations_update_recipient" on public.recommendations;
+create policy "social_recommendations_update_recipient" on public.recommendations for update to authenticated
+  using (to_profile_id = auth.uid())
+  with check (to_profile_id = auth.uid());
+
+drop policy if exists "social_recommendations_delete" on public.recommendations;
+create policy "social_recommendations_delete" on public.recommendations for delete to authenticated
+  using (from_profile_id = auth.uid() or to_profile_id = auth.uid());
+
+-- Hidden recommendations are seen only by the two people involved.
+drop policy if exists "social_recommendations_published" on public.recommendations;
+create policy "social_recommendations_published" on public.recommendations
+  as restrictive for select to anon, authenticated
+  using (status = 'published' or from_profile_id = auth.uid() or to_profile_id = auth.uid());
+
+revoke all on public.recommendations from anon, authenticated;
+grant select on public.recommendations to anon, authenticated;
+grant insert (from_profile_id, to_profile_id, relationship, body) on public.recommendations to authenticated;
+grant update (relationship, body, status) on public.recommendations to authenticated;
+grant delete on public.recommendations to authenticated;
+
+-- ===========================================================================
+-- 5. Site journals.
+-- ===========================================================================
+
+-- 5a. Contributors join by invitation. Existing rows: the owner's row and rows of
+--     people who already wrote an entry stay accepted; anyone else was added
+--     without consent (any contributor could add anyone) and becomes invited.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'site_journal_contributors' and column_name = 'status'
+  ) then
+    alter table public.site_journal_contributors add column status text not null default 'accepted';
+    update public.site_journal_contributors c
+    set status = 'invited'
+    where not exists (select 1 from public.site_journals j where j.id = c.journal_id and j.owner_id = c.profile_id)
+      and not exists (
+        select 1 from public.site_journal_entries e
+        where e.journal_id = c.journal_id and e.created_by = c.profile_id
+      );
+  end if;
+end
+$$;
+
+alter table public.site_journal_contributors add column if not exists invited_by uuid references public.profiles (id) on delete set null;
+alter table public.site_journal_contributors add column if not exists accepted_at timestamptz;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.site_journal_contributors'::regclass and conname = 'journal_contributors_status_check'
+  ) then
+    alter table public.site_journal_contributors
+      add constraint journal_contributors_status_check check (status in ('invited', 'accepted'));
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.site_journal_contributors'::regclass and conname = 'journal_contributors_label_check'
+  ) then
+    alter table public.site_journal_contributors
+      add constraint journal_contributors_label_check
+      check ((badge is null or badge in ('Owner', 'Contributor')) and (role is null or char_length(role) <= 80)) not valid;
+  end if;
+end
+$$;
+
+create index if not exists journal_contributors_profile_idx on public.site_journal_contributors (profile_id, status);
+
+-- Every journal has its owner's row.
+update public.site_journal_contributors c
+set status = 'accepted'
+from public.site_journals j
+where j.id = c.journal_id and j.owner_id = c.profile_id and c.status <> 'accepted';
+insert into public.site_journal_contributors (journal_id, profile_id, role, badge, status, accepted_at)
+select j.id, j.owner_id, 'owner', 'Owner', 'accepted', now()
+from public.site_journals j
+on conflict (journal_id, profile_id) do nothing;
+
+-- 5b. Helpers.
+
+-- Owner or accepted contributor (invitations do not count).
+create or replace function public.is_site_journal_contributor(jid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null and (
+    exists (select 1 from public.site_journals j where j.id = jid and j.owner_id = auth.uid())
+    or exists (
+      select 1 from public.site_journal_contributors c
+      where c.journal_id = jid and c.profile_id = auth.uid() and c.status = 'accepted'
+    )
+  );
+$$;
+
+create or replace function public.journal_is_owner(jid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select auth.uid() is not null
+    and exists (select 1 from public.site_journals j where j.id = jid and j.owner_id = auth.uid());
+$$;
+
+-- Not archived: entries may still be corrected or removed.
+create or replace function public.journal_is_open(jid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (select 1 from public.site_journals j where j.id = jid and j.status <> 'archived');
+$$;
+
+-- Not archived and not restricted by an operator: new entries and invitations allowed.
+create or replace function public.journal_accepts_entries(jid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.site_journals j
+    where j.id = jid and j.status <> 'archived' and j.moderation_status <> 'restricted'
+  );
+$$;
+
+-- A reply's parent must be a live top-level note on the same entry.
+create or replace function public.journal_note_parent_ok(parent uuid, entry uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from public.site_journal_field_notes n
+    where n.id = parent and n.entry_id = entry and n.parent_id is null and n.deleted_at is null
+  );
+$$;
+
+-- Table-level read rule (unchanged meaning, plus: a hidden owner's journal is not public).
+create or replace function public.site_journal_is_readable(jid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.site_journals j
+    where j.id = jid
+      and (
+        public.is_site_journal_contributor(j.id)
+        or (
+          j.status = 'published'
+          and j.visibility = 'public'
+          and j.moderation_status <> 'restricted'
+          and public.social_profile_listed(j.owner_id)
+        )
+      )
+  );
+$$;
+
+create or replace function public.site_journal_is_link_readable(jid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.site_journals j
+    where j.id = jid
+      and (
+        public.is_site_journal_contributor(j.id)
+        or (
+          j.status = 'published'
+          and j.visibility in ('public', 'unlisted')
+          and j.moderation_status <> 'restricted'
+          and public.social_profile_listed(j.owner_id)
+        )
+      )
+  );
+$$;
+
+create or replace function public.journal_get_by_slug(p_slug text)
+returns setof public.site_journals
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select j.*
+  from public.site_journals j
+  where j.slug = p_slug
+    and (
+      public.is_site_journal_contributor(j.id)
+      or (
+        j.status = 'published'
+        and j.visibility in ('public', 'unlisted')
+        and j.moderation_status <> 'restricted'
+        and public.social_profile_listed(j.owner_id)
+      )
+    )
+  limit 1;
+$$;
+
+-- Pending invitations of the caller (the journal itself stays closed until accepted).
+create or replace function public.journal_my_invitations()
+returns table (
+  journal_id uuid,
+  slug text,
+  title text,
+  status text,
+  owner_name text,
+  role text,
+  invited_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select j.id, j.slug, j.title, j.status, p.full_name, c.role, c.created_at
+  from public.site_journal_contributors c
+  join public.site_journals j on j.id = c.journal_id
+  join public.profiles p on p.id = j.owner_id
+  where auth.uid() is not null
+    and c.profile_id = auth.uid()
+    and c.status = 'invited'
+    and j.status <> 'archived'
+    and public.social_profile_listed(j.owner_id)
+  order by c.created_at desc
+  limit 50;
+$$;
+
+revoke all on function public.is_site_journal_contributor(uuid) from public, anon, authenticated;
+revoke all on function public.journal_is_owner(uuid) from public, anon, authenticated;
+revoke all on function public.journal_is_open(uuid) from public, anon, authenticated;
+revoke all on function public.journal_accepts_entries(uuid) from public, anon, authenticated;
+revoke all on function public.journal_note_parent_ok(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.site_journal_is_readable(uuid) from public, anon, authenticated;
+revoke all on function public.site_journal_is_link_readable(uuid) from public, anon, authenticated;
+revoke all on function public.journal_get_by_slug(text) from public, anon, authenticated;
+revoke all on function public.journal_my_invitations() from public, anon, authenticated;
+grant execute on function public.is_site_journal_contributor(uuid) to anon, authenticated, service_role;
+grant execute on function public.journal_is_owner(uuid) to anon, authenticated, service_role;
+grant execute on function public.journal_is_open(uuid) to anon, authenticated, service_role;
+grant execute on function public.journal_accepts_entries(uuid) to anon, authenticated, service_role;
+grant execute on function public.journal_note_parent_ok(uuid, uuid) to authenticated, service_role;
+grant execute on function public.site_journal_is_readable(uuid) to anon, authenticated, service_role;
+grant execute on function public.site_journal_is_link_readable(uuid) to anon, authenticated, service_role;
+grant execute on function public.journal_get_by_slug(text) to anon, authenticated, service_role;
+grant execute on function public.journal_my_invitations() to authenticated, service_role;
+
+-- 5c. site_journals: owner-writable descriptive columns only.
+create or replace function public.journal_site_journal_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.status := 'draft';
+    new.featured := false;
+    new.moderation_status := 'clean';
+    new.health_status := 'stable';
+    new.ai_summary := null;
+    new.created_at := now();
+    new.updated_at := now();
+    return new;
+  end if;
+
+  new.id := old.id;
+  new.slug := old.slug;
+  new.owner_id := old.owner_id;
+  new.featured := old.featured;
+  new.moderation_status := old.moderation_status;
+  new.health_status := old.health_status;
+  new.ai_summary := old.ai_summary;
+  new.created_at := old.created_at;
+  if new.status is distinct from old.status
+     and not (old.status = 'draft' and new.status = 'pending_review') then
+    raise exception 'Only operators can change the status of this journal.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.journal_site_journal_guard() from public, anon, authenticated;
+drop trigger if exists journal_site_journal_guard on public.site_journals;
+create trigger journal_site_journal_guard before insert or update on public.site_journals
+  for each row execute function public.journal_site_journal_guard();
+
+-- A member creating a journal gets their owner row in the same statement.
+create or replace function public.journal_owner_row()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is not null and auth.uid() = new.owner_id then
+    insert into public.site_journal_contributors (journal_id, profile_id, role, badge, status, accepted_at)
+    values (new.id, new.owner_id, 'owner', 'Owner', 'accepted', now())
+    on conflict (journal_id, profile_id) do nothing;
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function public.journal_owner_row() from public, anon, authenticated;
+drop trigger if exists journal_owner_row on public.site_journals;
+create trigger journal_owner_row after insert on public.site_journals
+  for each row execute function public.journal_owner_row();
+
+drop policy if exists "site_journals_select" on public.site_journals;
+create policy "site_journals_select" on public.site_journals for select
+  using (
+    owner_id = auth.uid()
+    or public.is_site_journal_contributor(id)
+    or (
+      status = 'published'
+      and visibility = 'public'
+      and moderation_status <> 'restricted'
+      and public.social_profile_listed(owner_id)
+    )
+  );
+
+drop policy if exists "site_journals_insert" on public.site_journals;
+create policy "site_journals_insert" on public.site_journals for insert to authenticated
+  with check (owner_id = auth.uid() and status = 'draft');
+
+-- Descriptive edits while draft or in review; published and archived journals
+-- change only through operators.
+drop policy if exists "site_journals_update_owner" on public.site_journals;
+create policy "site_journals_update_owner" on public.site_journals for update to authenticated
+  using (owner_id = auth.uid() and status in ('draft', 'pending_review'))
+  with check (owner_id = auth.uid() and status in ('draft', 'pending_review'));
+
+drop policy if exists "journal_site_journals_delete_draft" on public.site_journals;
+create policy "journal_site_journals_delete_draft" on public.site_journals for delete to authenticated
+  using (owner_id = auth.uid() and status = 'draft');
+
+revoke all on public.site_journals from anon, authenticated;
+grant select on public.site_journals to anon, authenticated;
+grant insert (
+  slug, title, description, cover_media, project_type, city, region, budget_range,
+  timeline_start_date, tags, visibility, owner_id, status
+) on public.site_journals to authenticated;
+grant update (
+  title, description, cover_media, project_type, city, region, budget_range,
+  timeline_start_date, tags, visibility, status
+) on public.site_journals to authenticated;
+grant delete on public.site_journals to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.site_journals'::regclass and conname = 'journal_site_journals_size_check'
+  ) then
+    alter table public.site_journals
+      add constraint journal_site_journals_size_check check (
+        (cover_media is null or char_length(cover_media) <= 2000)
+        and (project_type is null or char_length(project_type) <= 120)
+        and (city is null or char_length(city) <= 80)
+        and (region is null or char_length(region) <= 80)
+        and (budget_range is null or char_length(budget_range) <= 80)
+        and cardinality(tags) <= 20
+        and (ai_summary is null or char_length(ai_summary) <= 4000)
+      ) not valid;
+  end if;
+end
+$$;
+
+-- 5d. Contributors.
+create or replace function public.journal_contributor_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+
+  if tg_op = 'DELETE' then
+    if old.profile_id = auth.uid() and public.journal_is_owner(old.journal_id) then
+      raise exception 'The journal owner cannot be removed.' using errcode = '42501';
+    end if;
+    return old;
+  end if;
+
+  if tg_op = 'INSERT' then
+    new.created_at := now();
+    new.invited_by := auth.uid();
+    if new.profile_id = auth.uid() and public.journal_is_owner(new.journal_id) then
+      new.status := 'accepted';
+      new.role := 'owner';
+      new.badge := 'Owner';
+      new.accepted_at := now();
+    else
+      new.status := 'invited';
+      new.badge := 'Contributor';
+      new.accepted_at := null;
+      new.role := nullif(left(btrim(coalesce(new.role, '')), 80), '');
+    end if;
+    return new;
+  end if;
+
+  new.journal_id := old.journal_id;
+  new.profile_id := old.profile_id;
+  new.created_at := old.created_at;
+  new.invited_by := old.invited_by;
+  new.role := old.role;
+  new.badge := old.badge;
+  if new.status is distinct from old.status then
+    if not (old.status = 'invited' and new.status = 'accepted' and old.profile_id = auth.uid()) then
+      raise exception 'Only the invited person can accept an invitation.' using errcode = '42501';
+    end if;
+    new.accepted_at := now();
+  else
+    new.accepted_at := old.accepted_at;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.journal_contributor_guard() from public, anon, authenticated;
+drop trigger if exists journal_contributor_guard on public.site_journal_contributors;
+create trigger journal_contributor_guard before insert or update or delete on public.site_journal_contributors
+  for each row execute function public.journal_contributor_guard();
+
+drop policy if exists "site_journal_contributors_select" on public.site_journal_contributors;
+create policy "site_journal_contributors_select" on public.site_journal_contributors for select
+  using (
+    profile_id = auth.uid()
+    or public.journal_is_owner(journal_id)
+    or (status = 'accepted' and public.site_journal_is_readable(journal_id))
+  );
+
+-- Only the owner invites, never someone they are blocked with or a hidden profile.
+drop policy if exists "site_journal_contributors_insert" on public.site_journal_contributors;
+drop policy if exists "journal_contributors_insert_owner" on public.site_journal_contributors;
+create policy "journal_contributors_insert_owner" on public.site_journal_contributors for insert to authenticated
+  with check (
+    public.journal_is_owner(journal_id)
+    and public.journal_accepts_entries(journal_id)
+    and public.social_profile_listed(profile_id)
+    and not public.social_blocked(auth.uid(), profile_id)
+  );
+
+-- The invited person accepts (the guard allows nothing else).
+drop policy if exists "journal_contributors_accept" on public.site_journal_contributors;
+create policy "journal_contributors_accept" on public.site_journal_contributors for update to authenticated
+  using (profile_id = auth.uid())
+  with check (profile_id = auth.uid());
+
+-- Decline / leave (yourself) or remove (owner). The owner row stays (guard).
+drop policy if exists "journal_contributors_delete" on public.site_journal_contributors;
+create policy "journal_contributors_delete" on public.site_journal_contributors for delete to authenticated
+  using (profile_id = auth.uid() or public.journal_is_owner(journal_id));
+
+revoke all on public.site_journal_contributors from anon, authenticated;
+grant select on public.site_journal_contributors to anon, authenticated;
+grant insert (journal_id, profile_id, role) on public.site_journal_contributors to authenticated;
+grant update (status) on public.site_journal_contributors to authenticated;
+grant delete on public.site_journal_contributors to authenticated;
+
+-- 5e. Entries.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.site_journal_entries'::regclass and conname = 'journal_entries_shape_check'
+  ) then
+    alter table public.site_journal_entries
+      add constraint journal_entries_shape_check check (
+        jsonb_typeof(media) = 'array'
+        and jsonb_array_length(media) <= 12
+        and cardinality(tags) <= 20
+        and (location_city is null or char_length(location_city) <= 80)
+        and (location_region is null or char_length(location_region) <= 80)
+        and (location_area is null or char_length(location_area) <= 80)
+        and (ai_insight is null or char_length(ai_insight) <= 4000)
+      ) not valid;
+  end if;
+end
+$$;
+
+-- Entry types a member may choose (src/lib/domain/site-journal.ts
+-- MEMBER_ENTRY_TYPES). "AI Observation" is operator-published, labelled AI text.
+create or replace function public.journal_entry_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+declare
+  member_types text[] := array[
+    'Execution Update', 'Procurement Insight', 'Labor Update', 'Vendor Change', 'Risk Alert',
+    'Milestone', 'Cost Change', 'Material Delivery', 'Field Note'
+  ];
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if (tg_op = 'INSERT' or new.entry_type is distinct from old.entry_type)
+     and not (new.entry_type = any (member_types)) then
+    raise exception 'Choose one of the listed entry types. AI observations are published by operators only.'
+      using errcode = '42501';
+  end if;
+  if tg_op = 'INSERT' then
+    new.ai_insight := null;
+    new.related_discussion_ids := '{}';
+    new.moderation_status := 'clean';
+    new.created_at := now();
+    new.updated_at := now();
+    return new;
+  end if;
+
+  new.id := old.id;
+  new.journal_id := old.journal_id;
+  new.created_by := old.created_by;
+  new.moderation_status := old.moderation_status;
+  new.related_discussion_ids := old.related_discussion_ids;
+  new.created_at := old.created_at;
+  -- An AI note describes the entry as it was; once the author changes what it
+  -- says, the note is no longer grounded in the entry and is withdrawn.
+  if new.title is distinct from old.title
+     or new.content is distinct from old.content
+     or new.entry_type is distinct from old.entry_type
+     or new.risk_level is distinct from old.risk_level
+     or new.media is distinct from old.media then
+    new.ai_insight := null;
+  else
+    new.ai_insight := old.ai_insight;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.journal_entry_guard() from public, anon, authenticated;
+drop trigger if exists journal_entry_guard on public.site_journal_entries;
+create trigger journal_entry_guard before insert or update on public.site_journal_entries
+  for each row execute function public.journal_entry_guard();
+
+drop policy if exists "site_journal_entries_insert" on public.site_journal_entries;
+create policy "site_journal_entries_insert" on public.site_journal_entries for insert to authenticated
+  with check (
+    created_by = auth.uid()
+    and public.is_site_journal_contributor(journal_id)
+    and public.journal_accepts_entries(journal_id)
+  );
+
+drop policy if exists "journal_entries_update_author" on public.site_journal_entries;
+create policy "journal_entries_update_author" on public.site_journal_entries for update to authenticated
+  using (created_by = auth.uid() and public.journal_is_open(journal_id))
+  with check (created_by = auth.uid() and public.journal_is_open(journal_id));
+
+drop policy if exists "journal_entries_delete" on public.site_journal_entries;
+create policy "journal_entries_delete" on public.site_journal_entries for delete to authenticated
+  using ((created_by = auth.uid() or public.journal_is_owner(journal_id)) and public.journal_is_open(journal_id));
+
+revoke all on public.site_journal_entries from anon, authenticated;
+grant select on public.site_journal_entries to anon, authenticated;
+grant insert (
+  journal_id, week_number, entry_type, title, content, media, location_city, location_region,
+  location_area, risk_level, tags, created_by
+) on public.site_journal_entries to authenticated;
+grant update (
+  week_number, entry_type, title, content, media, location_city, location_region, location_area,
+  risk_level, tags
+) on public.site_journal_entries to authenticated;
+grant delete on public.site_journal_entries to authenticated;
+
+-- 5f. Field notes: one level of replies, and the only edit is removal.
+create or replace function public.journal_field_note_guard()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if public.security_is_privileged() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    if new.parent_id is not null and not public.journal_note_parent_ok(new.parent_id, new.entry_id) then
+      raise exception 'Replies are one level only, on a note of the same entry.' using errcode = '42501';
+    end if;
+    new.deleted_at := null;
+    new.created_at := now();
+    return new;
+  end if;
+
+  new.id := old.id;
+  new.entry_id := old.entry_id;
+  new.parent_id := old.parent_id;
+  new.author_id := old.author_id;
+  new.created_at := old.created_at;
+  if old.deleted_at is not null then
+    raise exception 'This field note was already removed.' using errcode = '42501';
+  end if;
+  if new.deleted_at is null then
+    raise exception 'Field notes cannot be edited. Remove the note instead.' using errcode = '42501';
+  end if;
+  new.deleted_at := now();
+  new.content := 'Removed';
+  return new;
+end;
+$$;
+
+-- Authors always see their own notes, so a reader of an unlisted (link-only)
+-- journal can still remove a note they wrote (an UPDATE must see the row).
+drop policy if exists "site_journal_notes_select" on public.site_journal_field_notes;
+create policy "site_journal_notes_select" on public.site_journal_field_notes for select
+  using (
+    (author_id = auth.uid() and public.site_journal_entry_accepts_notes(entry_id))
+    or exists (
+      select 1 from public.site_journal_entries e
+      where e.id = entry_id and public.site_journal_is_readable(e.journal_id)
+    )
+  );
+
+revoke all on function public.journal_field_note_guard() from public, anon, authenticated;
+drop trigger if exists journal_field_note_guard on public.site_journal_field_notes;
+create trigger journal_field_note_guard before insert or update on public.site_journal_field_notes
+  for each row execute function public.journal_field_note_guard();
+
+revoke all on public.site_journal_field_notes from anon, authenticated;
+grant select on public.site_journal_field_notes to anon, authenticated;
+grant insert (entry_id, parent_id, author_id, content) on public.site_journal_field_notes to authenticated;
+grant update (content, deleted_at) on public.site_journal_field_notes to authenticated;
+
+-- ===========================================================================
+-- 6. service_role keeps full access whatever the project's default privileges.
+-- ===========================================================================
+grant all on public.recommendations, public.profile_views, public.search_appearances,
+  public.site_journals, public.site_journal_contributors, public.site_journal_entries,
+  public.site_journal_field_notes
+  to service_role;
+grant execute on function public.social_block_cascade() to service_role;
+grant execute on function public.social_recommendation_guard() to service_role;
+grant execute on function public.journal_site_journal_guard() to service_role;
+grant execute on function public.journal_owner_row() to service_role;
+grant execute on function public.journal_contributor_guard() to service_role;
+grant execute on function public.journal_entry_guard() to service_role;
+grant execute on function public.journal_field_note_guard() to service_role;
+
+-- ======== 20261207120000_identiti_signup_scope.sql ========
+-- Create IDENTITI profiles only for IDENTITI accounts.
+--
+-- handle_new_user used to create a profile for every row in auth.users. When
+-- the Supabase project also serves another application (for example one that
+-- signs people in with Google), each of its users became an empty IDENTITI
+-- profile named "New professional". IDENTITI accounts are always created by
+-- the app with a synthetic phone_91<digits>@tatvaops.local email and an
+-- auth_provider of whatsapp-otp (sign-in and the operator console) or seed
+-- (demonstration data). Anyone else is left alone. If an IDENTITI account
+-- ever reaches the app without a profile, ensure_own_profile() still repairs
+-- it on first use. Idempotent.
+
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  generated_handle text;
+begin
+  if not (
+    coalesce(new.email, '') like 'phone\_91%@tatvaops.local'
+    or coalesce(new.raw_user_meta_data ->> 'auth_provider', '') in ('whatsapp-otp', 'seed')
+  ) then
+    return new;
+  end if;
+  generated_handle := 'u-' || substr(replace(new.id::text, '-', ''), 1, 12);
+  insert into public.profiles (id, handle, full_name)
+  values (
+    new.id,
+    generated_handle,
+    coalesce(nullif(new.raw_user_meta_data ->> 'full_name', ''), 'New professional')
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+grant execute on function public.handle_new_user() to service_role;

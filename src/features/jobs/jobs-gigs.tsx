@@ -6,6 +6,8 @@ import { PageNav } from "@/components/layout/page-nav";
 import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { getOrganisationById, listGigs, listJobs } from "@/lib/data/network";
+import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
+import { pageSkillOverlapSummary } from "@/lib/domain/opening-fit";
 
 const PAGE_SIZE = 24;
 
@@ -78,10 +80,18 @@ export async function JobsView({
   page?: number;
   basePath?: "/jobs" | "/careers";
 }>) {
-  const jobs = await listJobs({ city, employmentType }, { page, pageSize: PAGE_SIZE });
+  const [jobs, viewer] = await Promise.all([
+    listJobs({ city, employmentType }, { page, pageSize: PAGE_SIZE }),
+    loadViewerOpening(),
+  ]);
   const names = await Promise.all(jobs.data.map((j) => getOrganisationById(j.organisationId)));
   const isCareers = basePath === "/careers";
   const filtered = Boolean(city?.trim() || employmentType);
+  const overlaps = jobs.data.map(
+    (job) => comparisonForListing(viewer, { labels: job.skills, place: job.city }).sharedLabels,
+  );
+  const showFit =
+    viewer.signedIn && viewer.hasProfile && viewer.skillsKnown && viewer.skills.length > 0 && jobs.data.length > 0;
   return (
     <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
       <FilterDrawer title="Filters">
@@ -119,6 +129,9 @@ export async function JobsView({
           items={[city, employmentType ? EMPLOYMENT_LABEL[employmentType] ?? employmentType : undefined]}
           clearHref={basePath}
         />
+        {showFit ? (
+          <p className="text-sm leading-6 text-text-secondary">{pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "role")}</p>
+        ) : null}
         {jobs.meta.error ? null : jobs.data.length === 0 ? (
           filtered ? (
             <EmptyState
@@ -149,7 +162,12 @@ export async function JobsView({
           <ul className="grid gap-3">
             {jobs.data.map((j, i) => (
               <li key={j.id} className="min-w-0">
-                <JobCard job={j} organisationName={names[i]?.data?.name} hrefBase={isCareers ? "/careers" : "/jobs"} />
+                <JobCard
+                  job={j}
+                  organisationName={names[i]?.data?.name}
+                  hrefBase={isCareers ? "/careers" : "/jobs"}
+                  sharedSkills={overlaps[i] ?? []}
+                />
               </li>
             ))}
           </ul>
@@ -161,9 +179,17 @@ export async function JobsView({
 }
 
 export async function GigsView({ city, trade, page = 1 }: { city?: string; trade?: string; page?: number }) {
-  const gigs = await listGigs({ city, trade }, { page, pageSize: PAGE_SIZE });
+  const [gigs, viewer] = await Promise.all([
+    listGigs({ city, trade }, { page, pageSize: PAGE_SIZE }),
+    loadViewerOpening(),
+  ]);
   const names = await Promise.all(gigs.data.map((g) => getOrganisationById(g.organisationId)));
   const filtered = Boolean(city?.trim() || trade?.trim());
+  const overlaps = gigs.data.map(
+    (gig) => comparisonForListing(viewer, { labels: gig.trade ? [gig.trade] : [], place: gig.siteName }).sharedLabels,
+  );
+  const showFit =
+    viewer.signedIn && viewer.hasProfile && viewer.skillsKnown && viewer.skills.length > 0 && gigs.data.length > 0;
   return (
     <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
       <FilterDrawer title="Filters">
@@ -190,6 +216,9 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
       <div className="min-w-0 space-y-3">
         <QueryNotice configured={gigs.meta.configured} error={gigs.meta.error} />
         <ActiveFilters items={[city, trade]} clearHref="/gigs" />
+        {showFit ? (
+          <p className="text-sm leading-6 text-text-secondary">{pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "gig")}</p>
+        ) : null}
         {gigs.meta.error ? null : gigs.data.length === 0 ? (
           filtered ? (
             <EmptyState
@@ -216,7 +245,7 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
           <ul className="grid gap-3">
             {gigs.data.map((g, i) => (
               <li key={g.id} className="min-w-0">
-                <GigCard gig={g} organisationName={names[i]?.data?.name} />
+                <GigCard gig={g} organisationName={names[i]?.data?.name} sharedSkills={overlaps[i] ?? []} />
               </li>
             ))}
           </ul>

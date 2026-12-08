@@ -18,7 +18,7 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 ## First-time setup of a new Supabase project
 
 1. **Create the project in South Asia (Mumbai).** Save the database password in your password manager.
-2. **Apply the schema.** Supabase Dashboard → SQL Editor → New query → paste `supabase/bundles/identiti-schema-production.sql` → Run. It contains every migration up to `20261206130000`, without demo data. Then run any newer files in `supabase/migrations` one by one, in filename order.
+2. **Apply the schema.** Supabase Dashboard → SQL Editor → New query → paste `supabase/bundles/identiti-schema-production.sql` → Run. It contains every migration up to `20261207120000`, without demo data. Then run any newer files in `supabase/migrations` one by one, in filename order.
    - Alternatively, with a connection string: `psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 --single-transaction -f supabase/bundles/identiti-schema-production.sql`.
 3. **Auth settings** (Authentication → Providers / Sign In): keep the Email provider enabled (the WhatsApp OTP flow creates users through the admin API and signs them in with a server-side magic link; no email is ever sent). Turn **off** "Allow new users to sign up" for public email sign-up, so accounts are created only by the app. Add your site URL and `https://<your-domain>/auth/callback` to the redirect allow-list.
 4. **Vercel environment variables** (Project → Settings → Environment Variables → Production, then Redeploy):

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { GigDetail } from "@/features/jobs/job-gig-detail";
 import { getGig, getOrganisationById } from "@/lib/data/network";
+import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
 import { getMyGigApplication, isSaved, userCanManageOrganisation } from "@/lib/data/workspace";
 import { getAuthContext } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
@@ -26,13 +27,17 @@ export default async function GigPage({ params }: PageProps) {
     notFound();
   }
   const session = await getAuthContext();
-  const org = await getOrganisationById(gig.data.organisationId);
+  const [org, viewer] = await Promise.all([
+    getOrganisationById(gig.data.organisationId),
+    loadViewerOpening(),
+  ]);
   const saved = session.userId ? await isSaved(session.userId, "gig", gig.data.id) : false;
   const applied = session.userId ? await getMyGigApplication(session.userId, gig.data.id) : null;
   return (
     <GigDetail
       gig={gig.data}
       organisation={org.data}
+      comparison={comparisonForListing(viewer, { labels: gig.data.trade ? [gig.data.trade] : [], place: gig.data.siteName })}
       saved={saved}
       canManage={await userCanManageOrganisation(session.userId, gig.data.organisationId)}
       appliedStatus={applied?.status ?? null}

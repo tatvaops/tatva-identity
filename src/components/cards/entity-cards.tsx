@@ -203,7 +203,14 @@ export function JobCard({
   job,
   organisationName,
   hrefBase = "/jobs",
-}: Readonly<{ job: JobPost; organisationName?: string; hrefBase?: "/jobs" | "/careers" }>) {
+  sharedSkills = [],
+}: Readonly<{
+  job: JobPost;
+  organisationName?: string;
+  hrefBase?: "/jobs" | "/careers";
+  /** Skill labels on this role that overlap the signed-in passport. Empty when signed out. */
+  sharedSkills?: string[];
+}>) {
   return (
     <article className={CARD_SHELL_LINKED}>
       <div className="flex min-w-0 flex-1 flex-col p-4">
@@ -229,11 +236,17 @@ export function JobCard({
         {job.skills.length > 0 ? (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {job.skills.slice(0, 4).map((skill) => (
-              <Badge key={skill} variant="outline">
+              <Badge key={skill} variant={sharedSkills.includes(skill) ? "primary" : "outline"}>
                 {skill}
               </Badge>
             ))}
           </div>
+        ) : null}
+        {sharedSkills.length > 0 ? (
+          <p className="mt-2 text-xs leading-5 text-text-secondary">
+            Names skills from your passport: {sharedSkills.slice(0, 3).join(", ")}
+            {sharedSkills.length > 3 ? ` +${sharedSkills.length - 3}` : ""}
+          </p>
         ) : null}
         <p className="type-meta mt-auto pt-3">
           Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
@@ -243,7 +256,16 @@ export function JobCard({
   );
 }
 
-export function GigCard({ gig, organisationName }: { gig: GigPost; organisationName?: string }) {
+export function GigCard({
+  gig,
+  organisationName,
+  sharedSkills = [],
+}: {
+  gig: GigPost;
+  organisationName?: string;
+  /** Trade labels that overlap the signed-in passport. Empty when signed out. */
+  sharedSkills?: string[];
+}) {
   const chips = [
     gig.trade,
     gig.shiftLabel,
@@ -270,11 +292,16 @@ export function GigCard({ gig, organisationName }: { gig: GigPost; organisationN
         {chips.length > 0 ? (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {chips.map((chip) => (
-              <Badge key={chip} variant="outline">
+              <Badge key={chip} variant={sharedSkills.includes(chip) ? "primary" : "outline"}>
                 {chip}
               </Badge>
             ))}
           </div>
+        ) : null}
+        {sharedSkills.length > 0 ? (
+          <p className="mt-2 text-xs leading-5 text-text-secondary">
+            Names a skill from your passport: {sharedSkills.join(", ")}
+          </p>
         ) : null}
         <CardMeta
           className="mt-auto flex-col items-start pt-3"
