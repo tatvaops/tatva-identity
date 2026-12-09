@@ -28,6 +28,7 @@ import {
   StarRating,
 } from "@/features/identiti/identiti-chrome";
 import { cn } from "@/lib/utils";
+import { motion, useReducedMotion } from "framer-motion";
 
 type Product = {
   id: string;
@@ -100,9 +101,13 @@ export function ProductBrandView({
   const proofRows: ProductUse[] = proof.length
     ? proof
     : projects.map((project) => ({ id: project.id, product: null, project, application: null, location: project.city, endorsement: null }));
+  const reduce = useReducedMotion();
+  const reveal = reduce ? undefined : { opacity: 0, y: 10 };
+  const shown = reduce ? undefined : { opacity: 1, y: 0 };
 
   return (
     <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+      <motion.div initial={reveal} animate={shown} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
       <IdentityHeader
         cover={brand.coverPath}
         demoId={brand.id}
@@ -191,6 +196,7 @@ export function ProductBrandView({
           </div>
         ) : null}
       </IdentityHeader>
+      </motion.div>
 
       {brand.about ? (
         <IdentitiSection boxed eyebrow="About" title={`About ${brand.name}`}>

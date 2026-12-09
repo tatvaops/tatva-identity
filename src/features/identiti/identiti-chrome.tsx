@@ -122,7 +122,9 @@ export function EvidenceChips({
 }) {
   const visible = items.filter((item) => item.show);
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="min-w-0">
+      <p className="type-micro text-muted-foreground">Trust labels</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
       {visible.map((item) => (
         <Badge key={item.key} variant="verify" className="px-2 py-1 text-xs">
           <BadgeCheck className="size-3.5" aria-hidden />
@@ -136,6 +138,7 @@ export function EvidenceChips({
         </span>
       ) : null}
       {extra}
+      </div>
     </div>
   );
 }

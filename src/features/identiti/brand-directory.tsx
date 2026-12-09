@@ -10,6 +10,7 @@ import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
 import type { IdentitiBrand } from "@/lib/data/identiti";
+import { PassportDirectoryHero } from "@/features/identiti/people-directory";
 
 export function BrandDirectory({
   title,
@@ -24,13 +25,10 @@ export function BrandDirectory({
 }>) {
   return (
     <div className="min-w-0">
-      <header className="max-w-3xl">
-        <h1 className="type-page text-foreground">{title}</h1>
-        <p className="mt-2 text-[15px] leading-7 text-text-secondary">{body}</p>
-      </header>
+      <PassportDirectoryHero micro={title} title={title} body={body} />
       {brands.length === 0 ? (
         <EmptyState
-          className="mt-6"
+          className="mt-2"
           title="No brands published yet"
           body="Brands appear here once an organisation publishes its passport with delivered work. Nothing is listed until it is real, and verification is shown only after a check completes."
           action={
