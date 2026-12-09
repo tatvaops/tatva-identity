@@ -52,7 +52,7 @@ export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
       id: "contacts",
       label: "Vendor contacts & applications",
       count: inbound,
-      href: "/admin/contacts",
+      href: "/admin/contacts?section=all",
       cta: "View contacts",
       tone: "watch",
       body: "Messages, vendor requests, and job or gig applications waiting for operator awareness.",
