@@ -303,7 +303,7 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       aria-label="Mobile"
     >
       <ul className="grid grid-cols-6">
@@ -381,7 +381,7 @@ export function DesktopSidebar({ children }: Readonly<{ children: React.ReactNod
 export function AppShell({ children, bleed = false }: Readonly<{ children: React.ReactNode; bleed?: boolean }>) {
   const copy = useDictionary();
   return (
-    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <SkipLink label={copy.skip} />
       <GlobalHeader />
       <main

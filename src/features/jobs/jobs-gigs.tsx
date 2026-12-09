@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { CareerJobRow, GigCard, JobCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
 import { PageNav } from "@/components/layout/page-nav";
 import { Input } from "@/components/ui/input";
@@ -172,18 +173,18 @@ export async function JobsView({
             ))}
           </div>
         ) : (
-          <ul className="grid gap-3">
+          <DirectoryList>
             {jobs.data.map((j, i) => (
-              <li key={j.id} className="min-w-0">
+              <DirectoryListItem key={j.id}>
                 <JobCard
                   job={j}
                   organisationName={orgById.get(j.organisationId)?.name}
                   hrefBase="/jobs"
                   sharedSkills={overlaps[i] ?? []}
                 />
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
         <PageNav path={basePath} page={page} hasMore={jobs.data.length === PAGE_SIZE} params={{ city, type: employmentType }} />
       </div>
@@ -256,13 +257,13 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
             />
           )
         ) : (
-          <ul className="grid gap-3">
+          <DirectoryList>
             {gigs.data.map((g, i) => (
-              <li key={g.id} className="min-w-0">
+              <DirectoryListItem key={g.id}>
                 <GigCard gig={g} organisationName={orgById.get(g.organisationId)?.name} sharedSkills={overlaps[i] ?? []} />
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
         <PageNav path="/gigs" page={page} hasMore={gigs.data.length === PAGE_SIZE} params={{ city, trade }} />
       </div>

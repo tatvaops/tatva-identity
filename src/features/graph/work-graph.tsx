@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PersonCard, ProjectCard, CompanyCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { Card } from "@/components/ui/card";
 import { WorkGraphCanvas } from "@/features/graph/work-graph-canvas";
@@ -47,45 +48,53 @@ export function WorkGraphView({
       {workedWith.length > 0 && (
         <section>
           <h2 className="mb-3 text-[15px] font-semibold">Worked with</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <DirectoryList>
             {workedWith.map((person) => (
-              <PersonCard key={person.id} profile={person} />
+              <DirectoryListItem key={person.id}>
+                <PersonCard profile={person} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         </section>
       )}
       {colleagues.length > 0 && (
         <section>
           <h2 className="mb-3 text-[15px] font-semibold">Shared organisation</h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <DirectoryList>
             {colleagues.map((person) => (
-              <PersonCard key={person.id} profile={person} />
+              <DirectoryListItem key={person.id}>
+                <PersonCard profile={person} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         </section>
       )}
       {organisations.length > 0 && (
         <section>
           <h2 className="mb-3 text-[15px] font-semibold">Organisations</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <DirectoryList>
             {organisations.map((org) => (
-              <CompanyCard key={org.id} org={org} />
+              <DirectoryListItem key={org.id}>
+                <CompanyCard org={org} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         </section>
       )}
       {projects.length > 0 && (
         <section>
           <h2 className="mb-3 text-[15px] font-semibold">Projects</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <DirectoryList>
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+              <DirectoryListItem key={project.id}>
+                <ProjectCard project={project} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         </section>
       )}
       <Card className="p-4 text-sm text-muted-foreground">
-        Relationship map: person ↔ project ↔ organisation. Open any card for the public record.{" "}
+        Relationship map: person ↔ project ↔ organisation. Open any row for the public record.{" "}
         <Link className="text-primary hover:underline" href="/network">
           Back to network
         </Link>

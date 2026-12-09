@@ -1,6 +1,6 @@
 import { ADMIN_NAV } from "@/lib/admin/nav";
 
-export type AdminJumpGroup = "Go to" | "Publish" | "People" | "Organisations" | "Projects" | "Search";
+export type AdminJumpGroup = "Go to" | "Publish" | "Settings" | "People" | "Organisations" | "Projects" | "Search";
 
 export type AdminJumpItem = {
   id: string;
@@ -24,6 +24,39 @@ const QUICK_PUBLISH: ReadonlyArray<{ href: string; label: string; keywords: read
   { href: "/admin/opportunities?create=job", label: "Post job or gig", keywords: ["create", "listing", "hire"] },
   { href: "/admin/moderation?create=1", label: "Publish feed post", keywords: ["create", "new", "post", "feed"] },
   { href: "/admin/verifications?create=1", label: "File verification", keywords: ["create", "review", "passport", "check"] },
+];
+
+const SETTINGS_JUMPS: ReadonlyArray<{ href: string; label: string; keywords: readonly string[] }> = [
+  {
+    href: "/admin/settings#demo-data",
+    label: "Toggle demonstration data",
+    keywords: ["seed", "demo", "hide", "show"],
+  },
+  {
+    href: "/admin/settings#grant-operator",
+    label: "Grant an operator",
+    keywords: ["access", "admin", "handle"],
+  },
+  {
+    href: "/admin/settings#whatsapp-otp",
+    label: "WhatsApp OTP status",
+    keywords: ["vision", "tatva", "sign-in", "otp"],
+  },
+  {
+    href: "/admin/settings#vantage-forums",
+    label: "Vantage Forums status",
+    keywords: ["discuss", "signing", "webhook"],
+  },
+  {
+    href: "/admin/settings#operators",
+    label: "Operator list",
+    keywords: ["revoke", "access"],
+  },
+  {
+    href: "/admin/settings#api-credentials",
+    label: "Mint API credential",
+    keywords: ["token", "webhook", "vantage"],
+  },
 ];
 
 const SEARCH_TARGETS: ReadonlyArray<{ group: AdminJumpGroup; label: string; href: (q: string) => string }> = [
@@ -83,7 +116,14 @@ export function buildAdminJumpBaseItems(): AdminJumpItem[] {
     group: "Publish",
     keywords: item.keywords,
   }));
-  return [...pages, ...publish];
+  const settings: AdminJumpItem[] = SETTINGS_JUMPS.map((item) => ({
+    id: `settings:${item.href}`,
+    label: item.label,
+    href: item.href,
+    group: "Settings",
+    keywords: item.keywords,
+  }));
+  return [...pages, ...publish, ...settings];
 }
 
 /** People, organisations and projects from the shared admin picker lists. */
@@ -151,6 +191,7 @@ export const ADMIN_JUMP_GROUP_ORDER: readonly AdminJumpGroup[] = [
   "Search",
   "Go to",
   "Publish",
+  "Settings",
   "People",
   "Organisations",
   "Projects",

@@ -77,6 +77,11 @@ export function AdminJumpPalette({ choices }: Readonly<{ choices: AdminJumpChoic
   const go = (href: string) => {
     setOpen(false);
     router.push(href);
+    const hash = href.includes("#") ? href.slice(href.indexOf("#") + 1) : "";
+    if (!hash || typeof document === "undefined") return;
+    window.setTimeout(() => {
+      document.getElementById(hash)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
   };
 
   return (

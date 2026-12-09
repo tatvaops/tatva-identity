@@ -1,12 +1,21 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/identity/demo-badge";
-import { Banknote, Building2, ChevronRight, Clock, MapPin } from "lucide-react";
+import { Building2, ChevronRight } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { ConnectionButton } from "@/components/identity/network-buttons";
 import { Badge } from "@/components/ui/badge";
+import {
+  DIRECTORY_ABOVE,
+  DIRECTORY_ROW,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_STRETCH,
+  DIRECTORY_TITLE,
+  DirectoryMeta,
+  DirectoryTrailing,
+} from "@/components/cards/directory-list";
 import { flagsFromProfile, headerFlags } from "@/lib/domain/verification";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
@@ -21,7 +30,6 @@ import type {
 } from "@/lib/types/identity";
 import type { PassportComponent } from "@/lib/domain/passport-strength";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
-import { PhotoFrame } from "@/components/identity/media-photo";
 import { cn } from "@/lib/utils";
 
 const PASSPORT_HREF: Record<string, string> = {
@@ -43,34 +51,25 @@ const PASSPORT_STATUS_LABEL = {
 } as const;
 
 /* ------------------------------------------------------------------------ */
-/* Shared card chrome                                                        */
-/* Every entity card uses the same radius (8px via surface-card), border,     */
-/* 16px padding, title/meta typography and hover/focus affordance.           */
+/* Dense directory chrome (shared). Legacy CARD_* aliases keep older        */
+/* feature imports working while pointing at row styles.                    */
 /* ------------------------------------------------------------------------ */
 
-/** Static card shell. */
-export const CARD_SHELL = "surface-card group relative flex h-full min-w-0 flex-col overflow-hidden";
-/** Card shell for cards whose title link covers the whole card. */
-export const CARD_SHELL_LINKED = cn(CARD_SHELL, "lift focus-within:border-border-strong");
-/** Title typography shared by every card. */
-export const CARD_TITLE =
-  "type-card block min-w-0 break-words text-foreground transition-colors duration-200 group-hover:text-brand";
-/**
- * Stretches the title link over the whole card (positioned on the nearest
- * `relative` ancestor), so the card is one large click target without nesting
- * buttons or other links inside an anchor. The focus ring is drawn on the
- * stretched area so keyboard users see the whole card highlighted.
- */
-export const STRETCHED_LINK =
-  "after:absolute after:inset-0 after:z-0 after:rounded-lg focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring";
-/** Lifts an element above the stretched link so it keeps its own pointer events. */
-export const ABOVE_LINK = "relative z-10";
+/** @deprecated Prefer DIRECTORY_ROW */
+export const CARD_SHELL = DIRECTORY_ROW;
+/** @deprecated Prefer DIRECTORY_ROW_LINKED */
+export const CARD_SHELL_LINKED = DIRECTORY_ROW_LINKED;
+/** @deprecated Prefer DIRECTORY_TITLE */
+export const CARD_TITLE = DIRECTORY_TITLE;
+/** @deprecated Prefer DIRECTORY_STRETCH */
+export const STRETCHED_LINK = DIRECTORY_STRETCH;
+/** @deprecated Prefer DIRECTORY_ABOVE */
+export const ABOVE_LINK = DIRECTORY_ABOVE;
 
 /**
  * Card-safe public facts for a person. Directory and list queries return
  * profiles without applying per-field visibility, so cards only show location,
- * availability and preferred roles when the member made them public. A masked
- * or "not looking" availability is omitted rather than shown as a status.
+ * availability and preferred roles when the member made them public.
  */
 export function publicCardFacts(profile: PublicProfile) {
   const viewer = publicViewer();
@@ -84,7 +83,7 @@ export function publicCardFacts(profile: PublicProfile) {
   };
 }
 
-/** One quiet line of metadata. Empty items are dropped; nothing renders when all are empty. */
+/** One quiet line of metadata. Empty items are dropped. */
 export function CardMeta({
   items,
   className,
@@ -105,8 +104,6 @@ export function CardMeta({
   );
 }
 
-const metaIcon = "size-3.5 shrink-0 text-muted-foreground/80";
-
 function humanize(value: string) {
   return value.replaceAll("_", " ");
 }
@@ -123,43 +120,35 @@ export function PersonCard({
   const facts = publicCardFacts(profile);
   const href = personPublicHref(profile.handle, profile.occupationMode);
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <div className="flex min-w-0 flex-1 gap-3 p-4">
-        <InitialsAvatar
-          initials={initialsFromName(profile.fullName)}
-          hue={hueFromId(profile.id)}
-          size={52}
-          src={profile.avatarPath}
-        />
-        <div className="min-w-0 flex-1">
-          <Link href={href} className={cn(CARD_TITLE, STRETCHED_LINK, "truncate")}>
-            {profile.fullName}
-          </Link>
-          <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{profile.headline ?? "Professional"}</p>
-          <CardMeta
-            className="mt-2"
-            items={[
-              facts.city ? { key: "city", icon: <MapPin className={metaIcon} aria-hidden />, label: facts.city } : null,
-              facts.trade ? { key: "trade", label: facts.trade } : null,
-            ]}
-          />
-          <div className={cn("mt-2.5 flex flex-wrap items-center gap-1.5 empty:hidden", ABOVE_LINK)}>
-            <DemoBadge id={profile.id} />
-            {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
-            {flags.slice(0, 2).map((v) => (
-              <VerificationBadge key={v.kind} flag={v} compact />
-            ))}
-          </div>
+    <article className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(profile.fullName)}
+        hue={hueFromId(profile.id)}
+        size={40}
+        src={profile.avatarPath}
+      />
+      <div className="min-w-0 flex-1">
+        <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
+          {profile.fullName}
+        </Link>
+        <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{profile.headline ?? "Professional"}</p>
+        <DirectoryMeta items={[facts.city, facts.trade]} />
+        <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
+          <DemoBadge id={profile.id} />
+          {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
+          {flags.slice(0, 2).map((v) => (
+            <VerificationBadge key={v.kind} flag={v} compact />
+          ))}
         </div>
       </div>
-      <div className={cn("px-4 pb-4 empty:hidden", ABOVE_LINK)}>
+      <DirectoryTrailing showChevron={connectionState === "connect"}>
         <ConnectionButton
           profileId={profile.id}
           initialState={connectionState}
           size="sm"
-          className="h-11 w-full sm:h-8 sm:w-auto"
+          className="h-9 shrink-0 sm:h-8"
         />
-      </div>
+      </DirectoryTrailing>
     </article>
   );
 }
@@ -167,39 +156,30 @@ export function PersonCard({
 export function CompanyCard({ org }: { org: Organisation; following?: boolean }) {
   const href = brandPublicHref(org.passportKind ?? "other", org.slug);
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <PhotoFrame src={org.coverPath} alt="" className="aspect-[3/1] w-full" />
-      <div className="flex min-w-0 flex-1 flex-col px-4 pb-4">
-        <InitialsAvatar
-          initials={initialsFromName(org.name)}
-          hue={250}
-          size={48}
-          className="-mt-6 rounded-md"
-          src={org.logoPath}
-        />
-        <div className="mt-2.5 min-w-0">
-          <Link href={href} className={cn(CARD_TITLE, STRETCHED_LINK, "truncate")}>
-            {org.name}
-          </Link>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5">
-            <DemoBadge id={org.id} />
-            <span className="type-meta">{organisationTypeLabel(org.type)}</span>
-          </div>
-          {org.tagline ? <p className="mt-2 line-clamp-2 text-sm leading-5 text-text-secondary">{org.tagline}</p> : null}
-          <CardMeta
-            className="mt-2"
-            items={[
-              org.industry ? { key: "industry", label: org.industry } : null,
-              org.city ? { key: "city", icon: <MapPin className={metaIcon} aria-hidden />, label: org.city } : null,
-            ]}
-          />
+    <article className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(org.name)}
+        hue={250}
+        size={40}
+        className="rounded-md"
+        src={org.logoPath}
+      />
+      <div className="min-w-0 flex-1">
+        <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
+          {org.name}
+        </Link>
+        <DirectoryMeta items={[organisationTypeLabel(org.type), org.industry, org.city]} />
+        {org.tagline ? <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{org.tagline}</p> : null}
+        <div className={cn("mt-1.5 empty:hidden", DIRECTORY_ABOVE)}>
+          <DemoBadge id={org.id} />
         </div>
       </div>
+      <DirectoryTrailing />
     </article>
   );
 }
 
-/** Editorial careers listing row — divider-led, not a card shell. */
+/** Editorial careers listing row — divider-led. */
 export function CareerJobRow({
   job,
   organisationName,
@@ -211,12 +191,7 @@ export function CareerJobRow({
   hrefBase?: "/jobs" | "/careers";
   sharedSkills?: string[];
 }>) {
-  const meta = [
-    job.city,
-    humanize(job.employmentType),
-    job.experienceLabel,
-    job.salaryLabel,
-  ].filter(Boolean);
+  const meta = [job.city, humanize(job.employmentType), job.experienceLabel, job.salaryLabel].filter(Boolean);
   return (
     <Link
       href={`${hrefBase}/${job.id}`}
@@ -227,9 +202,7 @@ export function CareerJobRow({
         <p className="mt-1.5 break-words text-lg font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-xl">
           {job.title}
         </p>
-        {meta.length > 0 ? (
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">{meta.join(" · ")}</p>
-        ) : null}
+        {meta.length > 0 ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{meta.join(" · ")}</p> : null}
         {job.skills.length > 0 ? (
           <p className="mt-2 line-clamp-1 text-sm text-text-secondary">
             Skills: {job.skills.slice(0, 5).join(", ")}
@@ -248,9 +221,7 @@ export function CareerJobRow({
           <DemoBadge id={job.id} />
           <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
         </span>
-        <p className="type-meta">
-          Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
-        </p>
+        <p className="type-meta">Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}</p>
         <span className="inline-flex items-center gap-1 text-sm font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 sm:opacity-100">
           View role
           <ChevronRight className="size-3.5" aria-hidden />
@@ -269,50 +240,38 @@ export function JobCard({
   job: JobPost;
   organisationName?: string;
   hrefBase?: "/jobs" | "/careers";
-  /** Skill labels on this role that overlap the signed-in passport. Empty when signed out. */
   sharedSkills?: string[];
 }>) {
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <div className="flex min-w-0 flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-3">
-          <p className="type-micro min-w-0 truncate">{organisationName ?? "Organisation"}</p>
-          <span className="flex shrink-0 items-center gap-1.5">
-            <DemoBadge id={job.id} />
-            <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
-          </span>
-        </div>
-        <Link href={`${hrefBase}/${job.id}`} className={cn(CARD_TITLE, STRETCHED_LINK, "mt-1.5 text-base")}>
+    <article className={DIRECTORY_ROW_LINKED}>
+      <div className="min-w-0 flex-1">
+        <p className="type-micro truncate text-brand">{organisationName ?? "Organisation"}</p>
+        <Link href={`${hrefBase}/${job.id}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5")}>
           {job.title}
         </Link>
-        <CardMeta
-          className="mt-2"
+        <DirectoryMeta
           items={[
-            job.city ? { key: "city", icon: <MapPin className={metaIcon} aria-hidden />, label: job.city } : null,
-            { key: "type", label: <span className="capitalize">{humanize(job.employmentType)}</span> },
-            job.experienceLabel ? { key: "exp", label: job.experienceLabel } : null,
-            job.salaryLabel ? { key: "salary", icon: <Banknote className={metaIcon} aria-hidden />, label: job.salaryLabel } : null,
+            job.city,
+            humanize(job.employmentType),
+            job.experienceLabel,
+            job.salaryLabel,
+            job.skills.length > 0
+              ? `${job.skills.slice(0, 3).join(", ")}${job.skills.length > 3 ? ` +${job.skills.length - 3}` : ""}`
+              : null,
           ]}
         />
-        {job.skills.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {job.skills.slice(0, 4).map((skill) => (
-              <Badge key={skill} variant={sharedSkills.includes(skill) ? "primary" : "outline"}>
-                {skill}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
         {sharedSkills.length > 0 ? (
-          <p className="mt-2 text-xs leading-5 text-text-secondary">
-            Names skills from your passport: {sharedSkills.slice(0, 3).join(", ")}
+          <p className="mt-1 text-xs text-text-secondary">
+            Overlaps your passport: {sharedSkills.slice(0, 3).join(", ")}
             {sharedSkills.length > 3 ? ` +${sharedSkills.length - 3}` : ""}
           </p>
         ) : null}
-        <p className="type-meta mt-auto pt-3">
-          Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
-        </p>
+        <p className="type-meta mt-1">Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}</p>
       </div>
+      <DirectoryTrailing>
+        <DemoBadge id={job.id} />
+        <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
+      </DirectoryTrailing>
     </article>
   );
 }
@@ -324,57 +283,40 @@ export function GigCard({
 }: {
   gig: GigPost;
   organisationName?: string;
-  /** Trade labels that overlap the signed-in passport. Empty when signed out. */
   sharedSkills?: string[];
 }) {
-  const chips = [
-    gig.trade,
-    gig.shiftLabel,
-    gig.seats != null ? `${gig.seats} ${gig.seats === 1 ? "seat" : "seats"}` : null,
-  ].filter(Boolean) as string[];
   const when = [gig.startLabel, gig.duration].filter(Boolean).join(" · ");
   const where = [gig.siteName, gig.distanceKm != null ? `${gig.distanceKm} km` : null].filter(Boolean).join(" · ");
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <div className="flex min-w-0 flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-3">
-          <p className="type-micro text-brand">Gig</p>
-          <span className="flex shrink-0 items-center gap-1.5">
-            <DemoBadge id={gig.id} />
-            <Badge variant={gig.closedAt ? "muted" : gig.seats === 0 ? "warning" : "success"}>
-              {gig.closedAt ? "Closed" : gig.seats === 0 ? "Full" : "Open"}
-            </Badge>
-          </span>
-        </div>
-        <Link href={`/gigs/${gig.id}`} className={cn(CARD_TITLE, STRETCHED_LINK, "mt-1.5 text-base")}>
+    <article className={DIRECTORY_ROW_LINKED}>
+      <div className="min-w-0 flex-1">
+        <p className="type-micro text-brand">Gig</p>
+        <Link href={`/gigs/${gig.id}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5")}>
           {gig.title}
         </Link>
-        {gig.payLabel ? <p className="mt-1 text-sm font-semibold text-foreground">{gig.payLabel}</p> : null}
-        {chips.length > 0 ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {chips.map((chip) => (
-              <Badge key={chip} variant={sharedSkills.includes(chip) ? "primary" : "outline"}>
-                {chip}
-              </Badge>
-            ))}
-          </div>
-        ) : null}
+        {gig.payLabel ? <p className="mt-0.5 text-sm font-semibold text-foreground">{gig.payLabel}</p> : null}
+        <DirectoryMeta
+          items={[
+            gig.trade,
+            gig.shiftLabel,
+            gig.seats != null ? `${gig.seats} ${gig.seats === 1 ? "seat" : "seats"}` : null,
+            when,
+            where,
+            organisationName,
+          ]}
+        />
         {sharedSkills.length > 0 ? (
-          <p className="mt-2 text-xs leading-5 text-text-secondary">
+          <p className="mt-1 text-xs text-text-secondary">
             Names a skill from your passport: {sharedSkills.join(", ")}
           </p>
         ) : null}
-        <CardMeta
-          className="mt-auto flex-col items-start pt-3"
-          items={[
-            when ? { key: "when", icon: <Clock className={metaIcon} aria-hidden />, label: when } : null,
-            where ? { key: "where", icon: <MapPin className={metaIcon} aria-hidden />, label: where } : null,
-            organisationName
-              ? { key: "org", icon: <Building2 className={metaIcon} aria-hidden />, label: organisationName }
-              : null,
-          ]}
-        />
       </div>
+      <DirectoryTrailing>
+        <DemoBadge id={gig.id} />
+        <Badge variant={gig.closedAt ? "muted" : gig.seats === 0 ? "warning" : "success"}>
+          {gig.closedAt ? "Closed" : gig.seats === 0 ? "Full" : "Open"}
+        </Badge>
+      </DirectoryTrailing>
     </article>
   );
 }
@@ -382,26 +324,22 @@ export function GigCard({
 export function ProjectCard({ project, roleTitle }: { project: NetworkProject; roleTitle?: string }) {
   const place = [project.locality, project.city].filter(Boolean).join(", ");
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <PhotoFrame src={project.coverImageUrl} alt="" className="aspect-[16/10] w-full" />
-      <div className="flex min-w-0 flex-1 flex-col p-4">
-        <Link href={`/projects/${project.slug}`} className={cn(CARD_TITLE, STRETCHED_LINK)}>
+    <article className={DIRECTORY_ROW_LINKED}>
+      <div className="min-w-0 flex-1">
+        <Link href={`/projects/${project.slug}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
           {project.name}
         </Link>
-        {roleTitle ? <p className="mt-1 text-sm text-text-secondary">{roleTitle}</p> : null}
-        <CardMeta
-          className="mt-1.5"
-          items={[place ? { key: "place", icon: <MapPin className={metaIcon} aria-hidden />, label: place } : null]}
-        />
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
+        {roleTitle ? <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{roleTitle}</p> : null}
+        <DirectoryMeta items={[place, project.type]} />
+        <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={project.id} />
           <Badge variant="muted" className="capitalize">
             {project.status.replace("_", " ")}
           </Badge>
-          {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
-          {project.type ? <Badge variant="outline">{project.type}</Badge> : null}
+          {project.verified ? <Badge variant="verify">Verified</Badge> : null}
         </div>
       </div>
+      <DirectoryTrailing />
     </article>
   );
 }
@@ -411,59 +349,58 @@ export function ServiceCard({ service }: { service: OrgService }) {
     ? brandPublicHref(service.passportKind ?? "other", service.organisationSlug)
     : null;
   return (
-    <article className={href ? CARD_SHELL_LINKED : CARD_SHELL}>
-      <div className="flex min-w-0 flex-1 flex-col p-4">
+    <article className={href ? DIRECTORY_ROW_LINKED : DIRECTORY_ROW}>
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-muted text-brand">
+        <Building2 className="size-5" aria-hidden />
+      </div>
+      <div className="min-w-0 flex-1">
         {href ? (
-          <Link href={href} className={cn(CARD_TITLE, STRETCHED_LINK)}>
+          <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
             {service.name}
           </Link>
         ) : (
-          <p className={CARD_TITLE}>{service.name}</p>
+          <p className={DIRECTORY_TITLE}>{service.name}</p>
         )}
         {service.description ? (
-          <p className="mt-1 line-clamp-3 text-sm leading-5 text-text-secondary">{service.description}</p>
+          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{service.description}</p>
         ) : null}
-        {service.pricingModel ? <p className="mt-2 text-xs font-medium text-foreground">{service.pricingModel}</p> : null}
-        <CardMeta
-          className="mt-auto pt-3"
+        <DirectoryMeta
           items={[
-            service.locations.length > 0
-              ? {
-                  key: "coverage",
-                  icon: <MapPin className={metaIcon} aria-hidden />,
-                  label: `Coverage: ${service.locations.join(" · ")}`,
-                }
-              : null,
-            service.organisationName
-              ? { key: "org", icon: <Building2 className={metaIcon} aria-hidden />, label: service.organisationName }
-              : null,
+            service.pricingModel,
+            service.locations.length > 0 ? service.locations.slice(0, 3).join(" · ") : null,
+            service.organisationName,
           ]}
         />
       </div>
+      {href ? <DirectoryTrailing /> : null}
     </article>
   );
 }
 
 export function ProfileMiniCard({ profile }: { profile: PublicProfile }) {
   const facts = publicCardFacts(profile);
+  const href = personPublicHref(profile.handle, profile.occupationMode);
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <div className="flex min-w-0 flex-1 flex-col p-4">
-        <InitialsAvatar initials={initialsFromName(profile.fullName)} hue={hueFromId(profile.id)} size={48} src={profile.avatarPath} />
-        <Link
-          href={personPublicHref(profile.handle, profile.occupationMode)}
-          className={cn(CARD_TITLE, STRETCHED_LINK, "mt-2.5")}
-        >
+    <article className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(profile.fullName)}
+        hue={hueFromId(profile.id)}
+        size={40}
+        src={profile.avatarPath}
+      />
+      <div className="min-w-0 flex-1">
+        <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
           {profile.fullName}
         </Link>
         {profile.headline ? (
-          <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{profile.headline}</p>
+          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{profile.headline}</p>
         ) : null}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+        <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={profile.id} />
           {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
         </div>
       </div>
+      <DirectoryTrailing />
     </article>
   );
 }

@@ -1,16 +1,17 @@
 import Link from "next/link";
-import { MapPin } from "lucide-react";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { PersonCard, publicCardFacts } from "@/components/cards/entity-cards";
 import {
-  CARD_SHELL_LINKED,
-  CARD_TITLE,
-  CardMeta,
-  PersonCard,
-  STRETCHED_LINK,
-  publicCardFacts,
-} from "@/components/cards/entity-cards";
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ABOVE,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_STRETCH,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
-import { SafePhotoStrip } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge } from "@/components/identity/verification";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
@@ -263,13 +264,13 @@ export async function IdentitiPeopleDirectory({
             }
           />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+          <DirectoryList>
             {people.map((person) => (
-              <li key={person.id} className="min-w-0">
+              <DirectoryListItem key={person.id}>
                 <PersonCard profile={person} connectionState={states.get(person.id) ?? "connect"} />
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
         <PageNav
           path={path}
@@ -356,13 +357,13 @@ export function GigWorkerDirectory({
             }
           />
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+          <DirectoryList>
             {workers.map((person) => (
-              <li key={person.id} className="min-w-0">
-                <GigWorkerCard person={person} photos={(portfolios[person.id] ?? []).map((photo) => photo.image_url)} />
-              </li>
+              <DirectoryListItem key={person.id}>
+                <GigWorkerCard person={person} photoCount={(portfolios[person.id] ?? []).length} />
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
         <PageNav
           path={path}
@@ -377,45 +378,41 @@ export function GigWorkerDirectory({
   );
 }
 
-function GigWorkerCard({ person, photos }: Readonly<{ person: PublicProfile; photos: string[] }>) {
+function GigWorkerCard({ person, photoCount }: Readonly<{ person: PublicProfile; photoCount: number }>) {
   const facts = publicCardFacts(person);
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <SafePhotoStrip urls={photos} className="h-32 sm:h-36" />
-      <div className="flex min-w-0 flex-1 items-start gap-3 p-4">
-        <InitialsAvatar
-          initials={initialsFromName(person.fullName)}
-          hue={hueFromId(person.id)}
-          size={48}
-          src={person.avatarPath}
+    <article className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(person.fullName)}
+        hue={hueFromId(person.id)}
+        size={40}
+        src={person.avatarPath}
+      />
+      <div className="min-w-0 flex-1">
+        <h2 className="min-w-0">
+          <Link
+            href={personPublicHref(person.handle, person.occupationMode)}
+            className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}
+          >
+            {person.fullName}
+          </Link>
+        </h2>
+        {person.headline ? (
+          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{person.headline}</p>
+        ) : null}
+        <DirectoryMeta
+          items={[
+            facts.city,
+            facts.trade,
+            photoCount > 0 ? `${photoCount} site ${photoCount === 1 ? "photo" : "photos"}` : null,
+          ]}
         />
-        <div className="min-w-0 flex-1">
-          <h2 className="min-w-0">
-            <Link
-              href={personPublicHref(person.handle, person.occupationMode)}
-              className={cn(CARD_TITLE, STRETCHED_LINK, "truncate")}
-            >
-              {person.fullName}
-            </Link>
-          </h2>
-          {person.headline ? (
-            <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{person.headline}</p>
-          ) : null}
-          <CardMeta
-            className="mt-2"
-            items={[
-              facts.city
-                ? { key: "city", icon: <MapPin className="size-3.5 shrink-0" aria-hidden />, label: facts.city }
-                : null,
-              facts.trade ? { key: "trade", label: facts.trade } : null,
-            ]}
-          />
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5 empty:hidden">
-            <DemoBadge id={person.id} />
-            {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
-          </div>
+        <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
+          <DemoBadge id={person.id} />
+          {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
         </div>
       </div>
+      <DirectoryTrailing />
     </article>
   );
 }

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProjectCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/ui/section";
@@ -43,55 +44,65 @@ export default async function SavedPage() {
             {people.length === 0 ? (
               <EmptyState title="No saved people" body="Save a professional passport to keep it here." />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {people.map((person) => (
-                  <PersonCard key={person.id} profile={person} />
+                  <DirectoryListItem key={person.id}>
+                    <PersonCard profile={person} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
           </TabsContent>
           <TabsContent value="organisations">
             {orgs.length === 0 ? (
               <EmptyState title="No saved organisations" body="Save a company or brand passport to keep it here." />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {orgs.map((org) => (
-                  <CompanyCard key={org.id} org={org} />
+                  <DirectoryListItem key={org.id}>
+                    <CompanyCard org={org} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
           </TabsContent>
           <TabsContent value="projects">
             {projects.length === 0 ? (
               <EmptyState title="No saved projects" body="Save a project to keep the evidence trail here." />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {projects.map((project) => (
-                  <ProjectCard key={project.id} project={project} />
+                  <DirectoryListItem key={project.id}>
+                    <ProjectCard project={project} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
           </TabsContent>
           <TabsContent value="jobs">
             {jobs.length === 0 ? (
               <EmptyState title="No saved jobs" body="Save a role while you compare opportunities." />
             ) : (
-              <div className="space-y-3">
+              <DirectoryList>
                 {jobs.map((job) => (
-                  <JobCard key={job.id} job={job} />
+                  <DirectoryListItem key={job.id}>
+                    <JobCard job={job} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
           </TabsContent>
           <TabsContent value="gigs">
             {gigs.length === 0 ? (
               <EmptyState title="No saved gigs" body="Save a shift or site gig to return to it later." />
             ) : (
-              <div className="space-y-3">
+              <DirectoryList>
                 {gigs.map((gig) => (
-                  <GigCard key={gig.id} gig={gig} />
+                  <DirectoryListItem key={gig.id}>
+                    <GigCard gig={gig} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
           </TabsContent>
         </Tabs>

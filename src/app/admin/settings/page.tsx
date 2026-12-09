@@ -34,7 +34,7 @@ export default async function AdminSettingsPage() {
         body="Demonstration data visibility, who can open this console, and integration status. Only named operators can enter; every write here is audited."
       />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
+        <Card id="demo-data" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Demonstration data</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Seed rows are labelled demonstration data. Turning this off hides them from public directories without deleting them.
@@ -67,7 +67,7 @@ export default async function AdminSettingsPage() {
             </p>
           )}
         </Card>
-        <Card className="p-5">
+        <Card id="access" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Who can open this console</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Only people in the operator list below (or a profile ID in PLATFORM_ADMIN_USER_IDS on first visit). Handles
@@ -102,7 +102,7 @@ export default async function AdminSettingsPage() {
           ) : null}
         </Card>
       </div>
-      <Card className="mt-4 p-5">
+      <Card id="whatsapp-otp" className="mt-4 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">WhatsApp OTP (Tatva Vision)</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Sign-in uses the Tatva Users API only — never retired <code className="text-xs">/vision/*</code> paths.
@@ -122,7 +122,7 @@ export default async function AdminSettingsPage() {
           <AdminEnvRow label="Verify OTP route" ok detail={vision.verifyPath} />
         </ul>
       </Card>
-      <Card className="mt-4 p-5">
+      <Card id="vantage-forums" className="mt-4 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Vantage Forums</p>
         <p className="mt-1 text-sm text-muted-foreground">
           IDENTITI maps brands to Vantage. Secrets stay in server env. This card never prints key values.
@@ -150,7 +150,7 @@ export default async function AdminSettingsPage() {
           </p>
         ) : null}
       </Card>
-      <Card className="mt-4 border-brand/15 p-5">
+      <Card id="grant-operator" className="mt-4 scroll-mt-24 border-brand/15 p-5">
         <p className="text-sm font-semibold">Grant an operator</p>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           Type their @handle (no secrets). They see Operations in the account menu after a refresh.
@@ -158,7 +158,9 @@ export default async function AdminSettingsPage() {
         </p>
         <AdminGrantForm />
       </Card>
-      <h2 className="mb-3 mt-8 text-lg font-semibold">Operators</h2>
+      <h2 id="operators" className="mb-3 mt-8 scroll-mt-24 text-lg font-semibold">
+        Operators
+      </h2>
       <AdminTable caption="Operators" headers={["Person", "Granted by", "Since", "Actions"]}>
         {operators.map((row) => (
           <tr key={row.profile_id}>
@@ -190,7 +192,7 @@ export default async function AdminSettingsPage() {
           </tr>
         ))}
       </AdminTable>
-      <Card className="mt-8 p-5">
+      <Card id="api-credentials" className="mt-8 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Vantage API credentials</p>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           Only a hash is stored. The plaintext token is shown once. Use it as the Bearer token on the discussion-created webhook.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ServiceCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PageHeader } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
@@ -24,11 +25,13 @@ export default async function ServicesPage() {
       {services.data.length === 0 ? (
         <EmptyState title="No services yet" body="Organisation service catalogues will appear here." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <DirectoryList>
           {services.data.map((s) => (
-            <ServiceCard key={s.id} service={s} />
+            <DirectoryListItem key={s.id}>
+              <ServiceCard service={s} />
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       )}
     </div>
   );

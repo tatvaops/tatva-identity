@@ -15,11 +15,11 @@ export function EmptyState({
 }>) {
   return (
     <div
-      className={cn("border border-dashed border-border-strong bg-surface-muted/60 px-6 py-10 text-left", className)}
+      className={cn("rounded-lg border border-border bg-white px-5 py-8 text-left sm:px-6 sm:py-9", className)}
       role="status"
       aria-live="polite"
     >
-      <p className="type-micro">{title}</p>
+      <p className="text-[15px] font-semibold tracking-tight text-foreground">{title}</p>
       <p className="mt-2 max-w-lg text-sm leading-6 text-text-secondary">{body}</p>
       {action ? <div className="mt-4">{action}</div> : null}
     </div>

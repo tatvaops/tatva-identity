@@ -1,4 +1,5 @@
 import { PersonCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
 import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
@@ -94,11 +95,13 @@ export async function PeopleDirectory({
             body="Try another location, skill or availability. Only people who published a public passport are listed here."
           />
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <DirectoryList>
             {people.data.map((p) => (
-              <PersonCard key={p.id} profile={p} />
+              <DirectoryListItem key={p.id}>
+                <PersonCard profile={p} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         )}
         <PageNav
           path="/people"

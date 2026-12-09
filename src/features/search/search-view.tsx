@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProjectCard, ServiceCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
 import { SearchBox } from "@/features/search/search-box";
@@ -120,50 +121,64 @@ export async function SearchView({
         <>
           {show("people") && (
             <SearchResultGroup title="People" count={results.people.length}>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {results.people.map((p) => (
-                  <PersonCard key={p.id} profile={p} connectionState={peopleStates.get(p.id) ?? "connect"} />
+                  <DirectoryListItem key={p.id}>
+                    <PersonCard profile={p} connectionState={peopleStates.get(p.id) ?? "connect"} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </SearchResultGroup>
           )}
           {show("organisations") && (
             <SearchResultGroup title="Organisations" count={results.companies.length}>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {results.companies.map((o) => (
-                  <CompanyCard key={o.id} org={o} />
+                  <DirectoryListItem key={o.id}>
+                    <CompanyCard org={o} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </SearchResultGroup>
           )}
           {show("jobs") && (
             <SearchResultGroup title="Jobs" count={results.jobs.length}>
-              {results.jobs.map((j) => (
-                <JobCard key={j.id} job={j} />
-              ))}
+              <DirectoryList>
+                {results.jobs.map((j) => (
+                  <DirectoryListItem key={j.id}>
+                    <JobCard job={j} />
+                  </DirectoryListItem>
+                ))}
+              </DirectoryList>
             </SearchResultGroup>
           )}
           {show("gigs") && (
             <SearchResultGroup title="Gigs" count={results.gigs.length}>
-              {results.gigs.map((g) => (
-                <GigCard key={g.id} gig={g} />
-              ))}
+              <DirectoryList>
+                {results.gigs.map((g) => (
+                  <DirectoryListItem key={g.id}>
+                    <GigCard gig={g} />
+                  </DirectoryListItem>
+                ))}
+              </DirectoryList>
             </SearchResultGroup>
           )}
           {show("projects") && (
             <SearchResultGroup title="Projects" count={results.projects.length}>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {results.projects.map((p) => (
-                  <ProjectCard key={p.id} project={p} />
+                  <DirectoryListItem key={p.id}>
+                    <ProjectCard project={p} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </SearchResultGroup>
           )}
           {show("skills") && (
             <SearchResultGroup title="Skills" count={results.skills.length}>
               <div className="flex flex-wrap gap-2">
                 {results.skills.map((s) => (
-                  <Link key={s.id} href={`/search?q=${encodeURIComponent(s.name)}`} className="rounded-full border border-border px-3 py-1 text-sm">
+                  <Link key={s.id} href={`/search?q=${encodeURIComponent(s.name)}`} className="rounded-md border border-border px-3 py-1 text-sm">
                     {s.name}
                   </Link>
                 ))}
@@ -172,11 +187,13 @@ export async function SearchView({
           )}
           {show("services") && (
             <SearchResultGroup title="Services" count={results.services.length}>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {results.services.map((s) => (
-                  <ServiceCard key={s.id} service={s} />
+                  <DirectoryListItem key={s.id}>
+                    <ServiceCard service={s} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </SearchResultGroup>
           )}
           {show("posts") && (

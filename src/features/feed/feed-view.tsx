@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Bookmark, FolderKanban, ShieldCheck, Users } from "lucide-react";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProfileMiniCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { DesktopSidebar } from "@/components/layout/app-shell";
 import { PageNav } from "@/components/layout/page-nav";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
@@ -137,28 +138,56 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
       <aside className="hidden xl:block" aria-label="Across the network">
         <div className="space-y-7">
           <Rail title="People" href="/people" linkLabel="All people">
-            {people.data.slice(0, 3).map((p) => (
-              <PersonCard key={p.id} profile={p} connectionState={railStates.get(p.id) ?? "connect"} />
-            ))}
-            {people.data.length === 0 && <p className="text-sm text-muted-foreground">No public professionals yet.</p>}
+            {people.data.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No public professionals yet.</p>
+            ) : (
+              <DirectoryList>
+                {people.data.slice(0, 3).map((p) => (
+                  <DirectoryListItem key={p.id}>
+                    <PersonCard profile={p} connectionState={railStates.get(p.id) ?? "connect"} />
+                  </DirectoryListItem>
+                ))}
+              </DirectoryList>
+            )}
           </Rail>
           <Rail title="Companies" href="/companies" linkLabel="All companies">
-            {companies.data.slice(0, 2).map((o) => (
-              <CompanyCard key={o.id} org={o} />
-            ))}
-            {companies.data.length === 0 && <p className="text-sm text-muted-foreground">No organisations yet.</p>}
+            {companies.data.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No organisations yet.</p>
+            ) : (
+              <DirectoryList>
+                {companies.data.slice(0, 2).map((o) => (
+                  <DirectoryListItem key={o.id}>
+                    <CompanyCard org={o} />
+                  </DirectoryListItem>
+                ))}
+              </DirectoryList>
+            )}
           </Rail>
           <Rail title="Jobs" href="/jobs" linkLabel="All jobs">
-            {jobs.data.slice(0, 2).map((j) => (
-              <JobCard key={j.id} job={j} />
-            ))}
-            {jobs.data.length === 0 && <p className="text-sm text-muted-foreground">No open jobs yet.</p>}
+            {jobs.data.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No open jobs yet.</p>
+            ) : (
+              <DirectoryList>
+                {jobs.data.slice(0, 2).map((j) => (
+                  <DirectoryListItem key={j.id}>
+                    <JobCard job={j} />
+                  </DirectoryListItem>
+                ))}
+              </DirectoryList>
+            )}
           </Rail>
           <Rail title="Gigs" href="/gigs" linkLabel="All gigs">
-            {gigs.data.slice(0, 2).map((g) => (
-              <GigCard key={g.id} gig={g} />
-            ))}
-            {gigs.data.length === 0 && <p className="text-sm text-muted-foreground">No open gigs yet.</p>}
+            {gigs.data.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No open gigs yet.</p>
+            ) : (
+              <DirectoryList>
+                {gigs.data.slice(0, 2).map((g) => (
+                  <DirectoryListItem key={g.id}>
+                    <GigCard gig={g} />
+                  </DirectoryListItem>
+                ))}
+              </DirectoryList>
+            )}
           </Rail>
         </div>
       </aside>
@@ -178,7 +207,7 @@ function Rail({ title, href, linkLabel, children }: { title: string; href: strin
           {linkLabel}
         </Link>
       </div>
-      <div className="space-y-3">{children}</div>
+      <div className="min-w-0">{children}</div>
     </section>
   );
 }

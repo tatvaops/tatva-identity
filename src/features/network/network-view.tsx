@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PersonCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/states/empty-state";
 import { cn } from "@/lib/utils";
@@ -8,8 +9,25 @@ import { OrganisationInvites } from "@/features/network/org-invites";
 import { getAuthContext } from "@/lib/data/query";
 import { getOrganisationById, listConnections, listOrgPeople, listPublicProfiles } from "@/lib/data/network";
 import { discoverPeople, listFollowers, listFollowing, listMyOrganisationInvites, listPendingConnections, listWorkedWith } from "@/lib/data/workspace";
+import type { PublicProfile } from "@/lib/types/identity";
 
-const GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
+function PeopleList({
+  people,
+  connectionState,
+}: Readonly<{
+  people: PublicProfile[];
+  connectionState?: "connect" | "pending" | "incoming" | "connected";
+}>) {
+  return (
+    <DirectoryList>
+      {people.map((p) => (
+        <DirectoryListItem key={p.id}>
+          <PersonCard profile={p} connectionState={connectionState} />
+        </DirectoryListItem>
+      ))}
+    </DirectoryList>
+  );
+}
 
 function Trigger({ value, label, count, highlight = false }: { value: string; label: string; count?: number; highlight?: boolean }) {
   return (
@@ -97,11 +115,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
             action={<ActionLink href="/people">Find people you have worked with</ActionLink>}
           />
         ) : (
-          <div className={GRID}>
-            {connections.data.map((p) => (
-              <PersonCard key={p.id} profile={p} connectionState="connected" />
-            ))}
-          </div>
+          <PeopleList people={connections.data} connectionState="connected" />
         )}
       </TabsContent>
       <TabsContent value="pending">
@@ -132,11 +146,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
             action={<ActionLink href="/passport">Strengthen your passport</ActionLink>}
           />
         ) : (
-          <div className={GRID}>
-            {followers.data.map((p) => (
-              <PersonCard key={p.id} profile={p} />
-            ))}
-          </div>
+          <PeopleList people={followers.data} />
         )}
       </TabsContent>
       <TabsContent value="following">
@@ -147,11 +157,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
             action={<ActionLink href="/people">Browse professionals</ActionLink>}
           />
         ) : (
-          <div className={GRID}>
-            {following.data.map((p) => (
-              <PersonCard key={p.id} profile={p} />
-            ))}
-          </div>
+          <PeopleList people={following.data} />
         )}
       </TabsContent>
       <TabsContent value="worked">
@@ -162,11 +168,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
             action={<ActionLink href="/passport?section=projects">Add a project</ActionLink>}
           />
         ) : (
-          <div className={GRID}>
-            {workedWith.data.map((p) => (
-              <PersonCard key={p.id} profile={p} />
-            ))}
-          </div>
+          <PeopleList people={workedWith.data} />
         )}
       </TabsContent>
       <TabsContent value="colleagues">
@@ -181,11 +183,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
             body="Only people who opted to appear on this organisation are shown."
           />
         ) : (
-          <div className={GRID}>
-            {uniqueColleagues.map((p) => (
-              <PersonCard key={p.id} profile={p} />
-            ))}
-          </div>
+          <PeopleList people={uniqueColleagues} />
         )}
       </TabsContent>
       <TabsContent value="discover">
@@ -196,11 +194,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
             action={<ActionLink href="/people">Open the directory</ActionLink>}
           />
         ) : (
-          <div className={GRID}>
-            {discover.map((p) => (
-              <PersonCard key={p.id} profile={p} />
-            ))}
-          </div>
+          <PeopleList people={discover} />
         )}
       </TabsContent>
     </Tabs>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CompanyCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
 import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
@@ -138,13 +139,13 @@ export async function CompanyDirectory({
             }
           />
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+          <DirectoryList>
             {orgs.data.map((o) => (
-              <li key={o.id} className="min-w-0">
+              <DirectoryListItem key={o.id}>
                 <CompanyCard org={o} />
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
         <PageNav
           path="/companies"

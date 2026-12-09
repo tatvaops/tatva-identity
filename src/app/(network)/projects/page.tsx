@@ -1,4 +1,5 @@
 import { ProjectCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { getIdentitiBrand, listIdentitiProjects } from "@/lib/data/identiti";
 import { listProjects } from "@/lib/data/network";
@@ -30,11 +31,13 @@ export default async function ProjectsPage({
       {projects.length === 0 ? (
         <EmptyState title="No projects yet" body="Public project identity will appear when organisations publish work." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <DirectoryList>
           {projects.map((p) => (
-            <ProjectCard key={p.id} project={p} />
+            <DirectoryListItem key={p.id}>
+              <ProjectCard project={p} />
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       )}
     </div>
   );

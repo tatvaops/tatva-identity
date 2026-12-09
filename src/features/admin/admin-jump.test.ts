@@ -14,6 +14,8 @@ describe("buildAdminJumpBaseItems", () => {
     assert.ok(items.some((item) => item.href === "/admin/people?create=1" && item.group === "Publish"));
     assert.ok(items.some((item) => item.href === "/admin/moderation?create=1" && item.group === "Publish"));
     assert.ok(items.some((item) => item.href === "/admin/verifications?create=1" && item.group === "Publish"));
+    assert.ok(items.some((item) => item.href === "/admin/settings#grant-operator" && item.group === "Settings"));
+    assert.ok(items.some((item) => item.href === "/admin/settings#demo-data" && item.group === "Settings"));
     assert.ok(items.every((item) => item.href.startsWith("/admin")));
   });
 });

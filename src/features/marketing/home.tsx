@@ -18,6 +18,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { CardMeta, publicCardFacts } from "@/components/cards/entity-cards";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ABOVE,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
@@ -358,13 +367,13 @@ export function MarketingHome({
           <div className="mt-8 grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             {featured ? <FeaturedPerson person={featured} /> : null}
             {supportingPeople.length > 0 ? (
-              <ul className="grid content-start gap-3 sm:grid-cols-2 lg:grid-cols-1">
+              <DirectoryList>
                 {supportingPeople.map((person) => (
-                  <li key={person.id} className="min-w-0">
+                  <DirectoryListItem key={person.id}>
                     <PersonRow person={person} />
-                  </li>
+                  </DirectoryListItem>
                 ))}
-              </ul>
+              </DirectoryList>
             ) : null}
           </div>
         </section>
@@ -383,13 +392,13 @@ export function MarketingHome({
             href="/gig-workers"
             action="View gig workers"
           />
-          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <DirectoryList className="mt-8">
             {moreGigWorkers.map((person) => (
-              <li key={person.id} className="min-w-0">
+              <DirectoryListItem key={person.id}>
                 <PersonRow person={person} />
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         </section>
       ) : null}
 
@@ -555,13 +564,13 @@ function BrandsSection({
               action="Publish an organisation"
             />
           ) : (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+            <DirectoryList className="mt-4">
               {serviceBrands.slice(0, 3).map((brand) => (
-                <li key={brand.id} className="min-w-0">
-                  <BrandTile brand={brand} />
-                </li>
+                <DirectoryListItem key={brand.id}>
+                  <BrandRow brand={brand} />
+                </DirectoryListItem>
               ))}
-            </ul>
+            </DirectoryList>
           )}
         </div>
         <div className="mt-12">
@@ -573,13 +582,13 @@ function BrandsSection({
               action="Publish an organisation"
             />
           ) : (
-            <ul className="mt-4 grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+            <DirectoryList className="mt-4">
               {productBrands.slice(0, 4).map((brand) => (
-                <li key={brand.id} className="min-w-0">
-                  <BrandTile brand={brand} compact />
-                </li>
+                <DirectoryListItem key={brand.id}>
+                  <BrandRow brand={brand} />
+                </DirectoryListItem>
               ))}
-            </ul>
+            </DirectoryList>
           )}
         </div>
       </div>
@@ -997,62 +1006,51 @@ function FeaturedPerson({ person }: Readonly<{ person: PublicProfile }>) {
 function PersonRow({ person }: Readonly<{ person: PublicProfile }>) {
   const facts = publicCardFacts(person);
   return (
-    <Link
-      href={personPublicHref(person.handle, person.occupationMode)}
-      className="surface-card lift group flex h-full min-w-0 items-start gap-3 p-4"
-    >
-      <InitialsAvatar initials={initialsFromName(person.fullName)} hue={hueFromId(person.id)} size={48} src={person.avatarPath} />
+    <Link href={personPublicHref(person.handle, person.occupationMode)} className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(person.fullName)}
+        hue={hueFromId(person.id)}
+        size={40}
+        src={person.avatarPath}
+      />
       <div className="min-w-0 flex-1">
-        <p className="type-card truncate text-foreground transition-colors group-hover:text-brand">{person.fullName}</p>
+        <p className={DIRECTORY_TITLE}>{person.fullName}</p>
         {person.headline ? (
-          <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{person.headline}</p>
+          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{person.headline}</p>
         ) : null}
-        <CardMeta className="mt-1.5" items={[facts.city ? { key: "city", label: facts.city } : null]} />
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 empty:hidden">
+        <DirectoryMeta items={[facts.city]} />
+        <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={person.id} />
           {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
         </div>
       </div>
+      <DirectoryTrailing />
     </Link>
   );
 }
 
-function BrandTile({ brand, compact = false }: Readonly<{ brand: IdentitiBrand; compact?: boolean }>) {
+function BrandRow({ brand }: Readonly<{ brand: IdentitiBrand }>) {
   const category = brand.categoryLabel ?? (brand.type ? organisationTypeLabel(brand.type) : null);
   return (
-    <Link
-      href={brandPublicHref(brand.passportKind, brand.slug)}
-      className="surface-card lift group flex h-full min-w-0 flex-col overflow-hidden"
-    >
-      <PhotoFrame
-        src={brand.coverPath}
-        alt=""
-        className={cn("w-full", compact ? "aspect-[4/3]" : "aspect-[16/9]")}
-        fallbackLabel={initialsFromName(brand.name)}
-        fallbackHue={hueFromId(brand.id)}
-        fallbackTone="office"
+    <Link href={brandPublicHref(brand.passportKind, brand.slug)} className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(brand.name)}
+        hue={250}
+        size={40}
+        src={brand.logoPath}
+        className="rounded-md"
       />
-      <div className="flex min-w-0 flex-1 flex-col px-4 pb-4">
-        <InitialsAvatar
-          initials={initialsFromName(brand.name)}
-          hue={250}
-          size={44}
-          src={brand.logoPath}
-          className="-mt-5 rounded-md"
-        />
-        <h4 className="type-card mt-2.5 break-words text-foreground transition-colors group-hover:text-brand sm:text-base">
-          {brand.name}
-        </h4>
-        {category ? <p className="type-meta mt-0.5">{category}</p> : null}
-        {brand.tagline || brand.city ? (
-          <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-text-secondary">{brand.tagline || brand.city}</p>
-        ) : null}
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-3 empty:hidden">
+      <div className="min-w-0 flex-1">
+        <h4 className={DIRECTORY_TITLE}>{brand.name}</h4>
+        <DirectoryMeta items={[category, brand.city]} />
+        {brand.tagline ? <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{brand.tagline}</p> : null}
+        <div className={cn("mt-1.5 flex flex-wrap gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={brand.id} />
           {brand.gstVerified ? <Badge variant="verify">GST verified</Badge> : null}
           {brand.kycVerified ? <Badge variant="verify">KYC verified</Badge> : null}
         </div>
       </div>
+      <DirectoryTrailing />
     </Link>
   );
 }

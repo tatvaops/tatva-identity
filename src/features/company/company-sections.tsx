@@ -1,6 +1,7 @@
 import { CalendarClock, Factory, Globe, IdCard, MapPin, Quote, Star, Users } from "lucide-react";
 import Link from "next/link";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProjectCard, ServiceCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { EmptyState } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
@@ -148,30 +149,32 @@ export function ServiceCatalogue({
     );
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <DirectoryList>
       {services.map((s) => (
-        <div key={s.id} className="flex h-full min-w-0 flex-col gap-2">
-          <div className="flex-1 [&>article]:h-full">
+        <DirectoryListItem key={s.id}>
+          <div className="min-w-0">
             <ServiceCard service={s} />
+            <div className="border-t border-border/70 px-3.5 py-2.5 sm:px-4">
+              {organisationId && organisationName && slug ? (
+                <VendorContactForm
+                  organisationId={organisationId}
+                  organisationName={organisationName}
+                  signedIn={Boolean(signedIn)}
+                  signInHref={`/auth/sign-in?next=${encodeURIComponent(`/companies/${slug}`)}`}
+                  label="Request this vendor"
+                  intent="request"
+                  variant="outline"
+                  fullWidth
+                  className="h-9"
+                />
+              ) : (
+                <QuoteBoundary label="Request quote" variant="outline" fullWidth />
+              )}
+            </div>
           </div>
-          {organisationId && organisationName && slug ? (
-            <VendorContactForm
-              organisationId={organisationId}
-              organisationName={organisationName}
-              signedIn={Boolean(signedIn)}
-              signInHref={`/auth/sign-in?next=${encodeURIComponent(`/companies/${slug}`)}`}
-              label="Request this vendor"
-              intent="request"
-              variant="outline"
-              fullWidth
-              className="h-11 sm:h-9"
-            />
-          ) : (
-            <QuoteBoundary label="Request quote" variant="outline" fullWidth />
-          )}
-        </div>
+        </DirectoryListItem>
       ))}
-    </div>
+    </DirectoryList>
   );
 }
 
@@ -190,11 +193,13 @@ export function OrganisationProjectGrid({ projects }: { projects: NetworkProject
     );
   }
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <DirectoryList>
       {projects.map((p) => (
-        <ProjectCard key={p.id} project={p} />
+        <DirectoryListItem key={p.id}>
+          <ProjectCard project={p} />
+        </DirectoryListItem>
       ))}
-    </div>
+    </DirectoryList>
   );
 }
 
@@ -208,11 +213,13 @@ export function OrganisationPeople({ people }: { people: PublicProfile[] }) {
           body="Professionals linked to this organisation appear here once they make their membership public on their own passport."
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <DirectoryList>
           {people.map((p) => (
-            <PersonCard key={p.id} profile={p} />
+            <DirectoryListItem key={p.id}>
+              <PersonCard profile={p} />
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       )}
     </div>
   );
@@ -311,14 +318,18 @@ export function OrganisationJobs({ jobs, gigs, orgName }: { jobs: JobPost[]; gig
     );
   }
   return (
-    <div className="space-y-3">
+    <DirectoryList>
       {jobs.map((j) => (
-        <JobCard key={j.id} job={j} organisationName={orgName} />
+        <DirectoryListItem key={j.id}>
+          <JobCard job={j} organisationName={orgName} />
+        </DirectoryListItem>
       ))}
       {gigs.map((g) => (
-        <GigCard key={g.id} gig={g} organisationName={orgName} />
+        <DirectoryListItem key={g.id}>
+          <GigCard gig={g} organisationName={orgName} />
+        </DirectoryListItem>
       ))}
-    </div>
+    </DirectoryList>
   );
 }
 
@@ -372,11 +383,13 @@ export function OrganisationContact({
           Similar companies
         </h2>
         {similar.length === 0 ? <p className="text-sm text-muted-foreground">None to compare yet.</p> : null}
-        <div className="space-y-3">
+        <DirectoryList>
           {similar.slice(0, 3).map((o) => (
-            <CompanyCard key={o.id} org={o} />
+            <DirectoryListItem key={o.id}>
+              <CompanyCard org={o} />
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       </section>
     </aside>
   );

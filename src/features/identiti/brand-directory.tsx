@@ -1,13 +1,20 @@
 import Link from "next/link";
-import { MapPin, Star } from "lucide-react";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/states/empty-state";
-import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
-import { CARD_SHELL_LINKED, CARD_TITLE, CardMeta, STRETCHED_LINK } from "@/components/cards/entity-cards";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ABOVE,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_STRETCH,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
-import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
 import type { IdentitiBrand } from "@/lib/data/identiti";
 import { PassportDirectoryHero } from "@/features/identiti/people-directory";
@@ -45,74 +52,55 @@ export function BrandDirectory({
           <p className="type-meta mt-5">
             Showing {brands.length} {brands.length === 1 ? "brand" : "brands"}
           </p>
-          <ul className="mt-3 grid gap-4 sm:grid-cols-2 sm:gap-5 xl:grid-cols-3">
+          <DirectoryList className="mt-3">
             {brands.map((brand) => (
-              <li key={brand.id} className="min-w-0">
-                <BrandCard brand={brand} href={`${hrefBase}/${brand.slug}`} />
-              </li>
+              <DirectoryListItem key={brand.id}>
+                <BrandRow brand={brand} href={`${hrefBase}/${brand.slug}`} />
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         </>
       )}
     </div>
   );
 }
 
-function BrandCard({ brand, href }: Readonly<{ brand: IdentitiBrand; href: string }>) {
+function BrandRow({ brand, href }: Readonly<{ brand: IdentitiBrand; href: string }>) {
   const category = brand.categoryLabel ?? (brand.type ? organisationTypeLabel(brand.type) : null);
   const summary = brand.tagline || brand.about;
   return (
-    <article className={CARD_SHELL_LINKED}>
-      <PhotoFrame
-        src={brand.coverPath}
-        alt=""
-        className="aspect-[16/9] w-full"
-        fallbackLabel={initialsFromName(brand.name)}
-        fallbackHue={hueFromId(brand.id)}
-        fallbackTone="office"
+    <article className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(brand.name)}
+        hue={250}
+        size={40}
+        src={brand.logoPath}
+        className="rounded-md"
       />
-      <div className="flex min-w-0 flex-1 flex-col px-4 pb-4 sm:px-5 sm:pb-5">
-        <InitialsAvatar
-          initials={initialsFromName(brand.name)}
-          hue={250}
-          size={48}
-          src={brand.logoPath}
-          className="-mt-6 rounded-md"
-        />
-        <h2 className="mt-3 min-w-0">
-          <Link href={href} className={cn(CARD_TITLE, STRETCHED_LINK, "text-base sm:text-lg")}>
+      <div className="min-w-0 flex-1">
+        <h2 className="min-w-0">
+          <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
             {brand.name}
           </Link>
         </h2>
-        {category ? <p className="type-meta mt-0.5">{category}</p> : null}
-        {summary ? <p className="mt-2 line-clamp-2 text-sm leading-6 text-text-secondary">{summary}</p> : null}
-        <CardMeta
-          className="mt-3"
+        <DirectoryMeta
           items={[
-            brand.city
-              ? { key: "city", icon: <MapPin className="size-3.5 shrink-0" aria-hidden />, label: brand.city }
-              : null,
-            brand.averageRating != null
-              ? {
-                  key: "rating",
-                  icon: <Star className="size-3.5 shrink-0" aria-hidden />,
-                  label: `Rated ${brand.averageRating.toFixed(1)}`,
-                }
-              : null,
+            category,
+            brand.city,
+            brand.averageRating != null ? `Rated ${brand.averageRating.toFixed(1)}` : null,
             brand.verifiedReviewCount
-              ? {
-                  key: "reviews",
-                  label: `${brand.verifiedReviewCount} verified ${brand.verifiedReviewCount === 1 ? "review" : "reviews"}`,
-                }
+              ? `${brand.verifiedReviewCount} verified ${brand.verifiedReviewCount === 1 ? "review" : "reviews"}`
               : null,
           ]}
         />
-        <div className="mt-auto flex flex-wrap gap-1.5 pt-4 empty:hidden">
+        {summary ? <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{summary}</p> : null}
+        <div className={cn("mt-1.5 flex flex-wrap gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={brand.id} />
           {brand.gstVerified ? <Badge variant="verify">GST verified</Badge> : null}
           {brand.kycVerified ? <Badge variant="verify">KYC verified</Badge> : null}
         </div>
       </div>
+      <DirectoryTrailing />
     </article>
   );
 }
