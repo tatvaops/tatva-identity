@@ -10,11 +10,13 @@ import { cn } from "@/lib/utils";
 export function DirectoryList({
   children,
   className,
-}: Readonly<{ children: ReactNode; className?: string }>) {
+  "aria-label": ariaLabel,
+}: Readonly<{ children: ReactNode; className?: string; "aria-label"?: string }>) {
   return (
     <ul
+      aria-label={ariaLabel}
       className={cn(
-        "divide-y divide-border overflow-hidden rounded-lg border border-border bg-white",
+        "directory-list divide-y divide-border overflow-hidden rounded-lg border border-border bg-white",
         className,
       )}
     >
@@ -31,7 +33,7 @@ export function DirectoryListItem({
 }
 
 export const DIRECTORY_ROW =
-  "group relative flex min-h-[4.25rem] min-w-0 items-center gap-3 px-3.5 py-3 transition-colors hover:bg-surface-muted/70 focus-within:bg-surface-muted/70 sm:gap-3.5 sm:px-4 sm:py-3.5";
+  "group relative flex min-h-[3.75rem] min-w-0 items-center gap-2.5 px-3 py-2.5 transition-[background-color,transform] duration-200 motion-reduce:transition-none hover:bg-surface-muted/70 focus-within:bg-surface-muted/70 active:scale-[0.997] motion-reduce:active:scale-100 sm:min-h-[4.25rem] sm:gap-3.5 sm:px-4 sm:py-3.5";
 
 export const DIRECTORY_ROW_LINKED = cn(DIRECTORY_ROW, "cursor-pointer");
 
@@ -68,7 +70,7 @@ export function DirectoryTrailing({
       {children}
       {showChevron ? (
         <ChevronRight
-          className="size-4 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-brand"
+          className="size-4 text-muted-foreground/70 transition-transform motion-reduce:transition-none group-hover:translate-x-0.5 group-hover:text-brand"
           aria-hidden
         />
       ) : null}

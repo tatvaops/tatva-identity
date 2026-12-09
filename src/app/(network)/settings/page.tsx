@@ -1,10 +1,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
 import { getAuthContext } from "@/lib/data/query";
 import { LanguageForm } from "@/features/settings/language-form";
 import { SettingsWorkspace } from "@/features/settings/settings-workspace";
+import { PageHeader } from "@/components/ui/section";
 import { listBlockedPeople, listStaffOrganisations, loadNotificationPrefs } from "@/lib/data/workspace";
 import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
 
@@ -19,35 +19,42 @@ export default async function SettingsPage() {
     loadNotificationPrefs(session.userId),
   ]);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Settings</h1>
+    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Settings"
+        body="Account, privacy, and notification controls for your passport."
+      />
       <SettingsWorkspace
         profile={session.profile}
         notificationPrefs={prefs}
         blocked={blocked.data}
         organisations={orgs.data}
       />
-      <Card id="preferences" className="mx-auto max-w-xl scroll-mt-24 p-5 text-sm">
-        <p className="font-medium">Language</p>
-        <p className="mt-1 text-muted-foreground">
-          Navigation, sign-in and common buttons follow your language. Other text stays in English until it is reviewed by native speakers.
+      <section id="preferences" className="scroll-mt-24 rounded-lg border border-border bg-white p-3.5 text-sm sm:p-5">
+        <h2 className="type-section">Language</h2>
+        <p className="mt-1 text-text-secondary">
+          Navigation, sign-in, and common buttons follow your language. Other copy stays English until reviewed.
         </p>
         <LanguageForm current={locale} />
-      </Card>
-      <Card className="mx-auto max-w-xl p-5 text-sm">
-        <p className="font-medium">Never public</p>
-        <p className="mt-1 text-muted-foreground">
-          Aadhaar, bank, salary, PF, ESI, home address, medical details, emergency nominee, raw attendance and payouts.
-          This product does not store those fields on profiles.
+      </section>
+      <section className="rounded-lg border border-border bg-white p-3.5 text-sm sm:p-5">
+        <h2 className="type-section">Never public</h2>
+        <p className="mt-1 text-text-secondary">
+          Aadhaar, bank, salary, PF, ESI, home address, medical details, emergency nominee, raw attendance, and payouts
+          are not stored on profiles.
         </p>
-      </Card>
+      </section>
       {session.isPlatformAdmin ? (
-        <Card className="mx-auto max-w-xl p-5 text-sm">
-          <p className="font-medium">Platform operations</p>
-          <Link className="mt-2 inline-block text-primary hover:underline" href="/admin">
+        <section className="rounded-lg border border-border bg-white p-3.5 text-sm sm:p-5">
+          <h2 className="type-section">Platform operations</h2>
+          <Link
+            className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+            href="/admin"
+          >
             Open operations console
           </Link>
-        </Card>
+        </section>
       ) : null}
     </div>
   );

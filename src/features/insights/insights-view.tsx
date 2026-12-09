@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowUpRight, Check, Circle, ShieldCheck } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { cn } from "@/lib/utils";
 import type { PassportItemStatus, PassportStrength } from "@/lib/domain/passport-strength";
@@ -78,7 +78,7 @@ export function InsightsView({
   const completeness = Math.max(0, Math.min(100, Math.round(passport.completeness)));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       {visibilityAvailable ? null : (
         <p role="status" className="rounded-md border border-border bg-surface-muted px-3 py-2.5 text-sm text-text-secondary">
           Profile views and search appearances are not available right now. No numbers are shown rather than guessed.
@@ -87,7 +87,7 @@ export function InsightsView({
       {groups.length === 0 ? (
         <EmptyState
           title="No activity yet"
-          body="Profile views, connections and applications are counted here only after they actually happen. Completing your passport and sharing its link is the fastest way to start."
+          body="Views, connections, and applications count here only after they happen. Complete your passport and share its link to start."
           action={
             <Link href="/passport" className={LINK_CLASS}>
               Open your passport
@@ -95,17 +95,17 @@ export function InsightsView({
           }
         />
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4 sm:space-y-5">
           {groups.map((group) => (
             <section key={group.title} aria-labelledby={`insights-${group.title.toLowerCase()}`}>
-              <h2 id={`insights-${group.title.toLowerCase()}`} className="type-micro mb-2.5">
+              <h2 id={`insights-${group.title.toLowerCase()}`} className="type-micro mb-2">
                 {group.title}
               </h2>
               <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border lg:grid-cols-4">
                 {group.rows.map((metric) => (
-                  <div key={metric.label} className="min-w-0 bg-white px-4 py-4 sm:px-5">
+                  <div key={metric.label} className="min-w-0 bg-white px-3 py-2.5 sm:px-4 sm:py-3.5">
                     <dt className="text-xs leading-5 text-muted-foreground">{metric.label}</dt>
-                    <dd className="mt-1 text-2xl font-semibold tracking-tight tabular-nums text-foreground">
+                    <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums text-foreground sm:text-xl">
                       {metric.value.toLocaleString("en-IN")}
                     </dd>
                   </div>
@@ -117,19 +117,19 @@ export function InsightsView({
         </div>
       )}
 
-      <Card className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-end justify-between gap-3">
+      <section className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
+        <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-3">
           <div>
             <h2 className="type-section">Passport completeness</h2>
             <p className="mt-1 text-sm text-text-secondary">Based on what is on your passport today.</p>
           </div>
-          <p className="text-3xl font-semibold tracking-tight tabular-nums text-foreground">
+          <p className="text-2xl font-semibold tracking-tight tabular-nums text-foreground sm:text-3xl">
             {completeness}
-            <span className="text-lg text-muted-foreground">%</span>
+            <span className="text-base text-muted-foreground sm:text-lg">%</span>
           </p>
         </div>
         <div
-          className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-surface-muted sm:mt-3.5"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -138,12 +138,12 @@ export function InsightsView({
         >
           <div className="h-full rounded-full bg-brand" style={{ width: `${completeness}%` }} />
         </div>
-        <ul className="mt-5 divide-y divide-border border-t border-border">
+        <ul className="mt-3 divide-y divide-border border-t border-border sm:mt-3.5">
           {passport.components.map((item) => {
             const status = STATUS_COPY[item.status];
             const Icon = status.icon;
             return (
-              <li key={item.id} className="flex items-start justify-between gap-3 py-3 text-sm">
+              <li key={item.id} className="flex items-start justify-between gap-3 py-2.5 text-sm sm:py-3">
                 <span className="flex min-w-0 items-start gap-2.5">
                   <Icon className={cn("mt-0.5 size-4 shrink-0", status.className)} aria-hidden />
                   <span className="min-w-0">
@@ -167,25 +167,25 @@ export function InsightsView({
             </Link>
           </div>
         ) : null}
-      </Card>
+      </section>
 
       {organisations.length > 0 ? (
-        <Card className="p-5 sm:p-6">
-          <h2 className="type-section">Your organisations</h2>
-          <ul className="mt-3 divide-y divide-border border-t border-border">
+        <section>
+          <h2 className="type-micro mb-2">Your organisations</h2>
+          <DirectoryList>
             {organisations.map((org) => (
-              <li key={org.id}>
+              <DirectoryListItem key={org.id}>
                 <Link
-                  className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm font-medium text-foreground hover:text-brand focus-visible:text-brand focus-visible:outline-none"
+                  className="flex min-h-[3.5rem] items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-muted/70 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
                   href={`/companies/${org.slug}`}
                 >
                   <span className="min-w-0 truncate">{org.name}</span>
                   <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 </Link>
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
-        </Card>
+          </DirectoryList>
+        </section>
       ) : null}
     </div>
   );

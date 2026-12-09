@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { updateNotificationPrefs, updatePrivacy, updateProfileHandle } from "@/lib/actions/profile";
 import { toggleBlock } from "@/lib/actions/network";
 import { signOut } from "@/lib/actions/network";
@@ -74,14 +74,16 @@ function SectionCard({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="scroll-mt-24" aria-labelledby={`${id}-title`}>
-      <Card className="p-5 sm:p-6">
-        <h2 id={`${id}-title`} className="type-section">
-          {title}
-        </h2>
-        {description ? <p className="mt-1 text-sm leading-6 text-text-secondary">{description}</p> : null}
-        <div className="mt-4">{children}</div>
-      </Card>
+    <section
+      id={id}
+      className="scroll-mt-24 rounded-lg border border-border bg-white p-3.5 sm:p-4"
+      aria-labelledby={`${id}-title`}
+    >
+      <h2 id={`${id}-title`} className="type-section">
+        {title}
+      </h2>
+      {description ? <p className="mt-1 text-sm leading-6 text-text-secondary">{description}</p> : null}
+      <div className="mt-3 sm:mt-4">{children}</div>
     </section>
   );
 }
@@ -148,14 +150,14 @@ export function SettingsWorkspace({
   const errorFor = (key: SectionKey) => (error?.key === key ? error.message : null);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       <nav aria-label="Settings sections" className="-mx-3 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden">
         <ul className="flex gap-1.5">
           {SECTIONS.map(([id, label]) => (
             <li key={id} className="shrink-0">
               <a
                 href={`#${id}`}
-                className="inline-flex min-h-11 items-center rounded-full border border-border bg-white px-3.5 text-sm text-text-secondary hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+                className="inline-flex min-h-11 items-center rounded-md border border-border bg-white px-3.5 text-sm text-text-secondary hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
               >
                 {label}
               </a>
@@ -167,7 +169,7 @@ export function SettingsWorkspace({
       <SectionCard
         id="account"
         title="Account"
-        description="You sign in with WhatsApp OTP. IDENTITI does not use email/password on this product."
+        description="WhatsApp OTP only — no email/password on this product."
       >
         <div className="space-y-3">
           <Button
@@ -349,32 +351,34 @@ export function SettingsWorkspace({
       <SectionCard
         id="security"
         title="Security"
-        description="Session is a Supabase cookie after WhatsApp OTP. There is no email/password on this product. Sign out from Account if this device should no longer stay signed in. Blocked people cannot message you. Reports go to operators."
+        description="Session is a Supabase cookie after WhatsApp OTP. Sign out from Account to clear this device. Blocked people cannot message you; reports go to operators."
       >
         <p className="type-micro mb-2">Blocked accounts</p>
         {blocked.length === 0 ? (
           <p className="text-sm text-muted-foreground">No blocked accounts.</p>
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <DirectoryList>
             {blocked.map((person) => (
-              <li key={person.id} className="flex items-center justify-between gap-3 py-2.5">
-                <span className="min-w-0 truncate text-sm text-foreground">{person.fullName}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-11 shrink-0 sm:h-8"
-                  disabled={pending}
-                  onClick={() =>
-                    run("security", async () => {
-                      await toggleBlock(person.id, true);
-                    })
-                  }
-                >
-                  Unblock
-                </Button>
-              </li>
+              <DirectoryListItem key={person.id}>
+                <div className="flex min-h-[3.5rem] items-center justify-between gap-3 px-3.5 py-2.5 sm:px-4">
+                  <span className="min-w-0 truncate text-sm font-medium text-foreground">{person.fullName}</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-11 shrink-0 sm:h-8"
+                    disabled={pending}
+                    onClick={() =>
+                      run("security", async () => {
+                        await toggleBlock(person.id, true);
+                      })
+                    }
+                  >
+                    Unblock
+                  </Button>
+                </div>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
       </SectionCard>
 
@@ -387,19 +391,19 @@ export function SettingsWorkspace({
             </Link>
           </div>
         ) : (
-          <ul className="divide-y divide-border border-y border-border">
+          <DirectoryList>
             {organisations.map((org) => (
-              <li key={org.id}>
+              <DirectoryListItem key={org.id}>
                 <Link
-                  className="flex min-h-11 items-center justify-between gap-3 py-2.5 text-sm font-medium text-foreground hover:text-brand focus-visible:text-brand focus-visible:outline-none"
+                  className="flex min-h-[3.5rem] items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-muted/70 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4"
                   href={`/companies/${org.slug}/edit`}
                 >
                   <span className="min-w-0 truncate">{org.name}</span>
                   <span className="shrink-0 text-xs font-normal text-muted-foreground">Edit</span>
                 </Link>
-              </li>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
         )}
       </SectionCard>
     </div>

@@ -8,7 +8,6 @@ import { CornerDownRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { uploadPublicMedia } from "@/lib/media/client-upload";
 import {
@@ -91,9 +90,9 @@ export function SiteJournalCreateForm() {
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <Card className="mx-auto max-w-3xl p-5 sm:p-7">
+    <div className="mx-auto max-w-3xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
-        className="grid gap-5 md:grid-cols-2"
+        className="grid gap-4 sm:gap-5 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -222,7 +221,7 @@ export function SiteJournalCreateForm() {
           </Button>
         </div>
       </form>
-    </Card>
+    </div>
   );
 }
 
@@ -404,7 +403,7 @@ function SiteJournalEntryForm({
 export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
   const router = useRouter();
   return (
-    <Card className="p-5 sm:p-6">
+    <div className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <h2 className="type-section">Add a weekly entry</h2>
       <p className="mt-1 mb-5 text-sm leading-6 text-muted-foreground">
         One entry per update. Be specific about what changed on site this week. You can correct or remove your entry
@@ -420,7 +419,7 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
           return result;
         }}
       />
-    </Card>
+    </div>
   );
 }
 

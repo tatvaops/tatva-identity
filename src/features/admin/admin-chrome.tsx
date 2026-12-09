@@ -1,7 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -26,21 +25,24 @@ export function AdminStat({
   tone?: "default" | "warn" | "ok";
 }) {
   const inner = (
-    <Card
+    <div
       className={cn(
-        "p-4 transition-shadow hover:shadow-sm",
-        tone === "warn" && "border-warning/30 bg-warning/5",
+        "rounded-lg border border-border bg-white p-4 transition-colors hover:bg-surface-muted/50",
+        tone === "warn" && "border-warning/30 bg-warning/5 hover:bg-warning/10",
         tone === "ok" && "border-success/30",
       )}
     >
       <p className="type-micro">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
-    </Card>
+    </div>
   );
   if (href) {
     return (
-      <Link href={href} className="block hover:opacity-90">
+      <Link
+        href={href}
+        className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
         {inner}
       </Link>
     );

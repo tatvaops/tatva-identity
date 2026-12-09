@@ -19,14 +19,17 @@ import type { IncomingRecommendationRequest } from "@/lib/data/workspace";
 export function RecommendationRequestsInbox({ requests }: Readonly<{ requests: IncomingRecommendationRequest[] }>) {
   if (requests.length === 0) return null;
   return (
-    <section aria-labelledby="rec-requests-heading" className="rounded-lg border border-border bg-card p-4">
+    <section
+      aria-labelledby="rec-requests-heading"
+      className="rounded-lg border border-border bg-white p-3.5 sm:p-4"
+    >
       <h2 id="rec-requests-heading" className="type-card">
         Recommendation requests <span className="text-muted-foreground">({requests.length})</span>
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Only write about work you saw first-hand. Recommendations appear on their passport with your name.
       </p>
-      <ul className="mt-3 divide-y divide-border">
+      <ul className="mt-2.5 divide-y divide-border sm:mt-3">
         {requests.map((request) => (
           <RequestRow key={request.id} request={request} />
         ))}
@@ -42,8 +45,8 @@ function RequestRow({ request }: Readonly<{ request: IncomingRecommendationReque
   const person = request.requester;
   const href = personPublicHref(person.handle, person.occupationMode);
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
-      <InitialsAvatar initials={initialsFromName(person.fullName)} hue={hueFromId(person.id)} size={40} src={person.avatarPath} />
+    <li className="flex flex-wrap items-center gap-2.5 py-2.5 sm:gap-3 sm:py-3">
+      <InitialsAvatar initials={initialsFromName(person.fullName)} hue={hueFromId(person.id)} size={36} src={person.avatarPath} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{person.fullName}</p>
         <p className="truncate text-xs text-muted-foreground">

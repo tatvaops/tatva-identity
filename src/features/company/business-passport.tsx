@@ -22,7 +22,7 @@ export function OrganisationMetricStrip({ metrics }: { metrics: { id: string; la
   return (
     <dl
       aria-label="Organisation record"
-      className="surface-card grid grid-cols-2 gap-x-4 gap-y-4 px-4 py-4 sm:grid-cols-3 sm:px-6 sm:py-5 lg:flex lg:flex-wrap lg:gap-x-12"
+      className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-lg border border-border bg-white px-4 py-4 sm:grid-cols-3 sm:px-5 sm:py-4 lg:flex lg:flex-wrap lg:gap-x-12"
     >
       {metrics.map((metric) => (
         <div key={metric.id} className="min-w-0">
@@ -46,7 +46,7 @@ export function BusinessPassport({
     (category) => byCategory.get(category.id)?.verificationState === "verified",
   ).length;
   return (
-    <section className="surface-card overflow-hidden" aria-labelledby={`business-passport-${org.id}`}>
+    <section className="overflow-hidden rounded-lg border border-border bg-white" aria-labelledby={`business-passport-${org.id}`}>
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-border px-4 py-4 sm:px-5">
         <div className="min-w-0">
           <p className="type-micro text-brand">Verification ledger</p>

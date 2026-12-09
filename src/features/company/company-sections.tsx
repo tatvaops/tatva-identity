@@ -136,12 +136,12 @@ export function ServiceCatalogue({
   if (services.length === 0) {
     return (
       <EmptyState
-        title="No services yet"
-        body="A service catalogue lists what this organisation actually provides, with the locations it covers. It fills in when the organisation adds services to its business passport."
+        title="No services listed"
+        body="Services and coverage appear here when this organisation adds them to its business passport."
         action={
           canEdit && organisationId ? (
             <Button asChild>
-              <Link href={`/companies/${slug}/edit`}>Add a service from edit</Link>
+              <Link href={`/companies/${slug}/edit`}>Add a service</Link>
             </Button>
           ) : undefined
         }
@@ -183,10 +183,10 @@ export function OrganisationProjectGrid({ projects }: { projects: NetworkProject
     return (
       <EmptyState
         title="No projects yet"
-        body="Completed and in-progress work appears here when a project page names this organisation as client, contractor or vendor."
+        body="Work shows up when a project page names this organisation as client, contractor, or vendor."
         action={
           <Link href="/projects" className="text-sm font-medium text-brand hover:underline">
-            Browse projects on the network
+            Browse projects
           </Link>
         }
       />
@@ -210,7 +210,7 @@ export function OrganisationPeople({ people }: { people: PublicProfile[] }) {
       {people.length === 0 ? (
         <EmptyState
           title="No public people yet"
-          body="Professionals linked to this organisation appear here once they make their membership public on their own passport."
+          body="Linked professionals appear here once they make membership public on their passport."
         />
       ) : (
         <DirectoryList>
@@ -230,34 +230,35 @@ export function OrganisationCredentials({ credentials }: { credentials: OrgCrede
     return (
       <EmptyState
         title="No public credentials yet"
-        body="Credential states (verified, pending, expired) can be shown here once submitted. Document files always stay private."
+        body="Verified, pending, and expired states appear once submitted. Document files stay private."
       />
     );
   }
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <DirectoryList>
       {credentials.map((c) => {
         const expired = c.verificationState === "expired";
         const verified = c.verificationState === "verified";
         return (
-          <li
-            key={c.id}
-            className={cn(
-              "flex min-w-0 flex-col rounded-lg border bg-white p-4",
-              expired ? "border-warning/40 bg-warning/5" : "border-border",
-            )}
-          >
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <p className="type-card min-w-0 break-words">{c.name}</p>
+          <DirectoryListItem key={c.id}>
+            <div
+              className={cn(
+                "flex min-h-[4.25rem] min-w-0 items-center gap-3 px-3.5 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5",
+                expired && "bg-warning/5",
+              )}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="type-card break-words">{c.name}</p>
+                {c.expiryLabel ? <p className="type-meta mt-0.5 text-muted-foreground">{c.expiryLabel}</p> : null}
+              </div>
               <Badge variant={expired ? "warning" : verified ? "verify" : "outline"} className="capitalize">
                 {c.verificationState.replaceAll("_", " ")}
               </Badge>
             </div>
-            {c.expiryLabel && <p className="mt-1.5 text-xs text-muted-foreground">{c.expiryLabel}</p>}
-          </li>
+          </DirectoryListItem>
         );
       })}
-    </ul>
+    </DirectoryList>
   );
 }
 
@@ -275,13 +276,13 @@ export function OrganisationReviews({
       {reviews.length === 0 ? (
         <EmptyState
           title="No verified reviews yet"
-          body="Only project-linked client or employer reviews appear here, each labelled with the relationship behind it."
+          body="Only project-linked client or employer reviews show here, labelled by relationship."
         />
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white">
+        <DirectoryList>
           {reviews.map((r) => (
-            <li key={r.id}>
-              <figure className="px-4 py-4 sm:px-5 sm:py-5">
+            <DirectoryListItem key={r.id}>
+              <figure className="px-3.5 py-3.5 sm:px-4 sm:py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="verify">
                     {r.relationship === "verified_client" ? "Verified client review" : "Verified employer review"}
@@ -294,15 +295,15 @@ export function OrganisationReviews({
                   ) : null}
                 </div>
                 {r.body ? (
-                  <blockquote className="mt-3 flex gap-2 text-[15px] leading-7 text-text-secondary">
+                  <blockquote className="mt-2.5 flex gap-2 text-[15px] leading-7 text-text-secondary">
                     <Quote className="mt-1 size-4 shrink-0 text-border-strong" aria-hidden />
                     <span className="min-w-0 break-words">{r.body}</span>
                   </blockquote>
                 ) : null}
               </figure>
-            </li>
+            </DirectoryListItem>
           ))}
-        </ul>
+        </DirectoryList>
       )}
       {canReview && organisationId ? <OrganisationReviewForm organisationId={organisationId} /> : null}
     </div>
@@ -314,7 +315,7 @@ export function OrganisationJobs({ jobs, gigs, orgName }: { jobs: JobPost[]; gig
     return (
       <EmptyState
         title="No opportunities yet"
-        body="Jobs and gigs this organisation publishes list here. Browse open roles across the network meanwhile."
+        body="Jobs and gigs from this organisation list here. Browse open roles across the network meanwhile."
         action={
           <Link href="/careers" className="text-sm font-medium text-brand hover:underline">
             Browse careers
@@ -351,7 +352,7 @@ export function OrganisationContact({
   const place = [org.locality, org.city].filter(Boolean).join(", ");
   return (
     <aside className="min-w-0 space-y-5 lg:sticky lg:top-20 lg:self-start">
-      <section className="surface-card p-4 sm:p-5" aria-labelledby={`org-contact-${org.id}`}>
+      <section className="rounded-lg border border-border bg-white p-3.5 sm:p-4" aria-labelledby={`org-contact-${org.id}`}>
         <h2 id={`org-contact-${org.id}`} className="type-card">
           Contact
         </h2>
@@ -403,7 +404,7 @@ export function OrganisationContact({
 
 export function OrganisationPosts({ posts, orgName }: { posts: Post[]; orgName: string }) {
   if (posts.length === 0) {
-    return <EmptyState title="No posts yet" body="Updates this organisation publishes to the feed appear here, newest first." />;
+    return <EmptyState title="No posts yet" body="Organisation updates appear here newest first once published to the feed." />;
   }
   return (
     <div className="space-y-3">

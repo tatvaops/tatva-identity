@@ -17,7 +17,7 @@ export function MarketingHeroSection({
   const animate = reduce ? undefined : { opacity: 1, y: 0 };
   return (
     <section className="marketing-hero relative flex min-h-[max(100dvh,36rem)] flex-col text-white">
-      <div className="page-wrap grid flex-1 items-center gap-10 px-4 py-14 sm:px-6 sm:py-16 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-14 lg:py-20">
+      <div className="page-wrap grid flex-1 items-center gap-5 px-4 py-7 sm:px-6 sm:py-9 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-8 lg:py-11">
         <motion.div
           className="min-w-0"
           initial={from}

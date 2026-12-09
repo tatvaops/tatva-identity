@@ -13,7 +13,7 @@ export async function PassportQr({ url }: { url: string }) {
   return (
     <div>
       <div
-        className="size-44 overflow-hidden rounded-xl border border-border bg-white p-2 [&_svg]:h-full [&_svg]:w-full"
+        className="size-40 overflow-hidden rounded-lg border border-border bg-white p-1.5 sm:size-44 sm:p-2 [&_svg]:h-full [&_svg]:w-full"
         aria-label="QR code for this professional passport"
       >
         <div aria-hidden dangerouslySetInnerHTML={{ __html: labelled }} />

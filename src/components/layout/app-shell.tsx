@@ -24,7 +24,10 @@ export function Wordmark({ compact = false }: Readonly<{ compact?: boolean }>) {
   return (
     // The accessible name is built from the visible words plus screen-reader-only text, so it always
     // contains the visible label (WCAG 2.5.3). An aria-label here would hide the visible text.
-    <Link href="/" className="flex min-h-11 shrink-0 items-center gap-2.5">
+    <Link
+      href="/"
+      className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+    >
       <span
         className="grid size-8 place-items-center bg-brand text-[11px] font-semibold tracking-[0.08em] text-white"
         aria-hidden
@@ -54,7 +57,7 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "whitespace-nowrap border-b-2 px-2 py-3 text-[13px] font-medium transition-colors",
+        "whitespace-nowrap border-b-2 px-2 py-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         active ? "border-brand text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
       )}
     >
@@ -315,12 +318,12 @@ export function MobileBottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground",
+                  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   active && "text-foreground",
                 )}
               >
                 <item.icon className={cn("size-5", active && "text-brand")} aria-hidden />
-                {item.label}
+                <span className={cn(active && "font-semibold")}>{item.label}</span>
               </Link>
             </li>
           );
@@ -330,7 +333,7 @@ export function MobileBottomNav() {
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground"
+                className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <Menu className="size-5" aria-hidden />
                 More
@@ -387,7 +390,10 @@ export function AppShell({ children, bleed = false }: Readonly<{ children: React
       <main
         id="main-content"
         tabIndex={-1}
-        className={cn("min-w-0 focus:outline-none", bleed ? "w-full" : "page-wrap px-3 py-5 md:px-6 md:py-7")}
+        className={cn(
+          "min-w-0 focus:outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300",
+          bleed ? "w-full" : "page-wrap px-3 py-3.5 sm:py-4 md:px-6 md:py-5",
+        )}
       >
         {children}
       </main>

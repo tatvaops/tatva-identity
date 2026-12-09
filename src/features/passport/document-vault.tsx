@@ -4,8 +4,8 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
 import { FileText, Lock } from "lucide-react";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/states/empty-state";
 import { createPrivateDocumentUrl, deletePrivateDocument } from "@/lib/actions/media";
@@ -33,21 +33,21 @@ export function DocumentVault({
     pending && busy !== null && busy.kind === kind && (kind === "upload" || ("id" in busy && busy.id === id));
 
   return (
-    <div className="space-y-5">
-      <Card className="p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-muted-foreground" aria-hidden>
+    <div className="space-y-4 sm:space-y-5">
+      <div className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
+        <div className="flex items-start gap-2.5 sm:gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-md bg-surface-muted text-muted-foreground" aria-hidden>
             <Lock className="size-4" />
           </span>
           <div className="min-w-0">
             <h2 className="type-section">Upload a private document</h2>
             <p className="mt-1 text-sm leading-6 text-text-secondary">
-              Only you can open these files. They support verification and are never shown on your public passport.
+              Only you can open these files. They support verification and never appear on your public passport.
             </p>
           </div>
         </div>
         <form
-          className="mt-5 space-y-4"
+          className="mt-3.5 space-y-3 sm:mt-4 sm:space-y-3.5"
           onSubmit={(event) => {
             event.preventDefault();
             const form = event.currentTarget;
@@ -102,7 +102,7 @@ export function DocumentVault({
             {isBusy("upload") ? "Uploading…" : "Upload"}
           </Button>
         </form>
-      </Card>
+      </div>
 
       <section aria-labelledby="vault-list-title" className="space-y-3">
         <div className="flex items-baseline justify-between gap-2">
@@ -123,14 +123,17 @@ export function DocumentVault({
         {documents.length === 0 ? (
           <EmptyState
             title="No documents yet"
-            body="PDFs and images you upload stay private. Use the form above to add certificates, KYC documents or drawings you may need for verification."
+            body="Uploads stay private. Add certificates, KYC files, or drawings you may need for verification."
           />
         ) : (
-          <ul className="surface-card divide-y divide-border">
+          <DirectoryList>
             {documents.map((document) => {
               const added = safeDate(document.createdAt);
               return (
-                <li key={document.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <DirectoryListItem
+                  key={document.id}
+                  className="flex flex-col gap-3 px-3.5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-4"
+                >
                   <div className="flex min-w-0 items-start gap-3">
                     <FileText className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
                     <div className="min-w-0">
@@ -184,10 +187,10 @@ export function DocumentVault({
                       {isBusy("delete", document.id) ? "Deleting…" : "Delete"}
                     </Button>
                   </div>
-                </li>
+                </DirectoryListItem>
               );
             })}
-          </ul>
+          </DirectoryList>
         )}
       </section>
     </div>

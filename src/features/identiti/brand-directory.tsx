@@ -37,7 +37,7 @@ export function BrandDirectory({
         <EmptyState
           className="mt-2"
           title="No brands published yet"
-          body="Brands appear here once an organisation publishes its passport with delivered work. Nothing is listed until it is real, and verification is shown only after a check completes."
+          body="Brands appear once an organisation publishes its passport with delivered work. Verification shows only after a check completes."
           action={
             <Link
               href="/companies/new"
@@ -49,10 +49,10 @@ export function BrandDirectory({
         />
       ) : (
         <>
-          <p className="type-meta mt-5">
+          <p className="type-meta mt-4 sm:mt-5">
             Showing {brands.length} {brands.length === 1 ? "brand" : "brands"}
           </p>
-          <DirectoryList className="mt-3">
+          <DirectoryList className="mt-2.5 sm:mt-3">
             {brands.map((brand) => (
               <DirectoryListItem key={brand.id}>
                 <BrandRow brand={brand} href={`${hrefBase}/${brand.slug}`} />
@@ -73,7 +73,7 @@ function BrandRow({ brand, href }: Readonly<{ brand: IdentitiBrand; href: string
       <InitialsAvatar
         initials={initialsFromName(brand.name)}
         hue={250}
-        size={40}
+        size={36}
         src={brand.logoPath}
         className="rounded-md"
       />

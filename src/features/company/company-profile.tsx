@@ -79,12 +79,15 @@ export async function CompanyProfileView({
     { value: "about", label: "About" },
   ];
   const aboutBlock = org.about ? (
-    <section className="surface-card p-4 sm:p-6" aria-labelledby={`org-about-${org.id}`}>
+    <section
+      className="rounded-lg border border-border bg-white p-3.5 sm:p-4"
+      aria-labelledby={`org-about-${org.id}`}
+    >
       <p className="type-micro text-brand">About</p>
       <h2 id={`org-about-${org.id}`} className="type-section mt-1 sm:text-xl">
         About {org.name}
       </h2>
-      <ReadableText className="mt-3">{org.about}</ReadableText>
+      <ReadableText className="mt-2.5">{org.about}</ReadableText>
     </section>
   ) : (
     <EmptyState
@@ -98,7 +101,7 @@ export async function CompanyProfileView({
   );
 
   return (
-    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
       <CompanyHeader
         org={org}
         following={following}
@@ -109,7 +112,7 @@ export async function CompanyProfileView({
       />
       <OrganisationMetricStrip metrics={metrics} />
 
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
           <Tabs defaultValue={tab}>
             <TabsList className="sticky top-14 z-20 -mx-3 bg-background px-3 md:mx-0 md:px-0">
@@ -119,7 +122,7 @@ export async function CompanyProfileView({
                 </TabsTrigger>
               ))}
             </TabsList>
-            <TabsContent value="overview" className="space-y-5 pb-5">
+            <TabsContent value="overview" className="space-y-4 pb-4 sm:space-y-5 sm:pb-5">
               {aboutBlock}
               <BusinessPassport org={org} credentials={credentials} />
               {projects.slice(0, 2).length > 0 ? (

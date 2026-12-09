@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTransition } from "react";
 import { formatDistanceToNow, isToday } from "date-fns";
 import { Bell, Briefcase, Hammer, MessageCircle, ShieldCheck, Users } from "lucide-react";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { markNotificationRead } from "@/lib/actions/growth";
 import { cn } from "@/lib/utils";
@@ -41,13 +42,13 @@ export function NotificationsView({ items }: Readonly<{ items: NotificationRow[]
     return (
       <EmptyState
         title="No notifications yet"
-        body="Follows, connection requests, messages, application updates and verification results appear here as they happen. Nothing is generated to fill the list."
+        body="Follows, messages, applications, and verification updates land here as they happen."
         action={
           <Link
             href="/settings#notifications"
             className="inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
           >
-            Choose what you are notified about
+            Notification preferences
           </Link>
         }
       />
@@ -59,7 +60,7 @@ export function NotificationsView({ items }: Readonly<{ items: NotificationRow[]
 
   return (
     <div className="mx-auto max-w-2xl">
-      <p className="mb-4 text-sm text-text-secondary" role="status">
+      <p className="mb-2.5 text-sm text-text-secondary sm:mb-3.5" role="status">
         {unread > 0 ? (
           <>
             <span className="font-semibold text-foreground">{unread} unread</span> · newest first
@@ -85,21 +86,21 @@ function Group({
 }>) {
   if (rows.length === 0) return null;
   return (
-    <section className="mb-8" aria-labelledby={`notifications-${title.toLowerCase()}`}>
-      <h2 id={`notifications-${title.toLowerCase()}`} className="type-micro mb-3">
+    <section className="mb-4 sm:mb-5" aria-labelledby={`notifications-${title.toLowerCase()}`}>
+      <h2 id={`notifications-${title.toLowerCase()}`} className="type-micro mb-2">
         {title}
       </h2>
-      <ul className="surface-card divide-y divide-border overflow-hidden">
+      <DirectoryList>
         {rows.map((n) => {
           const kind = kindLabel(n.kind);
           const Icon = KIND_ICON[kind];
           const isUnread = !n.readAt;
           return (
-            <li key={n.id}>
+            <DirectoryListItem key={n.id}>
               <Link
                 href={n.href || "/notifications"}
                 className={cn(
-                  "relative flex gap-3 px-4 py-4 hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5",
+                  "relative flex gap-2.5 px-3 py-3 hover:bg-surface-muted/70 focus-visible:bg-surface-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3 sm:px-4 sm:py-3.5",
                   isUnread && "bg-secondary/50 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand",
                 )}
                 onClick={() => {
@@ -108,7 +109,7 @@ function Group({
               >
                 <span
                   className={cn(
-                    "mt-0.5 grid size-9 shrink-0 place-items-center rounded-full border",
+                    "mt-0.5 grid size-9 shrink-0 place-items-center rounded-md border",
                     isUnread ? "border-brand/20 bg-white text-brand" : "border-border bg-surface-muted text-muted-foreground",
                   )}
                   aria-hidden
@@ -117,7 +118,7 @@ function Group({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="type-micro">{kind}</span>
+                    <span className="type-micro text-brand">{kind}</span>
                     <span className={cn("shrink-0 text-xs", isUnread ? "font-medium text-brand" : "text-muted-foreground")}>
                       {relativeTime(n.createdAt)}
                     </span>
@@ -132,15 +133,15 @@ function Group({
                     {n.title}
                   </span>
                   {n.body ? (
-                    <span className="mt-1 line-clamp-3 block break-words text-sm leading-6 text-text-secondary">{n.body}</span>
+                    <span className="mt-1 line-clamp-2 block break-words text-sm leading-6 text-text-secondary">{n.body}</span>
                   ) : null}
                 </span>
                 {isUnread ? <span className="mt-2 size-2 shrink-0 rounded-full bg-brand" aria-hidden /> : null}
               </Link>
-            </li>
+            </DirectoryListItem>
           );
         })}
-      </ul>
+      </DirectoryList>
     </section>
   );
 }

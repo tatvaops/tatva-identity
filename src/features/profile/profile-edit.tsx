@@ -109,7 +109,7 @@ export function EndorseSkillButton({ profileSkillId }: { profileSkillId: string 
       >
         Endorse
       </Button>
-      {error ? <span className="mt-1 block text-[11px] text-rose-700">{error}</span> : null}
+      {error ? <span className="mt-1 block text-[11px] text-destructive">{error}</span> : null}
     </span>
   );
 }
@@ -142,7 +142,7 @@ export function ProfileSectionEdit({ kind, label }: { kind: Exclude<Editor, "abo
 
 function FieldError({ message }: { message?: string }) {
   if (!message) return null;
-  return <p className="text-xs text-rose-700">{message}</p>;
+  return <p className="text-xs text-destructive">{message}</p>;
 }
 
 function AboutDialog({
@@ -184,7 +184,7 @@ function AboutDialog({
         <DialogTitle>Edit about</DialogTitle>
         <DialogDescription>Only fields you save are stored.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await updateProfileAbout({
               ...values,
@@ -266,12 +266,12 @@ function AboutDialog({
             <option value="recruiters">Recruiters</option>
           </select>
           <FieldError message={form.formState.errors.headline?.message ?? form.formState.errors.fullName?.message} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
         </form>
-        <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3">
+        <div className="mt-3.5 flex flex-wrap gap-2 border-t border-border pt-3">
           <Button size="sm" variant="outline" onClick={() => onMore("photo")}>
             Photos
           </Button>
@@ -323,7 +323,7 @@ function ExperienceDialog({ open, onClose }: { open: boolean; onClose: () => voi
         <DialogTitle>Add experience</DialogTitle>
         <DialogDescription>This is self-declared until an organisation verifies it.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addExperience(values);
             if (!result.ok) {
@@ -348,7 +348,7 @@ function ExperienceDialog({ open, onClose }: { open: boolean; onClose: () => voi
           </div>
           <Textarea placeholder="Responsibilities, one per line" {...form.register("responsibilities")} />
           <FieldError message={form.formState.errors.title?.message} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -368,7 +368,7 @@ function SkillDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
         <DialogTitle>Add skill</DialogTitle>
         <DialogDescription>Starts as self-declared. Verification comes from work or credentials later.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addSkill(values);
             if (!result.ok) {
@@ -384,7 +384,7 @@ function SkillDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           <Input placeholder="Category, e.g. joinery" {...form.register("category")} />
           <Input placeholder="Years with this skill" inputMode="numeric" {...form.register("yearsExperience")} />
           <FieldError message={form.formState.errors.name?.message} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -417,7 +417,7 @@ function EducationDialog({ open, onClose }: { open: boolean; onClose: () => void
           Institution and course records sit on your passport. Certifications can also live under Credentials.
         </DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addEducation(values);
             if (!result.ok) {
@@ -443,7 +443,7 @@ function EducationDialog({ open, onClose }: { open: boolean; onClose: () => void
           </label>
           <Input id="edu-end" type="date" {...form.register("endDate")} />
           <Input placeholder="Public credential id (optional)" {...form.register("credentialIdPublic")} />
-          {serverError ? <p className="text-sm text-rose-700">{serverError}</p> : null}
+          {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -473,7 +473,7 @@ function CertificationDialog({ open, onClose }: { open: boolean; onClose: () => 
         <DialogTitle>Add credential</DialogTitle>
         <DialogDescription>Public name and issuer only. Files stay in private storage.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addCertification(values);
             if (!result.ok) {
@@ -504,7 +504,7 @@ function CertificationDialog({ open, onClose }: { open: boolean; onClose: () => 
           <Input id="expiry-date" type="date" {...form.register("expiryDate")} />
           <Input placeholder="Public credential id (optional)" {...form.register("credentialIdPublic")} />
           <FieldError message={form.formState.errors.name?.message} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -527,7 +527,7 @@ function ProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }
         <DialogTitle>Add project</DialogTitle>
         <DialogDescription>Creates a public project identity you opt into. This is not a Vertex site record.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addOptedInProject(values);
             if (!result.ok) {
@@ -544,7 +544,7 @@ function ProjectDialog({ open, onClose }: { open: boolean; onClose: () => void }
           <Input placeholder="City" {...form.register("city")} />
           <Input placeholder="Your role" {...form.register("roleTitle")} />
           <FieldError message={form.formState.errors.name?.message} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -583,7 +583,7 @@ function AvailabilityDialog({
         <DialogTitle>Edit availability</DialogTitle>
         <DialogDescription>Rates stay private. This only updates public availability.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await updateAvailability(values);
             if (!result.ok) {
@@ -620,7 +620,7 @@ function AvailabilityDialog({
           </label>
           <Input id="monthly-rate" inputMode="numeric" placeholder="INR" {...form.register("monthlySalaryInr")} />
           <Input placeholder="Notice period" {...form.register("noticePeriod")} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -643,7 +643,7 @@ function ServiceDialog({ open, onClose }: { open: boolean; onClose: () => void }
         <DialogTitle>Add a service</DialogTitle>
         <DialogDescription>Listed on your profile. This is not a quote or payment flow.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addProfileService(values);
             if (!result.ok) {
@@ -660,7 +660,7 @@ function ServiceDialog({ open, onClose }: { open: boolean; onClose: () => void }
           <Input placeholder="Locations, comma separated" {...form.register("locations")} />
           <Input placeholder="Availability label" {...form.register("availabilityLabel")} />
           <FieldError message={form.formState.errors.name?.message} />
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>
@@ -683,7 +683,7 @@ function VerificationDialog({ open, onClose }: { open: boolean; onClose: () => v
         <DialogTitle>Request verification</DialogTitle>
         <DialogDescription>Creates a pending request. It is not verified until reviewed.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await requestVerification(values);
             if (!result.ok) {
@@ -703,7 +703,7 @@ function VerificationDialog({ open, onClose }: { open: boolean; onClose: () => v
             <option value="project">Project</option>
             <option value="tatva">Tatva</option>
           </select>
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Submit request
           </Button>
@@ -758,7 +758,7 @@ function PhotoDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
               onChange={(event) => void upload("cover", event.target.files?.[0])}
             />
           </label>
-          {serverError && <p className="text-sm text-rose-700">{serverError}</p>}
+          {serverError && <p className="text-sm text-destructive">{serverError}</p>}
         </div>
       </DialogContent>
     </Dialog>
@@ -782,7 +782,7 @@ function EvidenceDialog({ open, onClose }: { open: boolean; onClose: () => void 
           This is claimed evidence, not supervisor verification. JPEG, PNG or WebP, under 5 MB.
         </DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addPortfolioItem(values);
             if (!result.ok) {
@@ -817,7 +817,7 @@ function EvidenceDialog({ open, onClose }: { open: boolean; onClose: () => void 
           <Input placeholder="Caption" {...form.register("caption")} />
           <Input placeholder="Work category" {...form.register("workCategory")} />
           <Input placeholder="Location" {...form.register("location")} />
-          {serverError ? <p className="text-sm text-rose-700">{serverError}</p> : null}
+          {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
           <Button type="submit" disabled={form.formState.isSubmitting || pending || !hasImage}>
             Save photo
           </Button>
@@ -840,7 +840,7 @@ function SkillFactDialog({ open, onClose }: { open: boolean; onClose: () => void
         <DialogTitle>Add a skill fact</DialogTitle>
         <DialogDescription>Self-declared site capability. Verified project counts stay at zero until an operator confirms them.</DialogDescription>
         <form
-          className="mt-4 space-y-3"
+          className="mt-3.5 space-y-3"
           onSubmit={form.handleSubmit(async (values) => {
             const result = await addSkillFact(values);
             if (!result.ok) {
@@ -855,7 +855,7 @@ function SkillFactDialog({ open, onClose }: { open: boolean; onClose: () => void
           <Input placeholder="Years" {...form.register("yearsExperience")} />
           <Input placeholder="Tools, comma separated" {...form.register("tools")} />
           <Input placeholder="Proficiency" {...form.register("proficiency")} />
-          {serverError ? <p className="text-sm text-rose-700">{serverError}</p> : null}
+          {serverError ? <p className="text-sm text-destructive">{serverError}</p> : null}
           <Button type="submit" disabled={form.formState.isSubmitting}>
             Save
           </Button>

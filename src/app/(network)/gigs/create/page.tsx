@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { GigCreateForm } from "@/features/jobs/opportunity-forms";
 import { getAuthContext } from "@/lib/data/query";
 import { listOptedInProjects } from "@/lib/data/network";
@@ -17,9 +18,12 @@ export default async function CreateGigPage({
     listOptedInProjects(session.userId),
   ]);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Post a gig</h1>
-      <p className="text-sm text-muted-foreground">Immediate work — date, shift, location and pay first.</p>
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Post a gig"
+        body="Immediate work — date, shift, location, and pay first. Not a longer-term job listing."
+      />
       <GigCreateForm
         organisations={orgs.data}
         defaultOrganisationId={organisationId}

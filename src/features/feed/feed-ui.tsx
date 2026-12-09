@@ -4,7 +4,6 @@ import { useId, useRef, useState, useTransition } from "react";
 import { Award, Briefcase, Flag, FolderKanban, ImageIcon, MessageSquare, ThumbsUp, Trash2, Video } from "lucide-react";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -63,17 +62,17 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
 
   if (!profile) {
     return (
-      <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
         <div className="min-w-0">
           <p className="type-card">Share your work with the network</p>
           <p className="mt-1 text-sm leading-6 text-text-secondary">
-            Sign in to post an update, project, achievement or opportunity from your passport.
+            Sign in to post an update, project, achievement, or opportunity.
           </p>
         </div>
         <Button asChild className="h-11 shrink-0 sm:h-9">
           <Link href="/auth/sign-in?next=/feed">Sign in</Link>
         </Button>
-      </Card>
+      </div>
     );
   }
 
@@ -87,18 +86,18 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
 
   return (
     <>
-      <Card className="p-3 sm:p-4">
-        <div className="flex items-center gap-3">
-          <InitialsAvatar initials={initialsFromName(profile.fullName)} hue={hueFromId(profile.id)} size={44} src={profile.avatarPath} />
+      <div className="rounded-lg border border-border bg-white p-2.5 sm:p-3.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          <InitialsAvatar initials={initialsFromName(profile.fullName)} hue={hueFromId(profile.id)} size={36} src={profile.avatarPath} />
           <button
             type="button"
-            className="pressable flex h-11 min-w-0 flex-1 items-center rounded-full border border-border bg-surface-muted px-4 text-left text-sm text-muted-foreground hover:border-border-strong hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="pressable flex h-11 min-w-0 flex-1 items-center rounded-md border border-border bg-surface-muted px-3 text-left text-sm text-muted-foreground hover:border-border-strong hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3.5"
             onClick={() => setOpen(true)}
           >
             <span className="truncate">Share an update, project or opportunity…</span>
           </button>
         </div>
-        <div className="mt-2 grid grid-cols-5 gap-1 border-t border-border pt-2 sm:flex sm:flex-wrap">
+        <div className="mt-1.5 grid grid-cols-5 gap-0.5 border-t border-border pt-1.5 sm:mt-2 sm:flex sm:flex-wrap sm:gap-1 sm:pt-2">
           {quick.map(([label, Icon]) => (
             <Button
               key={label}
@@ -188,11 +187,11 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
             {error}
           </p>
         ) : null}
-      </Card>
+      </div>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogTitle>Share with the work network</DialogTitle>
-          <div className="mt-4 space-y-4">
+          <div className="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
             <div>
               <label className="block text-sm font-medium text-foreground" htmlFor="post-type">
                 Type
@@ -274,7 +273,7 @@ export function PostComposer({ openOnMount = false }: { openOnMount?: boolean })
               </p>
             ) : null}
           </div>
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Button type="button" variant="ghost" className="h-11 sm:h-9" onClick={() => setOpen(false)}>
               Cancel
             </Button>
@@ -339,12 +338,12 @@ export function PostCard({
   const when = relativeTime(post.createdAt);
   const subtitle = [author?.headline, author?.classification].filter(Boolean).join(" · ");
   return (
-    <article className="rounded-lg border border-border bg-white p-4 sm:p-5">
-      <header className="flex gap-3">
+    <article className="rounded-lg border border-border bg-white px-3 py-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-400 sm:px-4 sm:py-3.5">
+      <header className="flex gap-2.5 sm:gap-3">
         <InitialsAvatar
           initials={initialsFromName(name)}
           hue={author ? hueFromId(author.id) : 250}
-          size={40}
+          size={36}
           src={author?.avatarPath}
           className={!author ? "rounded-md" : undefined}
         />
@@ -378,13 +377,13 @@ export function PostCard({
       </header>
 
       {post.body ? (
-        <p className="mt-3 whitespace-pre-line break-words text-[15px] leading-7 text-foreground">{post.body}</p>
+        <p className="mt-2 whitespace-pre-line break-words text-[15px] leading-6 text-foreground sm:mt-2.5 sm:leading-7">{post.body}</p>
       ) : null}
       {post.mediaPath ? (
         <PhotoFrame
           src={post.mediaPath}
           alt={`Photo shared by ${name}`}
-          className="mt-3 aspect-[4/3] w-full rounded-md sm:aspect-[16/10]"
+          className="mt-2.5 aspect-[4/3] w-full rounded-md sm:mt-3 sm:aspect-[16/10]"
           fallbackLabel="Photo"
         />
       ) : null}

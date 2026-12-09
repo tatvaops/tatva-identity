@@ -26,7 +26,7 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
           minHeight: "100vh",
           background: "#f4f5f8",
           color: "#0b1028",
-          fontFamily: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+          fontFamily: '"Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -40,8 +40,8 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
             width: "100%",
             maxWidth: "480px",
             background: "#ffffff",
-            border: "1px solid #e2e5ef",
-            padding: "40px 28px",
+            border: "1px solid #dde1ea",
+            padding: "28px 24px",
             boxSizing: "border-box",
           }}
         >
@@ -72,7 +72,7 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
           <p style={{ margin: "12px 0 0", fontSize: "14px", lineHeight: 1.6, color: "#3d4463" }}>
             This page couldn&apos;t load. Try again in a moment. If it keeps happening, go back to the home page.
           </p>
-          <div style={{ marginTop: "24px", display: "flex", gap: "16px", alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ marginTop: "20px", display: "flex", gap: "14px", alignItems: "center", flexWrap: "wrap" }}>
             <button
               type="button"
               onClick={reset}

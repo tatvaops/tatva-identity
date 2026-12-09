@@ -1,27 +1,49 @@
 import Link from "next/link";
-import { Card } from "@/components/ui/card";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_STRETCH,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
+import { PageHeader } from "@/components/ui/section";
 import { listSkillsCatalog } from "@/lib/data/network";
+import { cn } from "@/lib/utils";
 
 export default async function SkillsPage() {
   const skills = await listSkillsCatalog();
   return (
-    <div>
-      <h1 className="mb-4 text-xl font-semibold">Skills</h1>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Skills"
+        body="Searchable skills used across passports and openings on the network."
+      />
       <QueryNotice configured={skills.meta.configured} error={skills.meta.error} />
       {skills.data.length === 0 ? (
-        <EmptyState title="No skills in the catalogue yet" body="Skills become searchable when they are added to the network." />
+        <EmptyState title="No skills yet" body="Skills become searchable once they are added to the network." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <DirectoryList>
           {skills.data.map((s) => (
-            <Link key={s.id} href={`/search?q=${encodeURIComponent(s.name)}`}>
-              <Card className="p-4 hover:border-primary/40">
-                <p className="text-sm font-semibold">{s.name}</p>
-                <p className="text-xs text-muted-foreground">{s.category}</p>
-              </Card>
-            </Link>
+            <DirectoryListItem key={s.id}>
+              <article className={DIRECTORY_ROW_LINKED}>
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/search?q=${encodeURIComponent(s.name)}`}
+                    className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}
+                  >
+                    {s.name}
+                  </Link>
+                  <DirectoryMeta items={[s.category]} />
+                </div>
+                <DirectoryTrailing />
+              </article>
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       )}
     </div>
   );

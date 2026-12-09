@@ -35,7 +35,7 @@ export function RecommendForm({ toProfileId }: { toProfileId: string }) {
       <Input name="relationship" placeholder="How you worked together" />
       <Textarea name="body" rows={3} placeholder="Write a recommendation from real work." required />
       {error ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}

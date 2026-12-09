@@ -22,7 +22,7 @@ export default async function SearchPage({
   return (
     <div>
       <PageHeader
-        eyebrow="Discover"
+        eyebrow="IDENTITI"
         title="Search"
         body="People, companies, service brands, product brands, projects, jobs, gigs and services."
       />

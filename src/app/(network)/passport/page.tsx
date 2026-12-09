@@ -35,7 +35,7 @@ export default async function PassportPage({
     listIncomingRecommendationRequests(session.profile.id),
   ]);
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5">
       <RecommendationRequestsInbox requests={requests.data} />
       <PassportView
       profile={session.profile}

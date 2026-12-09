@@ -9,9 +9,9 @@ export default async function NewSiteJournalPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Site journals"
+        eyebrow="IDENTITI"
         title="Start an execution diary"
-        body="Creates a draft journal you can update weekly. Operators publish it after review. This does not create a Vertex site or a verified project passport."
+        body="Creates a draft you can update weekly. Operators publish after review — not a Vertex site or verified project."
       />
       <SiteJournalCreateForm />
     </div>

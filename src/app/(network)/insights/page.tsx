@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { InsightsView } from "@/features/insights/insights-view";
 import { getAuthContext } from "@/lib/data/query";
 import {
@@ -51,9 +52,12 @@ export default async function InsightsPage() {
     experienceCount: experiences.data.length,
   });
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Insights</h1>
-      <p className="text-sm text-muted-foreground">Counts come from real events only. Nothing is estimated.</p>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Insights"
+        body="Counts come from real events only. Nothing is estimated."
+      />
       <InsightsView
         viewCount={visibility.profileViews ?? 0}
         uniqueViewers={visibility.uniqueViewers ?? 0}

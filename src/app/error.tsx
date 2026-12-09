@@ -9,7 +9,7 @@ export default function RootError({ error, reset }: Readonly<{ error: Error & { 
   }, [error]);
 
   return (
-    <main id="main-content" tabIndex={-1} className="page-wrap px-4 py-12 focus:outline-none sm:px-6">
+    <main id="main-content" tabIndex={-1} className="page-wrap px-4 py-6 focus:outline-none sm:px-6 sm:py-8">
       <ErrorState onRetry={reset} />
     </main>
   );

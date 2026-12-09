@@ -15,13 +15,16 @@ export function EmptyState({
 }>) {
   return (
     <div
-      className={cn("rounded-lg border border-border bg-white px-5 py-8 text-left sm:px-6 sm:py-9", className)}
+      className={cn(
+        "rounded-lg border border-border bg-white px-3.5 py-4 text-left motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 sm:px-4 sm:py-5",
+        className,
+      )}
       role="status"
       aria-live="polite"
     >
-      <p className="text-[15px] font-semibold tracking-tight text-foreground">{title}</p>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-text-secondary">{body}</p>
-      {action ? <div className="mt-4">{action}</div> : null}
+      <p className="type-card text-foreground">{title}</p>
+      <p className="mt-1.5 max-w-lg text-sm leading-6 text-text-secondary">{body}</p>
+      {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
 }
@@ -36,11 +39,19 @@ export function ErrorState({
   onRetry?: () => void;
 }>) {
   return (
-    <div className="border border-border bg-white px-6 py-10" role="alert">
-      <p className="type-section">{title}</p>
-      <p className="mt-2 max-w-lg text-sm leading-6 text-text-secondary">{publicErrorMessage(message)}</p>
+    <div
+      className="mx-auto max-w-xl rounded-lg border border-border bg-white px-3.5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:px-4 sm:py-5"
+      role="alert"
+    >
+      <p className="type-micro text-brand">IDENTITI</p>
+      <p className="type-card mt-1.5 text-foreground sm:text-lg">{title}</p>
+      <p className="mt-1.5 max-w-lg text-sm leading-6 text-text-secondary">{publicErrorMessage(message)}</p>
       {onRetry ? (
-        <button type="button" className="mt-4 text-sm font-medium text-brand hover:underline" onClick={onRetry}>
+        <button
+          type="button"
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+          onClick={onRetry}
+        >
           Try again
         </button>
       ) : null}

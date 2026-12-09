@@ -5,7 +5,7 @@ export function YoutubeEmbed({ url, title }: { url: string | null | undefined; t
   const embed = youtubeEmbedUrl(url);
   if (embed) {
     return (
-      <div className="mt-3 aspect-video overflow-hidden rounded-xl bg-black">
+      <div className="mt-3 aspect-video overflow-hidden rounded-lg bg-black">
         <iframe
           src={embed}
           title={title ?? "Project video"}
@@ -19,7 +19,7 @@ export function YoutubeEmbed({ url, title }: { url: string | null | undefined; t
   const file = isUploadedVideoRef(url) ? publicMediaUrl(url) : null;
   if (!file) return null;
   return (
-    <div className="mt-3 aspect-video overflow-hidden rounded-xl bg-black">
+    <div className="mt-3 aspect-video overflow-hidden rounded-lg bg-black">
       <video src={file} title={title ?? "Project video"} className="h-full w-full" controls playsInline />
     </div>
   );

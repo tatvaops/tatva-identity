@@ -100,7 +100,7 @@ function TimelineEntryItem({
         className={cn("absolute left-1 top-5 size-3.5 rounded-full border-2 ring-4 ring-background sm:left-3", risk.marker)}
         aria-hidden
       />
-      <article className="surface-card p-4 sm:p-5">
+      <article className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-foreground">Week {entry.weekNumber}</span>
           <span className="text-border-strong" aria-hidden>
@@ -109,7 +109,7 @@ function TimelineEntryItem({
           <span className="text-xs text-muted-foreground">{entry.entryType}</span>
           <Chip className={cn("ml-auto", risk.className)}>{risk.label}</Chip>
         </div>
-        <h3 className="type-card mt-2.5 break-words">{entry.title}</h3>
+        <h3 className="type-card mt-2 break-words sm:mt-2.5">{entry.title}</h3>
         {place || posted ? (
           <p className="type-meta mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
             {place ? (
@@ -191,13 +191,13 @@ export function SiteJournalView({
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 pb-14">
-      <div>
+    <div className="mx-auto max-w-5xl space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+      <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
         <PageHeader
-          eyebrow="Site journal · execution diary"
+          eyebrow="IDENTITI · execution diary"
           title={journal.title}
           body={placeLine || journal.description}
-          className="mb-4"
+          className="mb-3 sm:mb-4"
         />
         <div className="flex flex-wrap items-center gap-1.5">
           <DemoBadge id={journal.id} />
@@ -214,7 +214,7 @@ export function SiteJournalView({
       {journal.viewerRole === "invited" ? <InvitationBanner journal={journal} /> : null}
 
       <aside
-        className="flex gap-3 rounded-lg border border-border bg-surface-muted px-4 py-3 text-sm leading-6 text-text-secondary"
+        className="flex gap-2.5 rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-sm leading-6 text-text-secondary sm:gap-3 sm:px-4 sm:py-3"
         aria-label="What this page is"
       >
         <Info className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -237,18 +237,18 @@ export function SiteJournalView({
       {journal.description && placeLine ? (
         <section>
           <h2 className="type-micro">About this site</h2>
-          <p className="type-lead mt-2 max-w-3xl whitespace-pre-line break-words">{journal.description}</p>
+          <p className="type-lead mt-1.5 max-w-3xl whitespace-pre-line break-words sm:mt-2">{journal.description}</p>
         </section>
       ) : null}
 
       {journal.aiSummary ? (
-        <section className="rounded-lg border border-brand/20 bg-secondary/60 p-4 sm:p-5">
+        <section className="rounded-lg border border-brand/20 bg-secondary/60 p-3.5 sm:p-4">
           <h2 className="type-micro flex items-center gap-1.5 text-brand">
             <Sparkles className="size-3.5" aria-hidden />
             AI-assisted summary
           </h2>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">{journal.aiSummary}</p>
-          <p className="mt-2 text-xs text-muted-foreground">Generated only from journal fields and weekly entries.</p>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary sm:mt-2">{journal.aiSummary}</p>
+          <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">Generated only from journal fields and weekly entries.</p>
         </section>
       ) : null}
 
@@ -258,20 +258,20 @@ export function SiteJournalView({
         </h2>
         <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3">
           {signals.map((signal) => (
-            <div key={signal.label} className="min-w-0 bg-white px-4 py-4 sm:px-5">
+            <div key={signal.label} className="min-w-0 bg-white px-3.5 py-3 sm:px-5 sm:py-4">
               <dt className="type-micro">{signal.label}</dt>
-              <dd className="mt-1.5 break-words text-sm leading-6 text-foreground">{signal.value}</dd>
+              <dd className="mt-1 break-words text-sm leading-6 text-foreground sm:mt-1.5">{signal.value}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-xs text-muted-foreground">Taken from the most recent weekly entries of each type.</p>
+        <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">Taken from the most recent weekly entries of each type.</p>
       </section>
 
       <JournalPeoplePanel journal={journal} />
 
       {journal.canEdit ? <SiteJournalEntryComposer slug={journal.slug} /> : null}
 
-      <section aria-labelledby="journal-timeline" className="space-y-5">
+      <section aria-labelledby="journal-timeline" className="space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 id="journal-timeline" className="type-section">
             Weekly timeline
@@ -283,15 +283,15 @@ export function SiteJournalView({
           ) : null}
         </div>
         {entryCount === 0 ? (
-          <div className="rounded-lg border border-dashed border-border-strong bg-surface-muted/60 px-5 py-8">
+          <div className="rounded-lg border border-dashed border-border-strong bg-surface-muted/60 px-3.5 py-5 sm:px-5 sm:py-6">
             <p className="type-micro">No weekly entries yet</p>
-            <p className="mt-2 max-w-lg text-sm leading-6 text-text-secondary">
+            <p className="mt-1.5 max-w-lg text-sm leading-6 text-text-secondary sm:mt-2">
               Each week the journal owner records what changed on site — procurement, labour, milestones and risk.
               {journal.canEdit ? " Add the first entry with the form above." : " Entries will appear here as they are posted."}
             </p>
           </div>
         ) : (
-          <ol className="relative space-y-6 before:absolute before:bottom-2 before:left-[0.6875rem] before:top-2 before:w-px before:bg-border sm:before:left-[1.1875rem]">
+          <ol className="relative space-y-4 sm:space-y-5 before:absolute before:bottom-2 before:left-[0.6875rem] before:top-2 before:w-px before:bg-border sm:before:left-[1.1875rem]">
             {journal.timelineEntries.map((entry) => (
               <TimelineEntryItem
                 key={entry.id}

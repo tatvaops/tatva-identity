@@ -19,7 +19,7 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
     <TabsPrimitive.Trigger
       className={cn(
         // Inset ring: the list scrolls horizontally, which would clip an offset focus ring.
-        "min-h-11 shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-medium text-muted-foreground focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:text-foreground",
+        "min-h-11 shrink-0 border-b-2 border-transparent px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors focus-visible:ring-inset focus-visible:ring-offset-0 data-[state=active]:border-brand data-[state=active]:text-foreground sm:min-h-10 sm:px-3 sm:py-2.5",
         className,
       )}
       {...props}
@@ -28,5 +28,5 @@ export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof
 }
 
 export function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Content>) {
-  return <TabsPrimitive.Content className={cn("pt-5", className)} {...props} />;
+  return <TabsPrimitive.Content className={cn("pt-3.5 sm:pt-4", className)} {...props} />;
 }

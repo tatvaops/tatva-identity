@@ -142,13 +142,13 @@ function MobileActionBar({ children }: { children: ReactNode }) {
 
 function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return (
-    <div className="flex min-w-0 flex-1 basis-40 items-start gap-2.5 bg-white px-4 py-3.5">
-      <span className="mt-0.5 text-muted-foreground [&_svg]:size-4" aria-hidden>
+    <div className="flex min-w-0 flex-1 basis-32 items-start gap-2 bg-white px-2.5 py-2 sm:basis-36 sm:px-3.5 sm:py-2.5">
+      <span className="mt-0.5 text-muted-foreground [&_svg]:size-3.5 sm:[&_svg]:size-4" aria-hidden>
         {icon}
       </span>
       <div className="min-w-0">
         <dt className="type-micro">{label}</dt>
-        <dd className="mt-1 break-words text-sm font-semibold text-foreground">{value}</dd>
+        <dd className="mt-0.5 break-words text-sm font-semibold text-foreground">{value}</dd>
       </div>
     </div>
   );
@@ -156,9 +156,9 @@ function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: s
 
 function ProseSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-border pt-6">
+    <section className="border-t border-border pt-3.5 sm:pt-5">
       <h2 className="type-section">{title}</h2>
-      <div className="mt-3 text-[15px] leading-7 text-text-secondary">{children}</div>
+      <div className="mt-1.5 text-[15px] leading-6 text-text-secondary sm:mt-2.5 sm:leading-7">{children}</div>
     </section>
   );
 }
@@ -241,7 +241,7 @@ export function JobDetail({
   const facts = factRows.filter((row): row is { icon: ReactNode; label: string; value: string } => row !== null);
 
   const panel = (
-    <div className="surface-card space-y-4 p-5">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-3.5 sm:space-y-3.5 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="type-card">{panelTitle(state)}</h2>
         {job.easyApply && !job.closedAt ? <Badge variant="outline">Easy apply</Badge> : null}
@@ -315,11 +315,11 @@ export function JobDetail({
 
   return (
     <div className={cn(state === "open" && "pb-24 lg:pb-0")}>
-      <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <header className="min-w-0 lg:col-start-1 lg:row-start-1">
+      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-8 lg:gap-y-5">
+        <header className="min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 lg:col-start-1 lg:row-start-1">
           <p className="type-micro text-brand">{organisation?.name ?? "Job"}</p>
-          <h1 className="type-display mt-3 break-words text-[2rem] sm:text-[2.5rem]">{job.title}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <h1 className="type-display mt-1.5 break-words text-[1.65rem] sm:mt-2.5 sm:text-[2.35rem]">{job.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-2.5">
             <DemoBadge id={job.id} />
             <StatusBadge state={state} closed={Boolean(job.closedAt)} />
             {state === "applied" && appliedStatus ? (
@@ -327,7 +327,7 @@ export function JobDetail({
             ) : null}
           </div>
           {facts.length > 0 ? (
-            <dl className="mt-6 flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border">
+            <dl className="mt-3.5 flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border sm:mt-4">
               {facts.map((fact) => (
                 <Fact key={fact.label} icon={fact.icon} label={fact.label} value={fact.value} />
               ))}
@@ -337,7 +337,7 @@ export function JobDetail({
         </header>
 
         <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Apply">
-          <div className="space-y-4 lg:sticky lg:top-24">
+          <div className="space-y-3 sm:space-y-4 lg:sticky lg:top-24">
             {panel}
             {organisation ? (
               <div className="hidden lg:block">
@@ -352,7 +352,7 @@ export function JobDetail({
           </div>
         </aside>
 
-        <article className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
+        <article className="min-w-0 space-y-4 sm:space-y-5 lg:col-start-1 lg:row-start-2">
           <ProseSection title="Overview">
             {job.description ? (
               <p className="whitespace-pre-line break-words">{job.description}</p>
@@ -494,18 +494,18 @@ export function GigDetail({
   const headline = [gig.startLabel, gig.shiftLabel, gig.payLabel].filter(Boolean) as string[];
 
   const panel = (
-    <div className="surface-card space-y-4 p-5">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-3.5 sm:space-y-3.5 sm:p-4">
       <h2 className="type-card">{panelTitle(state)}</h2>
       {gig.payLabel ? (
         <div>
           <p className="type-micro">Pay</p>
-          <p className="mt-1 text-xl font-semibold tracking-tight text-foreground">{gig.payLabel}</p>
+          <p className="mt-1 text-lg font-semibold tracking-tight text-foreground sm:text-xl">{gig.payLabel}</p>
         </div>
       ) : null}
       {state === "open" ? (
         <p className="text-sm leading-6 text-text-secondary">
           {userId
-            ? "The organisation posting this gig sees your public IDENTITI passport when you apply."
+            ? "The organisation sees your public IDENTITI passport when you apply."
             : "Sign in with your IDENTITI passport to apply."}
         </p>
       ) : (
@@ -572,11 +572,11 @@ export function GigDetail({
 
   return (
     <div className={cn(state === "open" && "pb-24 lg:pb-0")}>
-      <div className="mx-auto grid max-w-5xl gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <header className="min-w-0 lg:col-start-1 lg:row-start-1">
+      <div className="mx-auto grid max-w-5xl gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-8 lg:gap-y-5">
+        <header className="min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 lg:col-start-1 lg:row-start-1">
           <p className="type-micro text-brand">Gig{gig.trade ? ` · ${gig.trade}` : ""}</p>
-          <h1 className="type-display mt-3 break-words text-[2rem] sm:text-[2.5rem]">{gig.title}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <h1 className="type-display mt-1.5 break-words text-[1.65rem] sm:mt-2.5 sm:text-[2.35rem]">{gig.title}</h1>
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-2.5">
             <DemoBadge id={gig.id} />
             <StatusBadge state={state} closed={Boolean(gig.closedAt)} />
             {state === "applied" && appliedStatus ? (
@@ -586,7 +586,7 @@ export function GigDetail({
           {organisation ? (
             <Link
               href={`/org/${organisation.slug}`}
-              className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+              className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:mt-2.5 sm:min-h-0"
             >
               {organisation.name}
             </Link>
@@ -604,7 +604,7 @@ export function GigDetail({
           <div className="lg:sticky lg:top-24">{panel}</div>
         </aside>
 
-        <article className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-2">
+        <article className="min-w-0 space-y-4 sm:space-y-5 lg:col-start-1 lg:row-start-2">
           {facts.length > 0 && (
             <section>
               <h2 className="sr-only">Gig details</h2>

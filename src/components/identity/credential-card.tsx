@@ -14,28 +14,28 @@ export function CredentialCard({ credential }: { credential: ProfileCertificatio
   return (
     <div
       className={cn(
-        "rounded-xl border p-3",
-        state === "revoked" && "border-rose-200 bg-rose-50/50",
-        state === "expired" && "border-amber-200 bg-amber-50/40",
-        !inactive && "border-border bg-white",
+        "flex min-w-0 items-start gap-3 py-0.5",
+        state === "revoked" && "rounded-md bg-destructive/5 px-2",
+        state === "expired" && "rounded-md bg-amber-50/50 px-2",
       )}
     >
-      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-        {credentialCategoryLabel(credential.category)}
-      </p>
-      <p className="mt-1 text-sm font-medium">{credential.name}</p>
-      {credential.issuer && <p className="text-xs text-muted-foreground">{credential.issuer}</p>}
-      <p className="mt-1 text-xs text-muted-foreground">
-        {[credential.issueDate ? `Issued ${credential.issueDate}` : null, credential.expiryDate ? `Expires ${credential.expiryDate}` : null]
-          .filter(Boolean)
-          .join(" · ")}
-      </p>
-      {credential.credentialIdPublic && (
-        <p className="mt-1 font-mono text-[11px] text-muted-foreground">{credential.credentialIdPublic}</p>
-      )}
+      <div className="min-w-0 flex-1">
+        <p className="type-micro">{credentialCategoryLabel(credential.category)}</p>
+        <p className="type-card mt-0.5 break-words">{credential.name}</p>
+        {credential.issuer ? <p className="mt-0.5 text-sm text-muted-foreground">{credential.issuer}</p> : null}
+        <p className="type-meta mt-0.5 text-muted-foreground">
+          {[
+            credential.issueDate ? `Issued ${credential.issueDate}` : null,
+            credential.expiryDate ? `Expires ${credential.expiryDate}` : null,
+            credential.credentialIdPublic,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      </div>
       <Badge
         variant={state === "verified" ? "verify" : state === "revoked" ? "warning" : inactive ? "warning" : "outline"}
-        className="mt-2"
+        className="shrink-0 capitalize"
       >
         {CREDENTIAL_STATE_LABEL[state]}
       </Badge>

@@ -23,7 +23,7 @@ type Pending = "send" | "resend" | "verify" | null;
 
 /** Fields sit on the ink stage: solid white, 16px text (no iOS zoom), white focus ring off the ink. */
 const FIELD =
-  "h-12 rounded-md border-transparent px-3.5 text-base focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:bg-white/85 disabled:text-foreground/70";
+  "h-11 rounded-md border-transparent px-3.5 text-base focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:bg-white/85 disabled:text-foreground/70 sm:h-10";
 const TEXT_ACTION =
   "min-h-11 rounded-sm text-sm text-white/85 underline-offset-4 hover:text-white hover:underline focus-visible:ring-white focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:text-white/45 disabled:no-underline";
 
@@ -154,12 +154,13 @@ export function SignInForm() {
 
   return (
     <div className="w-full max-w-[27rem]">
-        <h1 className="type-display text-[1.85rem] text-white sm:text-[2.15rem]">{t.title}</h1>
-        <p id="sign-in-help" className="mt-2.5 max-w-sm text-[15px] leading-6 text-white/70">
+        <p className="type-micro text-white/65">WhatsApp OTP</p>
+        <h1 className="type-display mt-2 text-[1.75rem] text-white sm:text-[2.05rem]">{t.title}</h1>
+        <p id="sign-in-help" className="mt-2 max-w-sm text-sm leading-6 text-white/70 sm:text-[15px]">
           {helpText}
         </p>
         <form
-          className="mt-6 space-y-3"
+          className="mt-5 space-y-3 sm:mt-6"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -169,7 +170,7 @@ export function SignInForm() {
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="grid h-12 shrink-0 place-items-center rounded-md border border-white/15 bg-white/[0.08] px-3.5 text-[15px] font-medium text-white/85"
+              className="grid h-11 shrink-0 place-items-center rounded-md border border-white/15 bg-white/[0.08] px-3 text-[15px] font-medium text-white/85 sm:h-10"
             >
               {t.countryCode}
             </span>
@@ -217,7 +218,7 @@ export function SignInForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-12 w-full bg-white text-[15px] font-semibold text-ink hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-ink"
+            className="h-11 w-full bg-brand text-[15px] font-semibold text-white hover:bg-brand-hover focus-visible:ring-white focus-visible:ring-offset-ink sm:h-10"
             disabled={busy}
             aria-disabled={busy}
           >
@@ -263,7 +264,7 @@ export function SignInForm() {
           </output>
         ) : null}
         {errorText ? (
-          <p id="sign-in-error" className="mt-3 text-sm leading-6 text-rose-300" role="alert">
+          <p id="sign-in-error" className="mt-3 text-sm leading-6 text-red-300" role="alert">
             {errorText}
           </p>
         ) : null}
@@ -283,10 +284,10 @@ export function SignInFormSkeleton({ label }: Readonly<{ label: string }>) {
         <div className="mt-3 h-4 w-full max-w-sm rounded bg-white/10" />
         <div className="mt-2 h-4 w-2/3 rounded bg-white/10" />
         <div className="mt-6 flex gap-2">
-          <div className="h-12 w-14 rounded-md bg-white/[0.08]" />
-          <div className="h-12 flex-1 rounded-md bg-white/15" />
+          <div className="h-11 w-14 rounded-md bg-white/[0.08] sm:h-10" />
+          <div className="h-11 flex-1 rounded-md bg-white/15 sm:h-10" />
         </div>
-        <div className="mt-3 h-12 rounded-md bg-white/25" />
+        <div className="mt-3 h-11 rounded-md bg-white/25 sm:h-10" />
       </div>
     </div>
   );

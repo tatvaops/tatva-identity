@@ -20,7 +20,7 @@ import { userCanManageOrganisation } from "@/lib/data/workspace";
 import { asOrgRole, canEditOrganisation, canManageMembers, orgRoleLabel } from "@/lib/domain/org-permissions";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { QueryNotice } from "@/components/states/empty-state";
-import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/section";
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof createServerSupabase>>>;
 
@@ -108,12 +108,13 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
 
   if (!canEditOrganisation(role)) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-xl font-semibold">{org.data.name}</h1>
-        <Card className="space-y-3 p-5 text-sm">
-          <p>
-            You are a <strong>{orgRoleLabel(role).toLowerCase()}</strong> here. Recruiters post and manage jobs and gigs and their applications.
-            Organisation details, credentials, projects and members are managed by its owners and admins.
+      <div className="space-y-4 sm:space-y-5">
+        <PageHeader eyebrow="IDENTITI" title={org.data.name} body="Recruiter access on this organisation." />
+        <div className="space-y-3 rounded-lg border border-border bg-white p-3.5 text-sm sm:p-5">
+          <p className="leading-6 text-text-secondary">
+            You are a <strong className="text-foreground">{orgRoleLabel(role).toLowerCase()}</strong> here.
+            Recruiters post and manage jobs and gigs and their applications. Organisation details, credentials,
+            projects and members are managed by its owners and admins.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link className="font-medium text-brand underline-offset-4 hover:underline" href="/jobs/create">
@@ -126,7 +127,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
               View the organisation page
             </Link>
           </div>
-        </Card>
+        </div>
         <OrganisationLeaveButton organisationId={org.data.id} organisationName={org.data.name} />
       </div>
     );
@@ -138,8 +139,8 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
     .map((link) => ({ id: link.project.id, name: link.project.name }));
 
   return (
-    <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Edit {org.data.name}</h1>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader eyebrow="IDENTITI" title={`Edit ${org.data.name}`} body="Business passport, members, and catalogue." />
       <OrganisationForm org={org.data} />
       {canManageMembers(role) ? (
         <>

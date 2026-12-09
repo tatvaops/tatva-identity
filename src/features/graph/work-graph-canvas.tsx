@@ -22,7 +22,7 @@ export function WorkGraphCanvas({
         id: self.id,
         position: { x: 280, y: 180 },
         data: { label: self.fullName },
-        style: { borderRadius: 12, padding: 8, fontSize: 12 },
+        style: { borderRadius: 8, padding: 8, fontSize: 12, border: "1px solid #e5e7eb", background: "#fff" },
       },
     ];
     const nextEdges: Edge[] = [];
@@ -31,7 +31,7 @@ export function WorkGraphCanvas({
         id: person.id,
         position: { x: 40 + (index % 3) * 180, y: 20 + Math.floor(index / 3) * 80 },
         data: { label: person.fullName },
-        style: { borderRadius: 12, padding: 8, fontSize: 12 },
+        style: { borderRadius: 8, padding: 8, fontSize: 12, border: "1px solid #e5e7eb", background: "#fff" },
       });
       nextEdges.push({ id: `ww-${person.id}`, source: self.id, target: person.id, label: "worked with" });
     });
@@ -40,7 +40,7 @@ export function WorkGraphCanvas({
         id: org.id,
         position: { x: 40 + (index % 3) * 180, y: 320 + Math.floor(index / 3) * 80 },
         data: { label: org.name },
-        style: { borderRadius: 12, padding: 8, fontSize: 12, background: "#eef2ff" },
+        style: { borderRadius: 8, padding: 8, fontSize: 12, border: "1px solid #d7dbe8", background: "#f1f3f7" },
       });
       nextEdges.push({ id: `org-${org.id}`, source: self.id, target: org.id, label: "organisation" });
     });
@@ -49,7 +49,7 @@ export function WorkGraphCanvas({
         id: project.id,
         position: { x: 560, y: 40 + index * 80 },
         data: { label: project.name },
-        style: { borderRadius: 12, padding: 8, fontSize: 12, background: "#ecfdf5" },
+        style: { borderRadius: 8, padding: 8, fontSize: 12, border: "1px solid #dde1ea", background: "#f6f7fa" },
       });
       nextEdges.push({ id: `proj-${project.id}`, source: self.id, target: project.id, label: "project" });
     });
@@ -57,7 +57,7 @@ export function WorkGraphCanvas({
   }, [self, workedWith, organisations, projects]);
 
   return (
-    <div className="h-[480px] overflow-hidden rounded-2xl border border-border bg-white">
+    <div className="h-[420px] overflow-hidden rounded-lg border border-border bg-white sm:h-[460px]">
       <ReactFlow nodes={nodes} edges={edges} fitView>
         <Background />
         <Controls />

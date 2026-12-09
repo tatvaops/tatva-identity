@@ -13,6 +13,7 @@ export default async function ServicesPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="IDENTITI"
         title="Services"
         body="What organisations actually provide — catalogues from live business passports."
         action={
@@ -23,7 +24,7 @@ export default async function ServicesPage() {
       />
       <QueryNotice configured={services.meta.configured} error={services.meta.error} />
       {services.data.length === 0 ? (
-        <EmptyState title="No services yet" body="Organisation service catalogues will appear here." />
+        <EmptyState title="No services yet" body="Organisation service catalogues appear here when published." />
       ) : (
         <DirectoryList>
           {services.data.map((s) => (

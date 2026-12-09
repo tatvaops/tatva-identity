@@ -107,7 +107,7 @@ export function ApplicationsView({
     return (
       <EmptyState
         title="No applications yet"
-        body={`People who apply to this ${kind} with their IDENTITI passport appear here. You can then move them through review, shortlist and interview, and message them directly.`}
+        body={`Applicants with an IDENTITI passport show up here for this ${kind}. Review, shortlist, interview, and message from this list.`}
       />
     );
   }
@@ -117,7 +117,7 @@ export function ApplicationsView({
         {applications.length} {applications.length === 1 ? "application" : "applications"} · status changes are saved
         to the live application record.
       </p>
-      <ul className="space-y-4">
+      <ul className="space-y-3 sm:space-y-3.5">
         {applications.map((application) => (
           <li key={application.id} className="overflow-hidden rounded-lg border border-border bg-white">
             {application.profile ? (
@@ -127,9 +127,9 @@ export function ApplicationsView({
                 </DirectoryListItem>
               </DirectoryList>
             ) : (
-              <p className="px-4 py-3 text-sm text-muted-foreground">Applicant profile is not public.</p>
+              <p className="px-3.5 py-2.5 text-sm text-muted-foreground sm:px-4 sm:py-3">Applicant profile is not public.</p>
             )}
-            <div className="space-y-4 border-t border-border px-4 py-4 sm:px-5">
+            <div className="space-y-3 border-t border-border px-3.5 py-3 sm:space-y-3.5 sm:px-5 sm:py-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="type-micro">Status</span>
@@ -226,52 +226,52 @@ export function MyApplicationsTable({
   const [busyId, setBusyId] = useState<string | null>(null);
   return (
     <div className="space-y-3">
-      <ul className="space-y-3" aria-label="Your applications">
+      <DirectoryList aria-label="Your applications">
         {rows.map((row) => {
           const applied = safeDate(row.createdAt);
           return (
-            <li key={row.id} className="overflow-hidden rounded-lg border border-border bg-white p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="type-micro">{row.kind === "job" ? "Job" : "Gig"}</p>
-                    <Link
-                      className="type-card mt-1 block break-words text-foreground underline-offset-4 hover:text-brand hover:underline focus-visible:underline focus-visible:outline-none"
-                      href={row.href}
-                    >
-                      {row.title}
-                    </Link>
-                    {applied ? <p className="type-meta mt-1">Applied {applied}</p> : null}
-                  </div>
-                  <Badge variant={statusVariant(row.status)}>{applicationStatusLabel(row.status)}</Badge>
+            <DirectoryListItem key={row.id} className="px-3 py-3 sm:px-4 sm:py-3.5">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+                <div className="min-w-0 flex-1">
+                  <p className="type-micro text-brand">{row.kind === "job" ? "Job" : "Gig"}</p>
+                  <Link
+                    className="type-card mt-0.5 block break-words text-foreground underline-offset-4 hover:text-brand hover:underline focus-visible:underline focus-visible:outline-none"
+                    href={row.href}
+                  >
+                    {row.title}
+                  </Link>
+                  {applied ? <p className="type-meta mt-0.5">Applied {applied}</p> : null}
                 </div>
-                <div className="mt-4">
-                  <StatusTrack status={row.status} />
+                <Badge variant={statusVariant(row.status)}>{applicationStatusLabel(row.status)}</Badge>
+              </div>
+              <div className="mt-2.5 sm:mt-3">
+                <StatusTrack status={row.status} />
+              </div>
+              {canApplicantWithdraw(row.status) ? (
+                <div className="mt-2.5 flex justify-end border-t border-border pt-2.5 sm:mt-3 sm:pt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className={cn(TAP, "w-full sm:w-auto")}
+                    disabled={pending}
+                    aria-busy={pending && busyId === row.id}
+                    onClick={() => {
+                      setBusyId(row.id);
+                      start(async () => {
+                        const result = await withdrawApplication(row.kind, row.id);
+                        if (!result.ok) setError(result.error);
+                        else router.refresh();
+                      });
+                    }}
+                  >
+                    {pending && busyId === row.id ? "Withdrawing…" : "Withdraw application"}
+                  </Button>
                 </div>
-                {canApplicantWithdraw(row.status) ? (
-                  <div className="mt-4 flex justify-end border-t border-border pt-3">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className={cn(TAP, "w-full sm:w-auto")}
-                      disabled={pending}
-                      aria-busy={pending && busyId === row.id}
-                      onClick={() => {
-                        setBusyId(row.id);
-                        start(async () => {
-                          const result = await withdrawApplication(row.kind, row.id);
-                          if (!result.ok) setError(result.error);
-                          else router.refresh();
-                        });
-                      }}
-                    >
-                      {pending && busyId === row.id ? "Withdrawing…" : "Withdraw application"}
-                    </Button>
-                  </div>
-                ) : null}
-            </li>
+              ) : null}
+            </DirectoryListItem>
           );
         })}
-      </ul>
+      </DirectoryList>
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}

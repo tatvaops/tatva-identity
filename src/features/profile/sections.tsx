@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Building2, MapPin } from "lucide-react";
 import { CompanyCard, PassportStrength, ProjectCard, ServiceLedger } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { CredentialCard } from "@/components/identity/credential-card";
@@ -48,7 +49,7 @@ function ProfileSection({
   className?: string;
 }) {
   return (
-    <section className={cn("surface-card min-w-0 p-4 sm:p-6", className)}>
+    <section className={cn("min-w-0 rounded-lg border border-border bg-white p-3.5 sm:p-4", className)}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2 className="type-section">{title}</h2>
@@ -92,7 +93,7 @@ export function ProfileHeader({
         <InitialsAvatar
           initials={initialsFromName(profile.fullName)}
           hue={hueFromId(profile.id)}
-          size={96}
+          size={88}
           src={profile.avatarPath}
           className="relative z-10 ring-4 ring-white shadow-sm"
         />
@@ -149,7 +150,7 @@ export function ProfileMetricStrip({ metrics }: { metrics: ProfileMetric[] }) {
   return (
     <dl
       aria-label="Profile evidence"
-      className="surface-card grid grid-cols-2 gap-x-4 gap-y-4 px-4 py-4 sm:flex sm:flex-wrap sm:gap-x-12 sm:px-6 sm:py-5"
+      className="grid grid-cols-2 gap-x-4 gap-y-4 rounded-lg border border-border bg-white px-4 py-4 sm:flex sm:flex-wrap sm:gap-x-12 sm:px-5 sm:py-4"
     >
       {metrics.map((metric) => (
         <div key={metric.id} className="min-w-0">
@@ -208,12 +209,12 @@ export function ExperienceSection({
           body="Self-declared roles appear here. Verified engagements stay in work history."
         />
       ) : (
-        <ol className="relative ml-1.5 space-y-6 border-l border-border pl-6">
+        <ol className="relative ml-1.5 space-y-4 border-l border-border pl-5 sm:space-y-5 sm:pl-6">
           {experiences.map((exp) => (
             <li key={exp.id} className="relative min-w-0">
               <span
                 className={cn(
-                  "absolute -left-[30px] top-1.5 size-2.5 rounded-full ring-4 ring-white",
+                  "absolute -left-[26px] top-1.5 size-2.5 rounded-full ring-4 ring-white sm:-left-[30px]",
                   exp.source === "organisation_verified" ? "bg-verify" : "border-2 border-border-strong bg-white",
                 )}
                 aria-hidden
@@ -249,13 +250,13 @@ export function VerifiedExperienceSection({ rows }: { rows: ServiceLedgerRow[] }
   return (
     <ProfileSection
       title="Verified work history"
-      description="Derived from Tatva operational records when Vertex is connected. Not an editable resume."
+      description="Derived from Tatva operational records when connected. Not an editable resume."
       className="border-l-2 border-l-verify"
     >
       {rows.length === 0 ? (
         <EmptyState
           title="No verified work history yet"
-          body="Verified engagements appear here when Vertex is connected. This is not filled with self-declared roles."
+          body="Verified engagements appear when operational records are connected — not self-declared roles."
         />
       ) : (
         <>
@@ -296,13 +297,15 @@ export function ProjectPortfolio({
   return (
     <ProfileSection title="Projects" action={canEdit ? <ProfileSectionEdit kind="project" label="Add" /> : undefined}>
       {projects.length === 0 ? (
-        <EmptyState title="No verified projects yet" body="Opted-in contributions link to the canonical project page." />
+        <EmptyState title="No verified projects yet" body="Opted-in contributions link to the project page." />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <DirectoryList>
           {projects.map((p) => (
-            <ProjectCard key={p.id} project={p} />
+            <DirectoryListItem key={p.id}>
+              <ProjectCard project={p} />
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       )}
     </ProfileSection>
   );
@@ -332,7 +335,7 @@ export function SkillsSection({
       action={canEdit ? <ProfileSectionEdit kind="skill" label="Add" /> : undefined}
     >
       {skills.length === 0 ? (
-        <EmptyState title="No skills yet" body="Skills you add will show their verification level." />
+        <EmptyState title="No skills yet" body="Skills you add show their verification level." />
       ) : (
         <div className="flex flex-wrap gap-2">
           {skills.map((s) => (
@@ -370,13 +373,17 @@ export function CredentialsSection({
       action={canEdit ? <ProfileSectionEdit kind="certification" label="Add" /> : undefined}
     >
       {certifications.length === 0 ? (
-        <EmptyState title="No public credentials yet" body="Public credentials show name, issuer and state. Documents stay private." />
+        <EmptyState title="No public credentials yet" body="Name, issuer, and state are public. Documents stay private." />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <DirectoryList>
           {certifications.map((c) => (
-            <CredentialCard key={c.id} credential={c} />
+            <DirectoryListItem key={c.id}>
+              <div className="px-3.5 py-3 sm:px-4 sm:py-3.5">
+                <CredentialCard credential={c} />
+              </div>
+            </DirectoryListItem>
           ))}
-        </div>
+        </DirectoryList>
       )}
     </ProfileSection>
   );
@@ -397,7 +404,7 @@ export function RecommendationsSection({
     <ProfileSection title="Recommendations">
       <div className="space-y-3">
         {recommendations.length === 0 && (
-          <EmptyState title="No recommendations yet" body="Verified references will appear here." />
+          <EmptyState title="No recommendations yet" body="Verified references appear here." />
         )}
         {recommendations.map((r) => (
           <figure key={r.id} className="rounded-lg border-l-2 border-l-brand bg-surface-muted px-4 py-4">
@@ -450,20 +457,25 @@ export function IndependentServicesSection({
           }
         />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <DirectoryList>
           {services.map((service) => (
-            <li key={service.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
-              <p className="type-card break-words">{service.name}</p>
-              {service.description ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{service.description}</p> : null}
-              {service.locations.length > 0 ? (
-                <p className="mt-2 text-xs text-muted-foreground">{service.locations.join(", ")}</p>
-              ) : null}
-              {service.availabilityLabel ? (
-                <p className="mt-1 text-xs text-muted-foreground">{service.availabilityLabel}</p>
-              ) : null}
-            </li>
+            <DirectoryListItem key={service.id}>
+              <div className="flex min-h-[4.25rem] min-w-0 items-start gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                <div className="min-w-0 flex-1">
+                  <p className="type-card break-words">{service.name}</p>
+                  {service.description ? (
+                    <p className="mt-0.5 line-clamp-2 text-sm text-text-secondary">{service.description}</p>
+                  ) : null}
+                  {(service.locations.length > 0 || service.availabilityLabel) && (
+                    <p className="type-meta mt-0.5 text-muted-foreground">
+                      {[service.locations.join(", "), service.availabilityLabel].filter(Boolean).join(" · ")}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </DirectoryListItem>
           ))}
-        </ul>
+        </DirectoryList>
       )}
     </ProfileSection>
   );
@@ -481,7 +493,7 @@ export function ProfileSidebar({
   const availability = AVAILABILITY_COPY[profile.availabilityStatus] ?? AVAILABILITY_COPY.not_looking;
   return (
     <aside className="hidden space-y-4 lg:sticky lg:top-20 lg:block lg:self-start">
-      <section className="surface-card p-4 sm:p-5" aria-labelledby="profile-availability">
+      <section className="rounded-lg border border-border bg-white p-3.5 sm:p-4" aria-labelledby="profile-availability">
         <div className="flex items-center justify-between gap-3">
           <h2 id="profile-availability" className="type-micro">
             Availability
@@ -534,7 +546,7 @@ export function ProfilePosts({ posts, author }: { posts: Post[]; author: PublicP
         Posts
       </h2>
       {posts.length === 0 ? (
-        <EmptyState title="No posts yet" body="Updates from this professional will appear here." />
+        <EmptyState title="No posts yet" body="Updates from this professional appear here." />
       ) : (
         posts.map((p) => <PostCard key={p.id} post={p} author={author} />)
       )}

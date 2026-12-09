@@ -64,7 +64,7 @@ function DirectoryFilters({
         <select
           name="availability"
           defaultValue={availability}
-          className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground lg:h-10"
+          className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-10"
         >
           <option value="">Any availability</option>
           {AVAILABILITY_OPTIONS.map(([value, label]) => (
@@ -90,11 +90,11 @@ export function PassportDirectoryHero({
   body,
 }: Readonly<{ micro: string; title: string; body: string }>) {
   return (
-    <section className="passport-directory-hero relative -mx-3 mb-8 overflow-hidden px-5 py-10 text-white sm:-mx-6 sm:px-8 sm:py-12">
+    <section className="passport-directory-hero relative -mx-3 mb-5 overflow-hidden px-4 py-6 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700 sm:-mx-6 sm:mb-5 sm:px-7 sm:py-8">
       <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
-      <p className="type-micro mt-2 text-white/55">{micro}</p>
-      <h1 className="type-display mt-4 max-w-2xl text-3xl text-white sm:text-[2.25rem]">{title}</h1>
-      <p className="mt-4 max-w-xl text-sm leading-7 text-white/72 sm:text-[15px]">{body}</p>
+      <p className="type-micro mt-1.5 text-white/55">{micro}</p>
+      <h1 className="type-display mt-2 max-w-2xl text-[1.65rem] text-white sm:mt-2.5 sm:text-[2.05rem]">{title}</h1>
+      <p className="mt-2 max-w-xl text-sm leading-6 text-white/72 sm:mt-2.5 sm:text-[15px] sm:leading-7">{body}</p>
     </section>
   );
 }
@@ -176,7 +176,7 @@ function PastLastPage({ path }: Readonly<{ path: string }>) {
   return (
     <EmptyState
       title="No more passports on this page"
-      body="This page is past the end of the list. Go back to the first page or change the filters."
+      body="Past the end of the list — go to the first page or change filters."
       action={
         <Link href={path} className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0">
           First page
@@ -220,7 +220,7 @@ export async function IdentitiPeopleDirectory({
   return (
     <div className="min-w-0">
       <PassportDirectoryHero micro="Professionals" title={title} body={body} />
-      <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-y-5">
       <DirectoryHeader
         title={title}
         body={body}
@@ -237,7 +237,7 @@ export async function IdentitiPeopleDirectory({
         ]}
       />
       <FilterDrawer title="Filters">
-        <div className="surface-card h-fit p-4">
+        <div className="h-fit rounded-lg border border-border bg-white p-3.5 sm:p-4">
           <DirectoryFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
@@ -249,8 +249,8 @@ export async function IdentitiPeopleDirectory({
             title={filtered ? "No matching professionals" : "No people yet"}
             body={
               filtered
-                ? "No published passport matches these filters. Try another city, skill or availability, or clear the filters."
-                : "When a professional publishes a passport, they appear here with their headline, city and labelled verification."
+                ? "No published passport matches. Try another city, skill, or availability — or clear filters."
+                : "Published professional passports appear here with headline, city, and labelled verification."
             }
             action={
               filtered ? null : (
@@ -313,7 +313,7 @@ export function GigWorkerDirectory({
   return (
     <div className="min-w-0">
       <PassportDirectoryHero micro="Gig workers" title={gigTitle} body={gigBody} />
-      <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-y-5">
       <DirectoryHeader
         title={gigTitle}
         body={gigBody}
@@ -330,7 +330,7 @@ export function GigWorkerDirectory({
         ]}
       />
       <FilterDrawer title="Filters">
-        <div className="surface-card h-fit p-4">
+        <div className="h-fit rounded-lg border border-border bg-white p-3.5 sm:p-4">
           <DirectoryFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
@@ -342,8 +342,8 @@ export function GigWorkerDirectory({
             title={filtered ? "No matching gig workers" : "No gig workers yet"}
             body={
               filtered
-                ? "No published gig-worker passport matches these filters. Try another city, trade or availability."
-                : "When a worker publishes a passport with site photos, they appear here with their trade and city."
+                ? "No published gig-worker passport matches. Try another city, trade, or availability."
+                : "Published worker passports with site photos appear here with trade and city."
             }
             action={
               filtered ? null : (

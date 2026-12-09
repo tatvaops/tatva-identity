@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
@@ -40,13 +39,13 @@ const AVAILABILITY: { value: AvailabilityStatus; label: string }[] = [
 ];
 
 const STEP_COPY: Record<string, { title: string; body: string }> = {
-  identity: { title: "What is your name?", body: "Name is the only required detail. Everything else can be skipped and added later." },
+  identity: { title: "What is your name?", body: "Name is required. Everything else can be skipped and added later." },
   type: { title: "Who is this passport for?", body: "Choose the kind of identity you are setting up." },
-  presence: { title: "How should people find you?", body: "Your handle, headline and location help clients and employers recognise you." },
-  craft: { title: "What do you do?", body: "Your title, specialisation and a first skill decide where you appear in search." },
-  proof: { title: "Add first proof of your work", body: "A photo, a role and a project you delivered. All of it stays claimed until it is confirmed." },
-  availability: { title: "What are you available for?", body: "You can change this any time from your passport." },
-  publish: { title: "Review and publish", body: "Check what will appear on your passport. You can keep editing afterwards." },
+  presence: { title: "How should people find you?", body: "Handle, headline, and location help clients and employers recognise you." },
+  craft: { title: "What do you do?", body: "Title, specialisation, and a first skill decide where you appear in search." },
+  proof: { title: "Add first proof of your work", body: "A photo, role, and project stay claimed until confirmed." },
+  availability: { title: "What are you available for?", body: "Change this any time from your passport." },
+  publish: { title: "Review and publish", body: "Check what appears on your passport. You can keep editing after." },
 };
 
 const CONTROL = "h-11 sm:h-10";
@@ -255,10 +254,13 @@ export function OnboardingWizard({
   const total = ONBOARDING_STEPS.length;
 
   return (
-    <div className="mx-auto max-w-xl space-y-5">
+    <div className="mx-auto max-w-xl space-y-4 sm:space-y-5">
       <header>
-        <p className="type-micro text-brand">Professional passport</p>
-        <h1 className="type-page mt-2 sm:text-[2rem]">Set up your IDENTITI passport</h1>
+        <p className="type-micro text-brand">Tatva</p>
+        <p className="type-display mt-1 text-[2rem] tracking-[0.02em] text-foreground sm:mt-1.5 sm:text-[2.5rem]">IDENTITI</p>
+        <h1 className="mt-2 text-base font-semibold tracking-tight text-foreground sm:mt-3 sm:text-xl">
+          Set up your professional passport
+        </h1>
       </header>
 
       <div>
@@ -305,13 +307,13 @@ export function OnboardingWizard({
         </ol>
       </div>
 
-      <Card className="p-5 sm:p-6">
+      <div className="rounded-lg border border-border bg-white p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:p-4">
         <h2 ref={headingRef} tabIndex={-1} className="type-section outline-none">
           {copy.title}
         </h2>
         {copy.body ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{copy.body}</p> : null}
         <form
-          className="mt-5 space-y-4"
+          className="mt-3.5 space-y-3.5 sm:mt-5 sm:space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             start(() => goNext());
@@ -721,7 +723,7 @@ export function OnboardingWizard({
             </Button>
           </div>
         </form>
-      </Card>
+      </div>
       {fullName.trim().length >= 2 ? (
         <div className="text-center">
           <button

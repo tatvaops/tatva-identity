@@ -298,11 +298,11 @@ export function SearchBox({
             </div>
           ) : null}
           {discoveryLoading ? (
-            <p className="px-3 py-3 text-xs text-muted-foreground" role="status" aria-live="polite">
+            <p className="px-3 py-2.5 text-xs text-muted-foreground" role="status" aria-live="polite">
               Looking across the live network…
             </p>
           ) : discoveryError ? (
-            <p className="px-3 py-3 text-xs text-rose-700" role="alert">
+            <p className="px-3 py-2.5 text-xs text-destructive" role="alert">
               Discovery is temporarily unavailable. Press Enter to search instead.
             </p>
           ) : null}

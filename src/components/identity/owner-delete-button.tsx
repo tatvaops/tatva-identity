@@ -35,7 +35,7 @@ export function OwnerDeleteButton({
         {label ?? "Remove"}
       </Button>
       {error ? (
-        <span className="text-xs text-rose-700" role="alert">
+        <span className="text-xs text-destructive" role="alert">
           {error}
         </span>
       ) : null}

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { JobCreateForm } from "@/features/jobs/opportunity-forms";
 import { getJob } from "@/lib/data/network";
 import { getAuthContext } from "@/lib/data/query";
@@ -14,8 +15,12 @@ export default async function EditJobPage({ params }: { params: Promise<{ id: st
   if (!canManage) notFound();
   const orgs = await listStaffOrganisations(session.userId);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Edit job</h1>
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Edit job"
+        body={job.data.title}
+      />
       <JobCreateForm organisations={orgs.data} defaultOrganisationId={job.data.organisationId} job={job.data} />
     </div>
   );

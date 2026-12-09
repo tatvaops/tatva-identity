@@ -12,6 +12,7 @@ export default async function NotificationsPage() {
   return (
     <div>
       <PageHeader
+        eyebrow="IDENTITI"
         title="Notifications"
         body="Follows, applications, messages and verification updates from the live network."
         action={items.data.some((item) => !item.readAt) ? <MarkAllReadButton /> : undefined}

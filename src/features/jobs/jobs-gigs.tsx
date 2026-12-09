@@ -25,10 +25,10 @@ function FilterPanel({
   children,
 }: Readonly<{ title: string; intro: ReactNode; children: ReactNode }>) {
   return (
-    <form method="get" className="surface-card h-fit space-y-5 p-5 text-sm">
+    <form method="get" className="h-fit space-y-3.5 rounded-lg border border-border bg-white p-3.5 text-sm sm:space-y-4 sm:p-4">
       <div>
         <p className="type-card text-foreground">{title}</p>
-        <div className="mt-1.5 space-y-1.5 leading-6 text-muted-foreground">{intro}</div>
+        <div className="mt-1 space-y-1 leading-6 text-muted-foreground sm:mt-1.5 sm:space-y-1.5">{intro}</div>
       </div>
       {children}
     </form>
@@ -95,15 +95,15 @@ export async function JobsView({
   const showFit =
     viewer.signedIn && viewer.hasProfile && viewer.skillsKnown && viewer.skills.length > 0 && jobs.data.length > 0;
   return (
-    <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-5">
       <FilterDrawer title="Filters">
         <FilterPanel
           title={isCareers ? "Careers" : "Jobs"}
           intro={
             <p>
               {isCareers
-                ? "Open roles across the network. Share the apply link from Admin or the job page."
-                : "Permanent and contract roles. Not the same as gigs."}
+                ? "Open roles across the network. Share the apply link from the job page."
+                : "Permanent and contract roles — not the same as gigs."}
             </p>
           }
         >
@@ -137,8 +137,8 @@ export async function JobsView({
         {jobs.meta.error ? null : jobs.data.length === 0 ? (
           filtered ? (
             <EmptyState
-              title="No roles match these filters"
-              body="Nothing open matches this city or employment type right now. Clear the filters to see every open role on the network."
+              title="No roles match"
+              body="Nothing open matches this city or employment type. Clear filters to see every open role."
               action={
                 <Link href={basePath} className={LINK_CLASS}>
                   Show all roles
@@ -150,12 +150,12 @@ export async function JobsView({
               title={isCareers ? "No open careers yet" : "No jobs yet"}
               body={
                 isCareers
-                  ? "When an organisation publishes a role from its business passport, it appears here with a shareable apply link."
-                  : "Organisations publish permanent and contract roles from their business passport. Open roles will list here as soon as one is posted."
+                  ? "Roles published from a business passport appear here with a shareable apply link."
+                  : "Permanent and contract roles from business passports list here as soon as one is posted."
               }
               action={
                 <Link href="/gigs" className={LINK_CLASS}>
-                  Looking for shift or day work? Browse gigs
+                  Browse gigs
                 </Link>
               }
             />
@@ -206,7 +206,7 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
   const showFit =
     viewer.signedIn && viewer.hasProfile && viewer.skillsKnown && viewer.skills.length > 0 && gigs.data.length > 0;
   return (
-    <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-5">
       <FilterDrawer title="Filters">
         <FilterPanel
           title="Gigs"
@@ -237,8 +237,8 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
         {gigs.meta.error ? null : gigs.data.length === 0 ? (
           filtered ? (
             <EmptyState
-              title="No gigs match these filters"
-              body="Nothing open matches this site or trade right now. Clear the filters to see every open gig."
+              title="No gigs match"
+              body="Nothing open matches this site or trade. Clear filters to see every open gig."
               action={
                 <Link href="/gigs" className={LINK_CLASS}>
                   Show all gigs
@@ -248,10 +248,10 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
           ) : (
             <EmptyState
               title="No gigs yet"
-              body="Organisations post shift and day work from their business passport, with the date, shift and pay up front. New gigs list here as soon as they are posted."
+              body="Shift and day work from business passports list here with date, shift, and pay up front."
               action={
                 <Link href="/jobs" className={LINK_CLASS}>
-                  Looking for a longer-term role? Browse jobs
+                  Browse jobs
                 </Link>
               }
             />

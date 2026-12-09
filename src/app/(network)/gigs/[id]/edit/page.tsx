@@ -1,9 +1,9 @@
 import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { GigCreateForm } from "@/features/jobs/opportunity-forms";
-import { getGig } from "@/lib/data/network";
+import { getGig, listOptedInProjects } from "@/lib/data/network";
 import { getAuthContext } from "@/lib/data/query";
 import { listStaffOrganisations, userCanManageOrganisation } from "@/lib/data/workspace";
-import { listOptedInProjects } from "@/lib/data/network";
 
 export default async function EditGigPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,8 +18,12 @@ export default async function EditGigPage({ params }: { params: Promise<{ id: st
     listOptedInProjects(session.userId),
   ]);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Edit gig</h1>
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Edit gig"
+        body={gig.data.title}
+      />
       <GigCreateForm
         organisations={orgs.data}
         defaultOrganisationId={gig.data.organisationId}

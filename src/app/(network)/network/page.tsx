@@ -10,9 +10,9 @@ export default async function NetworkPage({
   return (
     <div>
       <PageHeader
-        eyebrow="Network"
+        eyebrow="IDENTITI"
         title="My network"
-        body="Connections, requests, followers and people you have worked with."
+        body="Connections, requests, followers, and people you have worked with."
       />
       <NetworkView focus={tab} />
     </div>

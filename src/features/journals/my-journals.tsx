@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { NotebookPen } from "lucide-react";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { InvitationResponse } from "@/features/journals/journal-manage";
 import type { MyJournalInvitation, MyJournalItem } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
@@ -47,12 +48,12 @@ export function MyJournalsSection({
 }: Readonly<{ journals: MyJournalItem[]; invitations: MyJournalInvitation[] }>) {
   if (journals.length === 0 && invitations.length === 0) return null;
   return (
-    <div className="mb-8 space-y-6">
+    <div className="mb-5 space-y-4 sm:mb-6 sm:space-y-5">
       {invitations.length > 0 ? (
         <section
           id="invitations"
           aria-labelledby="journal-invitations"
-          className="scroll-mt-24 rounded-lg border border-brand/30 bg-secondary/50 p-4 sm:p-5"
+          className="scroll-mt-24 rounded-lg border border-brand/30 bg-secondary/50 p-3.5 sm:p-4"
         >
           <h2 id="journal-invitations" className="type-section">
             {invitations.length === 1 ? "You are invited to a journal" : `You are invited to ${invitations.length} journals`}
@@ -60,11 +61,11 @@ export function MyJournalsSection({
           <p className="mt-1 text-sm leading-6 text-text-secondary">
             Contributors add weekly entries alongside the owner. Nothing changes until you accept.
           </p>
-          <ul className="mt-4 space-y-4">
+          <ul className="mt-3 space-y-3 sm:mt-4 sm:space-y-4">
             {invitations.map((invite) => (
               <li
                 key={invite.journalId}
-                className="flex flex-col gap-3 rounded-md border border-border bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+                className="flex flex-col gap-2.5 rounded-md border border-border bg-white p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4"
               >
                 <div className="min-w-0">
                   <p className="break-words text-sm font-semibold text-foreground">{invite.title}</p>
@@ -89,15 +90,15 @@ export function MyJournalsSection({
             </h2>
             <p className="type-meta">Drafts, journals in review and private ones are visible only to you and contributors.</p>
           </div>
-          <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-white">
+          <DirectoryList className="mt-3">
             {journals.map((journal) => {
               const status = STATUS[journal.status];
               const updated = ago(journal.updatedAt);
               return (
-                <li key={journal.id}>
+                <DirectoryListItem key={journal.id}>
                   <Link
                     href={siteJournalPath(journal.slug)}
-                    className="flex min-h-11 flex-col gap-1.5 px-4 py-3 hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between"
+                    className="flex min-h-[4.25rem] flex-col gap-1.5 px-3.5 py-3 hover:bg-surface-muted/70 focus-visible:bg-surface-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:px-4 sm:py-3.5"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <NotebookPen className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -108,15 +109,17 @@ export function MyJournalsSection({
                       <Tag>{VISIBILITY[journal.visibility]}</Tag>
                       <Tag>{journal.role === "owner" ? "Owner" : "Contributor"}</Tag>
                       {journal.moderationStatus === "restricted" ? (
-                        <Tag className="border-destructive/30 bg-destructive/5 text-destructive">Restricted by operators</Tag>
+                        <Tag className="border-destructive/30 bg-destructive/5 text-destructive">
+                          Restricted by operators
+                        </Tag>
                       ) : null}
                       {updated ? <span className="text-xs text-muted-foreground">Updated {updated}</span> : null}
                     </span>
                   </Link>
-                </li>
+                </DirectoryListItem>
               );
             })}
-          </ul>
+          </DirectoryList>
         </section>
       ) : null}
     </div>

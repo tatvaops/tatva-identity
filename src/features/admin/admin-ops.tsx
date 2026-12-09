@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, Plus } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { DirectoryList, DirectoryListItem, DirectoryTrailing } from "@/components/cards/directory-list";
 import { cn } from "@/lib/utils";
 import type { AdminQueueItem } from "@/lib/admin/overview";
 
@@ -38,44 +38,40 @@ export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }
         </div>
       </div>
       {queues.length === 0 ? (
-        <Card className="border-success/30 bg-success/5 p-5">
+        <div className="rounded-lg border border-success/30 bg-success/5 p-4 sm:p-5">
           <p className="text-sm font-semibold">All queues clear</p>
           <p className="mt-1 text-sm text-muted-foreground">
             No pending verifications, journals, or reports. Use the buttons above to publish new live records.
           </p>
-        </Card>
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <DirectoryList>
           {queues.map((item) => (
-            <li key={item.id}>
+            <DirectoryListItem key={item.id}>
               <Link
                 href={item.href}
-                className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                className={cn(
+                  "flex min-h-[4.25rem] items-center gap-3 px-3.5 py-3 hover:bg-surface-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 sm:py-3.5",
+                  item.tone === "urgent" && "bg-warning/5",
+                  item.tone === "watch" && "bg-secondary/40",
+                )}
               >
-                <Card
-                  className={cn(
-                    "flex h-full flex-col p-4 transition-shadow hover:shadow-sm",
-                    item.tone === "urgent" && "border-warning/40 bg-warning/5",
-                    item.tone === "watch" && "border-brand/25",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold">{item.label}</p>
-                    {item.count > 0 ? (
-                      <span className="rounded-full bg-[#2437d4] px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
-                        {item.count}
-                      </span>
-                    ) : null}
-                  </div>
-                  <p className="mt-2 flex-1 text-sm text-muted-foreground">{item.body}</p>
-                  <span className="mt-3 inline-flex text-sm font-medium text-[#2437d4]">
-                    {item.cta} →
-                  </span>
-                </Card>
+                <div className="min-w-0 flex-1">
+                  <p className="type-card truncate">{item.label}</p>
+                  <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{item.body}</p>
+                  <p className="mt-0.5 text-xs font-medium text-brand">{item.cta}</p>
+                </div>
+                <DirectoryTrailing showChevron>
+                  {item.count > 0 ? (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-brand px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                      {item.count}
+                    </span>
+                  ) : null}
+                </DirectoryTrailing>
               </Link>
-            </li>
+            </DirectoryListItem>
           ))}
-        </ul>
+        </DirectoryList>
       )}
     </section>
   );
@@ -114,10 +110,14 @@ export function AdminCreatePanel({
   }, [defaultOpen]);
 
   return (
-    <Card ref={panelRef} id="admin-create" className="mb-6 scroll-mt-20 overflow-hidden border-brand/15">
+    <div
+      ref={panelRef}
+      id="admin-create"
+      className="mb-6 scroll-mt-20 overflow-hidden rounded-lg border border-brand/15 bg-white"
+    >
       <button
         type="button"
-        className="flex w-full items-start justify-between gap-3 p-5 text-left hover:bg-surface-muted/50"
+        className="flex w-full items-start justify-between gap-3 p-4 text-left hover:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
@@ -127,8 +127,8 @@ export function AdminCreatePanel({
         </div>
         <ChevronDown className={cn("mt-0.5 size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
-      {open ? <div className="border-t border-border px-5 pb-5 pt-4">{children}</div> : null}
-    </Card>
+      {open ? <div className="border-t border-border px-4 pb-4 pt-4 sm:px-5 sm:pb-5">{children}</div> : null}
+    </div>
   );
 }
 

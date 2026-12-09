@@ -31,7 +31,7 @@ export function RequestRecommendationButton({ toProfileId }: { toProfileId: stri
         Request recommendation
       </Button>
       {error ? (
-        <p className="mt-1 text-sm text-rose-700" role="alert">
+        <p className="mt-1 text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
@@ -66,7 +66,7 @@ export function AskRecommendationForm() {
         <Input name="handle" placeholder="public-handle" required className="mt-1" />
       </label>
       {error ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}

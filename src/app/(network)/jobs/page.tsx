@@ -14,7 +14,7 @@ export default async function JobsPage({
   return (
     <div>
       <PageHeader
-        eyebrow="Opportunity"
+        eyebrow="IDENTITI"
         title="Jobs"
         body="Permanent and contract roles. Not the same as gigs."
         action={

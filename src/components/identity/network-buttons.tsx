@@ -91,7 +91,7 @@ export function ConnectionButton({
         <UserPlus /> Connect
       </Button>
       {error ? (
-        <p className="basis-full text-xs text-rose-700" role="alert">
+        <p className="basis-full text-xs text-destructive" role="alert">
           {error}
         </p>
       ) : null}

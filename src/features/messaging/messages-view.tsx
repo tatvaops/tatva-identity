@@ -103,10 +103,10 @@ export function MessagesView({
 
   return (
     <div>
-      <div className={cn("mb-4 flex flex-wrap items-end justify-between gap-2", threadRequested && "max-lg:sr-only")}>
+      <div className={cn("mb-3.5 flex flex-wrap items-end justify-between gap-2 sm:mb-4", threadRequested && "max-lg:sr-only")}>
         <div>
-          <p className="type-micro text-brand">Inbox</p>
-          <h1 className="type-display type-page mt-1.5">Messages</h1>
+          <p className="type-micro text-brand">IDENTITI</p>
+          <h1 className="type-display type-page mt-1 text-[1.65rem] sm:mt-1.5 sm:text-[2.05rem]">Messages</h1>
           <p className="mt-1.5 text-sm leading-6 text-text-secondary">
             {conversations.length === 0
               ? "Conversations with people and organisations on the network."
@@ -125,10 +125,10 @@ export function MessagesView({
 
       {conversations.length === 0 ? (
         <div className="space-y-4">
-          <div className="surface-card p-4">{picker}</div>
+          <div className="rounded-lg border border-border bg-white p-3 sm:p-4">{picker}</div>
           <EmptyState
             title="No conversations yet"
-            body="Search for a professional above, or use Message on a public profile, job or gig. A thread is created when you start it, and replies appear here."
+            body="Search above, or tap Message on a profile, job, or gig. Threads appear here once you start them."
           />
         </div>
       ) : (
@@ -156,14 +156,14 @@ export function MessagesView({
                       href={`/messages?c=${c.id}`}
                       aria-current={isActive ? "true" : undefined}
                       className={cn(
-                        "relative flex w-full gap-3 px-4 py-3.5 text-left hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                        "relative flex w-full gap-2.5 px-3 py-3 text-left hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3 sm:px-4 sm:py-3.5",
                         isActive && "lg:bg-secondary/60 lg:before:absolute lg:before:inset-y-0 lg:before:left-0 lg:before:w-0.5 lg:before:bg-brand",
                       )}
                     >
                       <InitialsAvatar
                         initials={initialsFromName(c.title ?? "C")}
                         hue={hueFromId(c.id)}
-                        size={44}
+                        size={40}
                         src={c.peerAvatar}
                       />
                       <span className="min-w-0 flex-1">
@@ -250,10 +250,10 @@ export function MessagesView({
                       <li key={m.id} className={cn("flex", mine ? "justify-end" : "justify-start")}>
                         <div
                           className={cn(
-                            "max-w-[85%] rounded-2xl px-3.5 py-2 text-[15px] leading-6 sm:max-w-[70%]",
+                            "max-w-[85%] rounded-lg px-3.5 py-2 text-[15px] leading-6 sm:max-w-[70%]",
                             mine
-                              ? "rounded-br-md bg-foreground text-primary-foreground"
-                              : "rounded-bl-md border border-border bg-white text-foreground",
+                              ? "rounded-br-sm bg-foreground text-primary-foreground"
+                              : "rounded-bl-sm border border-border bg-white text-foreground",
                           )}
                         >
                           <span className="sr-only">{mine ? "You: " : `${active?.title ?? "They"}: `}</span>
@@ -295,12 +295,12 @@ export function MessagesView({
                   autoComplete="off"
                   enterKeyHint="send"
                   disabled={pending}
-                  className="h-11 rounded-full bg-surface-muted px-4 text-[15px] focus-visible:bg-white sm:text-sm"
+                  className="h-11 rounded-md bg-surface-muted px-3.5 text-[15px] focus-visible:bg-white sm:text-sm"
                 />
                 <Button
                   type="submit"
                   size="icon"
-                  className="size-11 shrink-0 rounded-full"
+                  className="size-11 shrink-0 rounded-md"
                   disabled={pending || !text.trim()}
                   aria-busy={pending}
                   aria-label={pending ? "Sending" : "Send message"}

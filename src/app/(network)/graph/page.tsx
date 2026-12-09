@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { WorkGraphView } from "@/features/graph/work-graph";
+import { PageHeader } from "@/components/ui/section";
 import { getAuthContext } from "@/lib/data/query";
 import { getWorkGraph } from "@/lib/data/workspace";
 
@@ -8,8 +9,12 @@ export default async function GraphPage() {
   if (!session.userId) redirect("/auth/sign-in?next=/graph");
   const graph = await getWorkGraph(session.userId);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Work graph</h1>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Work graph"
+        body="People, organisations, and projects linked through opted-in contributions and public membership."
+      />
       <WorkGraphView
         self={session.profile}
         workedWith={graph.workedWith}

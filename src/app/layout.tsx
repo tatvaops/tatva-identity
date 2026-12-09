@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Source_Serif_4 } from "next/font/google";
+import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
 import { cookies } from "next/headers";
 import { AppProviders } from "@/components/providers/app-providers";
 import { product } from "@/lib/config";
@@ -7,9 +7,10 @@ import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
 import { SITE_SHORT_NAME, TITLE_TEMPLATE, metadataBase } from "@/lib/seo/site";
 import "./globals.css";
 
-const inter = Inter({
+const sans = Source_Sans_3({
   subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-source-sans",
+  weight: ["400", "500", "600", "700"],
 });
 
 const display = Source_Serif_4({
@@ -40,7 +41,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = parseLocale((await cookies()).get(LOCALE_COOKIE)?.value);
   return (
     <html lang={locale}>
-      <body className={`${inter.variable} ${display.variable} font-sans`}>
+      <body className={`${sans.variable} ${display.variable} font-sans`}>
         <AppProviders locale={locale}>{children}</AppProviders>
       </body>
     </html>

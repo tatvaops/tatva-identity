@@ -2,7 +2,6 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
@@ -39,7 +38,8 @@ import {
 import type { ActionResult } from "@/lib/actions/shared";
 import type { Organisation } from "@/lib/types/identity";
 
-const selectClass = "h-10 w-full rounded-lg border border-input bg-white px-3 text-sm";
+const selectClass =
+  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
 
 /** Runs a server action, shows its error, and refreshes server data on success. */
 function useActionRunner() {
@@ -64,7 +64,7 @@ function useActionRunner() {
 function ErrorLine({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p className="text-sm text-rose-700" role="alert">
+    <p className="text-sm text-destructive" role="alert">
       {error}
     </p>
   );
@@ -83,7 +83,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <Card className="mx-auto max-w-xl space-y-4 p-5">
+    <div className="mx-auto max-w-xl space-y-3 rounded-lg border border-border bg-white p-3.5 sm:space-y-3.5 sm:p-4">
       <form
         className="space-y-3"
         onSubmit={(event) => {
@@ -120,10 +120,10 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
           <Input name="tagline" defaultValue={org?.tagline ?? ""} />
         </Field>
         <Field label="About">
-          <Textarea name="about" rows={5} defaultValue={org?.about ?? ""} />
+          <Textarea name="about" rows={4} defaultValue={org?.about ?? ""} />
         </Field>
         <Field label="Type">
-          <select name="type" defaultValue={org?.type ?? "employer"} className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm">
+          <select name="type" defaultValue={org?.type ?? "employer"} className={selectClass}>
             {organisationTypes.map((type) => (
               <option key={type} value={type}>
                 {type.replaceAll("_", " ")}
@@ -132,7 +132,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
           </select>
         </Field>
         <Field label="Public identity">
-          <select name="passportKind" defaultValue={org?.passportKind ?? "other"} className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm">
+          <select name="passportKind" defaultValue={org?.passportKind ?? "other"} className={selectClass}>
             <option value="other">Company</option>
             <option value="service_brand">Service brand</option>
             <option value="product_brand">Product brand</option>
@@ -177,7 +177,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
         </div>
         {org ? <OrganisationLogoUpload slug={org.slug} /> : null}
         {error ? (
-          <p className="text-sm text-rose-700" role="alert">
+          <p className="text-sm text-destructive" role="alert">
             {error}
           </p>
         ) : null}
@@ -185,7 +185,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
           {org ? "Save organisation" : "Create organisation"}
         </Button>
       </form>
-    </Card>
+    </div>
   );
 }
 
@@ -193,7 +193,7 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
   const { error, pending, run } = useActionRunner();
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <Card className="space-y-3 p-4">
+      <div className="space-y-3 rounded-lg border border-border bg-white p-4">
         <p className="text-sm font-semibold">Add a service</p>
         <form
           className="space-y-3"
@@ -230,8 +230,8 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
             Add service
           </Button>
         </form>
-      </Card>
-      <Card className="space-y-3 p-4">
+      </div>
+      <div className="space-y-3 rounded-lg border border-border bg-white p-4">
         <p className="text-sm font-semibold">Add a credential</p>
         <p className="text-xs text-muted-foreground">Shown as not verified until the Tatva team checks it.</p>
         <form
@@ -261,7 +261,7 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
             Add credential
           </Button>
         </form>
-      </Card>
+      </div>
       <div className="md:col-span-2">
         <ErrorLine error={error} />
       </div>
@@ -292,7 +292,7 @@ export function OrganisationLogoUpload({ slug }: { slug: string }) {
         }}
       />
       {error ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
@@ -305,7 +305,7 @@ export function OrganisationInviteForm({ organisationId, viewerRole = "admin" }:
   const roles = invitableRoles(viewerRole);
   if (roles.length === 0) return null;
   return (
-    <Card className="space-y-3 p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
       <p className="text-sm font-semibold">Invite a member</p>
       <p className="text-xs text-muted-foreground">
         Admins edit the organisation and manage members. Recruiters post and manage jobs and gigs only. Owners are made by promoting a member.
@@ -359,7 +359,7 @@ export function OrganisationInviteForm({ organisationId, viewerRole = "admin" }:
           Send invite
         </Button>
       </form>
-    </Card>
+    </div>
   );
 }
 
@@ -387,7 +387,7 @@ export function OrganisationMembersManager({
   const { error, pending, run } = useActionRunner();
   const activeOwners = members.filter((member) => member.role === "owner" && member.status === "active").length;
   return (
-    <Card className="space-y-3 p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
       <p className="text-sm font-semibold">Members</p>
       <ul className="divide-y divide-border">
         {members.map((member) => {
@@ -453,7 +453,7 @@ export function OrganisationMembersManager({
         Only owners change roles or manage other owners. An organisation always keeps at least one active owner.
       </p>
       <ErrorLine error={error} />
-    </Card>
+    </div>
   );
 }
 
@@ -493,7 +493,7 @@ export function OrganisationCatalogueList({
   const { error, pending, run } = useActionRunner();
   if (services.length === 0 && credentials.length === 0) return null;
   return (
-    <Card className="space-y-3 p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
       <p className="text-sm font-semibold">Services and credentials</p>
       <ul className="divide-y divide-border text-sm">
         {services.map((service) => (
@@ -528,7 +528,7 @@ export function OrganisationCatalogueList({
         ))}
       </ul>
       <ErrorLine error={error} />
-    </Card>
+    </div>
   );
 }
 
@@ -547,7 +547,7 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
   const ourRequests = links.filter((link) => link.status === "pending" && link.initiatedBy === "organisation");
   const confirmed = links.filter((link) => link.status === "confirmed");
   return (
-    <Card className="space-y-4 p-4">
+    <div className="space-y-4 rounded-lg border border-border bg-white p-4">
       <div className="space-y-1">
         <p className="text-sm font-semibold">Projects</p>
         <p className="text-xs text-muted-foreground">
@@ -653,7 +653,7 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
         </Button>
       </form>
       <ErrorLine error={error} />
-    </Card>
+    </div>
   );
 }
 
@@ -662,7 +662,7 @@ export function OrganisationNameOnProjectForm({ organisationId, projects }: { or
   const { error, pending, run } = useActionRunner();
   if (projects.length === 0) return null;
   return (
-    <Card className="space-y-3 p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
       <p className="text-sm font-semibold">Name a team member on a project</p>
       <p className="text-xs text-muted-foreground">
         They are asked first and appear on the project only if they accept. Projects verified by the Tatva team are updated by the team.
@@ -705,7 +705,7 @@ export function OrganisationNameOnProjectForm({ organisationId, projects }: { or
           Ask them to confirm
         </Button>
       </form>
-    </Card>
+    </div>
   );
 }
 
@@ -719,7 +719,7 @@ export function OrganisationReviewForm({ organisationId }: { organisationId: str
   const { error, pending, run } = useActionRunner();
   const [saved, setSaved] = useState<string | null>(null);
   return (
-    <Card className="space-y-3 p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
       <p className="text-sm font-semibold">Review this organisation</p>
       <p className="text-xs text-muted-foreground">
         Open to people who worked with this organisation on a project verified by the Tatva team, and never to its own people. The label on your review
@@ -782,6 +782,6 @@ export function OrganisationReviewForm({ organisationId }: { organisationId: str
           </Button>
         </div>
       </form>
-    </Card>
+    </div>
   );
 }

@@ -94,7 +94,7 @@ export function ProfessionalView({
   ) : null;
 
   return (
-    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
       <IdentityHeader
         cover={profile.coverPath}
         demoId={profile.id}
@@ -104,7 +104,7 @@ export function ProfessionalView({
           <InitialsAvatar
             initials={initialsFromName(profile.fullName)}
             hue={hueFromId(profile.id)}
-            size={104}
+            size={88}
             src={profile.avatarPath}
             className="ring-4 ring-white shadow-sm"
           />
@@ -171,8 +171,8 @@ export function ProfessionalView({
         }
       />
 
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           {about ? (
             <IdentitiSection boxed eyebrow="About" title="Professional summary">
               <ReadableText>{about}</ReadableText>
@@ -181,7 +181,7 @@ export function ProfessionalView({
             <IdentitiSection boxed eyebrow="About" title="Professional summary">
               <EmptyState
                 title="No summary yet"
-                body="A short summary of the work you lead and the sites you have delivered helps people judge your passport. Only you see this prompt."
+                body="A short note on the work you lead and sites you have delivered helps people read your passport. Only you see this."
                 action={
                   <Link href="/passport" className="text-sm font-medium text-brand hover:underline">
                     Write your summary
@@ -200,7 +200,7 @@ export function ProfessionalView({
             {projects.length === 0 ? (
               <EmptyState
                 title="No public projects yet"
-                body="Projects appear here when this person is named on a project page and opts in to showing it."
+                body="Projects appear when this person is named on a project page and opts in."
                 action={
                   <Link href="/projects" className="text-sm font-medium text-brand hover:underline">
                     Browse projects
@@ -213,7 +213,7 @@ export function ProfessionalView({
                   <DirectoryListItem key={project.id}>
                     <Link href={`/projects/${project.slug}`} className={DIRECTORY_ROW_LINKED}>
                       <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
-                        <MediaCardImage src={project.coverImageUrl} alt="" ratio="aspect-square" />
+                        <MediaCardImage src={project.coverImageUrl} alt={project.name} ratio="aspect-square" />
                       </div>
                       <div className="min-w-0 flex-1">
                         {project.type ? <p className="type-micro">{project.type}</p> : null}
@@ -235,7 +235,7 @@ export function ProfessionalView({
 
           {experiences.length > 0 ? (
             <IdentitiSection boxed eyebrow="Career" title="Work history" description="Employer-confirmed roles are labelled; everything else is self declared.">
-              <ol className="relative ml-1.5 space-y-6 border-l border-border pl-6">
+              <ol className="relative ml-1.5 space-y-4 border-l border-border pl-5 sm:space-y-5 sm:pl-6">
                 {experiences.map((item) => (
                   <li key={item.id} className="relative min-w-0">
                     <span
@@ -277,10 +277,10 @@ export function ProfessionalView({
             <IdentitiSection boxed eyebrow="Expertise" title="Skills">
               <EmptyState
                 title="No skills listed yet"
-                body="Skills show with their verification level, from self declared to employer verified. Only you see this prompt."
+                body="Skills show with verification level, from self-declared to employer-verified. Only you see this."
                 action={
                   <Link href="/passport?section=skills" className="text-sm font-medium text-brand hover:underline">
-                    Add skills to your passport
+                    Add skills
                   </Link>
                 }
               />
@@ -289,49 +289,53 @@ export function ProfessionalView({
 
           {services.length > 0 ? (
             <IdentitiSection boxed eyebrow="What they offer" title="Professional services">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {services.map((service) => (
-                  <div key={service.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
-                    <p className="type-card break-words">{service.name}</p>
-                    {service.description ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{service.description}</p> : null}
-                    {service.availabilityLabel || service.locations.length > 0 ? (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {[service.availabilityLabel, service.locations.join(", ")].filter(Boolean).join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
+                  <DirectoryListItem key={service.id}>
+                    <div className="flex min-h-[4.25rem] min-w-0 flex-col justify-center gap-0.5 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                      <p className="type-card break-words">{service.name}</p>
+                      {service.description ? (
+                        <p className="line-clamp-2 text-sm text-text-secondary">{service.description}</p>
+                      ) : null}
+                      <DirectoryMeta
+                        items={[service.availabilityLabel, service.locations.length > 0 ? service.locations.join(", ") : null]}
+                      />
+                    </div>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
 
           {certifications.length > 0 ? (
             <IdentitiSection boxed eyebrow="Evidence" title="Credentials" description="Public credential states only. Documents stay private.">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {certifications.map((item) => (
-                  <div key={item.id} className="min-w-0 rounded-lg border border-border p-4">
-                    <p className="type-card break-words">{item.name}</p>
-                    {item.issuer || item.expiryDate ? (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {[item.issuer, item.expiryDate ? `Valid through ${item.expiryDate}` : null].filter(Boolean).join(" · ")}
-                      </p>
-                    ) : null}
-                  </div>
+                  <DirectoryListItem key={item.id}>
+                    <div className="flex min-h-[4.25rem] min-w-0 flex-col justify-center gap-0.5 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                      <p className="type-card break-words">{item.name}</p>
+                      <DirectoryMeta
+                        items={[item.issuer, item.expiryDate ? `Valid through ${item.expiryDate}` : null]}
+                      />
+                    </div>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
 
           {education.length > 0 ? (
             <IdentitiSection boxed eyebrow="Learning" title="Education and training">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {education.map((item) => (
-                  <div key={item.id} className="min-w-0 rounded-lg border border-border p-4">
-                    <p className="type-card break-words">{item.institution}</p>
-                    <p className="mt-1 text-sm text-muted-foreground">{[item.qualification, item.course, item.fieldOfStudy].filter(Boolean).join(" · ")}</p>
-                  </div>
+                  <DirectoryListItem key={item.id}>
+                    <div className="flex min-h-[4.25rem] min-w-0 flex-col justify-center gap-0.5 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                      <p className="type-card break-words">{item.institution}</p>
+                      <DirectoryMeta items={[item.qualification, item.course, item.fieldOfStudy]} />
+                    </div>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
 
@@ -356,7 +360,7 @@ export function ProfessionalView({
             {posts.length === 0 ? (
               <EmptyState
                 title="No public posts yet"
-                body="When this person publishes an update to the feed, it appears here."
+                body="Feed updates from this person appear here once published."
               />
             ) : (
               <ul className="divide-y divide-border">
@@ -378,8 +382,8 @@ export function ProfessionalView({
           </IdentitiSection>
         </div>
 
-        <aside className="min-w-0 space-y-5 sm:space-y-6 lg:sticky lg:top-20">
-          <section className="surface-card p-4 sm:p-5" aria-labelledby="professional-glance">
+        <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
+          <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="professional-glance">
             <h2 id="professional-glance" className="type-micro">At a glance</h2>
             <div className="mt-3">
               <FactList
@@ -398,7 +402,7 @@ export function ProfessionalView({
               ) : null}
             </div>
           </section>
-          <section className="surface-card p-4 sm:p-5" aria-labelledby="professional-passport-card">
+          <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="professional-passport-card">
             <h2 id="professional-passport-card" className="type-card">Career passport</h2>
             <p className="mt-1.5 text-sm leading-6 text-muted-foreground">
               A limited, shareable view with a QR code. Identity documents, rates and private files are never shown.

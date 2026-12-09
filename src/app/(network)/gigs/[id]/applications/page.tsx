@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { ApplicationsView } from "@/features/jobs/applications-view";
 import { getGig } from "@/lib/data/network";
 import { listGigApplications, userCanManageOrganisation } from "@/lib/data/workspace";
@@ -15,8 +16,12 @@ export default async function GigApplicationsPage({ params }: { params: Promise<
   if (!(await userCanManageOrganisation(session.userId, gig.data.organisationId))) redirect(`/gigs/${id}`);
   const applications = await listGigApplications(id);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Applications · {gig.data.title}</h1>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Applications"
+        body={gig.data.title}
+      />
       <ApplicationsView kind="gig" applications={applications.data} gigId={id} />
     </div>
   );

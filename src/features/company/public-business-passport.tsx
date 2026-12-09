@@ -31,7 +31,7 @@ export async function PublicBusinessPassportView({
   const verified = credentials.some((item) => item.verificationState === "verified");
   const verifiedCount = credentials.filter((item) => item.verificationState === "verified").length;
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-14 sm:space-y-6 print:max-w-none print:space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
       <IdentityHeader
         cover={org.coverPath}
         demoId={org.id}
@@ -73,8 +73,8 @@ export async function PublicBusinessPassportView({
           />
         }
       >
-        <div className="mt-5 flex flex-col gap-4 rounded-lg border border-border bg-surface-muted/60 p-4 sm:flex-row sm:items-center print:hidden">
-          <div className="shrink-0 self-start rounded-md bg-white p-2">
+        <div className="mt-4 flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/60 p-3.5 sm:flex-row sm:items-center sm:p-4 print:hidden">
+          <div className="shrink-0 self-start rounded-md bg-white p-1.5">
             <PassportQr url={url} />
           </div>
           <div className="min-w-0 text-sm">
@@ -84,7 +84,7 @@ export async function PublicBusinessPassportView({
             </p>
             <Link
               href={brandPublicHref(org.passportKind ?? "other", org.slug)}
-              className="mt-2 inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0"
+              className="mt-1.5 inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0"
             >
               Open full profile
             </Link>

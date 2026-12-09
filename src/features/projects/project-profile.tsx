@@ -32,7 +32,7 @@ function orgHref(org: Organisation) {
 
 function EvidenceNote({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   return (
-    <section className="surface-card p-4 sm:p-5" aria-label={label}>
+    <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-label={label}>
       <p className="type-micro inline-flex items-center gap-1.5 text-brand [&_svg]:size-3.5">
         {icon}
         {label}
@@ -85,16 +85,19 @@ export function ProjectProfileView({
   ];
 
   return (
-    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
-      <section className="surface-card overflow-hidden" aria-label={`${project.name} project`}>
+    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+      <section
+        className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
+        aria-label={`${project.name} project`}
+      >
         {cover ? (
-          <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-border bg-surface-muted sm:aspect-[16/9] lg:aspect-[21/9]">
+          <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border bg-surface-muted sm:aspect-[16/9] lg:aspect-[21/9]">
             <PhotoFrame src={cover} alt={project.name} className="absolute inset-0 h-full w-full" />
           </div>
         ) : (
           <ProfileCover />
         )}
-        <div className="px-4 pb-5 pt-5 sm:px-7 sm:pb-7 sm:pt-6">
+        <div className="px-3.5 pb-4 pt-3.5 sm:px-6 sm:pb-5 sm:pt-4 lg:px-7 lg:pb-6">
           <div className="flex flex-wrap items-center gap-1.5">
             {project.verified && (
               <VerificationBadge
@@ -110,8 +113,8 @@ export function ProjectProfileView({
             {project.type && <Badge variant="outline">{project.type}</Badge>}
             <DemoBadge id={project.id} />
           </div>
-          <p className="type-micro mt-4 text-brand">Project</p>
-          <h1 className="type-display mt-1.5 break-words text-[2rem] text-foreground sm:text-[2.5rem] lg:text-[2.75rem]">{project.name}</h1>
+          <p className="type-micro mt-2.5 text-brand sm:mt-3">Project</p>
+          <h1 className="type-display mt-1.5 break-words text-[1.65rem] text-foreground sm:text-[2.25rem] lg:text-[2.55rem]">{project.name}</h1>
           {place ? (
             <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
               <MapPin className="size-3.5 shrink-0" aria-hidden />
@@ -119,7 +122,7 @@ export function ProjectProfileView({
             </p>
           ) : null}
           {project.summary ? (
-            <p className="mt-4 line-clamp-4 max-w-[68ch] text-base leading-7 text-text-secondary sm:line-clamp-none sm:text-[17px] sm:leading-8">
+            <p className="mt-2.5 line-clamp-4 max-w-[68ch] text-[15px] leading-6 text-text-secondary sm:mt-3.5 sm:line-clamp-none sm:text-[17px] sm:leading-8">
               {project.summary}
             </p>
           ) : null}
@@ -183,7 +186,7 @@ export function ProjectProfileView({
         </TabsList>
         <TabsContent value="overview" className="space-y-4">
           {project.summary ? (
-            <section className="surface-card p-4 sm:p-6" aria-labelledby="project-summary-heading">
+            <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="project-summary-heading">
               <h2 id="project-summary-heading" className="type-section sm:text-xl">
                 Project summary
               </h2>
@@ -192,7 +195,7 @@ export function ProjectProfileView({
           ) : (
             <EmptyState
               title="No overview yet"
-              body="The project summary is written by the companies on this project. Scope, photos and contributors below are shown as recorded."
+              body="Companies on this project write the summary. Scope, photos, and contributors below stay as recorded."
             />
           )}
           {project.qcNotes ? (
@@ -289,7 +292,7 @@ export function ProjectProfileView({
               {cover ? (
                 <figure className="overflow-hidden rounded-lg border border-border bg-white">
                   <div className="relative aspect-[4/3]">
-                    <PhotoFrame src={cover} alt="" className="absolute inset-0 h-full w-full" />
+                    <PhotoFrame src={cover} alt={project.name} className="absolute inset-0 h-full w-full" />
                   </div>
                 </figure>
               ) : null}

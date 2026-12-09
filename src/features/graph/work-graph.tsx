@@ -2,7 +2,6 @@ import Link from "next/link";
 import { PersonCard, ProjectCard, CompanyCard } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
-import { Card } from "@/components/ui/card";
 import { WorkGraphCanvas } from "@/features/graph/work-graph-canvas";
 import type { NetworkProject, Organisation, PublicProfile } from "@/lib/types/identity";
 
@@ -24,7 +23,7 @@ export function WorkGraphView({
     return (
       <EmptyState
         title="No work graph yet"
-        body="People, organisations and projects you are publicly linked to will appear here. Nothing is invented."
+        body="Public links to people, organisations, and projects appear here — nothing is invented."
       />
     );
   }
@@ -33,9 +32,10 @@ export function WorkGraphView({
     if (!canvasPeople.some((row) => row.id === person.id)) canvasPeople.push(person);
   }
   return (
-    <div className="space-y-6">
-      <p className="text-sm text-muted-foreground">
-        This graph is built from opted-in project contributors and public organisation membership. It is not a popularity score.
+    <div className="space-y-4 sm:space-y-5">
+      <p className="text-sm leading-6 text-text-secondary">
+        This graph is built from opted-in project contributors and public organisation membership. It is not a popularity
+        score.
       </p>
       {self ? (
         <WorkGraphCanvas
@@ -47,7 +47,7 @@ export function WorkGraphView({
       ) : null}
       {workedWith.length > 0 && (
         <section>
-          <h2 className="mb-3 text-[15px] font-semibold">Worked with</h2>
+          <h2 className="type-micro mb-2">Worked with</h2>
           <DirectoryList>
             {workedWith.map((person) => (
               <DirectoryListItem key={person.id}>
@@ -59,7 +59,7 @@ export function WorkGraphView({
       )}
       {colleagues.length > 0 && (
         <section>
-          <h2 className="mb-3 text-[15px] font-semibold">Shared organisation</h2>
+          <h2 className="type-micro mb-2">Shared organisation</h2>
           <DirectoryList>
             {colleagues.map((person) => (
               <DirectoryListItem key={person.id}>
@@ -71,7 +71,7 @@ export function WorkGraphView({
       )}
       {organisations.length > 0 && (
         <section>
-          <h2 className="mb-3 text-[15px] font-semibold">Organisations</h2>
+          <h2 className="type-micro mb-2">Organisations</h2>
           <DirectoryList>
             {organisations.map((org) => (
               <DirectoryListItem key={org.id}>
@@ -83,7 +83,7 @@ export function WorkGraphView({
       )}
       {projects.length > 0 && (
         <section>
-          <h2 className="mb-3 text-[15px] font-semibold">Projects</h2>
+          <h2 className="type-micro mb-2">Projects</h2>
           <DirectoryList>
             {projects.map((project) => (
               <DirectoryListItem key={project.id}>
@@ -93,12 +93,12 @@ export function WorkGraphView({
           </DirectoryList>
         </section>
       )}
-      <Card className="p-4 text-sm text-muted-foreground">
+      <p className="rounded-lg border border-border bg-white px-3.5 py-3 text-sm text-muted-foreground sm:px-4 sm:py-3.5">
         Relationship map: person ↔ project ↔ organisation. Open any row for the public record.{" "}
-        <Link className="text-primary hover:underline" href="/network">
+        <Link className="font-medium text-brand underline-offset-4 hover:underline" href="/network">
           Back to network
         </Link>
-      </Card>
+      </p>
     </div>
   );
 }

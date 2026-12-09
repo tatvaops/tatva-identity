@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { ApplicationsView } from "@/features/jobs/applications-view";
 import { getJob } from "@/lib/data/network";
 import { listJobApplications, userCanManageOrganisation } from "@/lib/data/workspace";
@@ -15,8 +16,12 @@ export default async function JobApplicationsPage({ params }: { params: Promise<
   if (!(await userCanManageOrganisation(session.userId, job.data.organisationId))) redirect(`/jobs/${id}`);
   const applications = await listJobApplications(id);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Applications · {job.data.title}</h1>
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Applications"
+        body={job.data.title}
+      />
       <ApplicationsView kind="job" applications={applications.data} jobId={id} />
     </div>
   );

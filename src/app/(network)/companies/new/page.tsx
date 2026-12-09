@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { OrganisationForm } from "@/features/company/org-forms";
 import { getAuthContext } from "@/lib/data/query";
 
@@ -7,9 +8,12 @@ export default async function NewCompanyPage() {
   if (!session.userId) redirect("/auth/sign-in?next=/companies/new");
   if (!session.profile) redirect("/onboarding");
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Create organisation</h1>
-      <p className="text-sm text-muted-foreground">This becomes the public business passport. Operational Vertex data is not created here.</p>
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Create organisation"
+        body="Publishes a public business passport. Operational Vertex data is not created here."
+      />
       <OrganisationForm />
     </div>
   );

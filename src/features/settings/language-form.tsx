@@ -55,7 +55,7 @@ export function LanguageForm({ current }: Readonly<{ current: AppLocale }>) {
         {status === "saved" ? <span className="text-muted-foreground">{copy.settings.languageSaved}</span> : null}
       </p>
       {status === "failed" ? (
-        <p className="text-sm text-rose-700" role="alert">
+        <p className="text-sm text-destructive" role="alert">
           {copy.settings.languageFailed}
         </p>
       ) : null}

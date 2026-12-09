@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { IdentitiNetworkBar } from "@/features/identiti/identiti-network-bar";
+import { DirectoryList, DirectoryListItem, DirectoryMeta } from "@/components/cards/directory-list";
 import {
   ActionRow,
   EvidenceChips,
@@ -112,7 +113,7 @@ export function GigWorkerView({
   const verifiedPhotos = portfolio.filter((item) => item.supervisor_verified || item.brand_verified).length;
 
   return (
-    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
       <IdentityHeader
         cover={cover}
         demoId={profile.id}
@@ -122,7 +123,7 @@ export function GigWorkerView({
           <InitialsAvatar
             initials={initialsFromName(profile.fullName)}
             hue={hueFromId(profile.id)}
-            size={96}
+            size={88}
             src={profile.avatarPath}
             className="ring-4 ring-white shadow-sm"
           />
@@ -192,8 +193,8 @@ export function GigWorkerView({
         }
       />
 
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           <IdentitiSection
             boxed
             eyebrow="Portfolio"
@@ -205,13 +206,13 @@ export function GigWorkerView({
                 title="No public work photos yet"
                 body={
                   isOwner
-                    ? "Add photos of finished work from your passport. They show as claimed until a supervisor or brand verifies them."
-                    : "This space stays empty until real work photos are added. Verified photos are labelled separately from claimed ones."
+                    ? "Add finished-work photos from your passport. They stay claimed until a supervisor or brand verifies them."
+                    : "Empty until real work photos are added. Verified and claimed photos are labelled separately."
                 }
                 action={
                   isOwner ? (
                     <Link href="/passport?section=evidence" className="text-sm font-medium text-brand hover:underline">
-                      Upload claimed work photos from your passport
+                      Upload work photos
                     </Link>
                   ) : undefined
                 }
@@ -271,37 +272,38 @@ export function GigWorkerView({
 
           {facts.length > 0 ? (
             <IdentitiSection boxed eyebrow="Skill passport" title="What they can do on site">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {facts.map((fact) => (
-                  <div key={fact.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <p className="type-card break-words">{fact.skill_name}</p>
+                  <DirectoryListItem key={fact.id}>
+                    <div className="flex min-h-[4.25rem] min-w-0 items-start gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="type-card break-words">{fact.skill_name}</p>
+                        {fact.verified_projects ? (
+                          <p className="mt-0.5 text-sm font-medium text-verify">
+                            {fact.verified_projects} verified {fact.verified_projects === 1 ? "project" : "projects"}
+                          </p>
+                        ) : fact.proficiency ? (
+                          <p className="mt-0.5 text-sm text-text-secondary">{fact.proficiency}</p>
+                        ) : null}
+                        {fact.tools_owned.length > 0 ? (
+                          <DirectoryMeta items={[`Tools: ${fact.tools_owned.join(", ")}`]} />
+                        ) : null}
+                      </div>
                       {fact.years_experience != null ? (
-                        <span className="text-xs font-medium text-muted-foreground tabular-nums">{fact.years_experience} yrs</span>
+                        <span className="shrink-0 text-xs font-medium tabular-nums text-muted-foreground">
+                          {fact.years_experience} yrs
+                        </span>
                       ) : null}
                     </div>
-                    {fact.verified_projects ? (
-                      <p className="mt-1 text-sm font-medium text-verify">
-                        {fact.verified_projects} verified {fact.verified_projects === 1 ? "project" : "projects"}
-                      </p>
-                    ) : fact.proficiency ? (
-                      <p className="mt-1 text-sm text-text-secondary">{fact.proficiency}</p>
-                    ) : null}
-                    {fact.tools_owned.length > 0 ? (
-                      <div className="mt-3">
-                        <p className="type-micro">Tools owned</p>
-                        <p className="mt-1 text-sm text-text-secondary">{fact.tools_owned.join(", ")}</p>
-                      </div>
-                    ) : null}
-                  </div>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
 
           {featuredReview ? (
             <IdentitiSection boxed eyebrow="On-site feedback" title="Supervisor reviews">
-              <figure className="rounded-lg border border-border p-4 sm:p-5">
+              <figure className="rounded-lg border border-border p-4 sm:p-4">
                 {featuredReview.body ? (
                   <blockquote className="text-[15px] leading-7 text-text-secondary sm:text-base">“{featuredReview.body}”</blockquote>
                 ) : null}
@@ -319,25 +321,33 @@ export function GigWorkerView({
                 </figcaption>
               </figure>
               {otherReviews.length > 0 ? (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <DirectoryList className="mt-3">
                   {otherReviews.map((review) => (
-                    <figure key={review.id} className="min-w-0 rounded-lg bg-surface-muted p-4">
-                      {review.body ? <blockquote className="text-sm leading-6 text-text-secondary">“{review.body}”</blockquote> : null}
-                      <figcaption className="mt-3 flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-foreground">{review.reviewer_name}</span>
-                        {review.quality_rating != null ? <Badge variant="outline">Quality {review.quality_rating}/5</Badge> : null}
-                        {review.verified_relationship ? <Badge variant="verify">Verified relationship</Badge> : null}
-                      </figcaption>
-                    </figure>
+                    <DirectoryListItem key={review.id}>
+                      <figure className="flex min-w-0 flex-col gap-2 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                        {review.body ? (
+                          <blockquote className="line-clamp-3 text-sm leading-6 text-text-secondary">
+                            “{review.body}”
+                          </blockquote>
+                        ) : null}
+                        <figcaption className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-semibold text-foreground">{review.reviewer_name}</span>
+                          {review.quality_rating != null ? (
+                            <Badge variant="outline">Quality {review.quality_rating}/5</Badge>
+                          ) : null}
+                          {review.verified_relationship ? <Badge variant="verify">Verified relationship</Badge> : null}
+                        </figcaption>
+                      </figure>
+                    </DirectoryListItem>
                   ))}
-                </div>
+                </DirectoryList>
               ) : null}
             </IdentitiSection>
           ) : null}
 
           {experiences.length > 0 ? (
             <IdentitiSection boxed eyebrow="Career" title="Employment">
-              <ol className="relative ml-1.5 space-y-6 border-l border-border pl-6">
+              <ol className="relative ml-1.5 space-y-4 border-l border-border pl-5 sm:space-y-5 sm:pl-6">
                 {experiences.map((item) => (
                   <li key={item.id} className="relative min-w-0">
                     <span
@@ -379,14 +389,18 @@ export function GigWorkerView({
 
           {services.length > 0 ? (
             <IdentitiSection boxed eyebrow="What they offer" title="Services">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {services.map((service) => (
-                  <div key={service.id} className="min-w-0 rounded-lg border border-border bg-surface-muted/50 p-4">
-                    <p className="type-card break-words">{service.name}</p>
-                    {service.description ? <p className="mt-1.5 text-sm leading-6 text-text-secondary">{service.description}</p> : null}
-                  </div>
+                  <DirectoryListItem key={service.id}>
+                    <div className="flex min-h-[4.25rem] min-w-0 flex-col justify-center gap-0.5 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                      <p className="type-card break-words">{service.name}</p>
+                      {service.description ? (
+                        <p className="line-clamp-2 text-sm text-text-secondary">{service.description}</p>
+                      ) : null}
+                    </div>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
 
@@ -409,7 +423,7 @@ export function GigWorkerView({
 
           <IdentitiSection boxed eyebrow="Activity" title="Recent posts">
             {posts.length === 0 ? (
-              <EmptyState title="No public posts yet" body="Updates this person publishes to the feed will appear here." />
+              <EmptyState title="No public posts yet" body="Feed updates from this person appear here once published." />
             ) : (
               <ul className="divide-y divide-border">
                 {posts.slice(0, 6).map((post) => {
@@ -430,9 +444,9 @@ export function GigWorkerView({
           </IdentitiSection>
         </div>
 
-        <aside className="min-w-0 space-y-5 sm:space-y-6 lg:sticky lg:top-20">
+        <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
           {trade || profile.city || availability || profile.languages.length > 0 ? (
-            <section className="surface-card p-4 sm:p-5" aria-labelledby="gig-glance">
+            <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="gig-glance">
               <h2 id="gig-glance" className="type-micro">At a glance</h2>
               <div className="mt-3">
                 <FactList
@@ -446,7 +460,7 @@ export function GigWorkerView({
               </div>
             </section>
           ) : null}
-          <section className="surface-card p-4 sm:p-5" aria-labelledby="gig-proof-guide">
+          <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="gig-proof-guide">
             <h2 id="gig-proof-guide" className="type-card">How to read this passport</h2>
             <ul className="mt-3 space-y-2.5 text-sm leading-6 text-text-secondary">
               <li className="flex gap-2">

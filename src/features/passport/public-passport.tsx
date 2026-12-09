@@ -5,6 +5,7 @@ import { InitialsAvatar } from "@/components/identity/visuals";
 import { PassportQr } from "@/components/identity/passport-qr";
 import { CredentialCard } from "@/components/identity/credential-card";
 import { PassportStrength, ProjectCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -66,7 +67,7 @@ export async function PublicPassportView({
   const fullProfileHref = personPublicHref(profile.handle, profile.occupationMode);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-14 sm:space-y-6 print:max-w-none print:space-y-4">
+    <div className="mx-auto max-w-3xl space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
       <IdentityHeader
         cover={profile.coverPath}
         demoId={profile.id}
@@ -76,7 +77,7 @@ export async function PublicPassportView({
           <InitialsAvatar
             initials={initialsFromName(profile.fullName)}
             hue={hueFromId(profile.id)}
-            size={96}
+            size={88}
             className="ring-4 ring-white shadow-sm"
             src={profile.avatarPath}
           />
@@ -111,24 +112,24 @@ export async function PublicPassportView({
         </div>
       </IdentityHeader>
 
-      <div className="grid gap-5 sm:gap-6 md:grid-cols-[minmax(0,1fr)_220px]">
+      <div className="grid gap-4 sm:gap-5 md:grid-cols-[minmax(0,1fr)_220px]">
         <PassportStrength
           completeness={passport.completeness}
           components={passport.components}
           hrefFor={(id) => `#${id}`}
         />
         <section
-          className="surface-card flex flex-col items-center p-4 text-center sm:p-5 print:hidden"
+          className="flex flex-col items-center rounded-lg border border-border bg-white p-3.5 text-center sm:p-4 print:hidden"
           aria-labelledby="passport-qr-heading"
         >
           <h2 id="passport-qr-heading" className="type-micro">
             Share this passport
           </h2>
-          <div className="mt-3 rounded-md border border-border bg-white p-2">
+          <div className="mt-2.5 rounded-md border border-border bg-white p-2 sm:mt-3">
             <PassportQr url={url} />
           </div>
           <p className="mt-2 text-xs text-muted-foreground">Scan to open this passport</p>
-          <Button className="mt-3 h-11 w-full sm:h-9" variant="outline" asChild>
+          <Button className="mt-2.5 h-11 w-full sm:mt-3 sm:h-9" variant="outline" asChild>
             <Link href={fullProfileHref}>Full profile</Link>
           </Button>
         </section>
@@ -151,7 +152,7 @@ export async function PublicPassportView({
         description={verifiedExperience.length > 0 ? "Showing organisation-verified roles." : undefined}
       >
         {verifiedExperience.length === 0 && experiences.length === 0 ? (
-          <EmptyState title="No employment on this passport" body="Organisation-verified roles appear here when confirmed." />
+          <EmptyState title="No employment on this passport" body="Organisation-verified roles appear when confirmed." />
         ) : (
           <ul className="divide-y divide-border">
             {(verifiedExperience.length > 0 ? verifiedExperience : experiences).map((exp) => (
@@ -176,7 +177,7 @@ export async function PublicPassportView({
 
       <IdentitiSection boxed id="skills" eyebrow="Expertise" title="Skills">
         {skills.length === 0 ? (
-          <EmptyState title="No skills on this passport" body="Public skills and their verification level will appear here." />
+          <EmptyState title="No skills on this passport" body="Public skills and verification levels appear here." />
         ) : (
           <ul className="flex flex-wrap gap-2">
             {skills.map((skill) => (
@@ -191,19 +192,21 @@ export async function PublicPassportView({
 
       <IdentitiSection boxed id="projects" eyebrow="Work" title="Projects">
         {projects.length === 0 ? (
-          <EmptyState title="No verified projects yet" body="Opted-in project work links to the canonical project page." />
+          <EmptyState title="No verified projects yet" body="Opted-in project work links to the project page." />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+          <DirectoryList>
             {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
+              <DirectoryListItem key={project.id}>
+                <ProjectCard project={project} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         )}
       </IdentitiSection>
 
       <IdentitiSection boxed id="credentials" eyebrow="Evidence" title="Credentials" description="Credential files stay private. Only the public state is shown.">
         {certifications.length === 0 ? (
-          <EmptyState title="No public credentials yet" body="Credential files stay private. Only public state is shown." />
+          <EmptyState title="No public credentials yet" body="Credential files stay private — only public state is shown." />
         ) : (
           <div className="space-y-5">
             {CREDENTIAL_CATEGORIES.map((category) => {
@@ -212,11 +215,15 @@ export async function PublicPassportView({
               return (
                 <div key={category.id}>
                   <h3 className="type-micro mb-2">{category.label}</h3>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <DirectoryList>
                     {items.map((item) => (
-                      <CredentialCard key={item.id} credential={item} />
+                      <DirectoryListItem key={item.id}>
+                        <div className="px-3.5 py-3 sm:px-4 sm:py-3.5">
+                          <CredentialCard credential={item} />
+                        </div>
+                      </DirectoryListItem>
                     ))}
-                  </div>
+                  </DirectoryList>
                 </div>
               );
             })}
@@ -239,7 +246,7 @@ export async function PublicPassportView({
 
       <IdentitiSection boxed id="references" eyebrow="Peers" title="References">
         {recommendations.length === 0 ? (
-          <EmptyState title="No public references yet" body="Verified references will appear on this passport." />
+          <EmptyState title="No public references yet" body="Verified references appear on this passport." />
         ) : (
           <div className="space-y-3">
             {recommendations.map((row) => (

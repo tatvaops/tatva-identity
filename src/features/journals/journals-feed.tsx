@@ -44,15 +44,15 @@ export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject 
       href={siteJournalPath(journal.slug)}
       className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <article className="surface-card lift flex h-full flex-col overflow-hidden">
+      <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-white transition-colors group-hover:border-border-strong">
         <div className="media-hover relative">
-          <PhotoFrame src={journal.mediaCover || null} alt="" className="aspect-[16/9] w-full" />
+          <PhotoFrame src={journal.mediaCover || null} alt={journal.title} className="aspect-[16/9] w-full" />
           <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-sm bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-[var(--shadow-sm)]">
             <NotebookPen className="size-3" aria-hidden />
             Execution diary
           </span>
         </div>
-        <div className="flex flex-1 flex-col p-4 sm:p-5">
+        <div className="flex flex-1 flex-col p-3.5 sm:p-4">
           <div className="flex flex-wrap items-center gap-1.5">
             <HealthChip health={journal.health} />
             <DemoBadge id={journal.id} />
@@ -60,7 +60,7 @@ export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject 
               <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-brand">Featured</span>
             ) : null}
           </div>
-          <h2 className="type-card mt-3 line-clamp-2 break-words text-foreground group-hover:text-brand">{journal.title}</h2>
+          <h2 className="type-card mt-2.5 line-clamp-2 break-words text-foreground group-hover:text-brand sm:mt-3">{journal.title}</h2>
           <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">
@@ -68,11 +68,11 @@ export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject 
               {journal.projectType ? ` · ${journal.projectType}` : ""}
             </span>
           </p>
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-text-secondary">
+          <p className="mt-2.5 line-clamp-3 text-sm leading-6 text-text-secondary sm:mt-3">
             {journal.updatePreview || "No weekly entry yet."}
           </p>
-          <div className="mt-auto pt-4">
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+          <div className="mt-auto pt-3 sm:pt-3.5">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground sm:pt-3">
               <span className="font-medium text-foreground">Week {journal.timeline.week}</span>
               {journal.budgetRange ? <span className="truncate">{journal.budgetRange}</span> : null}
             </div>
@@ -116,21 +116,21 @@ export function JournalsFeedView({
   );
   return (
     <div className="min-w-0">
-      <section className="passport-directory-hero relative -mx-3 mb-8 overflow-hidden px-5 py-10 text-white sm:-mx-6 sm:px-8 sm:py-12">
+      <section className="passport-directory-hero relative -mx-3 mb-5 overflow-hidden px-4 py-6 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700 sm:-mx-6 sm:mb-5 sm:px-7 sm:py-8">
         <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
-        <p className="type-micro mt-2 text-white/55">Site journals</p>
-        <h1 className="type-display mt-4 max-w-2xl text-3xl text-white sm:text-[2.35rem]">Live execution diaries</h1>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-white/72 sm:text-[15px]">
-          Weekly field notes for procurement, labour, milestones and risk — read as a timeline from the site, not a
-          verified project record. Does not hire, quote or score sites.
+        <p className="type-micro mt-1.5 text-white/55">Site journals</p>
+        <h1 className="type-display mt-2 max-w-2xl text-[1.65rem] text-white sm:mt-2.5 sm:text-[2.05rem]">Live execution diaries</h1>
+        <p className="mt-2 max-w-xl text-sm leading-6 text-white/72 sm:mt-2.5 sm:text-[15px] sm:leading-7">
+          Weekly field notes for procurement, labour, milestones and risk — a site timeline, not a verified project
+          record. Does not hire, quote, or score sites.
         </p>
-        <div className="mt-6">{startAction}</div>
+        <div className="mt-3.5 sm:mt-4">{startAction}</div>
       </section>
 
       {mine}
 
       {pulse.published > 0 ? (
-        <dl className="mb-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:grid-cols-4">
+        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:mb-6 sm:grid-cols-4">
           {(
             [
               ["Published", pulse.published],
@@ -139,9 +139,9 @@ export function JournalsFeedView({
               ["Cities", pulse.cities],
             ] as const
           ).map(([label, value]) => (
-            <div key={label} className="min-w-0 bg-white px-4 py-3.5">
+            <div key={label} className="min-w-0 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
               <dt className="type-micro truncate">{label}</dt>
-              <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums text-foreground">{value}</dd>
+              <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums text-foreground sm:text-xl">{value}</dd>
             </div>
           ))}
         </dl>
@@ -150,7 +150,7 @@ export function JournalsFeedView({
       <form
         role="search"
         aria-label="Filter site journals"
-        className="surface-card mb-6 grid gap-3 p-3 sm:p-4 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] md:items-end"
+        className="mb-5 grid gap-3 rounded-lg border border-border bg-white p-3 sm:mb-5 sm:p-3.5 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] md:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -241,8 +241,8 @@ export function JournalsFeedView({
       {journals.length === 0 ? (
         filtered ? (
           <EmptyState
-            title="No journals match these filters"
-            body="Try a different city, project type or health status, or clear the filters to see every published diary."
+            title="No journals match"
+            body="Try another city, type, or health status — or clear filters to see every published diary."
             action={
               <Button asChild variant="outline" className="h-11 sm:h-9">
                 <Link href={SITE_JOURNALS_PATH}>Show all journals</Link>
@@ -252,14 +252,14 @@ export function JournalsFeedView({
         ) : (
           <EmptyState
             title="No published journals yet"
-            body="A site journal is a weekly execution diary — procurement, labour, milestones and risk, written by the person running the site. Owners start a draft, add weekly entries, and the diary appears here once operators review and publish it."
+            body="Weekly execution diaries from live sites appear here once owners draft entries and operators publish them."
             action={startAction}
           />
         )
       ) : (
-        <ul className="relative space-y-0">
+        <ul className="directory-list relative space-y-0 border-0 bg-transparent">
           {journals.map((journal, index) => (
-            <li key={journal.id} className="relative min-w-0 pl-0 lg:pl-10">
+            <li key={journal.id} className="relative min-w-0 border-0 pl-0 lg:pl-10">
               <span
                 className="absolute top-8 hidden h-[calc(100%+1rem)] w-px bg-border lg:left-[15px] lg:block"
                 aria-hidden
@@ -268,7 +268,7 @@ export function JournalsFeedView({
                 className="absolute top-8 hidden size-[9px] -translate-x-1/2 rounded-full border-2 border-brand bg-white lg:left-[15px] lg:block"
                 aria-hidden
               />
-              <div className={cn("pb-6 lg:pb-8", index === 0 && "lg:pt-0")}>
+              <div className={cn("pb-5 lg:pb-6", index === 0 && "lg:pt-0")}>
                 <JournalCard journal={journal} />
               </div>
             </li>

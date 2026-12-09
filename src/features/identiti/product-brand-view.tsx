@@ -114,7 +114,7 @@ export function ProductBrandView({
   const shown = reduce ? undefined : { opacity: 1, y: 0 };
 
   return (
-    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
       <motion.div initial={reveal} animate={shown} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
       <IdentityHeader
         cover={brand.coverPath}
@@ -216,10 +216,10 @@ export function ProductBrandView({
         {products.length === 0 ? (
           <EmptyState
             title="No products listed yet"
-            body="Products appear here when the brand publishes its catalogue on this passport. Indicative prices are shown only when the brand provides them."
+            body="Catalogue items appear when the brand publishes them. Indicative prices show only when provided."
             action={
               <Link href={discuss} className="text-sm font-medium text-brand hover:underline">
-                Ask the community about this brand
+                Ask about this brand
               </Link>
             }
           />
@@ -243,7 +243,7 @@ export function ProductBrandView({
                     className={DIRECTORY_ROW_LINKED}
                   >
                     <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
-                      <MediaCardImage src={product.photo_url} alt="" ratio="aspect-square" />
+                      <MediaCardImage src={product.photo_url} alt={product.name} ratio="aspect-square" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="type-micro">{product.category ?? product.application_family}</p>
@@ -279,7 +279,7 @@ export function ProductBrandView({
                 <DirectoryListItem key={row.id}>
                   <Link href={`/projects/${row.project.slug}`} className={DIRECTORY_ROW_LINKED}>
                     <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
-                      <MediaCardImage src={row.project.coverImageUrl} alt="" ratio="aspect-square" />
+                      <MediaCardImage src={row.project.coverImageUrl} alt={row.project.name} ratio="aspect-square" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <IdentitiChip>{row.product?.name ?? "Linked project"}</IdentitiChip>
@@ -320,20 +320,20 @@ export function ProductBrandView({
           href={factoryHref}
           target="_blank"
           rel="noreferrer"
-          className="group grid gap-3 rounded-lg bg-ink p-4 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5"
+          className="group grid gap-3 rounded-lg border border-brand/20 bg-brand p-3.5 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4"
         >
-          <span className="flex min-w-0 items-center gap-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/10">
-              <CirclePlay className="size-6" aria-hidden />
+          <span className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+            <span className="grid size-10 shrink-0 place-items-center rounded-md bg-white/15">
+              <CirclePlay className="size-5" aria-hidden />
             </span>
             <span className="min-w-0">
-              <span className="type-micro block text-white/70">
+              <span className="type-micro block text-white/75">
                 Factory tour{factory.duration_label ? ` · ${factory.duration_label}` : ""}
               </span>
               <span className="mt-1 block break-words font-semibold">{factory.title}</span>
             </span>
           </span>
-          <span className="inline-flex min-h-11 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold text-foreground transition-colors group-hover:bg-surface-muted sm:min-h-9">
+          <span className="inline-flex min-h-11 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold text-foreground transition-colors group-hover:bg-white/90 sm:min-h-9">
             Watch videos
             <span className="sr-only"> (opens YouTube in a new tab)</span>
           </span>
@@ -347,7 +347,7 @@ export function ProductBrandView({
           title="A note from TatvaOps operations"
           action={<IdentitiChip>{pulse.sourceLabel}</IdentitiChip>}
         >
-          <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-5">
+          <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-4">
             <p className="max-w-[68ch] text-[15px] leading-7 text-text-secondary">{pulse.summary}</p>
             <p className="type-meta mt-2">
               Written by TatvaOps operations{pulse.writtenOn ? ` on ${pulse.writtenOn}` : ""}. Not AI-generated and not a customer review.
@@ -362,7 +362,7 @@ export function ProductBrandView({
           action={<IdentitiChip active>{pulse.sourceLabel}</IdentitiChip>}
         >
           {pulse.state === "ai" ? (
-            <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-5">
+            <div className="rounded-lg border border-border bg-surface-muted/60 p-4 sm:p-4">
               <p className="inline-flex items-center gap-1.5 type-micro text-brand">
                 <Sparkles className="size-3.5" aria-hidden />
                 AI-generated summary of {pulse.sourceCount} linked {pulse.sourceCount === 1 ? "source" : "sources"}

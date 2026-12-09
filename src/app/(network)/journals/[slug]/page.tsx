@@ -35,7 +35,7 @@ export default async function SiteJournalPage({ params }: PageProps) {
         return (
           <div className="mx-auto max-w-3xl">
             <PageHeader
-              eyebrow="Site journal · invitation"
+              eyebrow="IDENTITI · invitation"
               title={invitation[0].title}
               body="This journal opens for you once you accept the invitation."
             />

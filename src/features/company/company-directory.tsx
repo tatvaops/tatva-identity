@@ -40,9 +40,9 @@ export async function CompanyDirectory({
   ].filter((entry): entry is [string, string] => Boolean(entry[1]));
   const filtered = active.length > 0;
   return (
-    <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)]">
       <FilterDrawer title="Filters">
-        <form method="get" className="surface-card h-fit space-y-5 p-4">
+        <form method="get" className="h-fit space-y-3.5 rounded-lg border border-border bg-white p-3.5 sm:space-y-4 sm:p-4">
           <fieldset className="space-y-2">
             <legend className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Organisation</legend>
             <label className="sr-only" htmlFor="org-q">
@@ -59,7 +59,7 @@ export async function CompanyDirectory({
               id="org-type"
               name="type"
               defaultValue={knownType}
-              className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground lg:h-10"
+              className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-10"
             >
               <option value="">Any type</option>
               {ORG_TYPES.map(([value, label]) => (
@@ -109,7 +109,7 @@ export async function CompanyDirectory({
         {orgs.meta.error ? null : orgs.data.length === 0 && page > 1 ? (
           <EmptyState
             title="No more organisations on this page"
-            body="This page is past the end of the list. Go back to the first page or change the filters."
+            body="Past the end of the list — go to the first page or change filters."
             action={
               <Link
                 href="/companies"
@@ -124,8 +124,8 @@ export async function CompanyDirectory({
             title={filtered ? "No matching organisations" : "No organisations yet"}
             body={
               filtered
-                ? "No published organisation matches these filters. Try a broader name, service or type."
-                : "Organisations appear in this directory once they publish a business passport. Verification is shown only after a check completes."
+                ? "No published organisation matches. Try a broader name, service, or type."
+                : "Organisations appear once they publish a business passport. Verification shows after a check completes."
             }
             action={
               filtered ? null : (

@@ -86,7 +86,7 @@ export async function PersonProfileView({
   const signals = reputationSignals({ profile, recommendations, certifications, projects });
 
   return (
-    <div className="content-wrap space-y-5 pb-28 sm:space-y-6 md:pb-14">
+    <div className="content-wrap space-y-4 pb-24 sm:space-y-5 sm:pb-28 md:pb-12">
       <ProfileHeader
         profile={profile}
         org={org}
@@ -99,8 +99,8 @@ export async function PersonProfileView({
       />
       <ProfileMetricStrip metrics={metrics} />
 
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           {hasSection(config, "about") && <AboutSection profile={profile} />}
           <ReputationSection signals={signals} />
           {hasSection(config, "passport") && <PassportSection strength={passport} handle={profile.handle} />}

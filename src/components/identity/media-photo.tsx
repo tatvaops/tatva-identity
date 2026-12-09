@@ -5,11 +5,11 @@ import { publicMediaUrl } from "@/lib/media/public-url";
 import { cn } from "@/lib/utils";
 
 const INK_TONES: Record<string, string> = {
-  site: "from-slate-800 via-slate-700 to-[#111a42]",
-  studio: "from-[#111a42] via-slate-800 to-stone-700",
-  office: "from-[#111a42] via-slate-800 to-slate-700",
-  workshop: "from-stone-800 via-amber-950 to-slate-800",
-  plant: "from-zinc-800 via-slate-700 to-slate-900",
+  site: "from-slate-800 via-slate-700 to-[#1c2bb3]",
+  studio: "from-[#2437d4] via-slate-800 to-slate-700",
+  office: "from-[#1c2bb3] via-slate-800 to-slate-700",
+  workshop: "from-stone-800 via-slate-800 to-[#2437d4]",
+  plant: "from-zinc-800 via-slate-700 to-[#1c2bb3]",
 };
 
 /** Quiet light drafting grid — default missing-media surface (no hollow dark panel). */
@@ -22,22 +22,23 @@ export function MediaSurfaceFallback({
 }) {
   return (
     <div
-      className={cn("absolute inset-0 bg-[#eceef4]", className)}
+      className={cn("absolute inset-0 bg-[#f1f3f7]", className)}
       aria-hidden={!label}
       role={label ? "img" : undefined}
       aria-label={label}
       style={{
         backgroundImage: [
-          "radial-gradient(ellipse 70% 120% at 0% 0%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 70%)",
-          "linear-gradient(to right, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
-          "linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
+          "radial-gradient(ellipse 75% 120% at 0% 0%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 72%)",
+          "radial-gradient(ellipse 50% 80% at 100% 100%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 70%)",
+          "linear-gradient(to right, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px)",
+          "linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px)",
         ].join(", "),
-        backgroundSize: "100% 100%, 28px 28px, 28px 28px",
+        backgroundSize: "100% 100%, 100% 100%, 28px 28px, 28px 28px",
       }}
     >
       {label ? (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-          <span className="font-display text-base font-semibold tracking-tight text-foreground/55 sm:text-lg">
+          <span className="font-display text-base font-semibold tracking-tight text-brand/55 sm:text-lg">
             {label}
           </span>
         </div>
@@ -174,7 +175,7 @@ export function SafePhotoStrip({
   const [failed, setFailed] = useState<string[]>([]);
   const visible = resolved.filter((url) => !failed.includes(url));
   if (visible.length === 0) {
-    return <PhotoFrame src={null} alt="" className={className} fallbackLabel="Site photos" />;
+    return <PhotoFrame src={null} alt="Site photos" className={className} fallbackLabel="Site photos" />;
   }
   const cols = ["grid-cols-1", "grid-cols-2", "grid-cols-3"][Math.min(visible.length, 3) - 1];
   return (
@@ -184,7 +185,7 @@ export function SafePhotoStrip({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={url}
-            alt=""
+            alt="Site photo"
             referrerPolicy="no-referrer"
             className="h-full w-full object-cover"
             onError={() => setFailed((current) => (current.includes(url) ? current : [...current, url]))}

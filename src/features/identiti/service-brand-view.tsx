@@ -112,7 +112,7 @@ export function ServiceBrandView({
   const shown = reduce ? undefined : { opacity: 1, y: 0 };
 
   return (
-    <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
       <motion.div initial={reveal} animate={shown} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
       <IdentityHeader
         cover={hero}
@@ -223,8 +223,8 @@ export function ServiceBrandView({
       </IdentityHeader>
       </motion.div>
 
-      <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-        <div className="min-w-0 space-y-5 sm:space-y-6">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        <div className="min-w-0 space-y-4 sm:space-y-5">
           {brand.about ? (
             <IdentitiSection boxed eyebrow="About" title={`About ${brand.name}`}>
               <ReadableText>{brand.about}</ReadableText>
@@ -290,10 +290,10 @@ export function ServiceBrandView({
             {projects.length === 0 ? (
               <EmptyState
                 title="No public projects yet"
-                body="Projects appear here when this brand and its clients opt a delivered project in to the network."
+                body="Delivered work appears when this brand and its clients opt a project into the network."
                 action={
                   <Link href={discussHref} className="text-sm font-medium text-brand hover:underline">
-                    Ask about their recent work
+                    Ask about recent work
                   </Link>
                 }
               />
@@ -303,7 +303,7 @@ export function ServiceBrandView({
                   <DirectoryListItem key={project.id}>
                     <Link href={`/projects/${project.slug}`} className={DIRECTORY_ROW_LINKED}>
                       <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
-                        <MediaCardImage src={project.coverImageUrl} alt="" ratio="aspect-square" />
+                        <MediaCardImage src={project.coverImageUrl} alt={project.name} ratio="aspect-square" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className={DIRECTORY_TITLE}>{project.name}</h3>
@@ -327,11 +327,11 @@ export function ServiceBrandView({
                 href={showreelHref}
                 target="_blank"
                 rel="noreferrer"
-                className="group mt-4 grid gap-3 rounded-lg bg-ink p-4 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5"
+                className="group mt-4 grid gap-3 rounded-lg border border-brand/20 bg-brand p-3.5 text-white sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-4"
               >
-                <span className="flex min-w-0 items-center gap-4">
-                  <span className="grid size-12 shrink-0 place-items-center rounded-full bg-white/10">
-                    <CirclePlay className="size-6" aria-hidden />
+                <span className="flex min-w-0 items-center gap-3 sm:gap-3.5">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-white/10">
+                    <CirclePlay className="size-5" aria-hidden />
                   </span>
                   <span className="min-w-0">
                     <span className="type-micro block text-white/70">
@@ -340,7 +340,7 @@ export function ServiceBrandView({
                     <span className="mt-1 block break-words font-semibold">{showreel.title}</span>
                   </span>
                 </span>
-                <span className="inline-flex min-h-11 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold text-foreground transition-colors group-hover:bg-surface-muted sm:min-h-9">
+                <span className="inline-flex min-h-11 items-center justify-center rounded-md bg-white px-4 text-sm font-semibold text-foreground transition-colors group-hover:bg-white/90 sm:min-h-9">
                   Play walkthrough
                   <span className="sr-only"> (opens YouTube in a new tab)</span>
                 </span>
@@ -350,17 +350,23 @@ export function ServiceBrandView({
 
           {strengths.length > 0 ? (
             <IdentitiSection boxed eyebrow="What they do best" title="Strengths customers can verify">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {strengths.map((item) => (
-                  <div key={item.id} className="min-w-0 rounded-lg border border-border p-4">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <span className="type-card">{item.title}</span>
-                      {item.metric_label ? <span className="text-xs font-semibold text-verify">{item.metric_label}</span> : null}
+                  <DirectoryListItem key={item.id}>
+                    <div className="flex min-h-[4.25rem] min-w-0 items-start gap-3 px-3.5 py-3 sm:px-4 sm:py-3.5">
+                      <div className="min-w-0 flex-1">
+                        <p className="type-card break-words">{item.title}</p>
+                        {item.body ? (
+                          <p className="mt-0.5 line-clamp-2 text-sm text-muted-foreground">{item.body}</p>
+                        ) : null}
+                      </div>
+                      {item.metric_label ? (
+                        <span className="shrink-0 text-xs font-semibold text-verify">{item.metric_label}</span>
+                      ) : null}
                     </div>
-                    {item.body ? <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{item.body}</p> : null}
-                  </div>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
 
@@ -377,8 +383,8 @@ export function ServiceBrandView({
           ) : null}
         </div>
 
-        <aside className="min-w-0 space-y-5 sm:space-y-6 lg:sticky lg:top-20">
-          <section className="surface-card p-4 sm:p-5" aria-labelledby="service-ai-pulse">
+        <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-20">
+          <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="service-ai-pulse">
             {pulse.state === "operator_note" ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -443,7 +449,7 @@ export function ServiceBrandView({
             )}
           </section>
 
-          <section className="surface-card p-4 sm:p-5" aria-labelledby="service-trust">
+          <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="service-trust">
             <h2 id="service-trust" className="type-card">Trust evidence</h2>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">Each check is either on file or not yet. There is no hidden score.</p>
             <ul className="mt-3 divide-y divide-border text-sm">
@@ -471,7 +477,7 @@ export function ServiceBrandView({
             ) : null}
           </section>
 
-          <section className="surface-card p-4 sm:p-5" aria-labelledby="service-capacity">
+          <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="service-capacity">
             <h2 id="service-capacity" className="type-card">Delivery capacity</h2>
             {hasCapacity ? (
               <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">

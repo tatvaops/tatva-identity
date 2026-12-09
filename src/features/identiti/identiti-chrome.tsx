@@ -30,7 +30,7 @@ export function ProfileCover({ src, className }: { src?: string | null; classNam
   const image = publicMediaUrl(src);
   return (
     <div
-      className={cn("relative h-28 overflow-hidden border-b border-border bg-surface-muted sm:h-40 lg:h-48", className)}
+      className={cn("relative h-24 overflow-hidden border-b border-border bg-surface-muted sm:h-32 lg:h-40", className)}
       aria-hidden
     >
       <div className="absolute inset-0" style={COVER_FALLBACK} />
@@ -69,22 +69,29 @@ export function IdentityHeader({
   footer?: ReactNode;
 }) {
   return (
-    <section className="surface-card overflow-hidden" aria-label={`${title} identity`}>
+    <section
+      className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
+      aria-label={`${title} identity`}
+    >
       <ProfileCover src={cover} />
-      <div className="px-4 pb-5 sm:px-7 sm:pb-7">
-        <div className="relative -mt-10 sm:-mt-12">{avatar}</div>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="px-3.5 pb-3.5 sm:px-5 sm:pb-4 lg:px-6 lg:pb-5">
+        <div className="relative -mt-9 sm:-mt-11">{avatar}</div>
+        <div className="mt-2 flex flex-wrap items-center gap-2 sm:mt-3">
           <p className="type-micro text-brand">{eyebrow}</p>
           <DemoBadge id={demoId} />
         </div>
-        <h1 className="type-display mt-2 break-words text-[2rem] text-foreground sm:text-[2.5rem] lg:text-[2.75rem]">
+        <h1 className="type-display mt-1.5 break-words text-[1.55rem] text-foreground sm:mt-2 sm:text-[2.05rem] lg:text-[2.35rem]">
           {title}
         </h1>
-        {headline ? <div className="mt-2 max-w-2xl text-base leading-7 text-text-secondary sm:text-[17px]">{headline}</div> : null}
-        {meta ? <div className="mt-3">{meta}</div> : null}
-        {evidence ? <div className="mt-4">{evidence}</div> : null}
+        {headline ? (
+          <div className="mt-1.5 max-w-2xl text-[15px] leading-6 text-text-secondary sm:mt-2 sm:text-base sm:leading-7">
+            {headline}
+          </div>
+        ) : null}
+        {meta ? <div className="mt-2">{meta}</div> : null}
+        {evidence ? <div className="mt-2.5 sm:mt-3">{evidence}</div> : null}
         {children}
-        {actions ? <div className="mt-5">{actions}</div> : null}
+        {actions ? <div className="mt-3 sm:mt-3.5">{actions}</div> : null}
       </div>
       {footer}
     </section>
@@ -155,12 +162,12 @@ export function EvidenceStrip({ items, label = "Evidence summary" }: { items: Ev
   return (
     <dl
       aria-label={label}
-      className="grid grid-cols-2 gap-x-4 gap-y-4 border-t border-border px-4 py-4 sm:grid-cols-3 sm:px-7 sm:py-5 lg:flex lg:flex-wrap lg:gap-x-12"
+      className="grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-border px-3.5 py-3 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-3 sm:px-5 sm:py-3.5 lg:flex lg:flex-wrap lg:gap-x-8 lg:px-6 lg:py-4"
     >
       {visible.map((item) => (
         <div key={item.label} className="min-w-0">
           <dt className="type-micro">{item.label}</dt>
-          <dd className="mt-1 break-words text-base font-semibold tracking-tight text-foreground tabular-nums sm:text-lg">
+          <dd className="mt-1 break-words text-sm font-semibold tracking-tight text-foreground tabular-nums sm:text-base">
             {item.value}
           </dd>
           {item.hint ? <dd className="mt-0.5 text-xs leading-5 text-muted-foreground">{item.hint}</dd> : null}
@@ -209,8 +216,15 @@ export function IdentitiSection({
   id?: string;
 }) {
   return (
-    <section id={id} className={cn("min-w-0 scroll-mt-24", boxed ? "surface-card p-4 sm:p-6" : "space-y-4", className)}>
-      <div className={cn("flex flex-wrap items-end justify-between gap-x-4 gap-y-2", boxed && "mb-4 sm:mb-5")}>
+    <section
+      id={id}
+      className={cn(
+        "min-w-0 scroll-mt-24",
+        boxed ? "rounded-lg border border-border bg-white p-3.5 sm:p-4" : "space-y-3 sm:space-y-3.5",
+        className,
+      )}
+    >
+      <div className={cn("flex flex-wrap items-end justify-between gap-x-3 gap-y-2", boxed && "mb-2.5 sm:mb-3")}>
         <div className="min-w-0">
           {eyebrow ? <p className="type-micro mb-1 text-brand">{eyebrow}</p> : null}
           <h2 className="type-section sm:text-xl">{title}</h2>
@@ -226,7 +240,7 @@ export function IdentitiSection({
 /** Long-form text with a comfortable measure; keeps the author's paragraph breaks. */
 export function ReadableText({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <p className={cn("max-w-[68ch] whitespace-pre-line break-words text-[15px] leading-7 text-text-secondary sm:text-base sm:leading-8", className)}>
+    <p className={cn("max-w-[68ch] whitespace-pre-line break-words text-[15px] leading-6 text-text-secondary sm:leading-7", className)}>
       {children}
     </p>
   );

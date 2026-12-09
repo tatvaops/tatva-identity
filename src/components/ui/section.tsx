@@ -19,11 +19,11 @@ export function PageHeader({
   className?: string;
 }>) {
   return (
-    <header className={cn("mb-7 flex flex-wrap items-end justify-between gap-4", className)}>
+    <header className={cn("mb-3.5 flex flex-wrap items-end justify-between gap-2.5 sm:mb-5 sm:gap-3.5", className)}>
       <div className="min-w-0 max-w-3xl">
-        {eyebrow ? <Eyebrow className="mb-2">{eyebrow}</Eyebrow> : null}
-        <h1 className="type-display type-page sm:text-[2.05rem]">{title}</h1>
-        {body ? <p className="mt-2.5 max-w-2xl text-sm leading-6 text-text-secondary sm:text-[15px] sm:leading-7">{body}</p> : null}
+        {eyebrow ? <Eyebrow className="mb-1">{eyebrow}</Eyebrow> : null}
+        <h1 className="type-display type-page text-[1.55rem] sm:text-[1.95rem]">{title}</h1>
+        {body ? <p className="mt-1.5 max-w-2xl text-sm leading-6 text-text-secondary sm:text-[15px] sm:leading-7">{body}</p> : null}
       </div>
       {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
     </header>
@@ -46,9 +46,9 @@ export function Section({
   boxed?: boolean;
 }) {
   return (
-    <section className={cn(boxed ? "surface-card p-5 sm:p-6" : "space-y-4", className)}>
+    <section className={cn(boxed ? "rounded-lg border border-border bg-white p-3.5 sm:p-4" : "space-y-3 sm:space-y-3.5", className)}>
       {title || action ? (
-        <div className={cn("flex items-end justify-between gap-4", boxed && "mb-4")}>
+        <div className={cn("flex items-end justify-between gap-3 sm:gap-4", boxed && "mb-2.5 sm:mb-3")}>
           <div>
             {eyebrow ? <Eyebrow className="mb-1">{eyebrow}</Eyebrow> : null}
             {title ? <h2 className="type-section">{title}</h2> : null}
@@ -88,9 +88,9 @@ export function ProofStrip({
   return (
     <dl className="grid grid-cols-2 border-y border-border sm:grid-cols-3 lg:grid-cols-5">
       {items.map((item) => (
-        <div key={item.label} className="min-w-0 px-4 py-4 sm:px-5">
+        <div key={item.label} className="min-w-0 px-3.5 py-3 sm:px-4 sm:py-3.5">
           <dt className="type-micro">{item.label}</dt>
-          <dd className="mt-1.5 text-sm font-semibold tracking-tight">{item.value}</dd>
+          <dd className="mt-1 text-sm font-semibold tracking-tight">{item.value}</dd>
         </div>
       ))}
     </dl>

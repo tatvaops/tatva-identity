@@ -7,10 +7,13 @@ export function SkeletonPulse({ className }: Readonly<{ className?: string }>) {
 /** One dense directory row — matches live DirectoryList rows, not hollow cards. */
 export function DirectoryRowSkeleton() {
   return (
-    <div className="flex min-h-[4.25rem] items-center gap-3 px-3.5 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5" aria-hidden>
-      <SkeletonPulse className="size-10 shrink-0 rounded-md" />
-      <div className="min-w-0 flex-1 space-y-2">
-        <SkeletonPulse className="h-4 w-2/5" />
+    <div
+      className="flex min-h-[3.75rem] items-center gap-2.5 px-3 py-2.5 sm:min-h-[4.25rem] sm:gap-3.5 sm:px-4 sm:py-3.5"
+      aria-hidden
+    >
+      <SkeletonPulse className="size-9 shrink-0 rounded-md sm:size-10" />
+      <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
+        <SkeletonPulse className="h-3.5 w-2/5 sm:h-4" />
         <SkeletonPulse className="h-3 w-3/5" />
       </div>
       <SkeletonPulse className="hidden h-3 w-12 sm:block" />
@@ -25,20 +28,20 @@ export function CardSkeleton() {
 export function ProfileSkeleton() {
   return (
     <div className="space-y-0" aria-busy="true" aria-label="Loading profile">
-      <SkeletonPulse className="h-28 w-full rounded-none sm:h-40" />
-      <div className="border border-t-0 border-border bg-white px-5 py-5">
-        <div className="flex gap-4">
-          <SkeletonPulse className="-mt-12 size-20 rounded-md ring-2 ring-white sm:size-24" />
-          <div className="flex-1 space-y-2 pt-2">
+      <SkeletonPulse className="h-24 w-full rounded-none sm:h-32 lg:h-40" />
+      <div className="border border-t-0 border-border bg-white px-3.5 py-4 sm:px-6 sm:py-5">
+        <div className="flex gap-3 sm:gap-4">
+          <SkeletonPulse className="-mt-9 size-[88px] rounded-full ring-2 ring-white sm:-mt-11" />
+          <div className="flex-1 space-y-2 pt-1.5 sm:pt-2">
             <SkeletonPulse className="h-3 w-24" />
-            <SkeletonPulse className="h-7 w-1/3" />
+            <SkeletonPulse className="h-6 w-1/3 sm:h-7" />
             <SkeletonPulse className="h-4 w-1/2" />
           </div>
         </div>
       </div>
       <div className="grid grid-cols-2 border-x border-b border-border sm:grid-cols-5">
         {Array.from({ length: 5 }).map((_, i) => (
-          <div key={i} className="px-4 py-4">
+          <div key={i} className="px-3.5 py-3 sm:px-4 sm:py-4">
             <SkeletonPulse className="h-3 w-16" />
             <SkeletonPulse className="mt-2 h-5 w-10" />
           </div>
@@ -51,12 +54,12 @@ export function ProfileSkeleton() {
 export function CompanySkeleton() {
   return (
     <div className="space-y-0" aria-busy="true" aria-label="Loading organisation">
-      <SkeletonPulse className="h-28 w-full rounded-none sm:h-40" />
-      <div className="border border-t-0 border-border bg-white p-5">
+      <SkeletonPulse className="h-24 w-full rounded-none sm:h-32 lg:h-40" />
+      <div className="border border-t-0 border-border bg-white p-3.5 sm:p-4">
         <SkeletonPulse className="h-3 w-28" />
-        <SkeletonPulse className="mt-2 h-8 w-1/3" />
-        <SkeletonPulse className="mt-3 h-4 w-2/3" />
-        <div className="mt-6 space-y-0 overflow-hidden rounded-lg border border-border">
+        <SkeletonPulse className="mt-2 h-7 w-1/3 sm:h-8" />
+        <SkeletonPulse className="mt-2.5 h-4 w-2/3 sm:mt-3" />
+        <div className="mt-4 space-y-0 overflow-hidden rounded-lg border border-border sm:mt-5">
           <DirectoryRowSkeleton />
           <div className="border-t border-border">
             <DirectoryRowSkeleton />
@@ -69,11 +72,11 @@ export function CompanySkeleton() {
 
 export function ProjectSkeleton() {
   return (
-    <div className="space-y-4" aria-busy="true" aria-label="Loading project">
-      <SkeletonPulse className="h-48 w-full rounded-none sm:h-64" />
+    <div className="space-y-3 sm:space-y-4" aria-busy="true" aria-label="Loading project">
+      <SkeletonPulse className="aspect-[16/10] w-full rounded-none sm:aspect-[16/9] sm:h-auto lg:aspect-[21/9]" />
       <SkeletonPulse className="h-3 w-24" />
-      <SkeletonPulse className="h-8 w-1/2" />
-      <SkeletonPulse className="h-16 w-full" />
+      <SkeletonPulse className="h-7 w-1/2 sm:h-8" />
+      <SkeletonPulse className="h-14 w-full sm:h-16" />
     </div>
   );
 }
@@ -112,10 +115,10 @@ export function ConversationSkeleton() {
         <DirectoryRowSkeleton />
         <DirectoryRowSkeleton />
       </div>
-      <div className="hidden space-y-3 p-5 lg:block">
+      <div className="hidden space-y-2.5 p-3.5 sm:p-4 lg:block">
         <SkeletonPulse className="h-5 w-40" />
-        <SkeletonPulse className="ml-auto h-10 w-1/2" />
-        <SkeletonPulse className="h-10 w-2/3" />
+        <SkeletonPulse className="ml-auto h-9 w-1/2 sm:h-10" />
+        <SkeletonPulse className="h-9 w-2/3 sm:h-10" />
       </div>
     </div>
   );
@@ -171,18 +174,18 @@ export function DirectorySkeleton({ rows = 8 }: Readonly<{ rows?: number }>) {
 export function FilteredDirectorySkeleton() {
   return (
     <div
-      className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[260px_minmax(0,1fr)]"
+      className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-y-5"
       aria-busy="true"
       aria-label="Loading directory"
     >
-      <div className="hidden space-y-4 rounded-lg border border-border bg-white p-4 lg:block">
+      <div className="hidden space-y-3.5 rounded-lg border border-border bg-white p-3.5 sm:p-4 lg:block">
         <SkeletonPulse className="h-3 w-20" />
-        <SkeletonPulse className="h-11 w-full" />
+        <SkeletonPulse className="h-11 w-full sm:h-10" />
         <SkeletonPulse className="h-3 w-16" />
-        <SkeletonPulse className="h-11 w-full" />
-        <SkeletonPulse className="h-11 w-full" />
+        <SkeletonPulse className="h-11 w-full sm:h-10" />
+        <SkeletonPulse className="h-11 w-full sm:h-10" />
       </div>
-      <div className="min-w-0 space-y-3">
+      <div className="min-w-0 space-y-2.5 sm:space-y-3">
         <SkeletonPulse className="h-4 w-48" />
         <DirectorySkeleton />
       </div>
@@ -204,9 +207,9 @@ export function DirectoryPageSkeleton({ action }: Readonly<{ action?: boolean }>
 
 export function SearchSkeleton() {
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Loading search results">
-      <SkeletonPulse className="h-11 w-full" />
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-4 sm:space-y-5" aria-busy="true" aria-label="Loading search results">
+      <SkeletonPulse className="h-11 w-full sm:h-10" />
+      <div className="flex flex-wrap gap-1.5 sm:gap-2">
         {Array.from({ length: 6 }).map((_, i) => (
           <SkeletonPulse key={i} className="h-8 w-20" />
         ))}

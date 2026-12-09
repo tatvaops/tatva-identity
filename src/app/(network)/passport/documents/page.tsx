@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/section";
 import { DocumentVault } from "@/features/passport/document-vault";
 import { getAuthContext } from "@/lib/data/query";
 import { listProfileDocuments } from "@/lib/data/workspace";
@@ -8,9 +9,12 @@ export default async function DocumentsPage() {
   if (!session.userId) redirect("/auth/sign-in?next=/passport/documents");
   const documents = await listProfileDocuments(session.userId);
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Documents</h1>
-      <p className="text-sm text-muted-foreground">Private files. They are not shown on your public passport.</p>
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+      <PageHeader
+        eyebrow="IDENTITI"
+        title="Documents"
+        body="Private files for verification. They are never shown on your public passport."
+      />
       <DocumentVault documents={documents.data} />
     </div>
   );

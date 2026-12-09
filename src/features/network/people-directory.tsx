@@ -81,9 +81,9 @@ export async function PeopleDirectory({
   const pageSize = 24;
   const people = await listPublicProfiles({ query, city, availability, skill }, { page, pageSize });
   return (
-    <div className="grid gap-5 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-8">
+    <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-5">
       <FilterDrawer title="Filters">
-        <div className="surface-card h-fit p-5">
+        <div className="h-fit rounded-lg border border-border bg-white p-3.5 sm:p-4">
           <PeopleFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
@@ -92,7 +92,7 @@ export async function PeopleDirectory({
         {people.meta.error ? null : people.data.length === 0 ? (
           <EmptyState
             title="No professionals match"
-            body="Try another location, skill or availability. Only people who published a public passport are listed here."
+            body="Try another location, skill, or availability. Only published public passports are listed."
           />
         ) : (
           <DirectoryList>

@@ -14,7 +14,7 @@ export default async function GigsPage({
   return (
     <div>
       <PageHeader
-        eyebrow="Opportunity"
+        eyebrow="IDENTITI"
         title="Gigs"
         body="Immediate work — trade, date, shift, location, seats and rate first."
         action={

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,7 +90,7 @@ export function JournalOwnerToolbar({ journal }: Readonly<{ journal: SiteJournal
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <section aria-label="Manage your journal" className="rounded-lg border border-border bg-white p-4 sm:p-5">
+    <section aria-label="Manage your journal" className="rounded-lg border border-border bg-white p-4 sm:p-4">
       <p className="text-sm leading-6 text-text-secondary">{STATUS_NOTE[journal.status]}</p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
         {journal.status === "draft" ? <SubmitJournalButton slug={journal.slug} /> : null}
@@ -462,7 +461,7 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
   const confirmCopy = peopleConfirmCopy(target);
 
   return (
-    <section aria-labelledby="journal-people" className="surface-card p-4 sm:p-5">
+    <section aria-labelledby="journal-people" className="rounded-lg border border-border bg-white p-4 sm:p-4">
       <h2 id="journal-people" className="type-section">
         People on this journal
       </h2>
@@ -644,7 +643,7 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
 /** Shown to an invited member who can open the journal page (for example a published journal). */
 export function InvitationBanner({ journal }: Readonly<{ journal: SiteJournalProject }>) {
   return (
-    <Card className="border-brand/30 bg-secondary/50 p-4 sm:p-5">
+    <div className="rounded-lg border border-brand/30 bg-secondary/50 p-4 sm:p-4">
       <p className="text-sm font-medium text-foreground">You are invited to contribute to this journal.</p>
       <p className="mt-1 text-sm leading-6 text-text-secondary">
         Contributors add weekly entries alongside the owner. Accept to start, or decline to remove the invitation.
@@ -652,6 +651,6 @@ export function InvitationBanner({ journal }: Readonly<{ journal: SiteJournalPro
       <div className="mt-3">
         <InvitationResponse journalId={journal.id} slug={journal.slug} title={journal.title} openAfterAccept={false} />
       </div>
-    </Card>
+    </div>
   );
 }

@@ -2,7 +2,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_STRETCH,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { QueryNotice } from "@/components/states/empty-state";
 import { getAuthContext } from "@/lib/data/query";
 import { PhotoFrame } from "@/components/identity/media-photo";
@@ -10,6 +18,7 @@ import { getBrandProduct, getIdentitiBrand, listProductProjectUses, recordIdenti
 import type { Metadata } from "next";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { productMetadata } from "@/lib/seo/metadata";
+import { cn } from "@/lib/utils";
 
 type ProductSeoRow = { id: string; slug: string; name: string; description: string | null; photo_url: string | null };
 
@@ -47,57 +56,66 @@ export default async function ProductPage({
     ? `/forum/new/product/${product.id}`
     : `/auth/sign-in?next=/product-brands/${slug}/products/${productId}`;
   return (
-    <div className="space-y-6 pb-14">
-      <section className="overflow-hidden rounded-[28px] border border-[#e2e5ef] bg-[#111a42] text-white shadow-[0_18px_60px_rgba(20,28,73,.09)]">
-        <PhotoFrame src={product.photo_url} alt="" className="h-64" />
-        <div className="p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.2em] text-white/70">{brand.data.name}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Badge variant="outline" className="border-white/30 text-white">{product.application_family}</Badge>
-          {product.category ? <Badge variant="outline" className="border-white/30 text-white">{product.category}</Badge> : null}
-        </div>
-        <h1 className="mt-4 text-4xl font-semibold">{product.name}</h1>
-        <p className="mt-3 max-w-3xl text-white/85">{product.description}</p>
-        <p className="mt-4 text-sm text-white/70">{product.indicative_price_label}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button asChild>
-            <Link href={discuss}>Ask about this product</Link>
-          </Button>
-          <Button asChild variant="secondary">
-            <Link href={`/forum/go/product/${product.id}`}>View product discussion</Link>
-          </Button>
-        </div>
+    <div className="space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+      <section className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+        <PhotoFrame src={product.photo_url} alt={product.name} className="aspect-[16/10] w-full sm:aspect-[21/9]" />
+        <div className="p-3.5 sm:p-5 lg:p-6">
+          <p className="type-micro text-brand">{brand.data.name}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-2 sm:gap-2">
+            <Badge variant="outline">{product.application_family}</Badge>
+            {product.category ? <Badge variant="outline">{product.category}</Badge> : null}
+          </div>
+          <h1 className="type-display mt-2 break-words text-[1.65rem] font-semibold tracking-tight sm:mt-2.5 sm:text-[2.15rem]">{product.name}</h1>
+          {product.description ? (
+            <p className="mt-2 max-w-3xl text-sm leading-6 text-text-secondary sm:mt-2.5 sm:text-base">{product.description}</p>
+          ) : null}
+          {product.indicative_price_label ? (
+            <p className="mt-2 text-sm font-medium text-foreground sm:mt-2.5">{product.indicative_price_label}</p>
+          ) : null}
+          <div className="mt-3.5 flex flex-wrap gap-2.5 sm:mt-4 sm:gap-3">
+            <Button asChild className="h-11 sm:h-9">
+              <Link href={discuss}>Ask about this product</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11 sm:h-9">
+              <Link href={`/forum/go/product/${product.id}`}>View product discussion</Link>
+            </Button>
+          </div>
         </div>
       </section>
       {uses.length > 0 ? (
         <section>
-          <h2 className="text-xl font-semibold">Used on projects</h2>
-          <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <h2 className="type-section">Used on projects</h2>
+          <DirectoryList className="mt-3">
             {uses.map((row) => (
-              <Link key={row.id} href={`/projects/${row.project!.slug}`}>
-                <Card className="overflow-hidden">
-                  <PhotoFrame src={row.project!.coverImageUrl} alt="" className="h-36" />
-                  <div className="p-4">
-                    <p className="font-semibold">{row.project!.name}</p>
-                    <p className="text-sm text-muted-foreground">{row.application || row.location}</p>
+              <DirectoryListItem key={row.id}>
+                <article className={DIRECTORY_ROW_LINKED}>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      href={`/projects/${row.project!.slug}`}
+                      className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}
+                    >
+                      {row.project!.name}
+                    </Link>
+                    <DirectoryMeta items={[row.application, row.location]} />
                   </div>
-                </Card>
-              </Link>
+                  <DirectoryTrailing />
+                </article>
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         </section>
       ) : null}
-      <Card className="p-6">
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Specification</p>
-        <p className="mt-3 text-sm text-muted-foreground">
+      <section className="rounded-lg border border-border bg-white p-3.5 sm:p-5">
+        <p className="type-micro text-brand">Specification</p>
+        <p className="mt-1.5 text-sm leading-6 text-text-secondary sm:mt-2">
           {product.warranty_label ? `Warranty: ${product.warranty_label}. ` : ""}
           {product.unit_label ? `Sold as ${product.unit_label}. ` : ""}
           Availability is labelled as {product.availability.replaceAll("_", " ")}.
         </p>
-        <Button className="mt-4" variant="outline" asChild>
+        <Button className="mt-3 h-11 sm:mt-4 sm:h-9" variant="outline" asChild>
           <Link href={`/product-brands/${slug}`}>Back to brand</Link>
         </Button>
-      </Card>
+      </section>
     </div>
   );
 }

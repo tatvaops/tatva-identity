@@ -43,14 +43,14 @@ export default async function ApplicationsPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Opportunity"
+        eyebrow="IDENTITI"
         title="Applications"
         body="Jobs and gigs you have applied to. Status comes from the live application record."
       />
       {rows.length === 0 ? (
         <EmptyState
           title="No applications yet"
-          body="When you apply to an open job or gig, it is stored here with its current status. IDENTITI does not record hiring."
+          body="Jobs and gigs you apply to land here with live status. IDENTITI does not record hiring."
           action={
             <Button asChild variant="outline">
               <Link href="/jobs">Browse jobs</Link>

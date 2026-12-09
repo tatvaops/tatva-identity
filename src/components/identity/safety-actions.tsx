@@ -62,7 +62,7 @@ export function ReportEntityButton({
               />
             </label>
             {error ? (
-              <p className="text-sm text-rose-700" role="alert">
+              <p className="text-sm text-destructive" role="alert">
                 {error}
               </p>
             ) : null}
@@ -104,7 +104,7 @@ export function BlockPersonButton({
         {blocked ? "Unblock" : "Block"}
       </Button>
       {error ? (
-        <span className="text-xs text-rose-700" role="alert">
+        <span className="text-xs text-destructive" role="alert">
           {error}
         </span>
       ) : null}

@@ -70,7 +70,7 @@ export function InitialsAvatar({
         width: size,
         height: size,
         fontSize: size * 0.32,
-        background: `hsl(${hue} 28% 32%)`,
+        background: `hsl(${hue} 42% 38%)`,
       }}
       aria-hidden
     >

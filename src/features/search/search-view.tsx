@@ -36,8 +36,8 @@ function SearchResultGroup({
 }) {
   if (count === 0) return null;
   return (
-    <section className="min-w-0">
-      <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-border pb-2">
+    <section className="min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-400">
+      <div className="mb-2 flex items-baseline justify-between gap-3 border-b border-border pb-1.5 sm:mb-3 sm:pb-2">
         <h2 className="type-section text-foreground">{title}</h2>
         <p className="type-meta tabular-nums">
           {count} {count === 1 ? "result" : "results"}
@@ -98,12 +98,12 @@ export async function SearchView({
     (show("services") ? results.services.length : 0);
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-4">
+    <div className="space-y-4 sm:space-y-5">
+      <div className="space-y-2.5 sm:space-y-3.5">
         <SearchBox key={`${initialQuery}-${entity}`} initialQuery={initialQuery} size="page" entity={entity} />
         {/* Links to filtered result pages — nav + aria-current, not tabs. */}
         <nav aria-label="Search category" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <ul className="flex min-w-min gap-1.5 sm:flex-wrap">
+          <ul className="flex min-w-min gap-1 sm:gap-1.5 sm:flex-wrap">
             {ENTITY_FILTERS.map(([value, label]) => {
               const active = entity === value;
               return (
@@ -113,8 +113,8 @@ export async function SearchView({
                     aria-current={active ? "page" : undefined}
                     className={
                       active
-                        ? "inline-flex min-h-9 items-center rounded-md bg-brand px-3 text-sm font-medium text-primary-foreground"
-                        : "inline-flex min-h-9 items-center rounded-md border border-border bg-white px-3 text-sm text-text-secondary hover:border-border-strong hover:text-foreground"
+                        ? "inline-flex min-h-9 items-center rounded-md bg-brand px-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-3"
+                        : "inline-flex min-h-9 items-center rounded-md border border-border bg-white px-2.5 text-sm text-text-secondary hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-3"
                     }
                   >
                     {label}
@@ -137,12 +137,12 @@ export async function SearchView({
           title={initialQuery ? "Nothing matches that search yet" : "Search the live network"}
           body={
             initialQuery
-              ? "Results only include public people, organisations, projects, jobs and gigs that exist in the database."
-              : "Search professionals, gig workers, organisations, projects, jobs and gigs. Nothing here is decorative."
+              ? "Only public people, organisations, projects, jobs, and gigs in the database are searched."
+              : "Find professionals, gig workers, organisations, projects, jobs, and gigs — nothing decorative."
           }
         />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-4 sm:space-y-5">
           {show("people") && (
             <SearchResultGroup title="People" count={results.people.length}>
               <DirectoryList>

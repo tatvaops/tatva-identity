@@ -195,22 +195,22 @@ export function CareerJobRow({
   return (
     <Link
       href={`${hrefBase}/${job.id}`}
-      className="group grid gap-3 border-b border-border py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-6 sm:py-6"
+      className="group grid gap-2 border-b border-border py-3 motion-safe:transition-colors hover:bg-surface-muted/40 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-5 sm:py-4"
     >
       <div className="min-w-0">
         <p className="type-micro truncate text-brand">{organisationName ?? "Organisation"}</p>
-        <p className="mt-1.5 break-words text-lg font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-xl">
+        <p className="mt-1 break-words text-base font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-lg">
           {job.title}
         </p>
-        {meta.length > 0 ? <p className="mt-2 text-sm leading-6 text-muted-foreground">{meta.join(" · ")}</p> : null}
+        {meta.length > 0 ? <p className="mt-1 text-sm leading-6 text-muted-foreground sm:mt-1.5">{meta.join(" · ")}</p> : null}
         {job.skills.length > 0 ? (
-          <p className="mt-2 line-clamp-1 text-sm text-text-secondary">
+          <p className="mt-1 line-clamp-1 text-sm text-text-secondary sm:mt-1.5">
             Skills: {job.skills.slice(0, 5).join(", ")}
             {job.skills.length > 5 ? ` +${job.skills.length - 5}` : ""}
           </p>
         ) : null}
         {sharedSkills.length > 0 ? (
-          <p className="mt-2 text-xs leading-5 text-text-secondary">
+          <p className="mt-1 text-xs leading-5 text-text-secondary sm:mt-1.5">
             Overlaps your passport: {sharedSkills.slice(0, 3).join(", ")}
             {sharedSkills.length > 3 ? ` +${sharedSkills.length - 3}` : ""}
           </p>
@@ -416,16 +416,16 @@ export function PassportStrength({
 }) {
   const verifiedCount = components.filter((c) => c.status === "verified").length;
   return (
-    <div className="surface-card p-4 sm:p-5">
+    <div className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <p className="type-micro text-brand">Passport evidence</p>
       <h2 className="mt-1 type-section">Professional passport</h2>
-      <p className="mt-2 text-sm leading-6 text-text-secondary">
-        This profile is backed by labelled professional information where a check has completed. Not a hidden score.
+      <p className="mt-1.5 text-sm leading-6 text-text-secondary sm:mt-2">
+        Labelled professional information where a check has completed — not a hidden score.
       </p>
-      <p className="mt-2 text-sm text-text-secondary">
+      <p className="mt-1 text-sm text-text-secondary sm:mt-1.5">
         {verifiedCount} verified · {completeness}% of sections present.
       </p>
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+      <ul className="mt-2.5 grid gap-1.5 sm:mt-3 sm:grid-cols-2 sm:gap-2">
         {components.map((c) => (
           <li key={c.id}>
             <Link
@@ -473,7 +473,7 @@ export function ServiceLedger({
   }[];
 }) {
   return (
-    <ol className="relative space-y-5 border-l border-border pl-5">
+    <ol className="relative space-y-4 border-l border-border pl-5 sm:space-y-5">
       {rows.map((row) => (
         <li key={row.id}>
           <span className="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-brand" aria-hidden />

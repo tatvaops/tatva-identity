@@ -12,8 +12,11 @@ export function OpeningFitNote({
   const copy = openingComparisonCopy(comparison, noun);
   if (copy.sentences.length === 0 && !copy.action) return null;
   return (
-    <section aria-label="Compared with your passport" className="mt-4 rounded-lg border border-border bg-surface-muted/60 px-4 py-3">
-      <h2 className="type-micro">Compared with your passport</h2>
+    <section
+      aria-label="Compared with your passport"
+      className="mt-3 rounded-lg border border-border bg-white px-3 py-2.5 sm:mt-4 sm:px-4 sm:py-3"
+    >
+      <h2 className="type-micro text-brand">Compared with your passport</h2>
       {copy.sentences.map((sentence) => (
         <p key={sentence} className="mt-1.5 text-sm leading-6 text-text-secondary">
           {sentence}

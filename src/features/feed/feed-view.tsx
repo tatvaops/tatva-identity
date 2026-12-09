@@ -7,7 +7,6 @@ import { DesktopSidebar } from "@/components/layout/app-shell";
 import { PageNav } from "@/components/layout/page-nav";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PostCard, PostComposer } from "@/features/feed/feed-ui";
-import { Card } from "@/components/ui/card";
 import { getAuthContext } from "@/lib/data/query";
 import {
   getConnectionStates,
@@ -55,13 +54,17 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
   const railStates = await getConnectionStates(session.userId, people.data.slice(0, 3).map((person) => person.id));
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[240px_minmax(0,640px)_300px] xl:justify-center">
+    <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5 xl:grid-cols-[220px_minmax(0,640px)_280px] xl:justify-center">
       <DesktopSidebar>
         <div className="space-y-3 lg:sticky lg:top-24">
           {session.profile ? (
-            <ProfileMiniCard profile={session.profile} />
+            <DirectoryList>
+              <DirectoryListItem>
+                <ProfileMiniCard profile={session.profile} />
+              </DirectoryListItem>
+            </DirectoryList>
           ) : (
-            <Card className="p-4 text-sm leading-6 text-text-secondary">
+            <p className="rounded-lg border border-border bg-white px-3.5 py-3 text-sm leading-6 text-text-secondary sm:px-4 sm:py-3.5">
               <Link
                 href="/auth/sign-in"
                 className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
@@ -69,29 +72,30 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
                 Sign in
               </Link>{" "}
               to use your passport and network.
-            </Card>
+            </p>
           )}
-          <nav aria-label="Workspace shortcuts">
-            <Card className="p-1.5 text-sm">
-              <Link href="/passport" className={SHORTCUT}>
-                <FolderKanban className="size-4 text-muted-foreground" aria-hidden /> Professional passport
+          <nav
+            aria-label="Workspace shortcuts"
+            className="overflow-hidden rounded-lg border border-border bg-white p-1.5 text-sm"
+          >
+            <Link href="/passport" className={SHORTCUT}>
+              <FolderKanban className="size-4 text-muted-foreground" aria-hidden /> Professional passport
+            </Link>
+            <Link href="/network" className={SHORTCUT}>
+              <Users className="size-4 text-muted-foreground" aria-hidden /> My network
+            </Link>
+            <Link href="/jobs" className={SHORTCUT}>
+              <Bookmark className="size-4 text-muted-foreground" aria-hidden /> Jobs & gigs
+            </Link>
+            {session.isPlatformAdmin ? (
+              <Link href="/admin" className={SHORTCUT}>
+                <ShieldCheck className="size-4 text-muted-foreground" aria-hidden /> Operations console
               </Link>
-              <Link href="/network" className={SHORTCUT}>
-                <Users className="size-4 text-muted-foreground" aria-hidden /> My network
-              </Link>
-              <Link href="/jobs" className={SHORTCUT}>
-                <Bookmark className="size-4 text-muted-foreground" aria-hidden /> Jobs & gigs
-              </Link>
-              {session.isPlatformAdmin ? (
-                <Link href="/admin" className={SHORTCUT}>
-                  <ShieldCheck className="size-4 text-muted-foreground" aria-hidden /> Operations console
-                </Link>
-              ) : null}
-            </Card>
+            ) : null}
           </nav>
         </div>
       </DesktopSidebar>
-      <section className="min-w-0 space-y-3" aria-labelledby="feed-title">
+      <section className="min-w-0 space-y-2.5 sm:space-y-3" aria-labelledby="feed-title">
         <h1 id="feed-title" className="sr-only">
           Feed
         </h1>
@@ -100,7 +104,7 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
         {posts.meta.error ? null : posts.data.length === 0 ? (
           <EmptyState
             title="No posts yet"
-            body="The feed shows project completions, site progress, credentials and openings posted by professionals and organisations on the network. Share the first update from your passport."
+            body="Completions, site progress, credentials, and openings from the network land here. Share the first update from your passport."
             action={
               session.userId ? (
                 <Link href="/feed?compose=1" className={TEXT_LINK}>
@@ -136,7 +140,7 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
         />
       </section>
       <aside className="hidden xl:block" aria-label="Across the network">
-        <div className="space-y-7">
+        <div className="space-y-4 sm:space-y-5">
           <Rail title="People" href="/people" linkLabel="All people">
             {people.data.length === 0 ? (
               <p className="text-sm text-muted-foreground">No public professionals yet.</p>

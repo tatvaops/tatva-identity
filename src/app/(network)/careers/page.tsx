@@ -18,23 +18,22 @@ export default async function CareersPage({
 }>) {
   const { city, type, page } = await searchParams;
   return (
-    <div className="space-y-8">
-      <section className="passport-directory-hero relative -mx-3 overflow-hidden px-5 py-12 text-white sm:-mx-6 sm:px-8 sm:py-14">
-        <p className="text-[11px] font-semibold tracking-[0.28em] text-white/65 uppercase sm:text-xs">Tatva</p>
-        <p className="type-display mt-2 text-[2.5rem] tracking-[0.02em] text-white sm:text-[3rem]">IDENTITI</p>
-        <p className="type-micro mt-4 text-white/55">Careers</p>
-        <h1 className="mt-3 max-w-2xl text-[1.35rem] font-semibold leading-snug tracking-tight text-white/92 sm:text-[1.6rem]">
+    <div className="space-y-5 sm:space-y-6">
+      <section className="passport-directory-hero relative -mx-3 overflow-hidden px-4 py-6 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700 sm:-mx-6 sm:px-7 sm:py-8">
+        <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva</p>
+        <p className="type-display mt-1 text-[2.15rem] tracking-[0.02em] text-white sm:mt-1.5 sm:text-[2.65rem]">IDENTITI</p>
+        <p className="type-micro mt-2.5 text-white/55 sm:mt-3">Careers</p>
+        <h1 className="mt-1.5 max-w-2xl text-[1.2rem] font-semibold leading-snug tracking-tight text-white/92 sm:text-[1.4rem]">
           Open roles for the built world.
         </h1>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-white/70 sm:text-[15px]">
-          Editorial listings from real organisations — each role keeps a stable apply link you can share on job boards.
-          No hidden scores; skill overlap is named when you are signed in.
+        <p className="mt-2 max-w-xl text-sm leading-6 text-white/70 sm:text-[15px] sm:leading-7">
+          Editorial listings from real organisations — each role keeps a stable apply link you can share.
         </p>
-        <div className="mt-7 flex flex-wrap gap-3">
-          <Button asChild className="h-11 bg-white text-ink hover:bg-white/90">
+        <div className="mt-3.5 flex flex-wrap gap-2.5 sm:mt-4 sm:gap-3">
+          <Button asChild className="h-11 bg-brand text-white hover:bg-brand-hover sm:h-10">
             <Link href="/auth/sign-in?next=/careers">Sign in to apply</Link>
           </Button>
-          <Button asChild variant="outline" className="h-11 border-white/30 bg-transparent text-white hover:bg-white/10">
+          <Button asChild variant="outline" className="h-11 border-white/30 bg-transparent text-white hover:bg-white/10 sm:h-10">
             <Link href="/professionals">Build your passport</Link>
           </Button>
         </div>

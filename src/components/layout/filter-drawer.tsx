@@ -17,7 +17,7 @@ export function FilterDrawer({
     <div>
       <div className="hidden lg:block">{children}</div>
       <div className="lg:hidden">
-        <Button type="button" variant="outline" className="w-full" onClick={() => setOpen(true)}>
+        <Button type="button" variant="outline" className="h-11 w-full" onClick={() => setOpen(true)}>
           <SlidersHorizontal />
           {title}
         </Button>
@@ -30,7 +30,7 @@ export function FilterDrawer({
                 <span className="sr-only">Close</span>
               </DrawerClose>
             </div>
-            <div className="mt-4">{children}</div>
+            <div className="mt-3 sm:mt-4">{children}</div>
           </DrawerContent>
         </Drawer>
       </div>

@@ -64,7 +64,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
     return (
       <EmptyState
         title="Sign in to see your network"
-        body="Connections, shared organisations and people you have worked with are private to your account."
+        body="Connections, shared organisations, and people you have worked with stay private to your account."
         action={<ActionLink href="/auth/sign-in?next=/network">Sign in</ActionLink>}
       />
     );
@@ -111,8 +111,8 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {connections.data.length === 0 ? (
           <EmptyState
             title="No connections yet"
-            body="Connections are people who accepted your request, or whose request you accepted. They can see what you share with connections on your passport."
-            action={<ActionLink href="/people">Find people you have worked with</ActionLink>}
+            body="Accepted requests become connections who can see what you share with connections."
+            action={<ActionLink href="/people">Find people</ActionLink>}
           />
         ) : (
           <PeopleList people={connections.data} connectionState="connected" />
@@ -122,7 +122,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {pending.data.length === 0 ? (
           <EmptyState
             title="No pending requests"
-            body="When someone asks to connect with you, the request waits here until you accept or decline it."
+            body="Incoming connection requests wait here until you accept or decline."
           />
         ) : (
           <PendingConnections items={pending.data} />
@@ -132,7 +132,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {invites.data.length === 0 ? (
           <EmptyState
             title="No organisation invitations"
-            body="When an organisation adds you as a team member, the invitation appears here for you to accept or decline."
+            body="Team invites from organisations appear here to accept or decline."
           />
         ) : (
           <OrganisationInvites items={invites.data} />
@@ -142,7 +142,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {followers.data.length === 0 ? (
           <EmptyState
             title="No followers yet"
-            body="People who follow your passport see your public updates. A complete passport with project proof is the best way to be found."
+            body="Followers see your public updates. A complete passport with project proof helps you get found."
             action={<ActionLink href="/passport">Strengthen your passport</ActionLink>}
           />
         ) : (
@@ -153,7 +153,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {following.data.length === 0 ? (
           <EmptyState
             title="Not following anyone yet"
-            body="Follow professionals to see their public updates in your feed without needing a connection."
+            body="Follow professionals to see public updates in your feed without connecting."
             action={<ActionLink href="/people">Browse professionals</ActionLink>}
           />
         ) : (
@@ -164,7 +164,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {workedWith.data.length === 0 ? (
           <EmptyState
             title="No shared project work yet"
-            body="People appear here when you both opted into the same public project. Add a project you delivered to your passport to start building this list."
+            body="People appear when you both opt into the same public project."
             action={<ActionLink href="/passport?section=projects">Add a project</ActionLink>}
           />
         ) : (
@@ -175,7 +175,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {!org ? (
           <EmptyState
             title="No shared organisation yet"
-            body="When your current organisation is set on your profile, people who opted to appear on it will list here."
+            body="Set your current organisation on your profile to list people who opted onto it."
           />
         ) : uniqueColleagues.length === 0 ? (
           <EmptyState
@@ -190,7 +190,7 @@ export async function NetworkView({ focus }: { focus?: string }) {
         {discover.length === 0 ? (
           <EmptyState
             title="No more professionals to discover"
-            body="You have seen everyone suggested for now. The public directory lists every professional with a public passport."
+            body="Suggestions are caught up. The public directory lists every published passport."
             action={<ActionLink href="/people">Open the directory</ActionLink>}
           />
         ) : (

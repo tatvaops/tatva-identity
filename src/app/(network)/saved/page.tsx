@@ -22,14 +22,14 @@ export default async function SavedPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Workspace"
+        eyebrow="IDENTITI"
         title="Saved"
         body="People, organisations, projects, jobs and gigs you bookmark stay on this account."
       />
       {empty ? (
         <EmptyState
           title="Nothing saved yet"
-          body="People, brands, jobs, gigs and projects you save are stored on your account and listed here."
+          body="Bookmark people, brands, jobs, gigs, or projects — they stay on this account."
         />
       ) : (
         <Tabs defaultValue={people.length ? "people" : orgs.length ? "organisations" : projects.length ? "projects" : jobs.length ? "jobs" : "gigs"}>

@@ -227,26 +227,26 @@ export function MarketingHome({
       <MarketingHeroSection
         copy={
           <>
-            <p className="text-[11px] font-semibold tracking-[0.28em] text-white/65 uppercase sm:text-xs">Tatva</p>
-            <p className="type-display mt-2 text-[2.75rem] tracking-[0.02em] text-white sm:text-[3.25rem] lg:text-[3.75rem]">
+            <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva</p>
+            <p className="type-display mt-1.5 text-[2.45rem] tracking-[0.02em] text-white sm:text-[3rem] lg:text-[3.35rem]">
               IDENTITI
             </p>
-            <h1 className="mt-5 max-w-[22ch] text-[1.35rem] font-semibold leading-snug tracking-tight text-white/92 sm:text-[1.5rem] sm:leading-snug">
+            <h1 className="mt-3.5 max-w-[22ch] text-[1.3rem] font-semibold leading-snug tracking-tight text-white/92 sm:mt-4 sm:text-[1.45rem] sm:leading-snug">
               Proof-led professional identity for the built world.
             </h1>
-            <p className="mt-4 max-w-md text-[15px] leading-7 text-white/70 sm:text-base sm:leading-7">
+            <p className="mt-3 max-w-md text-[15px] leading-6 text-white/70 sm:mt-3.5 sm:leading-7">
               Passports, delivered work and labelled verification — construction, interiors, manufacturing and allied
               trades.
             </p>
-            <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
-              <Button size="lg" asChild className="h-11 bg-white px-5 text-ink hover:bg-white/90">
+            <div className="mt-5 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-6 sm:gap-3">
+              <Button size="lg" asChild className="h-11 bg-white px-5 text-ink hover:bg-white/90 sm:h-10">
                 <Link href="/auth/sign-in">Create your passport</Link>
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 asChild
-                className="h-11 border-white/25 bg-transparent px-5 text-white hover:bg-white/10"
+                className="h-11 border-white/25 bg-transparent px-5 text-white hover:bg-white/10 sm:h-10"
               >
                 <Link href="/professionals">
                   Explore the network
@@ -261,21 +261,21 @@ export function MarketingHome({
 
       {/* --------------------------------------------------------- Explore */}
       <section aria-labelledby="home-explore" className="border-b border-border bg-[linear-gradient(180deg,color-mix(in_srgb,var(--brand)_4%,white),white_42%)]">
-        <div className="page-wrap px-4 py-10 sm:px-6 md:py-14">
+        <div className="page-wrap px-4 py-7 sm:px-6 md:py-10">
           <SectionHead
             id="home-explore"
             eyebrow="Explore"
             title="People, brands, proof and opportunity in one network."
           />
-          <div className="mt-6 max-w-2xl">
+          <div className="mt-5 max-w-2xl sm:mt-6">
             <SearchBox size="page" />
           </div>
-          <ul className="mt-8 divide-y divide-border border-y border-border">
+          <ul className="mt-6 divide-y divide-border border-y border-border sm:mt-7">
             {EXPLORE.map((item) => (
               <li key={item.href} className="min-w-0">
                 <Link
                   href={item.href}
-                  className="group pressable flex min-h-11 items-center gap-4 py-4 sm:gap-5 sm:py-5"
+                  className="group pressable flex min-h-11 items-center gap-3.5 py-3.5 sm:gap-4 sm:py-4"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-brand ring-1 ring-border">
                     <item.icon className="size-4" aria-hidden />
@@ -301,8 +301,8 @@ export function MarketingHome({
       </section>
 
       {/* ------------------------------------------------------------- Why */}
-      <section aria-labelledby="home-why" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
-        <div className="grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-16">
+      <section aria-labelledby="home-why" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-7">
           <SectionHead
             id="home-why"
             eyebrow="Why IDENTITI"
@@ -324,7 +324,7 @@ export function MarketingHome({
       {/* ---------------------------------------------------- Proof of work */}
       {projects.length > 0 ? (
         <section aria-labelledby="home-proof" className="border-y border-border bg-white">
-          <div className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+          <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
             <SectionHead
               id="home-proof"
               eyebrow="Proof of work"
@@ -335,13 +335,13 @@ export function MarketingHome({
             />
             <div
               className={cn(
-                "mt-8 grid gap-4 sm:gap-5",
+                "mt-6 grid gap-3.5 sm:mt-7 sm:gap-4",
                 projects.length > 1 && "lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]",
               )}
             >
               <ProjectFeature project={projects[0]} wide={projects.length === 1} />
               {projects.length > 1 ? (
-                <ul className="grid content-start gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-1">
+                <ul className="grid content-start gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-1">
                   {projects.slice(1, 3).map((project) => (
                     <li key={project.id} className="min-w-0">
                       <ProjectRow project={project} />
@@ -357,7 +357,7 @@ export function MarketingHome({
 
       {/* ----------------------------------------------------------- People */}
       {hasPeople ? (
-        <section aria-labelledby="home-people" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+        <section aria-labelledby="home-people" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
           <SectionHead
             id="home-people"
             eyebrow="People"
@@ -365,7 +365,7 @@ export function MarketingHome({
             href="/professionals"
             action="View professionals"
           />
-          <div className="mt-8 grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+          <div className="mt-6 grid gap-3.5 sm:mt-7 sm:gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             {featured ? <FeaturedPerson person={featured} /> : null}
             {supportingPeople.length > 0 ? (
               <DirectoryList>
@@ -385,7 +385,7 @@ export function MarketingHome({
 
       {/* ----------------------------------------------------- Gig workers */}
       {moreGigWorkers.length > 0 ? (
-        <section aria-labelledby="home-gig-workers" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+        <section aria-labelledby="home-gig-workers" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
           <SectionHead
             id="home-gig-workers"
             eyebrow="Gig workers"
@@ -393,7 +393,7 @@ export function MarketingHome({
             href="/gig-workers"
             action="View gig workers"
           />
-          <DirectoryList className="mt-8">
+          <DirectoryList className="mt-6 sm:mt-7">
             {moreGigWorkers.map((person) => (
               <DirectoryListItem key={person.id}>
                 <PersonRow person={person} />
@@ -408,34 +408,35 @@ export function MarketingHome({
 
       {/* -------------------------------------------- Being published shelf */}
       {shelf.length > 0 ? (
-        <section aria-labelledby="home-shelf" className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+        <section aria-labelledby="home-shelf" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
           <SectionHead
             id="home-shelf"
             eyebrow="Being published"
             title="These parts of the network fill as members publish."
             body="IDENTITI shows only real, published records. Until something is published, we say so instead of showing placeholders."
           />
-          <ul className={cn("mt-8 grid gap-4 sm:grid-cols-2", shelf.length > 2 && "lg:grid-cols-3")}>
+          <DirectoryList className="mt-6">
             {shelf.map((item) => (
-              <li
-                key={item.key}
-                className="flex min-w-0 flex-col rounded-lg border border-dashed border-border-strong bg-surface-muted/60 p-5"
-              >
-                <span className="grid size-9 place-items-center rounded-md bg-white text-brand ring-1 ring-border">
-                  <item.icon className="size-4" aria-hidden />
-                </span>
-                <h3 className="type-section mt-4">{item.title}</h3>
-                <p className="mt-1.5 flex-1 text-sm leading-6 text-text-secondary">{item.body}</p>
-                <Link
-                  href={item.href}
-                  className="mt-4 inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
-                >
-                  {item.action}
-                  <ArrowRight className="size-3.5" aria-hidden />
-                </Link>
-              </li>
+              <DirectoryListItem key={item.key}>
+                <div className="flex min-w-0 items-start gap-3 px-3.5 py-3.5 sm:gap-3.5 sm:px-4 sm:py-4">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-brand">
+                    <item.icon className="size-4" aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="type-card">{item.title}</h3>
+                    <p className="mt-0.5 line-clamp-2 text-sm leading-6 text-text-secondary">{item.body}</p>
+                    <Link
+                      href={item.href}
+                      className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0"
+                    >
+                      {item.action}
+                      <ArrowRight className="size-3.5" aria-hidden />
+                    </Link>
+                  </div>
+                </div>
+              </DirectoryListItem>
             ))}
-          </ul>
+          </DirectoryList>
           {projects.length === 0 ? <JournalsNote /> : null}
         </section>
       ) : null}
@@ -443,7 +444,7 @@ export function MarketingHome({
       {/* ---------------------------------------------------- How it works */}
       <section
         aria-labelledby="home-how"
-        className={cn("page-wrap px-4 py-14 sm:px-6 md:py-20", shelf.length > 0 && "border-t border-border")}
+        className={cn("page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11", shelf.length > 0 && "border-t border-border")}
       >
         <SectionHead
           id="home-how"
@@ -451,9 +452,12 @@ export function MarketingHome({
           title="Build a passport. Attach proof. Share with confidence."
           body="IDENTITI does not invent verification or forum threads. It publishes first-party identity and evidence operators and members actually control."
         />
-        <ol className="mt-10 grid gap-8 md:grid-cols-3 md:gap-10">
+        <ol className="mt-5 grid gap-5 md:mt-6 md:grid-cols-3 md:gap-6">
           {STEPS.map((item) => (
-            <li key={item.step} className="border-t-2 border-foreground pt-5">
+            <li
+              key={item.step}
+              className="border-t-2 border-brand/40 pt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-700"
+            >
               <p className="font-display text-2xl font-semibold text-brand" aria-hidden>
                 {item.step}
               </p>
@@ -469,16 +473,16 @@ export function MarketingHome({
 
       {/* -------------------------------------------------------- Final CTA */}
       <section aria-labelledby="home-start" className="ink-wash text-white">
-        <div className="page-wrap px-4 py-16 sm:px-6 md:py-24">
+        <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
           <div className="max-w-2xl">
-            <p className="type-micro text-white/65">Start here</p>
-            <h2 id="home-start" className="type-display mt-4 text-3xl text-white sm:text-[2.5rem]">
+            <p className="type-micro text-white/65">IDENTITI</p>
+            <h2 id="home-start" className="type-display mt-2 text-[1.55rem] text-white sm:mt-2.5 sm:text-[2rem]">
               Create a professional passport you can share with confidence.
             </h2>
-            <p className="mt-4 max-w-xl text-base leading-7 text-white/75">
+            <p className="mt-3 max-w-xl text-base leading-7 text-white/75 sm:mt-3.5">
               Publish identity, attach proof, and keep private documents off the public record.
             </p>
-            <div className="mt-8 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
+            <div className="mt-6 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-7 sm:gap-3">
               <Button size="lg" asChild className="h-11 bg-white px-5 text-ink hover:bg-white/90">
                 <Link href="/auth/sign-in">Create your passport</Link>
               </Button>
@@ -496,33 +500,33 @@ export function MarketingHome({
       </section>
 
       {/* ----------------------------------------------------------- Footer */}
-      <footer className="bg-white">
-        <div className="page-wrap px-4 pt-12 pb-10 sm:px-6 md:pt-16">
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+      <footer className="border-t border-border bg-white">
+        <div className="page-wrap px-4 pt-7 pb-7 sm:px-6 sm:pt-10 sm:pb-9 md:pt-12">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8">
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Tatva</p>
-              <p className="mt-1 text-[15px] font-semibold tracking-[0.14em] text-foreground">IDENTITI</p>
-              <p className="mt-3 max-w-sm text-sm leading-6 text-muted-foreground">
-                Professional identity, proof of work and opportunity for the Tatva ecosystem.
+              <p className="type-micro text-brand">Tatva</p>
+              <p className="type-display mt-1 text-xl tracking-[0.02em] text-foreground sm:text-2xl">IDENTITI</p>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground sm:mt-3">
+                Professional identity, proof of work, and opportunity for the Tatva ecosystem.
               </p>
               <Link
                 href="/auth/sign-in"
-                className="mt-5 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+                className="mt-4 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline focus-visible:underline focus-visible:outline-none sm:mt-5 sm:min-h-0"
               >
                 Create your passport
                 <ArrowRight className="size-3.5" aria-hidden />
               </Link>
             </div>
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3 sm:gap-y-6 lg:grid-cols-5">
               {FOOTER_COLUMNS.map((column) => (
                 <div key={column.title} className="min-w-0">
                   <h2 className="type-micro">{column.title}</h2>
-                  <ul className="mt-3 space-y-1">
+                  <ul className="mt-2 space-y-0.5 sm:mt-3 sm:space-y-1">
                     {column.links.map(([href, label]) => (
                       <li key={href}>
                         <Link
                           href={href}
-                          className="inline-flex min-h-11 items-center text-sm text-text-secondary hover:text-foreground sm:min-h-8"
+                          className="inline-flex min-h-10 items-center text-sm text-text-secondary hover:text-foreground focus-visible:text-foreground focus-visible:outline-none sm:min-h-8"
                         >
                           {label}
                         </Link>
@@ -533,7 +537,7 @@ export function MarketingHome({
               ))}
             </nav>
           </div>
-          <p className="type-meta mt-12 border-t border-border pt-6">
+          <p className="type-meta mt-4 border-t border-border pt-3 sm:mt-5 sm:pt-3.5">
             Records marked Demo are demonstration data that show how IDENTITI works. They are not real people, companies,
             projects or openings.
           </p>
@@ -549,7 +553,7 @@ function BrandsSection({
 }: Readonly<{ serviceBrands: IdentitiBrand[]; productBrands: IdentitiBrand[] }>) {
   return (
     <section aria-labelledby="home-brands" className="border-y border-border bg-white">
-      <div className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
         <SectionHead
           id="home-brands"
           eyebrow="Brands"
@@ -600,14 +604,14 @@ function BrandsSection({
 function OpportunitySection({ jobs, gigs }: Readonly<{ jobs: JobPost[]; gigs: GigPost[] }>) {
   return (
     <section aria-labelledby="home-opportunity" className="border-y border-border bg-white">
-      <div className="page-wrap px-4 py-14 sm:px-6 md:py-20">
+      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
         <SectionHead
           id="home-opportunity"
           eyebrow="Opportunity"
           title="Open roles and site work from real organisations."
           body="Careers carry a shareable apply link. Gigs show trade, shift and pay as the organisation published them."
         />
-        <div className="mt-10 grid gap-10 lg:grid-cols-2 lg:gap-12">
+        <div className="mt-5 grid gap-5 lg:mt-5 lg:grid-cols-2 lg:gap-6">
           <div className="min-w-0">
             <SubHead title="Careers" href="/careers" action="View careers" />
             {jobs.length === 0 ? (
@@ -663,7 +667,7 @@ function OpportunitySection({ jobs, gigs }: Readonly<{ jobs: JobPost[]; gigs: Gi
 function ActivitySection({ posts }: Readonly<{ posts: Post[] }>) {
   return (
     <section className="border-y border-border bg-white">
-      <div className="page-wrap grid gap-10 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-12">
+      <div className="page-wrap grid gap-5 px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-8">
         <section aria-labelledby="home-activity" className="min-w-0">
           <SectionHead id="home-activity" eyebrow="From the feed" title="Network activity" href="/feed" action="View feed" />
           {posts.length === 0 ? (
@@ -673,32 +677,34 @@ function ActivitySection({ posts }: Readonly<{ posts: Post[] }>) {
               action="Open the feed"
             />
           ) : (
-            <ul className="mt-6 grid gap-3 md:grid-cols-2">
+            <DirectoryList className="mt-4 sm:mt-5">
               {posts.slice(0, 4).map((post) => (
-                <li key={post.id} className="surface-card flex min-w-0 flex-col p-4 sm:p-5">
-                  <p className="line-clamp-4 flex-1 break-words text-sm leading-6 text-text-secondary">{post.body}</p>
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <DemoBadge id={post.id} />
-                    <time dateTime={post.createdAt} className="type-meta">
-                      {new Date(post.createdAt).toLocaleDateString()}
-                    </time>
+                <DirectoryListItem key={post.id}>
+                  <div className="flex min-w-0 flex-col gap-2 px-3 py-3 sm:px-4 sm:py-3.5">
+                    <p className="line-clamp-3 break-words text-sm leading-6 text-text-secondary">{post.body}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DemoBadge id={post.id} />
+                      <time dateTime={post.createdAt} className="type-meta">
+                        {new Date(post.createdAt).toLocaleDateString()}
+                      </time>
+                    </div>
                   </div>
-                </li>
+                </DirectoryListItem>
               ))}
-            </ul>
+            </DirectoryList>
           )}
         </section>
-        <aside className="flex min-w-0 flex-col rounded-xl border border-border bg-surface-muted/60 p-6 sm:p-8">
-          <span className="grid size-10 place-items-center rounded-md bg-white text-brand ring-1 ring-border">
-            <MessagesSquare className="size-5" aria-hidden />
+        <aside className="flex min-w-0 flex-col rounded-lg border border-border bg-white p-4 sm:p-4">
+          <span className="grid size-9 place-items-center rounded-md bg-secondary text-brand">
+            <MessagesSquare className="size-4" aria-hidden />
           </span>
-          <p className="type-micro mt-5 text-brand">Vantage</p>
-          <h2 className="type-display mt-2 text-2xl text-foreground">Brand discussion stays on Vantage</h2>
-          <p className="mt-3 text-sm leading-6 text-text-secondary">
+          <p className="type-micro mt-3 text-brand">Vantage</p>
+          <h2 className="type-display mt-1.5 text-xl text-foreground sm:text-[1.35rem]">Brand discussion stays on Vantage</h2>
+          <p className="mt-2 text-sm leading-6 text-text-secondary">
             IDENTITI maps a brand or product to a Vantage thread. Starting a discussion is signed and never
             auto-published. If no thread exists yet, we show that honestly.
           </p>
-          <Button className="mt-6 h-11 w-full sm:w-fit" variant="secondary" asChild>
+          <Button className="mt-3.5 h-11 w-full sm:h-10 sm:w-fit" asChild>
             <Link href="/forums">Open brand forum</Link>
           </Button>
         </aside>
@@ -727,13 +733,13 @@ function SectionHead({
   action?: string;
 }>) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-6">
+    <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-5">
       <div className="min-w-0 max-w-2xl">
         {eyebrow ? <p className="type-micro text-brand">{eyebrow}</p> : null}
-        <h2 id={id} className="type-display mt-3 text-[1.75rem] text-foreground sm:text-[2rem]">
+        <h2 id={id} className="type-display mt-2 text-[1.55rem] text-foreground sm:mt-2.5 sm:text-[1.85rem]">
           {title}
         </h2>
-        {body ? <p className="mt-3 text-[15px] leading-7 text-text-secondary">{body}</p> : null}
+        {body ? <p className="mt-2 text-[15px] leading-6 text-text-secondary sm:mt-2.5 sm:leading-7">{body}</p> : null}
       </div>
       {href ? <ArrowLink href={href}>{action}</ArrowLink> : null}
     </div>
@@ -764,11 +770,11 @@ function ArrowLink({ href, children }: Readonly<{ href: string; children: ReactN
 /** Honest, compact empty state with a real next action. */
 function EmptyNote({ body, href, action }: Readonly<{ body: string; href: string; action: string }>) {
   return (
-    <div className="mt-3 rounded-lg border border-dashed border-border-strong bg-surface-muted/60 px-5 py-6">
+    <div className="mt-3 rounded-lg border border-dashed border-border-strong bg-surface-muted/60 px-3.5 py-4 sm:px-5 sm:py-5">
       <p className="max-w-xl text-sm leading-6 text-text-secondary">{body}</p>
       <Link
         href={href}
-        className="mt-3 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0"
+        className="mt-2.5 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:mt-3 sm:min-h-0"
       >
         {action}
         <ArrowRight className="size-3.5" aria-hidden />
@@ -780,7 +786,7 @@ function EmptyNote({ body, href, action }: Readonly<{ body: string; href: string
 /** Site journals are execution diaries, explicitly not verified projects. */
 function JournalsNote() {
   return (
-    <div className="mt-8 flex flex-col gap-3 rounded-lg border border-border bg-surface-muted/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <div className="mt-6 flex flex-col gap-2.5 rounded-lg border border-border bg-surface-muted/60 p-3.5 sm:mt-7 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:p-4">
       <div className="flex min-w-0 items-start gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-md bg-white text-brand ring-1 ring-border">
           <NotebookPen className="size-4" aria-hidden />
@@ -802,7 +808,7 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
       <Link href={`/projects/${project.slug}`} className="group block max-w-lg min-w-0 lg:max-w-none">
         <PhotoFrame
           src={project.coverImageUrl}
-          alt=""
+          alt={project.name}
           className="aspect-[4/5] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[3/4]"
           fallbackLabel={project.name}
           fallbackHue={hueFromId(project.id)}
@@ -810,7 +816,7 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
         />
         <div className="mt-5 min-w-0">
           <p className="type-micro text-white/60">Delivered work on the record</p>
-          <p className="type-display mt-2 text-2xl text-white underline-offset-4 group-hover:underline sm:text-[1.75rem]">
+          <p className="type-display mt-1.5 text-xl text-white underline-offset-4 group-hover:underline sm:text-[1.55rem]">
             {project.name}
           </p>
           <p className="mt-2 text-sm leading-6 text-white/72">
@@ -833,7 +839,7 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
       >
         <PhotoFrame
           src={person.coverPath || person.avatarPath}
-          alt=""
+          alt={person.fullName}
           className="aspect-[4/5] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[3/4]"
           fallbackLabel={initialsFromName(person.fullName)}
           fallbackHue={hueFromId(person.id)}
@@ -843,7 +849,7 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
           <p className="type-micro text-white/60">
             {isGigOccupation(person.occupationMode) ? "Gig worker passport" : "Professional passport"}
           </p>
-          <p className="type-display mt-2 text-2xl text-white underline-offset-4 group-hover:underline sm:text-[1.75rem]">
+          <p className="type-display mt-1.5 text-xl text-white underline-offset-4 group-hover:underline sm:text-[1.55rem]">
             {person.fullName}
           </p>
           {person.headline ? (
@@ -861,13 +867,13 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
     <div className="max-w-lg min-w-0 lg:max-w-md">
       <PhotoFrame
         src={null}
-        alt=""
+        alt="IDENTITI passport placeholder"
         className="aspect-[4/5] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[3/4]"
         fallbackLabel="IDENTITI"
         fallbackTone="studio"
       />
       <p className="type-micro mt-5 text-white/60">How a passport reads</p>
-      <p className="type-display mt-2 text-2xl text-white">Every claim carries its label.</p>
+      <p className="type-display mt-1.5 text-xl text-white sm:text-[1.55rem]">Every claim carries its label.</p>
       <ul className="mt-4 space-y-3">
         {EVIDENCE_LADDER.map((step) => (
           <li key={step.label} className="border-t border-white/12 pt-3 first:border-t-0 first:pt-0">
@@ -894,28 +900,31 @@ function ProjectFeature({ project, wide }: Readonly<{ project: IdentitiProject; 
   return (
     <Link
       href={`/projects/${project.slug}`}
-      className={cn("surface-card lift group flex min-w-0 flex-col overflow-hidden", wide && "lg:flex-row")}
+      className={cn(
+        "group flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        wide && "lg:flex-row",
+      )}
     >
       <PhotoFrame
         src={project.coverImageUrl}
-        alt=""
+        alt={project.name}
         className={cn("aspect-[16/10] w-full", wide && "lg:aspect-auto lg:min-h-[360px] lg:w-3/5")}
         fallbackLabel={project.name}
         fallbackHue={hueFromId(project.id)}
         fallbackTone="site"
       />
-      <div className={cn("flex min-w-0 flex-1 flex-col p-5 sm:p-6", wide && "lg:justify-center lg:p-10")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col p-4 sm:p-4", wide && "lg:justify-center lg:p-6")}>
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <DemoBadge id={project.id} />
           {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
           {project.type ? <Badge variant="outline">{project.type}</Badge> : null}
         </div>
-        <h3 className="mt-3 break-words text-xl font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-2xl">
+        <h3 className="mt-2.5 break-words text-xl font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:mt-3 sm:text-2xl">
           {project.name}
         </h3>
         {meta.length > 0 ? <p className="mt-1.5 text-sm text-muted-foreground">{meta.join(" · ")}</p> : null}
         {project.summary ? (
-          <p className="mt-3 line-clamp-3 text-sm leading-6 text-text-secondary">{project.summary}</p>
+          <p className="mt-2.5 line-clamp-3 text-sm leading-6 text-text-secondary sm:mt-3">{project.summary}</p>
         ) : null}
       </div>
     </Link>
@@ -926,22 +935,22 @@ function ProjectRow({ project }: Readonly<{ project: IdentitiProject }>) {
   return (
     <Link
       href={`/projects/${project.slug}`}
-      className="surface-card lift group flex h-full min-w-0 flex-col overflow-hidden lg:flex-row"
+      className="group flex h-full min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 lg:flex-row"
     >
       <PhotoFrame
         src={project.coverImageUrl}
-        alt=""
+        alt={project.name}
         className="aspect-[16/10] w-full lg:aspect-[4/3] lg:w-44 lg:shrink-0"
         fallbackLabel={project.name}
         fallbackHue={hueFromId(project.id)}
         fallbackTone="site"
       />
-      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+      <div className="flex min-w-0 flex-1 flex-col p-3.5 sm:p-4">
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <DemoBadge id={project.id} />
           {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
         </div>
-        <h3 className="type-card mt-2 break-words text-foreground transition-colors group-hover:text-brand sm:text-base">
+        <h3 className="type-card mt-1.5 break-words text-foreground transition-colors group-hover:text-brand sm:mt-2 sm:text-base">
           {project.name}
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -958,41 +967,41 @@ function FeaturedPerson({ person }: Readonly<{ person: PublicProfile }>) {
   return (
     <Link
       href={personPublicHref(person.handle, person.occupationMode)}
-      className="surface-card lift group flex min-w-0 flex-col overflow-hidden"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <PhotoFrame
         src={person.coverPath || person.avatarPath}
-        alt=""
+        alt={person.fullName}
         className="aspect-[16/9] w-full"
         fallbackLabel={initialsFromName(person.fullName)}
         fallbackHue={hueFromId(person.id)}
         fallbackTone="studio"
       />
-      <div className="flex min-w-0 flex-1 flex-col px-5 pb-6 sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col px-3.5 pb-4 sm:px-5 sm:pb-5">
         <InitialsAvatar
           initials={initialsFromName(person.fullName)}
           hue={hueFromId(person.id)}
-          size={72}
+          size={64}
           src={person.avatarPath}
-          className="-mt-9"
+          className="-mt-8"
         />
-        <p className="type-micro mt-4">
+        <p className="type-micro mt-3 sm:mt-3.5">
           {isGigOccupation(person.occupationMode) ? "Gig worker passport" : "Professional passport"}
         </p>
-        <h3 className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-2xl">
+        <h3 className="mt-1 break-words text-xl font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-[1.35rem]">
           {person.fullName}
         </h3>
         {person.headline ? (
           <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-text-secondary">{person.headline}</p>
         ) : null}
         <CardMeta
-          className="mt-3"
+          className="mt-2.5 sm:mt-3"
           items={[
             facts.city ? { key: "city", label: facts.city } : null,
             facts.trade ? { key: "trade", label: facts.trade } : null,
           ]}
         />
-        <div className="mt-4 flex flex-wrap items-center gap-1.5 empty:hidden">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 empty:hidden sm:mt-3.5">
           <DemoBadge id={person.id} />
           {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
           {flags.map((flag) => (

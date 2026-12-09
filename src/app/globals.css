@@ -35,7 +35,7 @@
   --color-text-secondary: var(--text-secondary);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-source-sans), "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-source-serif), "Source Serif 4", ui-serif, Georgia, serif;
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -55,17 +55,17 @@
   --popover-foreground: #111a42;
   --primary: #2437d4;
   --primary-foreground: #ffffff;
-  --secondary: #eef0fb;
+  --secondary: #eef1f5;
   --secondary-foreground: #1c2bb3;
   --muted: #f6f7fa;
-  /* #5f6582: 5.25:1 on #f4f5f8, 5.34:1 on #f6f7fa, 5.04:1 on #eef0fb, 5.72:1 on white (was #6a708c, 4.47:1 on #f4f5f8). */
+  /* #5f6582: 5.25:1 on #f4f5f8, 5.34:1 on #f6f7fa, ~5.1:1 on #eef1f5, 5.72:1 on white. */
   --muted-foreground: #5f6582;
-  --accent: #eef0fb;
+  --accent: #eef1f5;
   --accent-foreground: #111a42;
   --destructive: #be123c;
-  --border: #e2e5ef;
-  --border-strong: #c3c8d8;
-  --input: #d7dbe8;
+  --border: #dde1ea;
+  --border-strong: #c0c6d4;
+  --input: #d4d9e4;
   --ring: #2437d4;
   --verify: #0f7a56;
   --success: #0f7a56;
@@ -221,7 +221,7 @@
 /*
  * --theme() inlines the stack here. A var(--font-display) reference resolves on
  * :root, where next/font's --font-source-serif (set on <body>) does not exist yet,
- * so every display heading silently fell back to Inter.
+ * so every display heading silently fell back to the body sans stack.
  */
 @utility type-display {
   font-family: --theme(--font-display);
@@ -231,7 +231,7 @@
 }
 
 @utility type-page {
-  font-size: 1.75rem;
+  font-size: 1.65rem;
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.15;
@@ -268,7 +268,7 @@
 
 @utility type-lead {
   font-size: 1.0625rem;
-  line-height: 1.65;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
@@ -341,5 +341,41 @@
   }
   100% {
     background-position: -100% 0;
+  }
+}
+
+/* Subtle staggered entrance for dense directory rows (respects reduced motion). */
+@keyframes directory-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .directory-list > li {
+    animation: directory-row-in 420ms var(--ease-out) both;
+  }
+  .directory-list > li:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .directory-list > li:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .directory-list > li:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .directory-list > li:nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .directory-list > li:nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .directory-list > li:nth-child(n + 6) {
+    animation-delay: 200ms;
   }
 }

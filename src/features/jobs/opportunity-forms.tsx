@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { createGigPost, createJobPost, updateGigPost, updateJobPost } from "@/lib/actions/opportunity";
@@ -78,7 +77,7 @@ function FormFooter({ pending, error, label, pendingLabel }: { pending: boolean;
 
 function NeedsOrganisation({ noun }: { noun: "Jobs" | "Gigs" }) {
   return (
-    <Card className="mx-auto max-w-2xl p-6">
+    <div className="mx-auto max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <p className="type-card">Create an organisation first</p>
       <p className="mt-2 text-sm leading-6 text-text-secondary">
         {noun} are posted from a business passport, not a personal profile. Once you run an organisation on IDENTITI
@@ -87,7 +86,7 @@ function NeedsOrganisation({ noun }: { noun: "Jobs" | "Gigs" }) {
       <Button asChild variant="outline" className="mt-4 h-11 sm:h-10">
         <Link href="/companies/new">Create an organisation</Link>
       </Button>
-    </Card>
+    </div>
   );
 }
 
@@ -106,9 +105,9 @@ export function JobCreateForm({
     return <NeedsOrganisation noun="Jobs" />;
   }
   return (
-    <Card className="mx-auto max-w-2xl p-5 sm:p-7">
+    <div className="mx-auto max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
-        className="space-y-5"
+        className="space-y-4 sm:space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -257,7 +256,7 @@ export function JobCreateForm({
           pendingLabel={job ? "Saving changes…" : "Publishing…"}
         />
       </form>
-    </Card>
+    </div>
   );
 }
 
@@ -281,9 +280,9 @@ export function GigCreateForm({
     ? gig!.duration!
     : "1_shift";
   return (
-    <Card className="mx-auto max-w-2xl p-5 sm:p-7">
+    <div className="mx-auto max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
-        className="space-y-5"
+        className="space-y-4 sm:space-y-5"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -415,6 +414,6 @@ export function GigCreateForm({
           pendingLabel={gig ? "Saving changes…" : "Publishing…"}
         />
       </form>
-    </Card>
+    </div>
   );
 }
