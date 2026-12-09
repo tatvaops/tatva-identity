@@ -191,7 +191,7 @@ export function SiteJournalView({
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+    <div className="mx-auto max-w-5xl space-y-4 pb-8 sm:space-y-5 sm:pb-10">
       <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
         <PageHeader
           eyebrow="IDENTITI · execution diary"

@@ -16,7 +16,7 @@ export function DirectoryList({
     <ul
       aria-label={ariaLabel}
       className={cn(
-        "directory-list divide-y divide-border overflow-hidden rounded-lg border border-border bg-white",
+        "directory-list divide-y divide-border/90 overflow-hidden rounded-lg border border-border bg-white shadow-[var(--shadow-card)]",
         className,
       )}
     >
@@ -33,12 +33,12 @@ export function DirectoryListItem({
 }
 
 export const DIRECTORY_ROW =
-  "group relative flex min-h-[3.75rem] min-w-0 items-center gap-2.5 px-3 py-2.5 transition-[background-color,transform] duration-200 motion-reduce:transition-none hover:bg-surface-muted/70 focus-within:bg-surface-muted/70 active:scale-[0.997] motion-reduce:active:scale-100 sm:min-h-[4.25rem] sm:gap-3.5 sm:px-4 sm:py-3.5";
+  "group relative flex min-h-[3.5rem] min-w-0 items-center gap-3 px-3 py-2.5 transition-[background-color,transform] duration-200 motion-reduce:transition-none hover:bg-brand/[0.035] focus-within:bg-brand/[0.035] active:scale-[0.997] motion-reduce:active:scale-100 sm:min-h-[3.75rem] sm:gap-3.5 sm:px-4 sm:py-3";
 
 export const DIRECTORY_ROW_LINKED = cn(DIRECTORY_ROW, "cursor-pointer");
 
 export const DIRECTORY_TITLE =
-  "type-card block min-w-0 truncate text-[15px] font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand";
+  "font-display block min-w-0 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground transition-colors group-hover:text-brand";
 
 export const DIRECTORY_STRETCH =
   "after:absolute after:inset-0 after:z-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring";

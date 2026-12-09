@@ -113,7 +113,7 @@ export function GigWorkerView({
   const verifiedPhotos = portfolio.filter((item) => item.supervisor_verified || item.brand_verified).length;
 
   return (
-    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+    <div className="content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10">
       <IdentityHeader
         cover={cover}
         demoId={profile.id}

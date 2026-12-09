@@ -42,40 +42,40 @@ export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject 
   return (
     <Link
       href={siteJournalPath(journal.slug)}
-      className="group block h-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <article className="flex h-full flex-col overflow-hidden rounded-lg border border-border bg-white transition-colors group-hover:border-border-strong">
-        <div className="media-hover relative">
-          <PhotoFrame src={journal.mediaCover || null} alt={journal.title} className="aspect-[16/9] w-full" />
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-sm bg-white/95 px-1.5 py-0.5 text-[11px] font-semibold text-foreground shadow-[var(--shadow-sm)]">
-            <NotebookPen className="size-3" aria-hidden />
-            Execution diary
-          </span>
+      <article className="flex gap-3 overflow-hidden rounded-lg border border-border bg-white p-3 transition-colors group-hover:border-border-strong sm:gap-3.5 sm:p-3.5">
+        <div className="media-hover relative size-16 shrink-0 overflow-hidden rounded-md sm:size-20">
+          <PhotoFrame src={journal.mediaCover || null} alt={journal.title} className="size-full" />
         </div>
-        <div className="flex flex-1 flex-col p-3.5 sm:p-4">
+        <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <HealthChip health={journal.health} />
             <DemoBadge id={journal.id} />
             {journal.featured ? (
               <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-brand">Featured</span>
             ) : null}
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+              <NotebookPen className="size-3" aria-hidden />
+              Diary
+            </span>
           </div>
-          <h2 className="type-card mt-2.5 line-clamp-2 break-words text-foreground group-hover:text-brand sm:mt-3">{journal.title}</h2>
-          <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          <h2 className="font-display mt-1.5 line-clamp-2 break-words text-[15px] font-semibold tracking-[-0.015em] text-foreground group-hover:text-brand">
+            {journal.title}
+          </h2>
+          <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
             <MapPin className="size-3.5 shrink-0" aria-hidden />
             <span className="truncate">
               {place || "Location not set"}
               {journal.projectType ? ` · ${journal.projectType}` : ""}
             </span>
           </p>
-          <p className="mt-2.5 line-clamp-3 text-sm leading-6 text-text-secondary sm:mt-3">
+          <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-text-secondary">
             {journal.updatePreview || "No weekly entry yet."}
           </p>
-          <div className="mt-auto pt-3 sm:pt-3.5">
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5 text-xs text-muted-foreground sm:pt-3">
-              <span className="font-medium text-foreground">Week {journal.timeline.week}</span>
-              {journal.budgetRange ? <span className="truncate">{journal.budgetRange}</span> : null}
-            </div>
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Week {journal.timeline.week}</span>
+            {journal.budgetRange ? <span className="truncate">{journal.budgetRange}</span> : null}
           </div>
         </div>
       </article>
@@ -116,15 +116,14 @@ export function JournalsFeedView({
   );
   return (
     <div className="min-w-0">
-      <section className="passport-directory-hero relative -mx-3 mb-5 overflow-hidden px-4 py-6 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700 sm:-mx-6 sm:mb-5 sm:px-7 sm:py-8">
-        <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
-        <p className="type-micro mt-1.5 text-white/55">Site journals</p>
-        <h1 className="type-display mt-2 max-w-2xl text-[1.65rem] text-white sm:mt-2.5 sm:text-[2.05rem]">Live execution diaries</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-white/72 sm:mt-2.5 sm:text-[15px] sm:leading-7">
+      <section className="passport-directory-hero relative mb-4 overflow-hidden rounded-lg px-4 py-4 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:mb-5 sm:px-5 sm:py-4">
+        <p className="type-micro text-white/55">Site journals</p>
+        <h1 className="type-display mt-1 max-w-2xl text-[1.35rem] text-white sm:text-[1.55rem]">Live execution diaries</h1>
+        <p className="mt-1.5 max-w-xl text-sm leading-6 text-white/70">
           Weekly field notes for procurement, labour, milestones and risk — a site timeline, not a verified project
           record. Does not hire, quote, or score sites.
         </p>
-        <div className="mt-3.5 sm:mt-4">{startAction}</div>
+        <div className="mt-3">{startAction}</div>
       </section>
 
       {mine}

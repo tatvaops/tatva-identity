@@ -85,7 +85,7 @@ export function ProjectProfileView({
   ];
 
   return (
-    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+    <div className="content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10">
       <section
         className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
         aria-label={`${project.name} project`}
@@ -97,7 +97,7 @@ export function ProjectProfileView({
         ) : (
           <ProfileCover />
         )}
-        <div className="px-3.5 pb-4 pt-3.5 sm:px-6 sm:pb-5 sm:pt-4 lg:px-7 lg:pb-6">
+        <div className="px-3.5 pb-3.5 pt-3.5 sm:px-5 sm:pb-4 sm:pt-4 lg:px-6 lg:pb-5">
           <div className="flex flex-wrap items-center gap-1.5">
             {project.verified && (
               <VerificationBadge
@@ -114,7 +114,7 @@ export function ProjectProfileView({
             <DemoBadge id={project.id} />
           </div>
           <p className="type-micro mt-2.5 text-brand sm:mt-3">Project</p>
-          <h1 className="type-display mt-1.5 break-words text-[1.65rem] text-foreground sm:text-[2.25rem] lg:text-[2.55rem]">{project.name}</h1>
+          <h1 className="type-display mt-1.5 break-words text-[1.55rem] text-foreground sm:text-[2.05rem] lg:text-[2.35rem]">{project.name}</h1>
           {place ? (
             <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
               <MapPin className="size-3.5 shrink-0" aria-hidden />

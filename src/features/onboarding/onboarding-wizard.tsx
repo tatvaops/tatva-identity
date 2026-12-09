@@ -257,7 +257,7 @@ export function OnboardingWizard({
     <div className="mx-auto max-w-xl space-y-4 sm:space-y-5">
       <header>
         <p className="type-micro text-brand">Tatva</p>
-        <p className="type-display mt-1 text-[2rem] tracking-[0.02em] text-foreground sm:mt-1.5 sm:text-[2.5rem]">IDENTITI</p>
+        <p className="type-display mt-1 text-[1.85rem] tracking-[0.02em] text-foreground sm:mt-1.5 sm:text-[2.25rem]">IDENTITI</p>
         <h1 className="mt-2 text-base font-semibold tracking-tight text-foreground sm:mt-3 sm:text-xl">
           Set up your professional passport
         </h1>

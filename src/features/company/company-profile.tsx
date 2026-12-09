@@ -101,7 +101,7 @@ export async function CompanyProfileView({
   );
 
   return (
-    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+    <div className="content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10">
       <CompanyHeader
         org={org}
         following={following}

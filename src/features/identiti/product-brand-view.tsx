@@ -114,7 +114,7 @@ export function ProductBrandView({
   const shown = reduce ? undefined : { opacity: 1, y: 0 };
 
   return (
-    <div className="content-wrap space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+    <div className="content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10">
       <motion.div initial={reveal} animate={shown} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
       <IdentityHeader
         cover={brand.coverPath}

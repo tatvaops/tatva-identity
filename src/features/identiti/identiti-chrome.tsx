@@ -80,7 +80,7 @@ export function IdentityHeader({
           <p className="type-micro text-brand">{eyebrow}</p>
           <DemoBadge id={demoId} />
         </div>
-        <h1 className="type-display mt-1.5 break-words text-[1.55rem] text-foreground sm:mt-2 sm:text-[2.05rem] lg:text-[2.35rem]">
+        <h1 className="type-display mt-1.5 break-words text-[1.4rem] text-foreground sm:mt-1.5 sm:text-[1.75rem] lg:text-[1.95rem]">
           {title}
         </h1>
         {headline ? (
@@ -304,7 +304,7 @@ export function OverlayHero({
   action?: ReactNode;
 }) {
   return (
-    <div className="relative h-56 overflow-hidden bg-ink sm:h-72 lg:h-80">
+    <div className="relative h-48 overflow-hidden bg-ink sm:h-64 lg:h-72">
       <PhotoFrame src={src} alt={alt} className="absolute inset-0 h-full w-full" imgClassName="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/30 to-transparent" />
       {action ? <div className="absolute right-4 top-4 z-10">{action}</div> : null}

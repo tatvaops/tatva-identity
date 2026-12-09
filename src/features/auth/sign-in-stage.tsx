@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { preload } from "react-dom";
 import { ArrowLeft } from "lucide-react";
+import { IdentitiLockup } from "@/components/brand/identiti-mark";
 
 /**
  * The seed site photograph IDENTITI already uses for delivered work (see the
@@ -28,9 +29,7 @@ const { props: photo } = getImageProps({
 
 /**
  * Sign-in as one composition: a full-bleed site photograph under an ink scrim,
- * the brand at hero scale, and the form as the only call to action. Server
- * rendered so the photograph and wordmark arrive with the first byte while the
- * client form hydrates.
+ * the brand lockup at product scale (not billboard), and the form as the only CTA.
  */
 export function SignInStage({ backLabel, children }: Readonly<{ backLabel: string; children: ReactNode }>) {
   preload(photo.src, { as: "image", imageSrcSet: photo.srcSet, imageSizes: photo.sizes, fetchPriority: "high" });
@@ -40,7 +39,7 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
       tabIndex={-1}
       className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-ink text-white outline-none"
     >
-      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[52svh] min-h-80 lg:inset-y-0 lg:h-auto">
+      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[46svh] min-h-72 lg:inset-y-0 lg:h-auto">
         {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps output; a loader cannot cross into next/image's client component */}
         <img
           {...photo}
@@ -54,7 +53,7 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
       </div>
 
       <div className="page-wrap flex w-full flex-1 flex-col px-4 sm:px-6">
-        <div className="py-2 sm:py-3">
+        <div className="py-2 sm:py-2.5">
           <Link
             href="/"
             className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
@@ -64,22 +63,11 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
           </Link>
         </div>
 
-        <div className="flex flex-1 flex-col justify-end pt-6 pb-7 sm:pb-10 lg:max-w-[27rem] lg:justify-center lg:pt-0 lg:pb-16">
+        <div className="flex flex-1 flex-col justify-center pt-4 pb-8 sm:pb-10 lg:max-w-[22.5rem] lg:pt-0 lg:pb-12">
           <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 motion-safe:ease-out">
-            <p className="leading-none">
-              <span className="font-display block text-[13px] font-semibold tracking-[0.18em] text-white/75">
-                Tatva
-              </span>
-              <span className="type-display mt-2 block text-[3rem] tracking-[0.02em] text-white sm:text-[3.65rem] lg:text-[4rem]">
-                IDENTITI
-              </span>
-              <span
-                className="mt-3.5 block h-1 w-14 rounded-full bg-brand"
-                aria-hidden
-              />
-            </p>
+            <IdentitiLockup size="panel" tone="inverse" showMark showRule />
           </div>
-          <div className="mt-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:delay-150 motion-safe:duration-700 motion-safe:fill-mode-both sm:mt-8">
+          <div className="mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:delay-150 motion-safe:duration-700 motion-safe:fill-mode-both sm:mt-6">
             {children}
           </div>
         </div>

@@ -5,7 +5,7 @@ import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { Wordmark } from "@/components/layout/app-shell";
+import { Wordmark } from "@/components/brand/identiti-mark";
 import { SkipLink } from "@/components/layout/page-nav";
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/identity/visuals";

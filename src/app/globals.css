@@ -45,8 +45,8 @@
 }
 
 :root {
-  --background: #f4f5f8;
-  --foreground: #111a42;
+  --background: #eef1f7;
+  --foreground: #0e1638;
   --ink: #0b1028;
   --ink-soft: #1a2248;
   --card: #ffffff;
@@ -58,8 +58,8 @@
   --secondary: #eef1f5;
   --secondary-foreground: #1c2bb3;
   --muted: #f6f7fa;
-  /* #5f6582: 5.25:1 on #f4f5f8, 5.34:1 on #f6f7fa, ~5.1:1 on #eef1f5, 5.72:1 on white. */
-  --muted-foreground: #5f6582;
+  /* Kept ≥4.5:1 on page ground and white surfaces. */
+  --muted-foreground: #4e5570;
   --accent: #eef1f5;
   --accent-foreground: #111a42;
   --destructive: #be123c;
@@ -76,12 +76,13 @@
   --surface: #ffffff;
   --surface-muted: #f6f7fa;
   --surface-elevated: #ffffff;
-  --text-secondary: #3d4463;
-  --shadow-xs: 0 1px 0 rgba(17, 26, 66, 0.04);
-  --shadow-sm: 0 1px 2px rgba(17, 26, 66, 0.05);
-  --shadow-md: 0 10px 28px rgba(17, 26, 66, 0.07);
-  --shadow-card: 0 1px 0 rgba(17, 26, 66, 0.04);
+  --text-secondary: #2f3654;
+  --shadow-xs: 0 1px 0 rgba(17, 26, 66, 0.05);
+  --shadow-sm: 0 1px 2px rgba(17, 26, 66, 0.06);
+  --shadow-md: 0 10px 28px rgba(17, 26, 66, 0.08);
+  --shadow-card: 0 1px 0 rgba(17, 26, 66, 0.05), 0 8px 24px rgba(17, 26, 66, 0.04);
   --grid-line: rgba(255, 255, 255, 0.05);
+  --page-grid-line: color-mix(in srgb, var(--brand) 7%, transparent);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 140ms;
   --duration: 200ms;
@@ -105,10 +106,18 @@
     }
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply text-foreground font-sans antialiased;
     overflow-x: clip;
     font-feature-settings: "ss01" on, "cv11" on;
     text-rendering: optimizeLegibility;
+    background-color: var(--background);
+    background-image:
+      radial-gradient(ellipse 90% 55% at 0% -10%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 55%),
+      radial-gradient(ellipse 60% 40% at 100% 0%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 50%),
+      linear-gradient(to right, var(--page-grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--page-grid-line) 1px, transparent 1px);
+    background-size: auto, auto, 48px 48px, 48px 48px;
+    background-attachment: fixed;
   }
   ::selection {
     background: color-mix(in srgb, var(--brand) 18%, white);
@@ -174,13 +183,25 @@
 @utility page-wrap {
   margin-inline: auto;
   width: 100%;
-  max-width: 1480px;
+  max-width: 1280px;
 }
 
 @utility content-wrap {
   margin-inline: auto;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1080px;
+}
+
+/** Compact ink strip for directory pages — atmosphere without empty half-viewport banners. */
+@utility passport-directory-hero {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(ellipse 80% 120% at 0% 50%, color-mix(in srgb, var(--brand) 28%, transparent), transparent 62%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
+  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  box-shadow: var(--shadow-sm);
 }
 
 @utility identiti-grid {

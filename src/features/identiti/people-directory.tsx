@@ -90,11 +90,10 @@ export function PassportDirectoryHero({
   body,
 }: Readonly<{ micro: string; title: string; body: string }>) {
   return (
-    <section className="passport-directory-hero relative -mx-3 mb-5 overflow-hidden px-4 py-6 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-700 sm:-mx-6 sm:mb-5 sm:px-7 sm:py-8">
-      <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
-      <p className="type-micro mt-1.5 text-white/55">{micro}</p>
-      <h1 className="type-display mt-2 max-w-2xl text-[1.65rem] text-white sm:mt-2.5 sm:text-[2.05rem]">{title}</h1>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-white/72 sm:mt-2.5 sm:text-[15px] sm:leading-7">{body}</p>
+    <section className="passport-directory-hero relative mb-4 overflow-hidden rounded-lg px-4 py-4 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:mb-5 sm:px-5 sm:py-4">
+      <p className="type-micro text-white/55">{micro}</p>
+      <h1 className="type-display mt-1 max-w-2xl text-[1.35rem] text-white sm:text-[1.55rem]">{title}</h1>
+      <p className="mt-1.5 max-w-xl text-sm leading-6 text-white/70">{body}</p>
     </section>
   );
 }

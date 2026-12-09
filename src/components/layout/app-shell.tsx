@@ -15,37 +15,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useSession } from "@/components/providers/session-provider";
 import { useDictionary } from "@/components/providers/locale-provider";
+import { Wordmark } from "@/components/brand/identiti-mark";
 import { SkipLink } from "@/components/layout/page-nav";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { signOut } from "@/lib/actions/network";
 import { cn } from "@/lib/utils";
 
-export function Wordmark({ compact = false }: Readonly<{ compact?: boolean }>) {
-  return (
-    // The accessible name is built from the visible words plus screen-reader-only text, so it always
-    // contains the visible label (WCAG 2.5.3). An aria-label here would hide the visible text.
-    <Link
-      href="/"
-      className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-    >
-      <span
-        className="grid size-8 place-items-center bg-brand text-[11px] font-semibold tracking-[0.08em] text-white"
-        aria-hidden
-      >
-        TI
-      </span>
-      {compact ? (
-        <span className="sr-only">Tatva IDENTITI home</span>
-      ) : (
-        <span className="leading-none max-[359px]:sr-only">
-          <span className="block text-[10px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Tatva</span>{" "}
-          <span className="mt-0.5 block text-[15px] font-semibold tracking-[0.14em] text-foreground">IDENTITI</span>
-          <span className="sr-only"> home</span>
-        </span>
-      )}
-    </Link>
-  );
-}
+export { Wordmark };
 
 function NavLink({
   href,
@@ -57,8 +33,10 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "whitespace-nowrap border-b-2 px-2 py-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-        active ? "border-brand text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+        "whitespace-nowrap border-b-2 px-2.5 py-3 text-[13px] font-semibold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        active
+          ? "border-brand text-foreground"
+          : "border-transparent text-foreground/70 hover:text-foreground",
       )}
     >
       {label}
@@ -101,10 +79,10 @@ export function GlobalHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-white/92 pt-[env(safe-area-inset-top)] backdrop-blur-md">
-      <div className="page-wrap flex h-14 min-w-0 items-center gap-2 px-3 sm:gap-3 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-white/95 pt-[env(safe-area-inset-top)] shadow-[0_1px_0_rgba(17,26,66,0.04)] backdrop-blur-md">
+      <div className="page-wrap flex h-[3.25rem] min-w-0 items-center gap-2 px-3 sm:h-14 sm:gap-3.5 sm:px-6">
         <Wordmark />
-        <nav className="hidden min-w-0 flex-1 items-center xl:flex" aria-label="Primary">
+        <nav className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex" aria-label="Primary">
           {primary.map((item) => {
             const onOwnProfile =
               Boolean(profile) &&

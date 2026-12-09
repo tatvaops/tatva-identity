@@ -56,16 +56,16 @@ export default async function ProductPage({
     ? `/forum/new/product/${product.id}`
     : `/auth/sign-in?next=/product-brands/${slug}/products/${productId}`;
   return (
-    <div className="space-y-4 pb-10 sm:space-y-5 sm:pb-12">
+    <div className="space-y-4 pb-8 sm:space-y-5 sm:pb-10">
       <section className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
         <PhotoFrame src={product.photo_url} alt={product.name} className="aspect-[16/10] w-full sm:aspect-[21/9]" />
-        <div className="p-3.5 sm:p-5 lg:p-6">
+        <div className="p-3.5 sm:p-4 lg:p-5">
           <p className="type-micro text-brand">{brand.data.name}</p>
           <div className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-2 sm:gap-2">
             <Badge variant="outline">{product.application_family}</Badge>
             {product.category ? <Badge variant="outline">{product.category}</Badge> : null}
           </div>
-          <h1 className="type-display mt-2 break-words text-[1.65rem] font-semibold tracking-tight sm:mt-2.5 sm:text-[2.15rem]">{product.name}</h1>
+          <h1 className="type-display mt-2 break-words text-[1.55rem] font-semibold tracking-tight sm:mt-2.5 sm:text-[1.95rem]">{product.name}</h1>
           {product.description ? (
             <p className="mt-2 max-w-3xl text-sm leading-6 text-text-secondary sm:mt-2.5 sm:text-base">{product.description}</p>
           ) : null}

@@ -86,7 +86,7 @@ export async function PersonProfileView({
   const signals = reputationSignals({ profile, recommendations, certifications, projects });
 
   return (
-    <div className="content-wrap space-y-4 pb-24 sm:space-y-5 sm:pb-28 md:pb-12">
+    <div className="content-wrap space-y-4 pb-24 sm:space-y-5 sm:pb-28 md:pb-10">
       <ProfileHeader
         profile={profile}
         org={org}

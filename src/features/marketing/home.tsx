@@ -32,6 +32,7 @@ import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { Badge } from "@/components/ui/badge";
+import { IdentitiLockup } from "@/components/brand/identiti-mark";
 import { Button } from "@/components/ui/button";
 import { MarketingHeroSection } from "@/features/marketing/marketing-hero";
 import { SearchBox } from "@/features/search/search-box";
@@ -227,26 +228,23 @@ export function MarketingHome({
       <MarketingHeroSection
         copy={
           <>
-            <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva</p>
-            <p className="type-display mt-1.5 text-[2.45rem] tracking-[0.02em] text-white sm:text-[3rem] lg:text-[3.35rem]">
-              IDENTITI
-            </p>
-            <h1 className="mt-3.5 max-w-[22ch] text-[1.3rem] font-semibold leading-snug tracking-tight text-white/92 sm:mt-4 sm:text-[1.45rem] sm:leading-snug">
+            <IdentitiLockup size="hero" tone="inverse" showMark showRule />
+            <h1 className="mt-3 max-w-[22ch] text-[1.2rem] font-semibold leading-snug tracking-tight text-white/92 sm:text-[1.3rem]">
               Proof-led professional identity for the built world.
             </h1>
-            <p className="mt-3 max-w-md text-[15px] leading-6 text-white/70 sm:mt-3.5 sm:leading-7">
+            <p className="mt-2.5 max-w-md text-sm leading-6 text-white/70">
               Passports, delivered work and labelled verification — construction, interiors, manufacturing and allied
               trades.
             </p>
-            <div className="mt-5 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-6 sm:gap-3">
-              <Button size="lg" asChild className="h-11 bg-white px-5 text-ink hover:bg-white/90 sm:h-10">
+            <div className="mt-4 flex flex-col gap-2 min-[420px]:flex-row min-[420px]:flex-wrap sm:gap-2.5">
+              <Button size="lg" asChild className="h-10 bg-white px-4 text-sm text-ink hover:bg-white/90 sm:h-9">
                 <Link href="/auth/sign-in">Create your passport</Link>
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 asChild
-                className="h-11 border-white/25 bg-transparent px-5 text-white hover:bg-white/10 sm:h-10"
+                className="h-10 border-white/25 bg-transparent px-4 text-sm text-white hover:bg-white/10 sm:h-9"
               >
                 <Link href="/professionals">
                   Explore the network
@@ -809,14 +807,14 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
         <PhotoFrame
           src={project.coverImageUrl}
           alt={project.name}
-          className="aspect-[4/5] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[3/4]"
+          className="aspect-[5/4] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[4/3]"
           fallbackLabel={project.name}
           fallbackHue={hueFromId(project.id)}
           fallbackTone="site"
         />
-        <div className="mt-5 min-w-0">
+        <div className="mt-3.5 min-w-0">
           <p className="type-micro text-white/60">Delivered work on the record</p>
-          <p className="type-display mt-1.5 text-xl text-white underline-offset-4 group-hover:underline sm:text-[1.55rem]">
+          <p className="type-display mt-1 text-lg text-white underline-offset-4 group-hover:underline sm:text-xl">
             {project.name}
           </p>
           <p className="mt-2 text-sm leading-6 text-white/72">
@@ -840,16 +838,16 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
         <PhotoFrame
           src={person.coverPath || person.avatarPath}
           alt={person.fullName}
-          className="aspect-[4/5] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[3/4]"
+          className="aspect-[5/4] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[4/3]"
           fallbackLabel={initialsFromName(person.fullName)}
           fallbackHue={hueFromId(person.id)}
           fallbackTone="studio"
         />
-        <div className="mt-5 min-w-0">
+        <div className="mt-3.5 min-w-0">
           <p className="type-micro text-white/60">
             {isGigOccupation(person.occupationMode) ? "Gig worker passport" : "Professional passport"}
           </p>
-          <p className="type-display mt-1.5 text-xl text-white underline-offset-4 group-hover:underline sm:text-[1.55rem]">
+          <p className="type-display mt-1 text-lg text-white underline-offset-4 group-hover:underline sm:text-xl">
             {person.fullName}
           </p>
           {person.headline ? (
@@ -868,12 +866,12 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
       <PhotoFrame
         src={null}
         alt="IDENTITI passport placeholder"
-        className="aspect-[4/5] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[3/4]"
+        className="aspect-[5/4] w-full rounded-lg ring-1 ring-white/15 sm:aspect-[4/3]"
         fallbackLabel="IDENTITI"
         fallbackTone="studio"
       />
-      <p className="type-micro mt-5 text-white/60">How a passport reads</p>
-      <p className="type-display mt-1.5 text-xl text-white sm:text-[1.55rem]">Every claim carries its label.</p>
+      <p className="type-micro mt-3.5 text-white/60">How a passport reads</p>
+      <p className="type-display mt-1 text-lg text-white sm:text-xl">Every claim carries its label.</p>
       <ul className="mt-4 space-y-3">
         {EVIDENCE_LADDER.map((step) => (
           <li key={step.label} className="border-t border-white/12 pt-3 first:border-t-0 first:pt-0">
@@ -913,7 +911,7 @@ function ProjectFeature({ project, wide }: Readonly<{ project: IdentitiProject; 
         fallbackHue={hueFromId(project.id)}
         fallbackTone="site"
       />
-      <div className={cn("flex min-w-0 flex-1 flex-col p-4 sm:p-4", wide && "lg:justify-center lg:p-6")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col p-3.5 sm:p-4", wide && "lg:justify-center lg:p-5")}>
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           <DemoBadge id={project.id} />
           {project.verified ? <Badge variant="verify">Verified project</Badge> : null}

@@ -60,8 +60,9 @@ export function ErrorState({
 }
 
 export function QueryNotice({ configured, error }: Readonly<{ configured: boolean; error: string | null }>) {
-  if (error) return <ErrorState message={error} />;
+  // Soft transport/RLS noise must not paint a hard "Couldn't load" banner over live directory rows.
   if (!configured) {
+    if (error) return <ErrorState message={error} />;
     return (
       <p className="mb-4 text-sm text-muted-foreground" role="status" aria-live="polite">
         Live data requires Supabase. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, then apply
