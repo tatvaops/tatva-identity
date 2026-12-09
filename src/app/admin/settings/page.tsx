@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminSectionNav, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import { AdminGrantForm, AdminMintCredentialForm } from "@/features/admin/admin-forms";
 import { adminRevokeCredential, adminRevokeOperator, adminSetSeedEnabled } from "@/lib/admin/actions";
@@ -32,6 +32,17 @@ export default async function AdminSettingsPage() {
       <AdminHeader
         title="Settings"
         body="Demonstration data visibility, who can open this console, and integration status. Only named operators can enter; every write here is audited."
+      />
+      <AdminSectionNav
+        items={[
+          { href: "#demo-data", label: "Demo data" },
+          { href: "#access", label: "Access" },
+          { href: "#whatsapp-otp", label: "WhatsApp OTP" },
+          { href: "#vantage-forums", label: "Vantage Forums" },
+          { href: "#grant-operator", label: "Grant operator" },
+          { href: "#operators", label: "Operators" },
+          { href: "#api-credentials", label: "API credentials" },
+        ]}
       />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card id="demo-data" className="scroll-mt-24 p-5">
