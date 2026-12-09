@@ -17,6 +17,19 @@ export function visionOtpEnabled() {
   return process.env.TATVA_VISION_OTP_ENABLED !== "false";
 }
 
+/** Booleans and public base URL only — never secret values. For operator Settings. */
+export function visionEnvStatus() {
+  const base = baseUrl();
+  const customBase = Boolean(process.env.TATVA_USERS_API_BASE_URL?.trim());
+  return {
+    enabled: visionOtpEnabled(),
+    baseUrl: base,
+    customBase,
+    sendPath: VISION_SEND_OTP_PATH,
+    verifyPath: VISION_VERIFY_OTP_PATH,
+  };
+}
+
 async function postJson(path: string, body: unknown) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

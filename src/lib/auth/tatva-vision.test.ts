@@ -5,6 +5,7 @@ import {
   VISION_SEND_OTP_PATH,
   VISION_VERIFY_OTP_PATH,
   parseVisionProfile,
+  visionEnvStatus,
   visionVerificationAccepted,
 } from "@/lib/auth/tatva-vision";
 
@@ -15,6 +16,14 @@ describe("vision routes", () => {
     assert.equal(VISION_PROFILE_PATHS[0], "/users/api/users/me");
     assert.equal(VISION_SEND_OTP_PATH.includes("/vision/"), false);
     assert.equal(VISION_VERIFY_OTP_PATH.includes("/vision/"), false);
+  });
+
+  it("exposes operator-safe Vision env status without secrets", () => {
+    const status = visionEnvStatus();
+    assert.equal(status.sendPath, VISION_SEND_OTP_PATH);
+    assert.equal(status.verifyPath, VISION_VERIFY_OTP_PATH);
+    assert.equal(typeof status.enabled, "boolean");
+    assert.ok(status.baseUrl.startsWith("http"));
   });
 });
 

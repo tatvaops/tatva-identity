@@ -14,6 +14,7 @@ import {
   isPlatformAdminOpenToSignedIn,
 } from "@/lib/admin/bootstrap";
 import { forumEnvStatus } from "@/lib/domain/forum-env";
+import { visionEnvStatus } from "@/lib/auth/tatva-vision";
 import { AdminEnvRow } from "@/features/admin/admin-ops";
 import { requireOperatorPage } from "@/lib/admin/access";
 
@@ -25,6 +26,7 @@ export default async function AdminSettingsPage() {
   const bootstrapHandles = bootstrapAdminHandles();
   const bootstrapIds = bootstrapAdminUserIds();
   const forum = forumEnvStatus();
+  const vision = visionEnvStatus();
   return (
     <div>
       <AdminHeader
@@ -100,6 +102,26 @@ export default async function AdminSettingsPage() {
           ) : null}
         </Card>
       </div>
+      <Card className="mt-4 p-5">
+        <p className="text-sm font-semibold">WhatsApp OTP (Tatva Vision)</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Sign-in uses the Tatva Users API only — never retired <code className="text-xs">/vision/*</code> paths.
+        </p>
+        <ul className="mt-4 divide-y divide-border">
+          <AdminEnvRow
+            label="OTP enabled"
+            ok={vision.enabled}
+            detail={vision.enabled ? "TATVA_VISION_OTP_ENABLED is on (default)" : "Disabled via TATVA_VISION_OTP_ENABLED=false"}
+          />
+          <AdminEnvRow
+            label="Users API base"
+            ok={Boolean(vision.baseUrl)}
+            detail={vision.customBase ? vision.baseUrl : `${vision.baseUrl} (default)`}
+          />
+          <AdminEnvRow label="Send OTP route" ok detail={vision.sendPath} />
+          <AdminEnvRow label="Verify OTP route" ok detail={vision.verifyPath} />
+        </ul>
+      </Card>
       <Card className="mt-4 p-5">
         <p className="text-sm font-semibold">Vantage Forums</p>
         <p className="mt-1 text-sm text-muted-foreground">
