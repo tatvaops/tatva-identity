@@ -15,7 +15,7 @@ Branch: `sprint/ultimate-hardening`.
 ### Public Playwright smoke (production)
 - Installed Playwright Chromium locally; pointed `E2E_BASE_URL` at production.
 - **Adjustments:** remote runs use `domcontentloaded`, single worker, 90s timeout, and retries — `networkidle` / parallel load was flaky against Vercel.
-- **Latest run:** 15/19 pass on first cut after brand fix; remaining failures were cold-cache timeouts (retries enabled for remote).
+- **Latest run:** **19/19** public-desktop tests pass against production (`E2E_BASE_URL=https://tatva-identiti.vercel.app`).
 
 ### Vantage Discuss
 - **Production already has** `VANTAGE_FORUM_*`, `IDENTITI_FORUM_PRIVATE_KEY`, and `NEXT_PUBLIC_VANTAGE_FORUMS_ORIGIN` on Vercel (no new secrets added). Signed Discuss handoff remains wired via `startDiscussionRedirect` / forum token minting; live thread mapping still operator-driven in `/admin/forums`.
