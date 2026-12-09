@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PageNav } from "@/components/layout/page-nav";
 import { listOrganisations } from "@/lib/data/network";
-import { hasMorePages } from "@/lib/data/query";
+import { hardDirectoryError, hasMorePages } from "@/lib/data/query";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 
 const ORG_TYPES: [string, string][] = [
@@ -32,6 +32,7 @@ export async function CompanyDirectory({
   // Only known types reach the query; anything else in the URL is ignored.
   const knownType = type && (organisationTypes as readonly string[]).includes(type) ? type : undefined;
   const orgs = await listOrganisations(query, knownType, { page, pageSize });
+  const noticeError = hardDirectoryError(orgs.meta, orgs.data.length);
   const typeLabel = knownType ? (ORG_TYPES.find(([value]) => value === knownType)?.[1] ?? knownType.replaceAll("_", " ")) : undefined;
   const total = orgs.total;
   const active = [
@@ -78,8 +79,8 @@ export async function CompanyDirectory({
         </form>
       </FilterDrawer>
       <div className="min-w-0">
-        <QueryNotice configured={orgs.meta.configured} error={orgs.meta.error} />
-        {orgs.data.length > 0 || filtered ? (
+        <QueryNotice configured={orgs.meta.configured} error={noticeError} />
+        {noticeError ? null : orgs.data.length > 0 || filtered ? (
           <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <p className="type-meta">
               {page > 1 ? `Page ${page} · ` : ""}Showing {orgs.data.length}
@@ -106,7 +107,7 @@ export async function CompanyDirectory({
             ) : null}
           </div>
         ) : null}
-        {orgs.meta.error ? null : orgs.data.length === 0 && page > 1 ? (
+        {noticeError ? null : orgs.data.length === 0 && page > 1 ? (
           <EmptyState
             title="No more organisations on this page"
             body="Past the end of the list — go to the first page or change filters."

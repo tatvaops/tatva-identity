@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { getOrganisationsByIds, listGigs, listJobs } from "@/lib/data/network";
 import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
+import { hardDirectoryError } from "@/lib/data/query";
 import { pageSkillOverlapSummary } from "@/lib/domain/opening-fit";
 
 const PAGE_SIZE = 24;
@@ -126,7 +127,7 @@ export async function JobsView({
         </FilterPanel>
       </FilterDrawer>
       <div className="min-w-0 space-y-3">
-        <QueryNotice configured={jobs.meta.configured} error={jobs.meta.error} />
+        <QueryNotice configured={jobs.meta.configured} error={hardDirectoryError(jobs.meta, jobs.data.length)} />
         <ActiveFilters
           items={[city, employmentType ? EMPLOYMENT_LABEL[employmentType] ?? employmentType : undefined]}
           clearHref={basePath}
@@ -134,7 +135,7 @@ export async function JobsView({
         {showFit ? (
           <p className="text-sm leading-6 text-text-secondary">{pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "role")}</p>
         ) : null}
-        {jobs.meta.error ? null : jobs.data.length === 0 ? (
+        {hardDirectoryError(jobs.meta, jobs.data.length) ? null : jobs.data.length === 0 ? (
           filtered ? (
             <EmptyState
               title="No roles match"
@@ -229,12 +230,12 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
         </FilterPanel>
       </FilterDrawer>
       <div className="min-w-0 space-y-3">
-        <QueryNotice configured={gigs.meta.configured} error={gigs.meta.error} />
+        <QueryNotice configured={gigs.meta.configured} error={hardDirectoryError(gigs.meta, gigs.data.length)} />
         <ActiveFilters items={[city, trade]} clearHref="/gigs" />
         {showFit ? (
           <p className="text-sm leading-6 text-text-secondary">{pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "gig")}</p>
         ) : null}
-        {gigs.meta.error ? null : gigs.data.length === 0 ? (
+        {hardDirectoryError(gigs.meta, gigs.data.length) ? null : gigs.data.length === 0 ? (
           filtered ? (
             <EmptyState
               title="No gigs match"

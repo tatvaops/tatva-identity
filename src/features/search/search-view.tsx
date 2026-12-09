@@ -5,7 +5,7 @@ import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
 import { SearchBox } from "@/features/search/search-box";
 import { searchNetwork } from "@/lib/data/discovery";
-import { getAuthContext } from "@/lib/data/query";
+import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
 import { getConnectionStates } from "@/lib/data/network";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { searchAppearanceProfileIds } from "@/lib/domain/search-appearances";
@@ -131,8 +131,11 @@ export async function SearchView({
           </p>
         ) : null}
       </div>
-      <QueryNotice configured={results.meta.configured} error={results.meta.error} />
-      {empty ? (
+      <QueryNotice
+        configured={results.meta.configured}
+        error={hardDirectoryError(results.meta, totalShown)}
+      />
+      {hardDirectoryError(results.meta, totalShown) ? null : empty ? (
         <EmptyState
           title={initialQuery ? "Nothing matches that search yet" : "Search the live network"}
           body={

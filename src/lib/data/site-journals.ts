@@ -1,3 +1,6 @@
+import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAnonSupabase } from "@/lib/supabase/anon";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
   emptyMeta,
@@ -25,6 +28,8 @@ import {
   type SiteJournalProject,
   type SiteJournalRow,
 } from "@/lib/domain/site-journal";
+
+const PUBLIC_JOURNAL_CACHE_REVALIDATE = 60;
 
 export type JournalListFilters = {
   q?: string;
@@ -98,10 +103,13 @@ function withoutParentId(note: {
   };
 }
 
-async function peopleByIds(ids: string[]): Promise<Record<string, JournalPerson>> {
+async function peopleByIds(
+  ids: string[],
+  supabaseClient?: SupabaseClient | null,
+): Promise<Record<string, JournalPerson>> {
   const unique = [...new Set(ids.filter((id) => isUuid(id)))];
   if (unique.length === 0) return {};
-  const supabase = await createServerSupabase();
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return {};
   const { data } = await supabase.from("public_profiles").select("id, full_name, handle, occupation_mode").in("id", unique);
   const map: Record<string, JournalPerson> = {};
@@ -160,14 +168,14 @@ function countRootNotes(rows: FieldNoteRow[]) {
   return counts;
 }
 
-async function noteCountsForEntries(entryIds: string[], viaLink = false) {
+async function noteCountsForEntries(entryIds: string[], viaLink = false, supabaseClient?: SupabaseClient | null) {
   const counts: Record<string, number> = {};
   if (entryIds.length === 0) return { counts, error: null as string | null };
   if (viaLink) {
     const notes = await fieldNoteRows(entryIds);
     return { counts: countRootNotes(notes.rows), error: notes.error };
   }
-  const supabase = await createServerSupabase();
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return { counts, error: null as string | null };
   const { data, error } = await supabase
     .from("site_journal_field_notes")
@@ -182,9 +190,9 @@ async function noteCountsForEntries(entryIds: string[], viaLink = false) {
   return { counts, error: null as string | null };
 }
 
-async function loadEntries(journalIds: string[]) {
+async function loadEntries(journalIds: string[], supabaseClient?: SupabaseClient | null) {
   if (journalIds.length === 0) return { entries: [] as SiteJournalEntryRow[], error: null as string | null };
-  const supabase = await createServerSupabase();
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return { entries: [], error: null as string | null };
   const { data, error } = await supabase
     .from("site_journal_entries")
@@ -210,51 +218,68 @@ function matchesRisk(journal: SiteJournalRow, risk?: JournalListFilters["risk"])
   return mapHealthToUi(journal.health_status) === risk;
 }
 
-export async function listSiteJournals(filters: JournalListFilters = {}): Promise<ListResult<SiteJournalProject>> {
-  const supabase = await createServerSupabase();
+export async function listSiteJournals(
+  filters: JournalListFilters = {},
+  supabaseClient?: SupabaseClient | null,
+): Promise<ListResult<SiteJournalProject>> {
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return unconfiguredList();
-  const session = await getAuthContext();
-  let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(80);
-  // Only your own journals (owned, or contributed to after accepting an
-  // invitation) include drafts and unlisted ones. Listing someone else's by
-  // ownerId used to reveal their unlisted (link-only) journals.
-  if (!filters.includeUnpublished) {
-    query = query.eq("status", "published").eq("visibility", "public");
-  } else if (session.userId && isUuid(session.userId) && (!filters.ownerId || filters.ownerId === session.userId)) {
-    query = query.or(ownOrContributedFilter(session.userId, await contributedJournalIds(session.userId)));
-  } else {
-    query = query.eq("status", "published").eq("visibility", "public");
+  try {
+    // Anon / cached public lists never need session; skip auth round-trip.
+    const session = supabaseClient ? { userId: null as string | null } : await getAuthContext();
+    let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(80);
+    // Only your own journals (owned, or contributed to after accepting an
+    // invitation) include drafts and unlisted ones. Listing someone else's by
+    // ownerId used to reveal their unlisted (link-only) journals.
+    if (!filters.includeUnpublished) {
+      query = query.eq("status", "published").eq("visibility", "public");
+    } else if (session.userId && isUuid(session.userId) && (!filters.ownerId || filters.ownerId === session.userId)) {
+      query = query.or(ownOrContributedFilter(session.userId, await contributedJournalIds(session.userId)));
+    } else {
+      query = query.eq("status", "published").eq("visibility", "public");
+    }
+    if (filters.city) query = query.eq("city", filters.city);
+    if (filters.projectType) query = query.eq("project_type", filters.projectType);
+    if (filters.q) {
+      const q = sanitizeJournalSearchTerm(filters.q);
+      if (q) query = query.or(`title.ilike.%${q}%,city.ilike.%${q}%,description.ilike.%${q}%`);
+    }
+    const { data, error } = await query;
+    if (error) return { data: [], meta: emptyMeta(publicErrorMessage(error.message)) };
+    const journals = (data ?? []).map((row) => asJournal(row as Record<string, unknown>)).filter((row) => matchesRisk(row, filters.risk));
+    // Soft-fail enrichment: a journals list must still render when entries/notes
+    // are unavailable (never wipe a working primary query into "Couldn't load").
+    const entriesResult = await loadEntries(
+      journals.map((row) => row.id),
+      supabase,
+    );
+    const entries = entriesResult.entries;
+    const notesResult = entriesResult.error
+      ? { counts: {} as Record<string, number>, error: null as string | null }
+      : await noteCountsForEntries(
+          entries.map((row) => row.id),
+          false,
+          supabase,
+        );
+    const notes = notesResult.counts;
+    const people = await peopleByIds(
+      [...journals.map((row) => row.owner_id), ...entries.map((row) => row.created_by)],
+      supabase,
+    );
+    return listOk(
+      journals.map((journal) =>
+        toSiteJournalProject({
+          journal,
+          entries: entries.filter((entry) => entry.journal_id === journal.id),
+          noteCounts: notes,
+          people,
+          viewerId: session.userId,
+        }),
+      ),
+    );
+  } catch {
+    return { data: [], meta: emptyMeta(publicErrorMessage()) };
   }
-  if (filters.city) query = query.eq("city", filters.city);
-  if (filters.projectType) query = query.eq("project_type", filters.projectType);
-  if (filters.q) {
-    const q = sanitizeJournalSearchTerm(filters.q);
-    if (q) query = query.or(`title.ilike.%${q}%,city.ilike.%${q}%,description.ilike.%${q}%`);
-  }
-  const { data, error } = await query;
-  if (error) return { data: [], meta: emptyMeta(publicErrorMessage(error.message)) };
-  const journals = (data ?? []).map((row) => asJournal(row as Record<string, unknown>)).filter((row) => matchesRisk(row, filters.risk));
-  const entriesResult = await loadEntries(journals.map((row) => row.id));
-  if (entriesResult.error) return { data: [], meta: emptyMeta(entriesResult.error) };
-  const notesResult = await noteCountsForEntries(entriesResult.entries.map((row) => row.id));
-  if (notesResult.error) return { data: [], meta: emptyMeta(notesResult.error) };
-  const entries = entriesResult.entries;
-  const notes = notesResult.counts;
-  const people = await peopleByIds([
-    ...journals.map((row) => row.owner_id),
-    ...entries.map((row) => row.created_by),
-  ]);
-  return listOk(
-    journals.map((journal) =>
-      toSiteJournalProject({
-        journal,
-        entries: entries.filter((entry) => entry.journal_id === journal.id),
-        noteCounts: notes,
-        people,
-        viewerId: session.userId,
-      }),
-    ),
-  );
 }
 
 export async function getSiteJournalBySlug(slug: string, includeUnpublished = false): Promise<ItemResult<SiteJournalProject>> {
@@ -393,12 +418,38 @@ export async function getProjectsMarketPulse() {
   };
 }
 
+function journalMatchesFilters(journal: SiteJournalProject, filters: JournalListFilters) {
+  if (filters.city && journal.city !== filters.city) return false;
+  if (filters.projectType && journal.projectType !== filters.projectType) return false;
+  if (filters.risk && filters.risk !== "all" && journal.health !== filters.risk) return false;
+  if (filters.q) {
+    const q = sanitizeJournalSearchTerm(filters.q).toLowerCase();
+    if (!q) return true;
+    const hay = `${journal.title} ${journal.city} ${journal.description ?? ""}`.toLowerCase();
+    if (!hay.includes(q)) return false;
+  }
+  return true;
+}
+
+/**
+ * Public journals directory: one cached primary fetch, filter/facets in memory.
+ * Avoids the old double listSiteJournals waterfall (2× journals + entries + notes).
+ */
 export async function getSiteJournalDirectory(filters: JournalListFilters = {}) {
-  const [filtered, all] = await Promise.all([listSiteJournals(filters), listSiteJournals()]);
+  const all = await getCachedSiteJournals();
+  if (all.meta.error && all.data.length === 0) {
+    return {
+      journals: all,
+      facets: { cities: [] as string[], types: [] as string[] },
+      pulse: { published: 0, watch: 0, risk: 0, cities: 0 },
+      meta: all.meta,
+    };
+  }
+  const filtered = all.data.filter((row) => journalMatchesFilters(row, filters));
   const cities = [...new Set(all.data.map((row) => row.city).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const types = [...new Set(all.data.map((row) => row.projectType).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   return {
-    journals: filtered,
+    journals: { data: filtered, meta: all.meta },
     facets: { cities, types },
     pulse: {
       published: all.data.length,
@@ -406,8 +457,21 @@ export async function getSiteJournalDirectory(filters: JournalListFilters = {}) 
       risk: all.data.filter((row) => row.health === "risk").length,
       cities: new Set(all.data.map((row) => row.city).filter(Boolean)).size,
     },
-    meta: filtered.meta.error ? filtered.meta : all.meta,
+    meta: all.meta,
   };
+}
+
+/** Cookie-less cached public journals list. */
+export function getCachedSiteJournals(): Promise<ListResult<SiteJournalProject>> {
+  return unstable_cache(
+    async () => {
+      const supabase = createAnonSupabase();
+      if (!supabase) return unconfiguredList<SiteJournalProject>();
+      return listSiteJournals({}, supabase);
+    },
+    ["site-journals-public"],
+    { revalidate: PUBLIC_JOURNAL_CACHE_REVALIDATE, tags: ["site-journals-public"] },
+  )();
 }
 
 export async function listFieldNotes(entryId: string): Promise<ListResult<FieldNoteView>> {

@@ -4,12 +4,14 @@ import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-l
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PageHeader } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
-import { listAllServices } from "@/lib/data/network";
+import { getCachedServices } from "@/lib/data/network";
+import { hardDirectoryError } from "@/lib/data/query";
 
 export const revalidate = 60;
 
 export default async function ServicesPage() {
-  const services = await listAllServices();
+  const services = await getCachedServices();
+  const noticeError = hardDirectoryError(services.meta, services.data.length);
   return (
     <div>
       <PageHeader
@@ -22,8 +24,8 @@ export default async function ServicesPage() {
           </Button>
         }
       />
-      <QueryNotice configured={services.meta.configured} error={services.meta.error} />
-      {services.data.length === 0 ? (
+      <QueryNotice configured={services.meta.configured} error={noticeError} />
+      {noticeError ? null : services.data.length === 0 ? (
         <EmptyState title="No services yet" body="Organisation service catalogues appear here when published." />
       ) : (
         <DirectoryList>

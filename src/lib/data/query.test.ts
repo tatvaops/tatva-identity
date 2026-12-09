@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { hasMorePages, isUuidSyntax, MAX_PAGE, MAX_PAGE_SIZE, pageRange, parsePageParam } from "@/lib/data/query";
+import {
+  hardDirectoryError,
+  hasMorePages,
+  isUuidSyntax,
+  MAX_PAGE,
+  MAX_PAGE_SIZE,
+  pageRange,
+  parsePageParam,
+} from "@/lib/data/query";
 
 describe("pagination helpers", () => {
   it("turns a page into an inclusive row range", () => {
@@ -44,5 +52,17 @@ describe("isUuidSyntax", () => {
     assert.equal(isUuidSyntax("c0000000-0000-4000-8000-00000000000"), false);
     assert.equal(isUuidSyntax("c0000000-0000-4000-8000-000000000005,x"), false);
     assert.equal(isUuidSyntax(undefined), false);
+  });
+});
+
+describe("hardDirectoryError", () => {
+  it("suppresses banners when rows rendered or there is no fetch error", () => {
+    assert.equal(hardDirectoryError({ configured: true, error: "down" }, 3), null);
+    assert.equal(hardDirectoryError({ configured: true, error: null }, 0), null);
+    assert.equal(hardDirectoryError({ configured: false, error: "down" }, 0), null);
+  });
+
+  it("surfaces one honest failure when configured and empty", () => {
+    assert.equal(hardDirectoryError({ configured: true, error: "down" }, 0), "down");
   });
 });

@@ -40,16 +40,15 @@ export function ErrorState({
 }>) {
   return (
     <div
-      className="mx-auto max-w-xl rounded-lg border border-border bg-white px-3.5 py-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:px-4 sm:py-5"
+      className="mb-4 max-w-xl rounded-md border border-border bg-white px-3 py-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:px-3.5"
       role="alert"
     >
-      <p className="type-micro text-brand">IDENTITI</p>
-      <p className="type-card mt-1.5 text-foreground sm:text-lg">{title}</p>
-      <p className="mt-1.5 max-w-lg text-sm leading-6 text-text-secondary">{publicErrorMessage(message)}</p>
+      <p className="text-sm font-medium text-foreground">{title}</p>
+      <p className="mt-1 text-sm leading-5 text-text-secondary">{publicErrorMessage(message)}</p>
       {onRetry ? (
         <button
           type="button"
-          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+          className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
           onClick={onRetry}
         >
           Try again
@@ -62,8 +61,9 @@ export function ErrorState({
 /**
  * Directory/page data notice.
  * - Missing Supabase env → soft setup copy (not a hard crash banner).
- * - Configured but fetch failed → ErrorState once (honest failure; never a blank page).
- * Callers that still have usable rows should pass error=null and keep rendering.
+ * - Configured but fetch failed with nothing usable → one compact ErrorState.
+ * Pass error=null when rows rendered (use hardDirectoryError) so empty states
+ * stay empty-only and partial pages never dual-banner.
  */
 export function QueryNotice({ configured, error }: Readonly<{ configured: boolean; error: string | null }>) {
   if (!configured) {

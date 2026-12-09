@@ -1,5 +1,6 @@
 import { BrandDirectory } from "@/features/identiti/brand-directory";
 import { getCachedIdentitiBrands } from "@/lib/data/identiti";
+import { hardDirectoryError } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
 
 export const revalidate = 60;
@@ -11,16 +12,13 @@ export default async function ServiceBrandsPage({
 }) {
   const { q, city, category } = await searchParams;
   const brands = await getCachedIdentitiBrands("service_brand");
+  const noticeError = hardDirectoryError(brands.meta, brands.data.length);
   return (
     <>
-      <QueryNotice configured={brands.meta.configured} error={brands.meta.error} />
-      <BrandDirectory
-        kind="service_brand"
-        brands={brands.data}
-        query={q}
-        city={city}
-        category={category}
-      />
+      <QueryNotice configured={brands.meta.configured} error={noticeError} />
+      {noticeError ? null : (
+        <BrandDirectory kind="service_brand" brands={brands.data} query={q} city={city} category={category} />
+      )}
     </>
   );
 }

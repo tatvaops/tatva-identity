@@ -1,35 +1,39 @@
 import { ForumsHubView } from "@/features/identiti/forums-view";
-import { listAllBrandProducts, listForumLinks, listIdentitiBrands } from "@/lib/data/identiti";
-import { getAuthContext } from "@/lib/data/query";
+import { getCachedIdentitiBrands, listAllBrandProducts, listForumLinks } from "@/lib/data/identiti";
+import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
-import { forumEnvStatus, vantageApiConfigured } from "@/lib/domain/forum-env";
+import { discussHandoffConfigured, forumEnvStatus, vantageApiConfigured } from "@/lib/domain/forum-env";
 
 export const revalidate = 60;
 
 export default async function ForumsPage() {
   const session = await getAuthContext();
   const [service, product, products, links] = await Promise.all([
-    listIdentitiBrands("service_brand"),
-    listIdentitiBrands("product_brand"),
+    getCachedIdentitiBrands("service_brand"),
+    getCachedIdentitiBrands("product_brand"),
     listAllBrandProducts(),
     listForumLinks(),
   ]);
   const forum = forumEnvStatus();
-  const discussLive = vantageApiConfigured() && forum.signingKey && forum.writeToken;
+  const discussLive = discussHandoffConfigured();
   const brands = [...service.data, ...product.data];
-  const listError = service.meta.error ?? product.meta.error;
-  // Fail honestly once when both brand lists are empty and a fetch failed.
-  const hardError = brands.length === 0 && listError ? listError : null;
+  const listMeta = service.meta.error ? service.meta : product.meta;
+  const hardError = hardDirectoryError(listMeta, brands.length);
   return (
     <>
       <QueryNotice configured={service.meta.configured} error={hardError} />
-      <ForumsHubView
-        brands={brands}
-        products={products}
-        links={links}
-        signedIn={Boolean(session.userId)}
-        discussLive={discussLive}
-      />
+      {hardError ? null : (
+        <ForumsHubView
+          brands={brands}
+          products={products}
+          links={links}
+          signedIn={Boolean(session.userId)}
+          discussLive={discussLive}
+          vantageOrigin={forum.vantageOrigin}
+          hubApiLive={vantageApiConfigured()}
+          writeTokenSet={forum.writeToken}
+        />
+      )}
     </>
   );
 }

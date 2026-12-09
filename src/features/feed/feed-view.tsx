@@ -7,7 +7,7 @@ import { DesktopSidebar } from "@/components/layout/app-shell";
 import { PageNav } from "@/components/layout/page-nav";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PostCard, PostComposer } from "@/features/feed/feed-ui";
-import { getAuthContext } from "@/lib/data/query";
+import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
 import {
   getConnectionStates,
   getOrganisationsByIds,
@@ -52,6 +52,7 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
   const comments = await listCommentsForPosts(posts.data.map((post) => post.id));
   const commentAuthors = await getProfilesByIds([...new Set(comments.data.map((comment) => comment.authorId))]);
   const railStates = await getConnectionStates(session.userId, people.data.slice(0, 3).map((person) => person.id));
+  const feedError = hardDirectoryError(posts.meta, posts.data.length);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5 xl:grid-cols-[220px_minmax(0,640px)_280px] xl:justify-center">
@@ -99,9 +100,9 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
         <h1 id="feed-title" className="sr-only">
           Feed
         </h1>
-        <QueryNotice configured={posts.meta.configured} error={posts.meta.error} />
+        <QueryNotice configured={posts.meta.configured} error={feedError} />
         <PostComposer openOnMount={compose} />
-        {posts.meta.error ? null : posts.data.length === 0 ? (
+        {feedError ? null : posts.data.length === 0 ? (
           <EmptyState
             title="No posts yet"
             body="Completions, site progress, credentials, and openings from the network land here. Share the first update from your passport."

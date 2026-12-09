@@ -1,6 +1,9 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { trackEvent } from "@/lib/actions/notify";
+import { createAnonSupabase } from "@/lib/supabase/anon";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
   mapCert,
@@ -125,37 +128,44 @@ async function profileIdsForSkill(supabase: NonNullable<Awaited<ReturnType<typeo
 export async function listPublicProfiles(
   filters: PeopleFilters = {},
   options: PeopleListOptions = {},
+  supabaseClient?: SupabaseClient | null,
 ): Promise<ListResult<PublicProfile>> {
-  const supabase = await createServerSupabase();
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return unconfiguredList();
-  const query = sanitizeFilter(filters.query);
-  const city = sanitizeFilter(filters.city);
-  const skill = sanitizeFilter(filters.skill || filters.trade);
-  const withCount = options.withCount !== false;
-  let q = supabase.from("public_profiles").select("*", withCount ? { count: "exact" } : undefined);
-  q =
-    options.order === "recent"
-      ? q.order("updated_at", { ascending: false }).order("id")
-      : q.order("full_name").order("id");
-  if (filters.occupationModes && filters.occupationModes.length > 0) q = q.in("occupation_mode", [...filters.occupationModes]);
-  if (city) q = q.ilike("city", `%${city}%`);
-  if (filters.availability) q = q.eq("availability_status", filters.availability);
-  if (filters.organisationId && isUuidSyntax(filters.organisationId)) q = q.eq("current_organisation_id", filters.organisationId);
-  if (query) {
-    q = q.or(`full_name.ilike.%${query}%,headline.ilike.%${query}%,about.ilike.%${query}%`);
+  try {
+    const query = sanitizeFilter(filters.query);
+    const city = sanitizeFilter(filters.city);
+    const skill = sanitizeFilter(filters.skill || filters.trade);
+    const withCount = options.withCount !== false;
+    let q = supabase.from("public_profiles").select("*", withCount ? { count: "exact" } : undefined);
+    q =
+      options.order === "recent"
+        ? q.order("updated_at", { ascending: false }).order("id")
+        : q.order("full_name").order("id");
+    if (filters.occupationModes && filters.occupationModes.length > 0) q = q.in("occupation_mode", [...filters.occupationModes]);
+    if (city) q = q.ilike("city", `%${city}%`);
+    if (filters.availability) q = q.eq("availability_status", filters.availability);
+    if (filters.organisationId && isUuidSyntax(filters.organisationId)) q = q.eq("current_organisation_id", filters.organisationId);
+    if (query) {
+      q = q.or(`full_name.ilike.%${query}%,headline.ilike.%${query}%,about.ilike.%${query}%`);
+    }
+    // Cookie-less / cached callers must stay user-agnostic: skip per-viewer blocks.
+    const blocked = supabaseClient ? [] : await viewerBlockedIds();
+    const excluded = idListFilter([...(filters.excludeIds ?? []), ...blocked]);
+    if (excluded) q = q.not("id", "in", excluded);
+    if (skill) {
+      const ids = await profileIdsForSkill(supabase, skill);
+      if (ids.length === 0) return listOk([], 0);
+      q = q.in("id", ids.slice(0, 400));
+    }
+    const range = pageRange(options, 48);
+    if (range) q = q.range(range.from, range.to);
+    const { data, error, count } = await q;
+    if (error) return listFail(error.message);
+    return listOk((data ?? []).map(mapPublicProfile), count ?? undefined);
+  } catch {
+    return listFail();
   }
-  const excluded = idListFilter([...(filters.excludeIds ?? []), ...(await viewerBlockedIds())]);
-  if (excluded) q = q.not("id", "in", excluded);
-  if (skill) {
-    const ids = await profileIdsForSkill(supabase, skill);
-    if (ids.length === 0) return listOk([], 0);
-    q = q.in("id", ids.slice(0, 400));
-  }
-  const range = pageRange(options, 48);
-  if (range) q = q.range(range.from, range.to);
-  const { data, error, count } = await q;
-  if (error) return listFail(error.message);
-  return listOk((data ?? []).map(mapPublicProfile), count ?? undefined);
 }
 
 /**
@@ -167,11 +177,38 @@ export async function listPeopleDirectory(
   directory: "professionals" | "gig_workers",
   filters: Omit<PeopleFilters, "occupationModes"> = {},
   options: ListOptions = {},
+  supabaseClient?: SupabaseClient | null,
 ): Promise<ListResult<PublicProfile>> {
   return listPublicProfiles(
     { ...filters, occupationModes: directory === "gig_workers" ? GIG_OCCUPATIONS : PROFESSIONAL_OCCUPATIONS },
     { ...options, order: "name", withCount: true },
+    supabaseClient,
   );
+}
+
+/** ISR cache for public people directories (anon client — never cookies inside unstable_cache). */
+export const PUBLIC_DIRECTORY_CACHE_REVALIDATE = 60;
+
+export function getCachedPeopleDirectory(
+  directory: "professionals" | "gig_workers",
+  filters: Omit<PeopleFilters, "occupationModes"> = {},
+  options: ListOptions = {},
+): Promise<ListResult<PublicProfile>> {
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 24;
+  const q = filters.query ?? "";
+  const city = filters.city ?? "";
+  const availability = filters.availability ?? "";
+  const skill = filters.skill ?? filters.trade ?? "";
+  return unstable_cache(
+    async () => {
+      const supabase = createAnonSupabase();
+      if (!supabase) return unconfiguredList<PublicProfile>();
+      return listPeopleDirectory(directory, { query: q, city, availability, skill }, { page, pageSize }, supabase);
+    },
+    ["people-directory", directory, q, city, availability, skill, String(page), String(pageSize)],
+    { revalidate: PUBLIC_DIRECTORY_CACHE_REVALIDATE, tags: [`people-directory-${directory}`] },
+  )();
 }
 
 /**
@@ -279,19 +316,23 @@ export async function listOrganisations(
 ): Promise<ListResult<Organisation>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
-  const ctx = await getAuthContext();
-  // The raw ?q= value would otherwise be spliced into a PostgREST or() filter.
-  const needle = sanitizeFilter(query);
-  const range = pageRange(options, 48);
-  const page = await readOrganisations(ctx.userId, async (columns) => {
-    let q = supabase.from("organisations").select(organisationSelect(columns), { count: "exact" }).order("name").order("id");
-    if (needle) q = q.or(`name.ilike.%${needle}%,tagline.ilike.%${needle}%,industry.ilike.%${needle}%`);
-    if (type) q = q.eq("organisation_type", type);
-    if (range) q = q.range(range.from, range.to);
-    return organisationPage(await q, ctx.userId);
-  });
-  if (page.error) return listFail(page.error);
-  return listOk(page.rows, page.count ?? undefined);
+  try {
+    const ctx = await getAuthContext();
+    // The raw ?q= value would otherwise be spliced into a PostgREST or() filter.
+    const needle = sanitizeFilter(query);
+    const range = pageRange(options, 48);
+    const page = await readOrganisations(ctx.userId, async (columns) => {
+      let q = supabase.from("organisations").select(organisationSelect(columns), { count: "exact" }).order("name").order("id");
+      if (needle) q = q.or(`name.ilike.%${needle}%,tagline.ilike.%${needle}%,industry.ilike.%${needle}%`);
+      if (type) q = q.eq("organisation_type", type);
+      if (range) q = q.range(range.from, range.to);
+      return organisationPage(await q, ctx.userId);
+    });
+    if (page.error) return listFail(page.error);
+    return listOk(page.rows, page.count ?? undefined);
+  } catch {
+    return listFail();
+  }
 }
 
 /** Memoised per request (metadata + page body share one lookup). */
@@ -324,17 +365,40 @@ export async function getOrganisationsByIds(ids: string[]): Promise<Organisation
   return page.rows;
 }
 
-export async function listProjects(options: ListOptions & { query?: string } = {}): Promise<ListResult<NetworkProject>> {
-  const supabase = await createServerSupabase();
+export async function listProjects(
+  options: ListOptions & { query?: string } = {},
+  supabaseClient?: SupabaseClient | null,
+): Promise<ListResult<NetworkProject>> {
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return unconfiguredList();
-  const range = pageRange(options, 80);
-  const query = sanitizeFilter(options.query);
-  let q = supabase.from("network_projects").select(NETWORK_PROJECT_COLUMNS, { count: "exact" }).order("name");
-  if (query) q = q.or(`name.ilike.%${query}%,summary.ilike.%${query}%,city.ilike.%${query}%`);
-  if (range) q = q.range(range.from, range.to);
-  const { data, error, count } = await q;
-  if (error) return listFail(error.message);
-  return listOk((data ?? []).map(mapProject), count ?? undefined);
+  try {
+    const range = pageRange(options, 80);
+    const query = sanitizeFilter(options.query);
+    let q = supabase.from("network_projects").select(NETWORK_PROJECT_COLUMNS, { count: "exact" }).order("name");
+    if (query) q = q.or(`name.ilike.%${query}%,summary.ilike.%${query}%,city.ilike.%${query}%`);
+    if (range) q = q.range(range.from, range.to);
+    const { data, error, count } = await q;
+    if (error) return listFail(error.message);
+    return listOk((data ?? []).map(mapProject), count ?? undefined);
+  } catch {
+    return listFail();
+  }
+}
+
+/** Cached public project directory (cookie-less anon client). */
+export function getCachedProjects(options: ListOptions & { query?: string } = {}): Promise<ListResult<NetworkProject>> {
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 80;
+  const query = options.query ?? "";
+  return unstable_cache(
+    async () => {
+      const supabase = createAnonSupabase();
+      if (!supabase) return unconfiguredList<NetworkProject>();
+      return listProjects({ page, pageSize, query }, supabase);
+    },
+    ["network-projects", query, String(page), String(pageSize)],
+    { revalidate: PUBLIC_DIRECTORY_CACHE_REVALIDATE, tags: ["network-projects"] },
+  )();
 }
 
 /**
@@ -694,46 +758,86 @@ export async function listOrgGigs(organisationId: string): Promise<ListResult<Gi
   return listOk((data ?? []).map(mapGig));
 }
 
-export async function listSkillsCatalog(query?: string): Promise<ListResult<SkillCatalogItem>> {
-  const supabase = await createServerSupabase();
+export async function listSkillsCatalog(
+  query?: string,
+  supabaseClient?: SupabaseClient | null,
+): Promise<ListResult<SkillCatalogItem>> {
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return unconfiguredList();
-  const needle = sanitizeFilter(query);
-  let request = supabase.from("skills").select("*").order("name").limit(80);
-  if (needle) request = request.ilike("name", `%${needle}%`);
-  const { data, error } = await request;
-  if (error) return listFail(error.message);
-  return listOk((data ?? []).map((s) => ({ id: s.id, name: s.name, category: s.category })));
+  try {
+    const needle = sanitizeFilter(query);
+    let request = supabase.from("skills").select("*").order("name").limit(80);
+    if (needle) request = request.ilike("name", `%${needle}%`);
+    const { data, error } = await request;
+    if (error) return listFail(error.message);
+    return listOk((data ?? []).map((s) => ({ id: s.id, name: s.name, category: s.category })));
+  } catch {
+    return listFail();
+  }
 }
 
-export async function listAllServices(query?: string): Promise<ListResult<OrgService>> {
-  const supabase = await createServerSupabase();
+export function getCachedSkillsCatalog(query?: string): Promise<ListResult<SkillCatalogItem>> {
+  const q = query ?? "";
+  return unstable_cache(
+    async () => {
+      const supabase = createAnonSupabase();
+      if (!supabase) return unconfiguredList<SkillCatalogItem>();
+      return listSkillsCatalog(q, supabase);
+    },
+    ["skills-catalog", q],
+    { revalidate: PUBLIC_DIRECTORY_CACHE_REVALIDATE, tags: ["skills-catalog"] },
+  )();
+}
+
+export async function listAllServices(
+  query?: string,
+  supabaseClient?: SupabaseClient | null,
+): Promise<ListResult<OrgService>> {
+  const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return unconfiguredList();
-  const needle = sanitizeFilter(query);
-  let request = supabase.from("organisation_services").select("*").order("name").limit(80);
-  if (needle) request = request.or(`name.ilike.%${needle}%,description.ilike.%${needle}%`);
-  const { data, error } = await request;
-  if (error) return listFail(error.message);
-  const orgIds = [...new Set((data ?? []).map((row) => row.organisation_id).filter(Boolean))];
-  const orgs = orgIds.length
-    ? await supabase.from("organisations").select("id, slug, name, organisation_type").in("id", orgIds)
-    : { data: [] };
-  const byId = new Map((orgs.data ?? []).map((row) => [row.id, row]));
-  return listOk(
-    (data ?? []).map((s) => {
-      const org = byId.get(s.organisation_id);
-      return {
-        id: s.id,
-        organisationId: s.organisation_id,
-        organisationSlug: org?.slug ?? null,
-        organisationName: org?.name ?? null,
-        passportKind: org ? inferPassportKind(org.organisation_type) : "other",
-        name: s.name,
-        description: s.description,
-        locations: s.locations ?? [],
-        pricingModel: s.pricing_model,
-      };
-    }),
-  );
+  try {
+    const needle = sanitizeFilter(query);
+    let request = supabase.from("organisation_services").select("*").order("name").limit(80);
+    if (needle) request = request.or(`name.ilike.%${needle}%,description.ilike.%${needle}%`);
+    const { data, error } = await request;
+    if (error) return listFail(error.message);
+    const orgIds = [...new Set((data ?? []).map((row) => row.organisation_id).filter(Boolean))];
+    const orgs = orgIds.length
+      ? await supabase.from("organisations").select("id, slug, name, organisation_type").in("id", orgIds)
+      : { data: [] as { id: string; slug: string; name: string; organisation_type: string }[] };
+    const byId = new Map((orgs.data ?? []).map((row) => [row.id, row]));
+    return listOk(
+      (data ?? []).map((s) => {
+        const org = byId.get(s.organisation_id);
+        return {
+          id: s.id,
+          organisationId: s.organisation_id,
+          organisationSlug: org?.slug ?? null,
+          organisationName: org?.name ?? null,
+          passportKind: org ? inferPassportKind(org.organisation_type) : "other",
+          name: s.name,
+          description: s.description,
+          locations: s.locations ?? [],
+          pricingModel: s.pricing_model,
+        };
+      }),
+    );
+  } catch {
+    return listFail();
+  }
+}
+
+export function getCachedServices(query?: string): Promise<ListResult<OrgService>> {
+  const q = query ?? "";
+  return unstable_cache(
+    async () => {
+      const supabase = createAnonSupabase();
+      if (!supabase) return unconfiguredList<OrgService>();
+      return listAllServices(q, supabase);
+    },
+    ["org-services", q],
+    { revalidate: PUBLIC_DIRECTORY_CACHE_REVALIDATE, tags: ["org-services"] },
+  )();
 }
 
 export async function searchNetwork(query: string) {

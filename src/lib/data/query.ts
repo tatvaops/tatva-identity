@@ -12,6 +12,17 @@ export function emptyMeta(error: string | null = null): QueryMeta {
 }
 
 /**
+ * Directory notice error: suppress when rows rendered (partial success), and when
+ * the list is legitimately empty with no fetch error. True failures with zero
+ * usable rows still surface once via QueryNotice.
+ */
+export function hardDirectoryError(meta: QueryMeta, rowCount: number): string | null {
+  if (!meta.configured || !meta.error) return null;
+  if (rowCount > 0) return null;
+  return meta.error;
+}
+
+/**
  * Who is making this request. Memoised per server render with React `cache()`,
  * so the layout, the page and every loader share one lookup instead of each
  * repeating the session check and three queries. Server actions and route

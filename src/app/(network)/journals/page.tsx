@@ -2,7 +2,7 @@ import { JournalsFeedView } from "@/features/journals/journals-feed";
 import { MyJournalsSection } from "@/features/journals/my-journals";
 import { QueryNotice } from "@/components/states/empty-state";
 import { getSiteJournalDirectory, listMyJournalInvitations, listMyJournals } from "@/lib/data/site-journals";
-import { getAuthContext } from "@/lib/data/query";
+import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
 import type { HealthUi } from "@/lib/domain/site-journal";
 import type { Metadata } from "next";
 
@@ -29,24 +29,23 @@ export default async function JournalsPage({
     signedIn ? listMyJournalInvitations() : null,
   ]);
   const journals = directory.journals.data;
-  // Hard-fail only when the directory itself failed and there is nothing to show.
-  // Owner/mine invite noise must not blank a working public list.
-  const directoryError =
-    directory.meta.error && journals.length === 0 ? directory.meta.error : null;
+  const directoryError = hardDirectoryError(directory.meta, journals.length);
   return (
     <div>
       <QueryNotice configured={directory.meta.configured} error={directoryError} />
-      <JournalsFeedView
-        journals={journals}
-        cities={directory.facets.cities}
-        types={directory.facets.types}
-        pulse={directory.pulse}
-        signedIn={signedIn}
-        filters={{ q, city, projectType, risk }}
-        mine={
-          signedIn ? <MyJournalsSection journals={mine?.data ?? []} invitations={invitations?.data ?? []} /> : null
-        }
-      />
+      {directoryError ? null : (
+        <JournalsFeedView
+          journals={journals}
+          cities={directory.facets.cities}
+          types={directory.facets.types}
+          pulse={directory.pulse}
+          signedIn={signedIn}
+          filters={{ q, city, projectType, risk }}
+          mine={
+            signedIn ? <MyJournalsSection journals={mine?.data ?? []} invitations={invitations?.data ?? []} /> : null
+          }
+        />
+      )}
     </div>
   );
 }

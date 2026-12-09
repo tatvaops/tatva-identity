@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PageNav } from "@/components/layout/page-nav";
 import { listPublicProfiles } from "@/lib/data/network";
+import { hardDirectoryError } from "@/lib/data/query";
 
 function PeopleFilters({
   query,
@@ -80,6 +81,7 @@ export async function PeopleDirectory({
 }) {
   const pageSize = 24;
   const people = await listPublicProfiles({ query, city, availability, skill }, { page, pageSize });
+  const noticeError = hardDirectoryError(people.meta, people.data.length);
   return (
     <div className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-5">
       <FilterDrawer title="Filters">
@@ -88,8 +90,8 @@ export async function PeopleDirectory({
         </div>
       </FilterDrawer>
       <div className="min-w-0">
-        <QueryNotice configured={people.meta.configured} error={people.meta.error} />
-        {people.meta.error ? null : people.data.length === 0 ? (
+        <QueryNotice configured={people.meta.configured} error={noticeError} />
+        {noticeError ? null : people.data.length === 0 ? (
           <EmptyState
             title="No professionals match"
             body="Try another location, skill, or availability. Only published public passports are listed."

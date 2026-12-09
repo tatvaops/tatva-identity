@@ -10,11 +10,15 @@ import {
 } from "@/components/cards/directory-list";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { PageHeader } from "@/components/ui/section";
-import { listSkillsCatalog } from "@/lib/data/network";
+import { getCachedSkillsCatalog } from "@/lib/data/network";
+import { hardDirectoryError } from "@/lib/data/query";
 import { cn } from "@/lib/utils";
 
+export const revalidate = 60;
+
 export default async function SkillsPage() {
-  const skills = await listSkillsCatalog();
+  const skills = await getCachedSkillsCatalog();
+  const noticeError = hardDirectoryError(skills.meta, skills.data.length);
   return (
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
@@ -22,8 +26,8 @@ export default async function SkillsPage() {
         title="Skills"
         body="Searchable skills used across passports and openings on the network."
       />
-      <QueryNotice configured={skills.meta.configured} error={skills.meta.error} />
-      {skills.data.length === 0 ? (
+      <QueryNotice configured={skills.meta.configured} error={noticeError} />
+      {noticeError ? null : skills.data.length === 0 ? (
         <EmptyState title="No skills yet" body="Skills become searchable once they are added to the network." />
       ) : (
         <DirectoryList>
