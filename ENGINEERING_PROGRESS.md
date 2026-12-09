@@ -4,6 +4,15 @@ Branch: `sprint/ultimate-hardening`.
 
 ## Done this session (autonomous hardening)
 
+### Batch: operator UX + discovery (commits through `b68740c`)
+- **Discovery:** Public brand directories reuse `PassportDirectoryHero`; trust chips labelled on brand passports; job/gig list loaders select full mapper columns (fixes `next build` typecheck).
+- **Security:** `handleBlocksPublicClaim` rejects `PLATFORM_ADMIN_HANDLES` bootstrap handles on onboarding/settings claims.
+- **Loading UX:** Company/people directories use `DirectoryPageSkeleton` (filter sidebar + grid) instead of a bare card grid.
+- **Admin:** Verification queue searchable (`d12a105`); overview “Add person/org/project/job” links use `?create=` so create panels open on full directories (`b68740c`); brand cache invalidation on operator publish (`00432ad`).
+- **Quality:** `npm test` → 397/397; local `npm run build` green after `.next` clean.
+- **Deploy:** Production was advanced to `2a17e38` this session; `b68740c` pushed — redeploy when prod deploy is approved.
+- **Live smoke (post-deploy `2a17e38`):** `/api/health` ok, send-otp ok, public directories 200.
+
 ### Production auth (WhatsApp OTP)
 - Committed Vision Users API routes (`/users/api/auth/send-otp`, `verify-otp`) and Supabase project remapping for the retired host (`3c92e78`).
 - **Live checks:** `GET /api/health` → ok (`ridivwybxpmryutaublg`). `POST /api/auth/whatsapp/send-otp` → 200 (`tatva-vision`). Invalid verify → 401 (not 500), so session bootstrap is configured.
@@ -19,7 +28,7 @@ Branch: `sprint/ultimate-hardening`.
 - Helpers: `scripts/seed-live.mjs`, `scripts/apply-sql-file.mjs`, `scripts/db-query.mjs`, `scripts/reload-postgrest.mjs`.
 
 ### Quality
-- `npm test` → 392/392 pass.
+- `npm test` → 397/397 pass (session end).
 - `npm run build` → green.
 - `npm run lint` → green.
 
@@ -41,6 +50,7 @@ Branch: `sprint/ultimate-hardening`.
 | Vantage forum signing | `VANTAGE_*` must be set for live Discuss handoff; otherwise honest “not configured”. |
 | Playwright / staging RLS | Not run EOD. |
 | Snyk | MCP auth not completed this session. |
+| Prod deploy `b68740c` | Pushed; `--prod` deploy blocked pending explicit approval in this agent turn. |
 
 ## Not done (product rules)
 

@@ -36,10 +36,14 @@ const PUBLIC_ROUTES = [
  * upgraded to https and failing with ERR_SSL_PROTOCOL_ERROR; that cannot happen
  * on the https deployment.
  */
+const remoteDeployment = Boolean(process.env.E2E_BASE_URL?.startsWith("https://"));
+/** Production keeps long-lived connections; `networkidle` never settles there. */
+const GOTO_WAIT = remoteDeployment ? ("load" as const) : ("networkidle" as const);
+
 const IGNORED_CONSOLE = [
   /Download the React DevTools/i,
   /favicon\.ico/i,
-  ...(process.env.E2E_BASE_URL?.startsWith("https://") ? [] : [/ERR_SSL_PROTOCOL_ERROR/]),
+  ...(remoteDeployment ? [] : [/ERR_SSL_PROTOCOL_ERROR/]),
 ];
 
 async function collectConsoleErrors(page: Page) {
@@ -57,7 +61,7 @@ async function collectConsoleErrors(page: Page) {
 for (const route of PUBLIC_ROUTES) {
   test(`public route ${route}`, async ({ page }, testInfo) => {
     const errors = await collectConsoleErrors(page);
-    const response = await page.goto(route, { waitUntil: "networkidle" });
+    const response = await page.goto(route, { waitUntil: GOTO_WAIT });
     expect(response, `no response for ${route}`).not.toBeNull();
     expect(response!.status(), `${route} status`).toBeLessThan(500);
 
