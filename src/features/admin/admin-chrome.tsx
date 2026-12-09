@@ -48,9 +48,27 @@ export function AdminStat({
   return inner;
 }
 
-export function AdminHeader({ title, body, badge }: { title: string; body: string; badge?: ReactNode }) {
+export function AdminHeader({
+  title,
+  body,
+  badge,
+  back,
+}: {
+  title: string;
+  body: string;
+  badge?: ReactNode;
+  /** Optional console parent link shown above the title. */
+  back?: { href: string; label: string };
+}) {
   return (
     <div className="mb-6">
+      {back ? (
+        <p className="mb-2">
+          <Link href={back.href} className="text-sm font-medium text-[#2437d4] hover:underline">
+            ← {back.label}
+          </Link>
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="type-page">{title}</h1>
         {badge}

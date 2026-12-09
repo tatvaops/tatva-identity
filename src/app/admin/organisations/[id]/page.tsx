@@ -47,6 +47,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         title={organisation.name}
         body={`${organisation.tagline || organisation.about || "Business passport"} · /${organisation.slug}`}
         badge={<DemoBadge id={organisation.id} />}
+        back={{ href: "/admin/organisations", label: "Organisations" }}
       />
       <div className="mb-6 flex flex-wrap gap-3 text-sm">
         <Link href={adminOrganisationPublicHref(organisation.passport_kind, organisation.slug)} className="text-primary hover:underline">

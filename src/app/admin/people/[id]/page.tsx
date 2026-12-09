@@ -28,6 +28,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         title={profile.full_name}
         body={`@${profile.handle} · operator record. Public profile never includes documents, rates or Aadhaar.`}
         badge={<DemoBadge id={profile.id} />}
+        back={{ href: "/admin/people", label: "People" }}
       />
       <div className="mb-6 flex flex-wrap gap-2">
         <Link href={personPublicHref(profile.handle, profile.occupation_mode ?? "white_collar")} className="text-sm text-primary hover:underline">
