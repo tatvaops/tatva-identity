@@ -132,6 +132,7 @@ export function AdminReviewForm({
       const result = await adminReviewVerification({ requestId, approve, note });
       if (!result.ok) {
         setError(result.error);
+        toast.error(result.error);
         return;
       }
       setError(null);

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader, AdminPager, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminCreateVerificationForm } from "@/features/admin/admin-create-forms";
 import { AdminReviewForm } from "@/features/admin/admin-forms";
-import { ADMIN_PAGE_SIZE, parseAdminPage } from "@/features/admin/admin-list";
+import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { verificationApproval, verificationKindLabel } from "@/features/admin/admin-trust";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
@@ -17,17 +17,25 @@ export const metadata: Metadata = { title: "Verifications" };
 export default async function AdminVerificationsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; page?: string; q?: string }>;
 }>) {
   await requireOperatorPage("/admin/verifications");
   const params = await searchParams;
   const current = params.status === "approved" || params.status === "declined" ? params.status : "pending";
   const page = parseAdminPage(params.page);
+  const query = parseAdminQuery(params.q);
   const [{ rows, total }, choices, stats] = await Promise.all([
-    listAdminVerifications(current, page),
+    listAdminVerifications(current, page, query),
     listAdminChoices(),
     loadAdminStats(),
   ]);
+  const tabHref = (value: "pending" | "approved" | "declined") => {
+    const parts = [
+      value === "pending" ? null : `status=${value}`,
+      query ? `q=${encodeURIComponent(query)}` : null,
+    ].filter(Boolean);
+    return parts.length ? `/admin/verifications?${parts.join("&")}` : "/admin/verifications";
+  };
   return (
     <div>
       <AdminHeader
@@ -35,28 +43,42 @@ export default async function AdminVerificationsPage({
         body="Approve identity, employment or trade requests with an evidence note: approval sets only that verified mark and tells the member. Other request kinds have no passport flag, so act on the specific record and decline them with a note. This does not mint a Vertex credential."
       />
       <AdminCreateVerificationForm people={choices.people} />
+      <AdminSearch
+        action="/admin/verifications"
+        defaultValue={query}
+        placeholder="Name, handle or organisation"
+        label="Search verification requests"
+        hidden={{ status: current === "pending" ? undefined : current }}
+      />
       <AdminStatusTabs
         items={(["pending", "approved", "declined"] as const).map((value) => ({
-          href: value === "pending" ? "/admin/verifications" : `/admin/verifications?status=${value}`,
+          href: tabHref(value),
           label: value.charAt(0).toUpperCase() + value.slice(1),
           active: current === value,
-          count: value === "pending" ? stats?.pendingVerifications : undefined,
+          count: value === "pending" && !query ? stats?.pendingVerifications : undefined,
         }))}
       />
       {current === "pending" && total > 0 ? (
         <p className="mb-3 text-sm text-muted-foreground">
-          {total} pending, oldest first so the longest-waiting requests are reviewed before newer ones.
+          {total} pending{query ? " matching this search" : ""}, oldest first so the longest-waiting requests are reviewed before newer ones.
         </p>
       ) : null}
       {rows.length === 0 ? (
-        <EmptyState title={`No ${current} requests`} body="Verification requests from passports land here for a human reviewer." />
+        <EmptyState
+          title={query ? `No ${current} requests matched` : `No ${current} requests`}
+          body={
+            query
+              ? "Try another name, handle or organisation, or clear the search."
+              : "Verification requests from passports land here for a human reviewer."
+          }
+        />
       ) : (
         <AdminTable
           caption={`${current} verification requests`}
           headers={["Person", "Kind", "Requested", "Note", current === "pending" ? "Review" : "Status"]}
         >
           {rows.map((row) => (
-            <tr key={row.id}>
+            <tr key={row.id} id={`request-${row.id}`}>
               <td className="px-3 py-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   {row.person ? (
@@ -97,6 +119,7 @@ export default async function AdminVerificationsPage({
         total={total}
         pageSize={ADMIN_PAGE_SIZE}
         href="/admin/verifications"
+        query={query}
         params={{ status: current === "pending" ? undefined : current }}
         label="Verification pages"
       />

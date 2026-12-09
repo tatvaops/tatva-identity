@@ -60,7 +60,9 @@ export default async function AdminOverviewPage() {
                 <div className="flex items-center gap-2">
                   <Badge variant="warning">{row.status}</Badge>
                   <Button asChild size="sm">
-                    <Link href="/admin/verifications">Review</Link>
+                    <Link href={row.profile_id ? `/admin/people/${row.profile_id}` : `/admin/verifications#request-${row.id}`}>
+                      Review
+                    </Link>
                   </Button>
                 </div>
               </li>

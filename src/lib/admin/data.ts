@@ -280,17 +280,42 @@ export async function listAdminCredentials() {
   return data ?? [];
 }
 
-export async function listAdminVerifications(status = "pending", page = 1) {
+export async function listAdminVerifications(status = "pending", page = 1, query = "") {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
+  const term = adminSearchTerm(query);
+  let matchedProfileIds: string[] | null = null;
+  let matchedOrgIds: string[] | null = null;
+  if (term) {
+    const [peopleMatch, orgMatch] = await Promise.all([
+      admin.from("profiles").select("id").or(`full_name.ilike.%${term}%,handle.ilike.%${term}%`).limit(80),
+      admin.from("organisations").select("id").or(`name.ilike.%${term}%,slug.ilike.%${term}%`).limit(80),
+    ]);
+    matchedProfileIds = (peopleMatch.data ?? []).map((row) => row.id);
+    matchedOrgIds = (orgMatch.data ?? []).map((row) => row.id);
+    if (matchedProfileIds.length === 0 && matchedOrgIds.length === 0) {
+      return { rows: [], total: 0 };
+    }
+  }
   // Pending requests are worked oldest-first so the longest-waiting never fall off the page.
-  const { data, count } = await admin
+  let q = admin
     .from("verification_requests")
     .select("id, kind, status, created_at, profile_id, organisation_id, reviewer_note", { count: "exact" })
     .eq("status", status)
     .order("created_at", { ascending: verificationQueueAscending(status) })
     .range(from, to);
+  if (matchedProfileIds || matchedOrgIds) {
+    const clauses: string[] = [];
+    if (matchedProfileIds && matchedProfileIds.length > 0) {
+      clauses.push(`profile_id.in.(${matchedProfileIds.join(",")})`);
+    }
+    if (matchedOrgIds && matchedOrgIds.length > 0) {
+      clauses.push(`organisation_id.in.(${matchedOrgIds.join(",")})`);
+    }
+    q = q.or(clauses.join(","));
+  }
+  const { data, count } = await q;
   const rows = data ?? [];
   const profileIds = [...new Set(rows.map((row) => row.profile_id).filter(Boolean))];
   const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
