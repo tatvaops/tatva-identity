@@ -3,6 +3,15 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ClipboardCheck, MapPin, MessageSquareQuote } from "lucide-react";
 import { CompanyCard, PersonCard } from "@/components/cards/entity-cards";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ROW,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
 import { SaveButton } from "@/components/identity/save-button";
@@ -211,22 +220,26 @@ export function ProjectProfileView({
               body="People who worked on this project appear here once they add it to their passport and opt in to being shown."
             />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <DirectoryList>
               {contributors.map((p) => (
-                <PersonCard key={p.id} profile={p} />
+                <DirectoryListItem key={p.id}>
+                  <PersonCard profile={p} />
+                </DirectoryListItem>
               ))}
-            </div>
+            </DirectoryList>
           )}
         </TabsContent>
         <TabsContent value="companies">
           {companies.length === 0 ? (
             <EmptyState title="No companies linked yet" body="Clients, contractors and vendors linked to this project will list here." />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <DirectoryList>
               {companies.map((o) => (
-                <CompanyCard key={o.id} org={o} />
+                <DirectoryListItem key={o.id}>
+                  <CompanyCard org={o} />
+                </DirectoryListItem>
               ))}
-            </div>
+            </DirectoryList>
           )}
         </TabsContent>
         <TabsContent value="products">
@@ -236,7 +249,7 @@ export function ProjectProfileView({
               body="When a product brand's material is tagged on this project, it appears here with where it was used."
             />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <DirectoryList>
               {products.map((row) => {
                 const href =
                   row.brand && row.product
@@ -246,34 +259,35 @@ export function ProjectProfileView({
                       : null;
                 const body = (
                   <>
-                    <p className="type-card break-words group-hover:text-brand">{row.product?.name ?? "Product"}</p>
-                    {row.brand?.name || row.application || row.location ? (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {[row.brand?.name, row.application, row.location].filter(Boolean).join(" · ")}
-                      </p>
-                    ) : null}
+                    <div className="min-w-0 flex-1">
+                      <p className={DIRECTORY_TITLE}>{row.product?.name ?? "Product"}</p>
+                      <DirectoryMeta items={[row.brand?.name, row.application, row.location]} />
+                    </div>
+                    {href ? <DirectoryTrailing /> : null}
                   </>
                 );
-                return href ? (
-                  <Link key={row.id} href={href} className="group lift surface-card block min-w-0 p-4">
-                    {body}
-                  </Link>
-                ) : (
-                  <div key={row.id} className="surface-card min-w-0 p-4">
-                    {body}
-                  </div>
+                return (
+                  <DirectoryListItem key={row.id}>
+                    {href ? (
+                      <Link href={href} className={DIRECTORY_ROW_LINKED}>
+                        {body}
+                      </Link>
+                    ) : (
+                      <div className={DIRECTORY_ROW}>{body}</div>
+                    )}
+                  </DirectoryListItem>
                 );
               })}
-            </div>
+            </DirectoryList>
           )}
         </TabsContent>
         <TabsContent value="gallery">
           {photos.length === 0 && !cover ? (
             <EmptyState title="No gallery yet" body="Project photos appear here when contributors opt them in. Sensitive site data stays private." />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
               {cover ? (
-                <figure className="surface-card overflow-hidden">
+                <figure className="overflow-hidden rounded-lg border border-border bg-white">
                   <div className="relative aspect-[4/3]">
                     <PhotoFrame src={cover} alt="" className="absolute inset-0 h-full w-full" />
                   </div>
@@ -282,16 +296,22 @@ export function ProjectProfileView({
               {photos
                 .filter((item) => item.storagePath !== cover)
                 .map((item) => (
-                  <figure key={item.id} className="surface-card flex flex-col overflow-hidden">
+                  <figure key={item.id} className="flex flex-col overflow-hidden rounded-lg border border-border bg-white">
                     <div className="relative aspect-[4/3]">
                       <PhotoFrame src={item.storagePath} alt={item.caption ?? ""} className="absolute inset-0 h-full w-full" />
                       {item.kind !== "photo" ? (
-                        <span className="absolute left-2.5 top-2.5">
-                          <Badge variant="muted" className="bg-white/95 capitalize shadow-sm">{item.kind}</Badge>
+                        <span className="absolute left-2 top-2">
+                          <Badge variant="muted" className="bg-white/95 capitalize shadow-sm">
+                            {item.kind}
+                          </Badge>
                         </span>
                       ) : null}
                     </div>
-                    {item.caption ? <figcaption className="p-3 text-sm text-muted-foreground">{item.caption}</figcaption> : null}
+                    {item.caption ? (
+                      <figcaption className="line-clamp-2 px-2.5 py-2 text-xs text-muted-foreground sm:text-sm">
+                        {item.caption}
+                      </figcaption>
+                    ) : null}
                   </figure>
                 ))}
             </div>

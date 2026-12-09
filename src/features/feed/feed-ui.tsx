@@ -339,12 +339,12 @@ export function PostCard({
   const when = relativeTime(post.createdAt);
   const subtitle = [author?.headline, author?.classification].filter(Boolean).join(" · ");
   return (
-    <article className="surface-card p-4 sm:p-5">
+    <article className="rounded-lg border border-border bg-white p-4 sm:p-5">
       <header className="flex gap-3">
         <InitialsAvatar
           initials={initialsFromName(name)}
           hue={author ? hueFromId(author.id) : 250}
-          size={44}
+          size={40}
           src={author?.avatarPath}
           className={!author ? "rounded-md" : undefined}
         />
@@ -385,7 +385,7 @@ export function PostCard({
           src={post.mediaPath}
           alt={`Photo shared by ${name}`}
           className="mt-3 aspect-[4/3] w-full rounded-md sm:aspect-[16/10]"
-          fallback={false}
+          fallbackLabel="Photo"
         />
       ) : null}
       <YoutubeEmbed url={post.youtubeUrl} title={`${name} video`} />

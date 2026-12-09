@@ -6,6 +6,7 @@ import { useTransition, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Briefcase, CalendarDays, Clock, MapPin, Wallet } from "lucide-react";
 import { CompanyCard, JobCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/components/providers/session-provider";
@@ -341,7 +342,11 @@ export function JobDetail({
             {organisation ? (
               <div className="hidden lg:block">
                 <p className="type-micro mb-2">Posted by</p>
-                <CompanyCard org={organisation} />
+                <DirectoryList>
+                  <DirectoryListItem>
+                    <CompanyCard org={organisation} />
+                  </DirectoryListItem>
+                </DirectoryList>
               </div>
             ) : null}
           </div>
@@ -396,9 +401,11 @@ export function JobDetail({
           {organisation ? (
             <section className="border-t border-border pt-6 lg:hidden">
               <h2 className="type-section">Posted by</h2>
-              <div className="mt-3">
-                <CompanyCard org={organisation} />
-              </div>
+              <DirectoryList className="mt-3">
+                <DirectoryListItem>
+                  <CompanyCard org={organisation} />
+                </DirectoryListItem>
+              </DirectoryList>
             </section>
           ) : null}
           {similar.length > 0 ? (
@@ -409,11 +416,13 @@ export function JobDetail({
                   Listed first when they name a skill this role also names. This is not a match score.
                 </p>
               ) : null}
-              <div className="mt-3 grid gap-3">
+              <DirectoryList className="mt-3">
                 {similar.map((j) => (
-                  <JobCard key={j.id} job={j} sharedSkills={sharedLabels(passportSkills, j.skills)} />
+                  <DirectoryListItem key={j.id}>
+                    <JobCard job={j} sharedSkills={sharedLabels(passportSkills, j.skills)} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </section>
           ) : null}
         </article>

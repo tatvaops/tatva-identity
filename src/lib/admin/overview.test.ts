@@ -57,5 +57,6 @@ describe("buildAdminQueues", () => {
   it("nudges operators when demo data is hidden", () => {
     const queues = buildAdminQueues(baseStats({ seedEnabled: false }));
     assert.deepEqual(queues.map((q) => q.id), ["demo-hidden"]);
+    assert.equal(queues[0]?.href, "/admin/settings#demo-data");
   });
 });

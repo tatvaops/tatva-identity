@@ -6,9 +6,9 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { MessageCircle } from "lucide-react";
 import { PersonCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/states/empty-state";
 import { startGigConversation, startJobConversation } from "@/lib/actions/messaging";
 import { updateGigApplicationStatus, updateJobApplicationStatus, withdrawApplication } from "@/lib/actions/opportunity";
@@ -117,15 +117,19 @@ export function ApplicationsView({
         {applications.length} {applications.length === 1 ? "application" : "applications"} · status changes are saved
         to the live application record.
       </p>
-      <ul className="space-y-3">
+      <ul className="space-y-4">
         {applications.map((application) => (
-          <li key={application.id}>
-            <Card className="space-y-4 p-4 sm:p-5">
-              {application.profile ? (
-                <PersonCard profile={application.profile} />
-              ) : (
-                <p className="text-sm text-muted-foreground">Applicant profile is not public.</p>
-              )}
+          <li key={application.id} className="overflow-hidden rounded-lg border border-border bg-white">
+            {application.profile ? (
+              <DirectoryList className="rounded-none border-0">
+                <DirectoryListItem>
+                  <PersonCard profile={application.profile} />
+                </DirectoryListItem>
+              </DirectoryList>
+            ) : (
+              <p className="px-4 py-3 text-sm text-muted-foreground">Applicant profile is not public.</p>
+            )}
+            <div className="space-y-4 border-t border-border px-4 py-4 sm:px-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="type-micro">Status</span>
@@ -191,7 +195,7 @@ export function ApplicationsView({
                   </Button>
                 </div>
               ) : null}
-            </Card>
+            </div>
           </li>
         ))}
       </ul>
@@ -226,8 +230,7 @@ export function MyApplicationsTable({
         {rows.map((row) => {
           const applied = safeDate(row.createdAt);
           return (
-            <li key={row.id}>
-              <Card className="p-4 sm:p-5">
+            <li key={row.id} className="overflow-hidden rounded-lg border border-border bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                   <div className="min-w-0 flex-1">
                     <p className="type-micro">{row.kind === "job" ? "Job" : "Gig"}</p>
@@ -265,7 +268,6 @@ export function MyApplicationsTable({
                     </Button>
                   </div>
                 ) : null}
-              </Card>
             </li>
           );
         })}

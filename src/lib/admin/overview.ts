@@ -79,7 +79,7 @@ export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
       id: "demo-hidden",
       label: "Demonstration data hidden",
       count: 0,
-      href: "/admin/settings",
+      href: "/admin/settings#demo-data",
       cta: "Settings",
       tone: "default",
       body: "Seed profiles are off public directories. Turn them back on for demos from Settings.",

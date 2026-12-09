@@ -20,12 +20,13 @@ export default async function CareersPage({
   return (
     <div className="space-y-8">
       <section className="passport-directory-hero relative -mx-3 overflow-hidden px-5 py-12 text-white sm:-mx-6 sm:px-8 sm:py-14">
-        <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
-        <p className="type-micro mt-2 text-white/55">Careers</p>
-        <h1 className="type-display mt-4 max-w-2xl text-3xl text-white sm:text-[2.35rem]">
+        <p className="text-[11px] font-semibold tracking-[0.28em] text-white/65 uppercase sm:text-xs">Tatva</p>
+        <p className="type-display mt-2 text-[2.5rem] tracking-[0.02em] text-white sm:text-[3rem]">IDENTITI</p>
+        <p className="type-micro mt-4 text-white/55">Careers</p>
+        <h1 className="mt-3 max-w-2xl text-[1.35rem] font-semibold leading-snug tracking-tight text-white/92 sm:text-[1.6rem]">
           Open roles for the built world.
         </h1>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-white/72 sm:text-[15px]">
+        <p className="mt-4 max-w-xl text-sm leading-7 text-white/70 sm:text-[15px]">
           Editorial listings from real organisations — each role keeps a stable apply link you can share on job boards.
           No hidden scores; skill overlap is named when you are signed in.
         </p>

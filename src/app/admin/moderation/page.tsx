@@ -72,6 +72,17 @@ export default async function AdminModerationPage({
         <EmptyState
           title={reportFilter === "open" ? "No open reports" : "No reports"}
           body="People can report posts, passports and listings. Open reports stay here until an operator acts."
+          action={
+            reportFilter === "open" ? (
+              <Link href="/admin/moderation?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Publish a feed post
+              </Link>
+            ) : (
+              <Link href="/admin/moderation" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Show open reports
+              </Link>
+            )
+          }
         />
       ) : (
         <AdminTable caption="Reports" headers={["Reporter", "Target", "Reason", "Status", "When", "Actions"]}>

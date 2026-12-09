@@ -278,25 +278,31 @@ export function OrganisationReviews({
           body="Only project-linked client or employer reviews appear here, each labelled with the relationship behind it."
         />
       ) : (
-        reviews.map((r) => (
-          <figure key={r.id} className="surface-card p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge variant="verify">{r.relationship === "verified_client" ? "Verified client review" : "Verified employer review"}</Badge>
-              {r.rating ? (
-                <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-foreground">
-                  <Star className="size-3.5 fill-current text-warning" aria-hidden />
-                  {r.rating} / 5
-                </span>
-              ) : null}
-            </div>
-            {r.body ? (
-              <blockquote className="mt-3 flex gap-2 text-[15px] leading-7 text-text-secondary">
-                <Quote className="mt-1 size-4 shrink-0 text-border-strong" aria-hidden />
-                <span className="min-w-0 break-words">{r.body}</span>
-              </blockquote>
-            ) : null}
-          </figure>
-        ))
+        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-white">
+          {reviews.map((r) => (
+            <li key={r.id}>
+              <figure className="px-4 py-4 sm:px-5 sm:py-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant="verify">
+                    {r.relationship === "verified_client" ? "Verified client review" : "Verified employer review"}
+                  </Badge>
+                  {r.rating ? (
+                    <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums text-foreground">
+                      <Star className="size-3.5 fill-current text-warning" aria-hidden />
+                      {r.rating} / 5
+                    </span>
+                  ) : null}
+                </div>
+                {r.body ? (
+                  <blockquote className="mt-3 flex gap-2 text-[15px] leading-7 text-text-secondary">
+                    <Quote className="mt-1 size-4 shrink-0 text-border-strong" aria-hidden />
+                    <span className="min-w-0 break-words">{r.body}</span>
+                  </blockquote>
+                ) : null}
+              </figure>
+            </li>
+          ))}
+        </ul>
       )}
       {canReview && organisationId ? <OrganisationReviewForm organisationId={organisationId} /> : null}
     </div>

@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PassportStrength, ProjectCard } from "@/components/cards/entity-cards";
+import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { CredentialCard } from "@/components/identity/credential-card";
 import { EmptyState } from "@/components/states/empty-state";
 import { ProfileSectionEdit } from "@/features/profile/profile-edit";

@@ -105,8 +105,9 @@ export function MessagesView({
     <div>
       <div className={cn("mb-4 flex flex-wrap items-end justify-between gap-2", threadRequested && "max-lg:sr-only")}>
         <div>
-          <h1 className="type-page">Messages</h1>
-          <p className="mt-1 text-sm text-text-secondary">
+          <p className="type-micro text-brand">Inbox</p>
+          <h1 className="type-display type-page mt-1.5">Messages</h1>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary">
             {conversations.length === 0
               ? "Conversations with people and organisations on the network."
               : unreadTotal > 0
