@@ -38,7 +38,7 @@ const PUBLIC_ROUTES = [
  */
 const remoteDeployment = Boolean(process.env.E2E_BASE_URL?.startsWith("https://"));
 /** Production keeps long-lived connections; `networkidle` never settles there. */
-const GOTO_WAIT = remoteDeployment ? ("load" as const) : ("networkidle" as const);
+const GOTO_WAIT = remoteDeployment ? ("domcontentloaded" as const) : ("networkidle" as const);
 
 const IGNORED_CONSOLE = [
   /Download the React DevTools/i,

@@ -17,14 +17,16 @@ import { defineConfig, devices } from "@playwright/test";
 const port = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${port}`;
 const writable = process.env.E2E_WRITABLE_BACKEND === "1";
+const remoteDeployment = Boolean(process.env.E2E_BASE_URL?.startsWith("https://"));
 
 export default defineConfig({
   testDir: "./e2e",
   outputDir: "./test-results",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 2 : 0,
-  workers: Number(process.env.E2E_WORKERS ?? 2),
+  retries: process.env.CI || remoteDeployment ? 2 : 0,
+  workers: remoteDeployment ? 1 : Number(process.env.E2E_WORKERS ?? 2),
+  timeout: remoteDeployment ? 90_000 : 60_000,
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   timeout: 60_000,
   expect: { timeout: 10_000 },
