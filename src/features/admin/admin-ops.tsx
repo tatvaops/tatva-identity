@@ -9,10 +9,10 @@ import { cn } from "@/lib/utils";
 import type { AdminQueueItem } from "@/lib/admin/overview";
 
 const QUICK_PUBLISH = [
-  { href: "/admin/people", label: "Add person" },
-  { href: "/admin/organisations", label: "Add organisation" },
-  { href: "/admin/projects", label: "Add project" },
-  { href: "/admin/opportunities", label: "Post job or gig" },
+  { href: "/admin/people?create=1", label: "Add person" },
+  { href: "/admin/organisations?create=1", label: "Add organisation" },
+  { href: "/admin/projects?create=1", label: "Add project" },
+  { href: "/admin/opportunities?create=job", label: "Post job or gig" },
 ] as const;
 
 export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }>) {

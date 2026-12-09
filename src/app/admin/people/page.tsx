@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { Button } from "@/components/ui/button";
-import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import { ADMIN_PAGE_SIZE, parseAdminCreateIntent, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
@@ -16,20 +16,21 @@ export const metadata: Metadata = { title: "People" };
 export default async function AdminPeoplePage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string }>;
 }>) {
   await requireOperatorPage("/admin/people");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
   const { rows, total } = await listAdminPeople(query, page);
+  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query);
   return (
     <div>
       <AdminHeader
         title="People"
         body="Add a live passport, upload photos, set verification flags, or hide a profile from public discovery. Hidden profiles stay visible to their owner."
       />
-      <AdminCreatePersonForm defaultOpen={rows.length === 0 && !query} />
+      <AdminCreatePersonForm defaultOpen={openCreate} />
       <AdminSearch action="/admin/people" defaultValue={query} placeholder="Name, handle or city" label="Search people" />
       {rows.length === 0 ? (
         <EmptyState title="No people matched" body="Add a person above, or try a different handle or city." />

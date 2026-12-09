@@ -411,19 +411,25 @@ export function AdminCreateProjectForm({
   );
 }
 
-export function AdminCreateJobForm({ organisations }: { organisations: Choice[] }) {
+export function AdminCreateJobForm({
+  organisations,
+  defaultOpen = true,
+}: {
+  organisations: Choice[];
+  defaultOpen?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (organisations.length === 0) {
     return (
-      <CreateCard title="Add a job" body="Create an organisation first, then publish a listing here.">
+      <CreateCard defaultOpen={defaultOpen} title="Add a job" body="Create an organisation first, then publish a listing here.">
         <p className="text-sm text-muted-foreground">No organisations yet.</p>
       </CreateCard>
     );
   }
   return (
-    <CreateCard title="Add a job" body="Title, organisation and city are enough to publish. Details can come later.">
+    <CreateCard defaultOpen={defaultOpen} title="Add a job" body="Title, organisation and city are enough to publish. Details can come later.">
       <form
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
@@ -509,22 +515,24 @@ export function AdminCreateJobForm({ organisations }: { organisations: Choice[] 
 export function AdminCreateGigForm({
   organisations,
   projects,
+  defaultOpen = true,
 }: {
   organisations: Choice[];
   projects: Choice[];
+  defaultOpen?: boolean;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (organisations.length === 0) {
     return (
-      <CreateCard title="Add a gig" body="Create an organisation first, then publish a crew listing here.">
+      <CreateCard defaultOpen={defaultOpen} title="Add a gig" body="Create an organisation first, then publish a crew listing here.">
         <p className="text-sm text-muted-foreground">No organisations yet.</p>
       </CreateCard>
     );
   }
   return (
-    <CreateCard title="Add a gig" body="Title, organisation and trade are enough to publish.">
+    <CreateCard defaultOpen={defaultOpen} title="Add a gig" body="Title, organisation and trade are enough to publish.">
       <form
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {

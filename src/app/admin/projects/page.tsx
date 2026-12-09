@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
-import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import { ADMIN_PAGE_SIZE, parseAdminCreateIntent, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
@@ -17,20 +17,21 @@ export const metadata: Metadata = { title: "Projects" };
 export default async function AdminProjectsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string }>;
 }>) {
   await requireOperatorPage("/admin/projects");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
   const [{ rows, total }, choices] = await Promise.all([listAdminProjects(query, page), listAdminChoices()]);
+  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query);
   return (
     <div>
       <AdminHeader
         title="Projects"
         body="Add a live project with cover photo and YouTube walkthrough, or mark an existing one verified. This does not write Vertex work history."
       />
-      <AdminCreateProjectForm organisations={choices.organisations} defaultOpen={rows.length === 0 && !query} />
+      <AdminCreateProjectForm organisations={choices.organisations} defaultOpen={openCreate} />
       <AdminSearch action="/admin/projects" defaultValue={query} placeholder="Name, slug or city" label="Search projects" />
       {rows.length === 0 ? (
         <EmptyState

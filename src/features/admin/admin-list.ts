@@ -25,6 +25,19 @@ export function parseAdminQuery(raw: SearchParamValue): string {
   return (firstValue(raw) ?? "").trim().slice(0, 120);
 }
 
+/**
+ * `?create=` from overview quick-publish links.
+ * Truthy values open the matching create panel even when the directory already has rows.
+ */
+export function parseAdminCreateIntent(
+  raw: SearchParamValue,
+  matches: readonly string[] = ["1", "true", "yes"],
+): boolean {
+  const value = (firstValue(raw) ?? "").trim().toLowerCase();
+  if (!value) return false;
+  return matches.includes(value);
+}
+
 /** Inclusive PostgREST range for a 1-based page. */
 export function adminPageRange(page: number, pageSize: number): { from: number; to: number } {
   const safePage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), MAX_PAGE) : 1;

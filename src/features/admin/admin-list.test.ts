@@ -5,6 +5,7 @@ import {
   adminPageCount,
   adminPageHref,
   adminPageRange,
+  parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
   verificationQueueAscending,
@@ -35,6 +36,17 @@ describe("parseAdminQuery", () => {
     assert.equal(parseAdminQuery("  pune  "), "pune");
     assert.equal(parseAdminQuery(["a", "b"]), "a");
     assert.equal(parseAdminQuery("x".repeat(300)).length, 120);
+  });
+});
+
+describe("parseAdminCreateIntent", () => {
+  it("opens create panels for overview deep links", () => {
+    assert.equal(parseAdminCreateIntent(undefined), false);
+    assert.equal(parseAdminCreateIntent(""), false);
+    assert.equal(parseAdminCreateIntent("1"), true);
+    assert.equal(parseAdminCreateIntent("TRUE"), true);
+    assert.equal(parseAdminCreateIntent("job", ["job", "1"]), true);
+    assert.equal(parseAdminCreateIntent("gig", ["job", "1"]), false);
   });
 });
 

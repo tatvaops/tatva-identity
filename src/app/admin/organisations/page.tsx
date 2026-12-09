@@ -5,6 +5,7 @@ import { AdminActionButton } from "@/features/admin/admin-action";
 import {
   ADMIN_PAGE_SIZE,
   adminOrganisationPublicHref,
+  parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
 } from "@/features/admin/admin-list";
@@ -21,20 +22,21 @@ export const metadata: Metadata = { title: "Organisations" };
 export default async function AdminOrganisationsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string }>;
 }>) {
   await requireOperatorPage("/admin/organisations");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
   const { rows, total } = await listAdminOrganisations(query, page);
+  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query);
   return (
     <div>
       <AdminHeader
         title="Organisations"
         body="Add a live company or brand, upload cover and logo, then hide from discovery if needed. This is not Vertex company operations."
       />
-      <AdminCreateOrganisationForm defaultOpen={rows.length === 0 && !query} />
+      <AdminCreateOrganisationForm defaultOpen={openCreate} />
       <AdminSearch action="/admin/organisations" defaultValue={query} placeholder="Name, slug or city" label="Search organisations" />
       {rows.length === 0 ? (
         <EmptyState title="No organisations matched" body="Add an organisation above, or search a different name." />

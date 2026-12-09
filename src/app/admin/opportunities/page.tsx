@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
-import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import { ADMIN_PAGE_SIZE, parseAdminCreateIntent, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Jobs & gigs" };
 export default async function AdminOpportunitiesPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; jobsPage?: string; gigsPage?: string }>;
+  searchParams: Promise<{ q?: string; jobsPage?: string; gigsPage?: string; create?: string }>;
 }>) {
   await requireOperatorPage("/admin/opportunities");
   const params = await searchParams;
@@ -29,6 +29,10 @@ export default async function AdminOpportunitiesPage({
     listAdminGigs(query, gigsPage),
     listAdminChoices(),
   ]);
+  const createJob = parseAdminCreateIntent(params.create, ["job", "1", "true", "yes"]);
+  const createGig = parseAdminCreateIntent(params.create, ["gig"]);
+  const openJob = createJob || (!createGig && jobs.rows.length === 0 && !query);
+  const openGig = createGig || (!createJob && gigs.rows.length === 0 && !query);
   const keep = { q: query, jobsPage: params.jobsPage, gigsPage: params.gigsPage };
   return (
     <div>
@@ -36,8 +40,8 @@ export default async function AdminOpportunitiesPage({
         title="Jobs & gigs"
         body="Publish a live listing, copy a public Careers apply link for HR, close a listing to new applications, or take one down so it leaves every public page and its organisation cannot reopen it. This does not hire, quote, or staff a site."
       />
-      <AdminCreateJobForm organisations={choices.organisations} />
-      <AdminCreateGigForm organisations={choices.organisations} projects={choices.projects} />
+      <AdminCreateJobForm organisations={choices.organisations} defaultOpen={openJob} />
+      <AdminCreateGigForm organisations={choices.organisations} projects={choices.projects} defaultOpen={openGig} />
       <AdminSearch
         action="/admin/opportunities"
         defaultValue={query}
