@@ -4,6 +4,7 @@ import { SessionProvider } from "@/components/providers/session-provider";
 import { AdminDenied, AdminShell } from "@/features/admin/admin-shell";
 import { requirePlatformAdmin } from "@/lib/admin/access";
 import { isPlatformAdminOpenToSignedIn } from "@/lib/admin/bootstrap";
+import { listAdminChoices } from "@/lib/admin/data";
 
 export const metadata: Metadata = {
   title: "Operations",
@@ -20,6 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (auth.denied) {
     return <AdminDenied message={auth.error} profileId={auth.ctx.userId} />;
   }
+  const choices = await listAdminChoices();
   return (
     <SessionProvider
       value={{
@@ -30,7 +32,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         unreadNotificationCount: auth.ctx.unreadNotificationCount,
       }}
     >
-      <AdminShell profile={auth.ctx.profile}>
+      <AdminShell profile={auth.ctx.profile} choices={choices}>
         {isPlatformAdminOpenToSignedIn() ? (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
             Development open mode: every signed-in account on this machine is an operator because

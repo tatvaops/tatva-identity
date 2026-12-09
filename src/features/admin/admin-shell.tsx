@@ -9,6 +9,8 @@ import { Wordmark } from "@/components/layout/app-shell";
 import { SkipLink } from "@/components/layout/page-nav";
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/identity/visuals";
+import { AdminJumpPalette } from "@/features/admin/admin-jump-palette";
+import type { AdminJumpChoices } from "@/features/admin/admin-jump";
 import { ADMIN_NAV } from "@/lib/admin/nav";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
@@ -88,9 +90,11 @@ function AdminMobileMenu({ pathname }: Readonly<{ pathname: string }>) {
 
 export function AdminShell({
   profile,
+  choices,
   children,
 }: Readonly<{
   profile: PublicProfile;
+  choices: AdminJumpChoices;
   children: ReactNode;
 }>) {
   const pathname = usePathname();
@@ -116,6 +120,7 @@ export function AdminShell({
             </div>
             <p className="hidden text-sm font-medium text-muted-foreground lg:block">Platform operations</p>
             <div className="ml-auto flex items-center gap-3">
+              <AdminJumpPalette choices={choices} />
               <Link href="/feed" className="text-sm font-medium text-brand hover:underline">
                 Back to network
               </Link>
