@@ -24,7 +24,6 @@ for (const name of steps) {
   process.stdout.write(`${name}… `);
   const { error } = await admin.rpc(name);
   if (error) {
-    // Network seed may not be applied yet; marketplace media connect may be optional.
     console.log(`SKIP/FAIL: ${error.message}`);
   } else {
     console.log("ok");

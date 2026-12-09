@@ -37,7 +37,7 @@ declare
   org_type text;
   city text;
   region text;
-  slug text;
+  org_slug text;
   service_id uuid;
   w int;
 begin
@@ -77,15 +77,15 @@ begin
     if i <= 15 then
       kind := 'service_brand';
       org_type := 'service_provider';
-      slug := 'demo-net-service-' || i;
+      org_slug := 'demo-net-service-' || i;
     elsif i <= 30 then
       kind := 'product_brand';
       org_type := 'manufacturer';
-      slug := 'demo-net-product-' || i;
+      org_slug := 'demo-net-product-' || i;
     else
       kind := 'other';
       org_type := 'general_contractor';
-      slug := 'demo-net-company-' || i;
+      org_slug := 'demo-net-company-' || i;
     end if;
 
     insert into public.organisations (
@@ -93,7 +93,7 @@ begin
       founded_year, team_size_label, website, created_by, category_label, serving_regions
     ) values (
       org_id,
-      slug,
+      org_slug,
       case kind
         when 'service_brand' then 'Demonstration studio ' || i || ' — ' || city
         when 'product_brand' then 'Demonstration materials ' || i || ' — ' || trades[1 + ((i - 1) % 10)]
@@ -108,7 +108,7 @@ begin
       region,
       2008 + (i % 12),
       case when i % 3 = 0 then '50-200' when i % 3 = 1 then '10-50' else '200-500' end,
-      'https://example.invalid/' || slug,
+      'https://example.invalid/' || org_slug,
       owner_id,
       trades[1 + ((i - 1) % 10)],
       city || ', ' || region
