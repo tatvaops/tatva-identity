@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { ADMIN_AUDIT_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
@@ -7,6 +8,28 @@ import { listAdminAudit } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Audit" };
+
+function auditEntityHref(kind: string | null | undefined, id: string | null | undefined): string | null {
+  if (!kind || !id) return null;
+  if (kind === "profile" || kind === "person") return `/admin/people/${id}`;
+  if (kind === "organisation" || kind === "org") return `/admin/organisations/${id}`;
+  if (kind === "job" || kind === "gig") return "/admin/opportunities";
+  if (kind === "project") return "/admin/projects";
+  if (kind === "content_report" || kind === "post") return "/admin/moderation";
+  if (kind === "verification_request") return "/admin/verifications";
+  return null;
+}
+
+function auditEntityLabel(kind: string | null | undefined, id: string | null | undefined): ReactNode {
+  const short = id ? `${kind ?? "entity"} · ${id.slice(0, 8)}` : (kind ?? "—");
+  const href = auditEntityHref(kind, id);
+  if (!href) return short;
+  return (
+    <Link href={href} className="text-primary hover:underline">
+      {short}
+    </Link>
+  );
+}
 
 export default async function AdminAuditPage({
   searchParams,
@@ -46,8 +69,7 @@ export default async function AdminAuditPage({
               </td>
               <td className="px-3 py-3 font-medium">{row.action.replaceAll("_", " ")}</td>
               <td className="px-3 py-3 text-xs text-muted-foreground">
-                {row.entity_kind}
-                {row.entity_id ? ` · ${row.entity_id.slice(0, 8)}` : ""}
+                {auditEntityLabel(row.entity_kind, row.entity_id)}
               </td>
             </tr>
           ))}
