@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { PassportView } from "@/features/passport/passport-view";
+import { TatvaOpsProjectsPanel } from "@/features/passport/tatva-ops-projects";
 import { getAuthContext } from "@/lib/data/query";
 import { listPortfolio, listSkillFacts } from "@/lib/data/identiti";
 import { listEducation, listEvidence, listIncomingRecommendationRequests, listProfileServices } from "@/lib/data/workspace";
@@ -11,6 +12,7 @@ import {
   listOptedInProjects,
   listRecommendations,
 } from "@/lib/data/network";
+import { loadLinkedTatvaProjects } from "@/lib/tatva-ops/linked-projects";
 
 export default async function PassportPage({
   searchParams,
@@ -21,22 +23,25 @@ export default async function PassportPage({
   const session = await getAuthContext();
   if (!session.userId) redirect("/auth/sign-in?next=/passport");
   if (!session.profile) redirect("/onboarding");
-  const [experiences, skills, certs, projects, recs, education, portfolio, facts, services, evidence, requests] = await Promise.all([
-    listExperiences(session.profile.id),
-    listProfileSkills(session.profile.id),
-    listPublicCertifications(session.profile.id),
-    listOptedInProjects(session.profile.id),
-    listRecommendations(session.profile.id),
-    listEducation(session.profile.id),
-    listPortfolio(session.profile.id),
-    listSkillFacts(session.profile.id),
-    listProfileServices(session.profile.id),
-    listEvidence(session.profile.id),
-    listIncomingRecommendationRequests(session.profile.id),
-  ]);
+  const [experiences, skills, certs, projects, recs, education, portfolio, facts, services, evidence, requests, tatvaProjects] =
+    await Promise.all([
+      listExperiences(session.profile.id),
+      listProfileSkills(session.profile.id),
+      listPublicCertifications(session.profile.id),
+      listOptedInProjects(session.profile.id),
+      listRecommendations(session.profile.id),
+      listEducation(session.profile.id),
+      listPortfolio(session.profile.id),
+      listSkillFacts(session.profile.id),
+      listProfileServices(session.profile.id),
+      listEvidence(session.profile.id),
+      listIncomingRecommendationRequests(session.profile.id),
+      loadLinkedTatvaProjects(),
+    ]);
   return (
     <div className="space-y-4 sm:space-y-5">
       <RecommendationRequestsInbox requests={requests.data} />
+      <TatvaOpsProjectsPanel projects={tatvaProjects.projects} source={tatvaProjects.source} />
       <PassportView
       profile={session.profile}
       section={section}

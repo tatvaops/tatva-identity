@@ -46,9 +46,17 @@ export async function verifyPhoneOtp(digits: string, otp: string): Promise<Verif
   }
 
   let profile = parseVisionProfile(result.json);
-  if (profile.token && !profile.displayName && !profile.email) {
+  if (profile.token && (!profile.displayName || !profile.email || !profile.userId)) {
     const extra = await visionFetchMe(profile.token);
-    if (extra) profile = { ...profile, ...extra, token: profile.token };
+    if (extra) {
+      profile = {
+        ...profile,
+        ...extra,
+        token: profile.token,
+        refreshToken: profile.refreshToken ?? extra.refreshToken,
+        userId: profile.userId ?? extra.userId,
+      };
+    }
   }
 
   return { ok: true, provider: "tatva-vision", digits, profile };

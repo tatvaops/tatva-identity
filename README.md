@@ -311,8 +311,11 @@ Copy `.env.example` → `.env.local`. **Never commit `.env.local`** (it is git-i
 | `NEXT_PUBLIC_SUPABASE_URL` | public | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | Browser + RLS client |
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Admin console, OTP user create, storage as operator, forum links. Also fallback HMAC secret for local OTP. Never `NEXT_PUBLIC_` |
-| `TATVA_USERS_API_BASE_URL` | server | WhatsApp OTP provider (`https://devopsapi.withtatva.ai` by default; also allowed in CSP `connect-src`) |
-| `TATVA_VISION_OTP_ENABLED` | server | Anything but `false` ⇒ use Tatva Vision. `false` ⇒ local OTP codes |
+| `TATVA_STACK` | server | Optional kill switch. `dev` forces devopsapi even on production Identiti. Cannot force opsapi from a non-prod deployment |
+| `TATVA_USERS_API_BASE_URL` | server | **Ignored for host selection** (Drawn2 rule). Host is `devopsapi.withtatva.ai` unless production Supabase (`ridivwybxpmryutaublg`) + `NODE_ENV`/`VERCEL_ENV=production` and `TATVA_STACK` is not `dev`, then `opsapi.withtatva.ai`. Both hosts are in CSP `connect-src` |
+| `TATVA_VENDOR_API_KEY` | server | Vendor catalog + vendor address (`x-api-key`). Optional fallback: `TATVA_SERVICE_TOKEN` |
+| `TATVA_PM_USERS_API_KEY` | server | Optional users-service key for address fallbacks (`x-api-key`, never Bearer) |
+| `TATVA_VISION_OTP_ENABLED` | server | Anything but `false` ⇒ use TatvaOps Users API. `false` ⇒ local OTP codes |
 | `NEXT_PUBLIC_APP_ORIGIN` | public | This deployment's origin: JWT `return_url`, webhook host, canonical/OpenGraph URLs |
 
 Optional: `SUPABASE_DB_URL` (CLI/local use only; not read by the app).
@@ -818,11 +821,11 @@ Limits are backed by Redis when available; without it they are per-instance only
 
 1. **`/auth/sign-in`** → `SignInForm` collects the phone, calls `POST /api/auth/whatsapp/send-otp`.
 2. **Send** (`lib/auth/phone-otp.ts → sendPhoneOtp`):
-   - `TATVA_VISION_OTP_ENABLED !== "false"` → `visionSendOtp` → `POST {BASE}/users/api/auth/send-otp` with `{ phoneNumber }` (8 s timeout). The retired `/users/api/auth/vision/*` paths 404 on the live Users API.
+   - `TATVA_VISION_OTP_ENABLED !== "false"` → `visionSendOtp` → `POST {BASE}/users/api/auth/send-otp` with `{ phoneNumber }` (8 s timeout). `BASE` follows the TatvaOps stack (`src/lib/tatva-ops/stack.ts`); retired `/users/api/auth/vision/*` paths 404.
    - Else **local OTP**: 6-digit `randomInt`, stored as `HMAC-SHA256(secret, "digits:otp")` in KV for **5 minutes**; `dev_otp` returned outside production. In production it refuses unless `OTP_HMAC_SECRET` or `REDIS_URL` is set.
 3. User enters the 6-digit code → `POST /api/auth/whatsapp/verify-otp`.
 4. **Verify** (`verifyPhoneOtp`):
-   - Vision: `POST {BASE}/users/api/auth/vision/verify-otp` with `{ phoneNumber, otp }`. If the response has a token but no name/email, `visionFetchMe` tries `/users/api/auth/me`, `/users/api/users/me`, `/users/api/user/me` to fetch the display name/avatar.
+   - Vision: `POST {BASE}/users/api/auth/verify-otp` with `{ phoneNumber, otp }`. If the response has a token but incomplete profile, `visionFetchMe` tries `/users/api/auth/me`, then `/users/api/users/me`, `/users/api/user/me`. Access/refresh tokens are bound to the stack issuer in httpOnly cookies (never cross-stack).
    - Local: `consumeLocalOtp` — max 3 wrong attempts per code, constant-time compare, single use.
 5. **Session** (`create-whatsapp-session.ts`, uses the service role):
    1. `auth.admin.createUser` with the synthetic email + phone (falls back to email-only; "already exists" is fine).
@@ -838,7 +841,8 @@ Limits are backed by Redis when available; without it they are per-instance only
 | --- | --- |
 | `phone.ts` | `normalizeIndianMobile`, `e164India`, `phoneIdentityKey`, `phoneLoginEmail`, `phoneUsername` |
 | `phone-otp.ts` | Chooses Vision vs local for send/verify |
-| `tatva-vision.ts` | HTTP client for Tatva Vision; `parseVisionProfile` tolerantly maps response shapes |
+| `tatva-vision.ts` | HTTP client for TatvaOps Users auth (send/verify/refresh/me); host from `tatva-ops/stack` |
+| `tatva-ops/*` | Stack host selection, path builders, projects + vendors clients, issuer-bound session cookies |
 | `local-otp.ts` | Local OTP issue/consume (HMAC, TTL, attempt cap) |
 | `whatsapp-identity.ts` | `VerifiedPhone` / `VerifyFailure` types, `sessionUserMeta` |
 | `create-whatsapp-session.ts` | Creates the Supabase user and cookie session |
@@ -1390,9 +1394,9 @@ Detail: [`docs/professional-network-security.md`](docs/professional-network-secu
 - **Security headers** (`next.config.ts`, all routes): `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, microphone, geolocation, payment disabled), HSTS (2 years, preload), and a CSP:
   - `default-src 'self'`; `script-src 'self' 'unsafe-inline'` (+ `'unsafe-eval'` in dev only); `style-src 'self' 'unsafe-inline'`
   - `img-src` self, data:, blob:, Unsplash, `*.supabase.co`, `i.ytimg.com`; `media-src` self, blob:, `*.supabase.co`
-  - `connect-src` self, `*.supabase.co` (+ `wss://`), `https://devopsapi.withtatva.ai`
+  - `connect-src` self, `*.supabase.co` (+ `wss://`), `https://devopsapi.withtatva.ai`, `https://opsapi.withtatva.ai`
   - `frame-src` YouTube / YouTube-nocookie; `object-src 'none'`; `frame-ancestors 'none'`; `form-action 'self'`; `upgrade-insecure-requests`
-  - **If you point `TATVA_USERS_API_BASE_URL` at another host for browser-side calls, extend `connect-src`.** (Today OTP calls are server-side.)
+  - **TatvaOps host follows the stack, not `TATVA_USERS_API_BASE_URL`.** OTP and project/vendor calls are server-side.
 - **Abuse controls**: see the rate limit table in section 9.11; blocks remove connections; mutes are viewer-owned.
 
 ---
@@ -1465,7 +1469,7 @@ git diff --check
 | `/api/health` returns 503 | App is up; the database probe failed. Latency and `database.error` are in the JSON; no row data |
 | `/api/cron/keepalive` returns 401 | `CRON_SECRET` missing or the `Authorization: Bearer` header does not match |
 | "Supabase is not configured" / `QueryNotice` | `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` missing |
-| Sign-in: "Could not send the WhatsApp code" | Tatva Vision unreachable or `TATVA_USERS_API_BASE_URL` wrong; try `TATVA_VISION_OTP_ENABLED=false` locally |
+| Sign-in: "Could not send the WhatsApp code" | TatvaOps unreachable for this stack (`devopsapi` / `opsapi`); try `TATVA_VISION_OTP_ENABLED=false` locally |
 | Sign-in: "Local sign-in codes are not configured" | Local OTP in production without `OTP_HMAC_SECRET` or `REDIS_URL` |
 | OTP works locally but fails on Vercel | In-memory KV is per instance — set `REDIS_URL` |
 | Redirect loop to `/onboarding` | Profile name is still "New professional"; complete the wizard |

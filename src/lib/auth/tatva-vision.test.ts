@@ -2,28 +2,48 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   VISION_PROFILE_PATHS,
+  VISION_REFRESH_PATH,
   VISION_SEND_OTP_PATH,
   VISION_VERIFY_OTP_PATH,
   parseVisionProfile,
   visionEnvStatus,
   visionVerificationAccepted,
 } from "@/lib/auth/tatva-vision";
+import { PRODUCTION_SUPABASE_REF, TATVA_DEV_API_ORIGIN, TATVA_PROD_API_ORIGIN } from "@/lib/tatva-ops/stack";
 
 describe("vision routes", () => {
   it("calls the live Users API paths, not the retired /vision routes", () => {
     assert.equal(VISION_SEND_OTP_PATH, "/users/api/auth/send-otp");
     assert.equal(VISION_VERIFY_OTP_PATH, "/users/api/auth/verify-otp");
-    assert.equal(VISION_PROFILE_PATHS[0], "/users/api/users/me");
+    assert.equal(VISION_REFRESH_PATH, "/users/api/auth/refresh");
+    assert.equal(VISION_PROFILE_PATHS[0], "/users/api/auth/me");
     assert.equal(VISION_SEND_OTP_PATH.includes("/vision/"), false);
     assert.equal(VISION_VERIFY_OTP_PATH.includes("/vision/"), false);
   });
 
   it("exposes operator-safe Vision env status without secrets", () => {
-    const status = visionEnvStatus();
+    const status = visionEnvStatus({
+      NODE_ENV: "development",
+      TATVA_USERS_API_BASE_URL: TATVA_PROD_API_ORIGIN,
+    });
     assert.equal(status.sendPath, VISION_SEND_OTP_PATH);
     assert.equal(status.verifyPath, VISION_VERIFY_OTP_PATH);
+    assert.equal(status.refreshPath, VISION_REFRESH_PATH);
     assert.equal(typeof status.enabled, "boolean");
-    assert.ok(status.baseUrl.startsWith("http"));
+    assert.equal(status.baseUrl, TATVA_DEV_API_ORIGIN);
+    assert.equal(status.stack, "dev");
+    assert.equal(status.customBaseIgnored, true);
+  });
+
+  it("reports opsapi on production Identiti when not forced to dev", () => {
+    const status = visionEnvStatus({
+      NODE_ENV: "production",
+      VERCEL_ENV: "production",
+      NEXT_PUBLIC_SUPABASE_URL: `https://${PRODUCTION_SUPABASE_REF}.supabase.co`,
+      NEXT_PUBLIC_APP_ORIGIN: "https://identiti.withtatva.ai",
+    });
+    assert.equal(status.stack, "prod");
+    assert.equal(status.baseUrl, TATVA_PROD_API_ORIGIN);
   });
 });
 
@@ -57,9 +77,17 @@ describe("visionVerificationAccepted", () => {
 });
 
 describe("parseVisionProfile", () => {
-  it("reads nested and flat shapes", () => {
-    const profile = parseVisionProfile({ data: { token: "abc", user: { fullName: "Asha", email: "a@example.com" } } });
+  it("reads nested and flat shapes including refresh + user id", () => {
+    const profile = parseVisionProfile({
+      data: {
+        token: "abc",
+        refreshToken: "ref",
+        user: { _id: "u1", fullName: "Asha", email: "a@example.com" },
+      },
+    });
     assert.equal(profile.token, "abc");
+    assert.equal(profile.refreshToken, "ref");
+    assert.equal(profile.userId, "u1");
     assert.equal(profile.displayName, "Asha");
     assert.equal(parseVisionProfile("not json").token, null);
   });

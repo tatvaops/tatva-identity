@@ -1,16 +1,31 @@
-const DEFAULT_BASE = "https://devopsapi.withtatva.ai";
+import {
+  TATVA_AUTH_ME_PATH,
+  TATVA_PROFILE_PATHS,
+  TATVA_REFRESH_PATH,
+  TATVA_SEND_OTP_PATH,
+  TATVA_USER_ME_PATH,
+  TATVA_USERS_ME_PATH,
+  TATVA_VERIFY_OTP_PATH,
+} from "@/lib/tatva-ops/paths";
+import { explainTatvaStack, resolveTatvaApiBaseUrl, tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
+
 const TIMEOUT_MS = 8000;
 
 export type VisionProfile = {
   token: string | null;
+  refreshToken: string | null;
+  userId: string | null;
   email: string | null;
   displayName: string | null;
   avatarUrl: string | null;
   phone: string | null;
 };
 
-function baseUrl() {
-  return (process.env.TATVA_USERS_API_BASE_URL?.trim() || DEFAULT_BASE).replace(/\/$/, "");
+/** @deprecated Prefer resolveTatvaApiBaseUrl — kept for older imports/tests. */
+export const DEFAULT_BASE = "https://devopsapi.withtatva.ai";
+
+function baseUrl(env: Record<string, string | undefined> = process.env) {
+  return resolveTatvaApiBaseUrl(env);
 }
 
 export function visionOtpEnabled() {
@@ -18,15 +33,23 @@ export function visionOtpEnabled() {
 }
 
 /** Booleans and public base URL only — never secret values. For operator Settings. */
-export function visionEnvStatus() {
-  const base = baseUrl();
-  const customBase = Boolean(process.env.TATVA_USERS_API_BASE_URL?.trim());
+export function visionEnvStatus(env: Record<string, string | undefined> = process.env) {
+  const explained = explainTatvaStack(env);
+  const base = baseUrl(env);
+  const ignoredCustom = Boolean(env.TATVA_USERS_API_BASE_URL?.trim());
   return {
     enabled: visionOtpEnabled(),
     baseUrl: base,
-    customBase,
+    stack: explained.stack,
+    stackReason: explained.reason,
+    readyForProd: explained.readyForProd,
+    issuer: tatvaIdentityIssuer(env),
+    /** True when TATVA_USERS_API_BASE_URL is set; host still follows the stack. */
+    customBaseIgnored: ignoredCustom,
     sendPath: VISION_SEND_OTP_PATH,
     verifyPath: VISION_VERIFY_OTP_PATH,
+    refreshPath: VISION_REFRESH_PATH,
+    mePath: VISION_PROFILE_PATHS[0],
   };
 }
 
@@ -73,6 +96,13 @@ export function parseVisionProfile(payload: unknown): VisionProfile {
   const user = asRecord(data.user) ?? asRecord(root.user) ?? {};
   return {
     token: pickString(data.token, data.accessToken, data.access_token, root.token, root.accessToken),
+    refreshToken: pickString(
+      data.refreshToken,
+      data.refresh_token,
+      root.refreshToken,
+      root.refresh_token,
+    ),
+    userId: pickString(user._id, user.id, data.userId, data.user_id, data._id, root._id),
     email: pickString(user.email, data.email),
     displayName: pickString(user.fullName, user.name, user.displayName, data.fullName, data.name),
     avatarUrl: pickString(user.profilePicture, user.avatarUrl, user.image, data.profilePicture),
@@ -101,10 +131,13 @@ export function visionVerificationAccepted(status: number, payload: unknown): bo
   return true;
 }
 
-/** Live Users API routes. The /vision/* paths now 404 on devopsapi.withtatva.ai. */
-export const VISION_SEND_OTP_PATH = "/users/api/auth/send-otp";
-export const VISION_VERIFY_OTP_PATH = "/users/api/auth/verify-otp";
-export const VISION_PROFILE_PATHS = ["/users/api/users/me", "/users/api/auth/me", "/users/api/user/me"] as const;
+/** Live Users API routes. The /vision/* paths now 404 on TatvaOps. */
+export const VISION_SEND_OTP_PATH = TATVA_SEND_OTP_PATH;
+export const VISION_VERIFY_OTP_PATH = TATVA_VERIFY_OTP_PATH;
+export const VISION_REFRESH_PATH = TATVA_REFRESH_PATH;
+export const VISION_PROFILE_PATHS = TATVA_PROFILE_PATHS;
+/** @deprecated Use VISION_PROFILE_PATHS[0] (/users/api/auth/me). */
+export const VISION_LEGACY_ME_PATHS = [TATVA_USERS_ME_PATH, TATVA_AUTH_ME_PATH, TATVA_USER_ME_PATH] as const;
 
 export async function visionSendOtp(digits: string) {
   return postJson(VISION_SEND_OTP_PATH, { phoneNumber: digits });
@@ -112,6 +145,23 @@ export async function visionSendOtp(digits: string) {
 
 export async function visionVerifyOtp(digits: string, otp: string) {
   return postJson(VISION_VERIFY_OTP_PATH, { phoneNumber: digits, otp });
+}
+
+/** POST /users/api/auth/refresh — keeps the OTP access token usable for projects. */
+export async function visionRefreshToken(refreshToken: string) {
+  const token = refreshToken.trim();
+  if (token.length < 20) return { ok: false, status: 400, json: null as unknown };
+  for (const body of [{ refreshToken: token }, { refresh_token: token }]) {
+    const result = await postJson(VISION_REFRESH_PATH, body);
+    if (!result.ok || !visionVerificationAccepted(result.status, result.json)) {
+      const message =
+        typeof asRecord(result.json)?.message === "string" ? String(asRecord(result.json)?.message) : "";
+      if (/refresh token is required/i.test(message)) continue;
+      return result;
+    }
+    return result;
+  }
+  return { ok: false, status: 400, json: null as unknown };
 }
 
 export async function visionFetchMe(token: string) {
@@ -128,7 +178,7 @@ export async function visionFetchMe(token: string) {
       if (!response.ok) continue;
       const json: unknown = await response.json().catch(() => null);
       const profile = parseVisionProfile(json);
-      if (profile.displayName || profile.email || profile.avatarUrl) return profile;
+      if (profile.displayName || profile.email || profile.avatarUrl || profile.userId) return profile;
     } catch {
       continue;
     } finally {
@@ -137,4 +187,3 @@ export async function visionFetchMe(token: string) {
   }
   return null;
 }
-

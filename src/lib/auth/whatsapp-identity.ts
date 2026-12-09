@@ -11,7 +11,15 @@ export type VerifiedPhone = {
 export type VerifyFailure = { ok: false; error: string; status: number };
 
 export function emptyVisionProfile(): VisionProfile {
-  return { token: null, email: null, displayName: null, avatarUrl: null, phone: null };
+  return {
+    token: null,
+    refreshToken: null,
+    userId: null,
+    email: null,
+    displayName: null,
+    avatarUrl: null,
+    phone: null,
+  };
 }
 
 export function sessionUserMeta(verified: VerifiedPhone) {

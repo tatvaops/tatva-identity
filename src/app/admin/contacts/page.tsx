@@ -5,8 +5,11 @@ import { adminFilterHref, parseAdminQuery } from "@/features/admin/admin-list";
 import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { listAdminGigApplications, listAdminJobApplications, listAdminVendorContacts } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { listTatvaVendors, tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
+import { resolveTatvaApiBaseUrl, resolveTatvaStack } from "@/lib/tatva-ops/stack";
 
 export const metadata: Metadata = { title: "Contacts" };
 
@@ -27,10 +30,12 @@ export default async function AdminContactsPage({
     params.section === "jobs" || params.section === "gigs" || params.section === "vendors"
       ? params.section
       : "all";
-  const [contactsAll, jobsAll, gigsAll] = await Promise.all([
+  const vendorEnv = tatvaVendorsEnvStatus();
+  const [contactsAll, jobsAll, gigsAll, tatvaVendors] = await Promise.all([
     listAdminVendorContacts(),
     listAdminJobApplications(),
     listAdminGigApplications(),
+    vendorEnv.vendorKeyConfigured ? listTatvaVendors(1, 100) : Promise.resolve(null),
   ]);
   const contacts = needle
     ? contactsAll.filter((row) =>
@@ -97,6 +102,23 @@ export default async function AdminContactsPage({
       />
       {showVendors ? (
         <section id="vendors" className="scroll-mt-24">
+          <Card className="mb-4 p-4">
+            <p className="text-sm font-semibold">TatvaOps vendor catalog</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Read-only lookup from {resolveTatvaApiBaseUrl()} ({resolveTatvaStack()}). Addresses use{" "}
+              <code className="text-xs">x-api-key</code>, not the WhatsApp user token. This is not Vertex quote.
+            </p>
+            {!vendorEnv.vendorKeyConfigured ? (
+              <p className="mt-2 text-sm text-amber-800">Set TATVA_VENDOR_API_KEY to load the catalog.</p>
+            ) : tatvaVendors && tatvaVendors.ok ? (
+              <p className="mt-2 text-sm">
+                {tatvaVendors.items.filter((v) => !v.archived).length} active vendors on page 1
+                {tatvaVendors.items[0]?.name ? ` · e.g. ${tatvaVendors.items[0].name}` : ""}.
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-rose-700">Could not load vendors from TatvaOps right now.</p>
+            )}
+          </Card>
           <h2 className="mb-3 text-lg font-semibold">Vendor contacts</h2>
           {contacts.length === 0 ? (
             <EmptyState

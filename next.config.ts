@@ -14,7 +14,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://i.ytimg.com",
       "media-src 'self' blob: https://*.supabase.co",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://devopsapi.withtatva.ai",
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://devopsapi.withtatva.ai https://opsapi.withtatva.ai",
       "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
       "worker-src 'self' blob:",
       "font-src 'self' data:",

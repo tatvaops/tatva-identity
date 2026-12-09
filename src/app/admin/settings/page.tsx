@@ -15,6 +15,8 @@ import {
 } from "@/lib/admin/bootstrap";
 import { forumEnvStatus } from "@/lib/domain/forum-env";
 import { visionEnvStatus } from "@/lib/auth/tatva-vision";
+import { tatvaProjectsEnvStatus } from "@/lib/tatva-ops/projects";
+import { tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
 import { AdminEnvRow } from "@/features/admin/admin-ops";
 import { requireOperatorPage } from "@/lib/admin/access";
 
@@ -27,6 +29,8 @@ export default async function AdminSettingsPage() {
   const bootstrapIds = bootstrapAdminUserIds();
   const forum = forumEnvStatus();
   const vision = visionEnvStatus();
+  const vendors = tatvaVendorsEnvStatus();
+  const projects = tatvaProjectsEnvStatus();
   return (
     <div>
       <AdminHeader
@@ -114,9 +118,11 @@ export default async function AdminSettingsPage() {
         </Card>
       </div>
       <Card id="whatsapp-otp" className="mt-4 scroll-mt-24 p-5">
-        <p className="text-sm font-semibold">WhatsApp OTP (Tatva Vision)</p>
+        <p className="text-sm font-semibold">WhatsApp OTP (TatvaOps)</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Sign-in uses the Tatva Users API only — never retired <code className="text-xs">/vision/*</code> paths.
+          Host follows the Drawn2 stack rule (opsapi only on production Supabase when TATVA_STACK is not{" "}
+          <code className="text-xs">dev</code>). Paths are the Users API — never retired{" "}
+          <code className="text-xs">/vision/*</code>. Tokens stay on the stack that minted them.
         </p>
         <ul className="mt-4 divide-y divide-border">
           <AdminEnvRow
@@ -125,12 +131,34 @@ export default async function AdminSettingsPage() {
             detail={vision.enabled ? "TATVA_VISION_OTP_ENABLED is on (default)" : "Disabled via TATVA_VISION_OTP_ENABLED=false"}
           />
           <AdminEnvRow
-            label="Users API base"
-            ok={Boolean(vision.baseUrl)}
-            detail={vision.customBase ? vision.baseUrl : `${vision.baseUrl} (default)`}
+            label="TatvaOps stack"
+            ok={vision.stack === "prod" || vision.readyForProd === false}
+            detail={`${vision.stack} · ${vision.stackReason}`}
           />
-          <AdminEnvRow label="Send OTP route" ok detail={vision.sendPath} />
-          <AdminEnvRow label="Verify OTP route" ok detail={vision.verifyPath} />
+          <AdminEnvRow label="Users API host" ok={Boolean(vision.baseUrl)} detail={vision.baseUrl} />
+          <AdminEnvRow
+            label="TATVA_USERS_API_BASE_URL"
+            ok={!vision.customBaseIgnored}
+            detail={
+              vision.customBaseIgnored
+                ? "Set but ignored for host selection (stack wins)"
+                : "Unset (host from stack)"
+            }
+          />
+          <AdminEnvRow label="Send OTP" ok detail={vision.sendPath} />
+          <AdminEnvRow label="Verify OTP" ok detail={vision.verifyPath} />
+          <AdminEnvRow label="Refresh" ok detail={vision.refreshPath} />
+          <AdminEnvRow label="Me" ok detail={vision.mePath} />
+          <AdminEnvRow
+            label="Vendor API key"
+            ok={vendors.vendorKeyConfigured}
+            detail={vendors.vendorKeyConfigured ? "TATVA_VENDOR_API_KEY (or TATVA_SERVICE_TOKEN) set" : "Not set — vendor address lookup unavailable"}
+          />
+          <AdminEnvRow
+            label="Users API key"
+            ok={projects.usersKeyConfigured}
+            detail={projects.usersKeyConfigured ? "TATVA_PM_USERS_API_KEY set" : "Optional — project address fallback"}
+          />
         </ul>
       </Card>
       <Card id="vantage-forums" className="mt-4 scroll-mt-24 p-5">

@@ -9,6 +9,8 @@ import {
   authConflict,
   randomUnusablePassword,
 } from "@/lib/auth/session-adoption";
+import { attachTatvaOpsSessionCookies } from "@/lib/tatva-ops/session-cookies";
+import { tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
@@ -183,6 +185,17 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       });
       return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
     }
+  }
+
+  // Bind TatvaOps OTP tokens to this deployment's stack issuer so project /
+  // address reads never send a devopsapi token to opsapi (or the reverse).
+  if (verified.provider === "tatva-vision" && verified.profile.token) {
+    attachTatvaOpsSessionCookies(body, {
+      accessToken: verified.profile.token,
+      refreshToken: verified.profile.refreshToken,
+      userId: verified.profile.userId,
+      issuer: tatvaIdentityIssuer(),
+    });
   }
 
   return body;
