@@ -28,7 +28,6 @@ export default defineConfig({
   workers: remoteDeployment ? 1 : Number(process.env.E2E_WORKERS ?? 2),
   timeout: remoteDeployment ? 90_000 : 60_000,
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
-  timeout: 60_000,
   expect: { timeout: 10_000 },
   use: {
     baseURL,
