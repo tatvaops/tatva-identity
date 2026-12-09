@@ -1,5 +1,4 @@
 /** Reload PostgREST schema cache after creating RPCs. */
-import { readFileSync } from "node:fs";
 
 const token = process.env.SUPABASE_ACCESS_TOKEN?.trim();
 const ref = process.env.SUPABASE_PROJECT_REF?.trim() || "ridivwybxpmryutaublg";

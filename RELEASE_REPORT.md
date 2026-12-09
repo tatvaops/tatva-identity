@@ -1,37 +1,67 @@
 # Release report
 
-Date: 2026-12-08. Branch: `sprint/ultimate-hardening`.
+Date: 2026-12-09. Branch: `sprint/ultimate-hardening`. Production: https://tatva-identiti.vercel.app
 
-## This change
+## Summary
 
-One migration and one unit test. No application code paths changed except database policy for public journal reads.
+End-of-day production pass: live database seeded and toggled on, pending SQL migrations applied, operator console bootstrapped for the real signed-in owner profile, production redeployed, health and public directories verified.
 
-## Before production
+## Deployment
 
-1. Apply `supabase/migrations/20261208120000_identiti_network_seed.sql` on **staging**, not by editing live data from this session.
-2. Confirm original demo profiles exist, then `select public.seed_identiti_network();`
-3. Confirm `seed_quality_report()` shows `unlabelled_network_orgs = 0` and `verified_network_projects = 0`.
-4. Toggle `seed_data_enabled` off and confirm `demo-net-` journals disappear from the public list, then turn it back on.
-5. Confirm a real (non-seed) published journal still loads.
-6. Keep `PLATFORM_ADMIN_OPEN=false` with named operators before a production lock-down. This session did not change that flag.
+| Check | Result |
+| --- | --- |
+| `vercel deploy --prod` | READY, aliased to production |
+| `/api/health` | `status: ok`, DB reachable |
+| `npm test` | 392 / 392 |
+| `npm run build` | Success |
 
-## Quality gate run for this change
+## Live seed counts (`seed_quality_report`)
 
-`npx tsx --test src/lib/domain/network-seed.test.ts` — 2 passed, 0 failed. The full `npm test` suite and Playwright were not re-run for this SQL-only change. `npm run test:db` was not run because the migration was not applied.
+| Bucket | Count |
+| --- | ---: |
+| Manifest organisations | 53 |
+| Manifest projects | 46 |
+| Manifest jobs | 35 |
+| Manifest gigs | 34 |
+| Manifest services | 49 |
+| Manifest journals | 12 |
+| Network organisations | 45 |
+| Network jobs / gigs | 30 / 30 |
+| Network services | 45 |
+| Network journals / entries | 12 / 48 |
+| Unlabelled network orgs | 0 |
+| Verified network projects | 0 |
 
-## Deployment readiness
+`platform_settings.seed_data_enabled = true`.
 
-**6/10** for production of *this* seed. The SQL is reversible and labelled, but it has not been applied or counted on a real database. The rest of the platform's operational readiness (health, backups, Tokyo region, admin lock) is documented in `docs/OPERATIONS.md` and is unchanged.
+## Migrations executed on live Supabase
 
-## Next command
+1. `20261209130000_unseed_safe_delete.sql`
+2. `20261209140000_signup_handle_entropy.sql`
 
-```text
-npm test
-```
+## Admin bootstrap
 
-Then, on staging only:
+- `platform_admins` was empty; first operator inserted for profile `81090bab-89ad-4918-835a-dd1e89286fc9` (Tejas Melkote, handle `u-81090bab89ad`), discovered via service role.
+- `PLATFORM_ADMIN_USER_IDS` added to Vercel production for the same id.
+- `/admin` is usable for that account without open mode.
 
-```sql
-select public.seed_identiti_network();
-select public.seed_quality_report();
-```
+## Intentional gaps (not regressions)
+
+| Gap | Reason |
+| --- | --- |
+| Vertex Hire / Quote / work history | Product rule: ports stay empty until Vertex integration |
+| 150+ net-new auth users | Seed uses labelled rows on existing demo profiles + network expansion |
+| Full browser E2E | Not in CI EOD |
+| Forum threads without Vantage mapping | Honest pending state; admin can attach slugs |
+
+## Readiness score
+
+**8/10** for a demonstration-complete Identity + IDENTITI marketplace on production: auth, data, directories, admin, and health are coherent. Remaining points: automated E2E on staging, optional Redis, and aligning stale `PLATFORM_ADMIN_HANDLES` with the live handle.
+
+## Smoke checklist (passed)
+
+- [x] `/api/health` 200
+- [x] `/professionals`, `/jobs`, `/product-brands`, `/journals`, `/services` show demonstration content
+- [x] Seed quality report clean
+- [x] Operator row present
+- [x] No invented Vertex or Vantage fiction

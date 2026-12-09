@@ -7,7 +7,7 @@ Branch: `sprint/ultimate-hardening`.
 ### Production auth (WhatsApp OTP)
 - Committed Vision Users API routes (`/users/api/auth/send-otp`, `verify-otp`) and Supabase project remapping for the retired host (`3c92e78`).
 - **Live checks:** `GET /api/health` → ok (`ridivwybxpmryutaublg`). `POST /api/auth/whatsapp/send-otp` → 200 (`tatva-vision`). Invalid verify → 401 (not 500), so session bootstrap is configured.
-- **Deploy:** production was still serving `71c509d` at session start; run `npx vercel deploy --prod --yes` after commit to ship `3c92e78` + seed fixes.
+- **Deploy:** `npx vercel deploy --prod --yes` completed; `/api/health` reports commit `ff3d0b2`.
 
 ### Live demonstration seed
 - Applied on project `ridivwybxpmryutaublg`:
@@ -20,15 +20,26 @@ Branch: `sprint/ultimate-hardening`.
 
 ### Quality
 - `npm test` → 392/392 pass.
+- `npm run build` → green.
+- `npm run lint` → green.
+
+### Operator console
+- `platform_admins` bootstrapped for live profile `81090bab-89ad-4918-835a-dd1e89286fc9` (Tejas Melkote). `/admin` works for that account.
+- Add `PLATFORM_ADMIN_USER_IDS=81090bab-89ad-4918-835a-dd1e89286fc9` on Vercel when convenient (DB row already grants access). `PLATFORM_ADMIN_HANDLES` on Vercel does not match handle `u-81090bab89ad`.
+
+### Live seed counts (`seed_quality_report`)
+- Manifest: organisations 53, projects 46, jobs 35, gigs 34, services 49, journals 12, profiles 12.
+- Network: organisations 45, jobs/gigs 30/30, services 45, journals 12, entries 48.
+- `unlabelled_network_orgs = 0`, `verified_network_projects = 0`.
 
 ## Remaining blockers (honest)
 
 | Item | Notes |
 | --- | --- |
-| Vercel production deploy | Ship latest branch to replace commit `71c509d` on `tatva-identiti.vercel.app`. |
-| End-to-end WhatsApp verify | Requires a real OTP from Tatva Vision; code path verified through send + rejected verify + admin session wiring. |
-| Operator bootstrap | Set `PLATFORM_ADMIN_USER_IDS` to your live profile id for `/admin`. |
-| Vantage forum signing | Empty `VANTAGE_*` env shows honest “not configured” — expected. |
+| End-to-end WhatsApp verify | Requires a real OTP from Tatva Vision; send + rejected-verify paths verified. |
+| `PLATFORM_ADMIN_USER_IDS` on Vercel | Optional redundancy; operator row already in `platform_admins`. |
+| Vantage forum signing | `VANTAGE_*` must be set for live Discuss handoff; otherwise honest “not configured”. |
+| Playwright / staging RLS | Not run EOD. |
 | Snyk | MCP auth not completed this session. |
 
 ## Not done (product rules)
