@@ -12,6 +12,7 @@ import {
   type JournalStatus,
   type SiteJournalRow,
 } from "@/lib/domain/site-journal";
+import { reportTarget, type ReportTargetRow } from "@/lib/domain/reports";
 
 export type AdminStats = {
   people: number;
@@ -437,23 +438,66 @@ export async function listAdminPosts(query = "", page = 1) {
   };
 }
 
-export async function listAdminReports(page = 1) {
+export async function listAdminReports(page = 1, status: "open" | "all" = "open") {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
-  const { data, count } = await admin
+  let q = admin
     .from("content_reports")
     .select("id, entity_kind, entity_id, reason, status, created_at, reporter_id", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
+  if (status === "open") q = q.eq("status", "open");
+  const { data, count } = await q;
   const rows = data ?? [];
   const ids = [...new Set(rows.map((row) => row.reporter_id).filter(Boolean))] as string[];
   const people = ids.length ? await admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] };
   const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
+  const targets = await loadReportTargets(admin, rows);
   return {
-    rows: rows.map((row) => ({ ...row, reporter: row.reporter_id ? byId.get(row.reporter_id) ?? null : null })),
+    rows: rows.map((row) => ({
+      ...row,
+      reporter: row.reporter_id ? byId.get(row.reporter_id) ?? null : null,
+      target: targets.get(`${row.entity_kind}:${row.entity_id}`) ?? null,
+    })),
     total: count ?? 0,
   };
+}
+
+async function loadReportTargets(
+  admin: NonNullable<Awaited<ReturnType<typeof adminClient>>>,
+  rows: ReadonlyArray<{ entity_kind: string; entity_id: string }>,
+) {
+  const byKind = new Map<string, string[]>();
+  for (const row of rows) {
+    const list = byKind.get(row.entity_kind) ?? [];
+    list.push(row.entity_id);
+    byKind.set(row.entity_kind, list);
+  }
+  const loaded = new Map<string, ReportTargetRow>();
+  const load = async (kind: string, table: string, columns: string) => {
+    const ids = [...new Set(byKind.get(kind) ?? [])];
+    if (!ids.length) return;
+    const { data, error } = await admin.from(table).select(columns).in("id", ids);
+    if (error || !data) return;
+    for (const row of data as unknown as ReportTargetRow[]) {
+      if (row?.id) loaded.set(`${kind}:${row.id}`, row);
+    }
+  };
+  await Promise.all([
+    load("post", "posts", "id, body, author_profile_id, hidden_at"),
+    load("profile", "profiles", "id, full_name, handle, occupation_mode, admin_hidden"),
+    load("organisation", "organisations", "id, name, slug, admin_hidden"),
+    load("job", "job_posts", "id, title, admin_hidden"),
+    load("gig", "gig_posts", "id, title, admin_hidden"),
+    load("project", "network_projects", "id, name, slug"),
+  ]);
+  const out = new Map<string, ReturnType<typeof reportTarget>>();
+  for (const row of rows) {
+    const key = `${row.entity_kind}:${row.entity_id}`;
+    out.set(key, reportTarget(row.entity_kind, loaded.get(key)));
+  }
+  return out;
 }
 
 export async function listAdminProjects(query = "", page = 1) {

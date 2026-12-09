@@ -9,6 +9,7 @@ import { profileAboutUpdates, updateOwnProfile } from "@/lib/data/profile-write"
 import { canApplyToListing } from "@/lib/domain/application-lifecycle";
 import { canReadConversation, isUuid } from "@/lib/domain/messaging-rules";
 import { isPostType, POST_BODY_MAX } from "@/lib/domain/post-types";
+import { isReportEntityKind, parseReportReason, reportRefusalMessage } from "@/lib/domain/reports";
 import { isOwnObjectPath } from "@/lib/media/upload-rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -419,27 +420,29 @@ export async function deleteOwnPost(postId: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+/**
+ * File a report for operators. The database function checks the kind, that the
+ * target exists and is not already hidden, that it is not the reporter's own,
+ * an hourly budget, and returns the open report already filed instead of a
+ * duplicate (migration 20261209170000_content_report_integrity.sql).
+ */
 export async function reportEntity(entityKind: string, entityId: string, reason: string): Promise<ActionResult> {
-  if (!isUuid(entityId)) return fail("That item is no longer available.");
+  if (!isReportEntityKind(entityKind) || !isUuid(entityId)) return fail("That item is no longer available.");
+  const parsed = parseReportReason(reason);
+  if (!parsed.ok) return fail(parsed.error);
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const trimmed = reason.trim().slice(0, 280);
-  if (!trimmed) return fail("Choose a reason.");
   const limited = await limitAction(`report:${auth.ctx.userId}`, 10, 60_000);
   if (limited) return limited;
-  const { error } = await auth.supabase.from("content_reports").insert({
-    reporter_id: auth.ctx.userId,
-    entity_kind: entityKind,
-    entity_id: entityId,
-    reason: trimmed,
-    status: "open",
+  const { data, error } = await auth.supabase.rpc("file_content_report", {
+    p_entity_kind: entityKind,
+    p_entity_id: entityId,
+    p_reason: parsed.value,
   });
-  if (error) {
-    if (error.code === "23505") return fail("You already reported this.");
-    return fail(error.message);
-  }
-  revalidatePath("/feed");
-  return { ok: true };
+  if (error) return fail(reportRefusalMessage(undefined));
+  const result = (data ?? {}) as { ok?: boolean; id?: string; reason?: string };
+  if (!result.ok) return fail(reportRefusalMessage(result.reason));
+  return { ok: true, id: result.id };
 }
 
 export async function reportPost(postId: string, reason: string): Promise<ActionResult> {

@@ -4,6 +4,7 @@ import { limitAction, notify } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { isValidThreadSlug, isVantageThreadUrl } from "@/lib/domain/forum";
+import { isReportResolution, reportResolutionRefusal } from "@/lib/domain/reports";
 import { isSafeStoragePath } from "@/lib/media/upload-rules";
 import {
   consoleRefusalMessage,
@@ -1137,9 +1138,8 @@ export async function adminTakeDownReported(reportId: string): Promise<ActionRes
   }
   if (result?.error) return fail("Could not take that down. Try again.");
   await operatorAudit(gate.auth.admin, gate.actorId, `takedown_${kind}`, kind, entityId, { detail: { report_id: reportId } });
-  const closed = await gate.auth.admin.from("content_reports").update({ status: "actioned" }).eq("id", reportId);
-  if (closed.error) return fail("Taken down, but the report could not be closed. Mark it actioned.");
-  await operatorAudit(gate.auth.admin, gate.actorId, "report_actioned", "content_report", reportId, { detail: { entity_kind: kind } });
+  const closed = await resolveOpenReport(gate.auth.admin, reportId, "actioned", gate.actorId);
+  if (!closed.ok) return fail(closed.error ?? "Taken down, but the report could not be closed. Mark it actioned.");
   revalidateAdmin();
   return { ok: true };
 }
@@ -1147,9 +1147,36 @@ export async function adminTakeDownReported(reportId: string): Promise<ActionRes
 export async function adminResolveReport(reportId: string, status: "actioned" | "dismissed"): Promise<ActionResult> {
   const gate = await gated();
   if (!gate.ok) return gate.result;
-  const { error } = await gate.auth.admin.from("content_reports").update({ status }).eq("id", reportId);
-  if (error) return fail(error.message);
-  await operatorAudit(gate.auth.admin, gate.actorId, `report_${status}`, "content_report", reportId);
+  if (!isUuid(reportId) || !isReportResolution(status)) return fail("That report is no longer available.");
+  const closed = await resolveOpenReport(gate.auth.admin, reportId, status, gate.actorId);
+  if (!closed.ok) return fail(closed.error ?? "Could not close that report. Try again.");
   revalidateAdmin();
+  return { ok: true };
+}
+
+/** Closes open reports on the same target via console_resolve_content_report (stamps reviewer, notifies reporters, audits). */
+async function resolveOpenReport(
+  admin: SupabaseClient,
+  reportId: string,
+  status: "actioned" | "dismissed",
+  actorId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const { data, error } = await admin.rpc("console_resolve_content_report", {
+    p_report_id: reportId,
+    p_status: status,
+    p_actor: actorId,
+  });
+  if (error) {
+    // Migration not applied yet: fall back to a plain close so operators are not stuck.
+    if (/function .*console_resolve_content_report/i.test(error.message) || error.code === "PGRST202") {
+      const legacy = await admin.from("content_reports").update({ status }).eq("id", reportId).eq("status", "open");
+      if (legacy.error) return { ok: false, error: legacy.error.message };
+      await operatorAudit(admin, actorId, `report_${status}`, "content_report", reportId);
+      return { ok: true };
+    }
+    return { ok: false, error: error.message };
+  }
+  const result = (data ?? {}) as { ok?: boolean; reason?: string };
+  if (!result.ok) return { ok: false, error: reportResolutionRefusal(result.reason) };
   return { ok: true };
 }

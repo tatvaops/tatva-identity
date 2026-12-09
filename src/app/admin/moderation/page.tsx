@@ -7,28 +7,32 @@ import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreatePostForm } from "@/features/admin/admin-create-forms";
+import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { adminHidePost, adminResolveReport, adminTakeDownReported } from "@/lib/admin/actions";
-import { listAdminChoices, listAdminPosts, listAdminReports } from "@/lib/admin/data";
+import { listAdminChoices, listAdminPosts, listAdminReports, loadAdminStats } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { REPORT_TAKEDOWN_KINDS } from "@/lib/domain/reports";
 
 export const metadata: Metadata = { title: "Moderation" };
 
 export default async function AdminModerationPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; reportsPage?: string; postsPage?: string }>;
+  searchParams: Promise<{ q?: string; reportsPage?: string; postsPage?: string; reports?: string }>;
 }>) {
   await requireOperatorPage("/admin/moderation");
   const params = await searchParams;
   const query = parseAdminQuery(params.q);
   const reportsPage = parseAdminPage(params.reportsPage);
   const postsPage = parseAdminPage(params.postsPage);
-  const [reports, posts, choices] = await Promise.all([
-    listAdminReports(reportsPage),
+  const reportFilter = params.reports === "all" ? "all" : "open";
+  const [reports, posts, choices, stats] = await Promise.all([
+    listAdminReports(reportsPage, reportFilter),
     listAdminPosts(query, postsPage),
     listAdminChoices(),
+    loadAdminStats(),
   ]);
-  const keep = { q: query, reportsPage: params.reportsPage, postsPage: params.postsPage };
+  const keep = { q: query, reportsPage: params.reportsPage, postsPage: params.postsPage, reports: params.reports };
   return (
     <div>
       <AdminHeader
@@ -37,8 +41,26 @@ export default async function AdminModerationPage({
       />
       <AdminCreatePostForm people={choices.people} organisations={choices.organisations} />
       <h2 className="mb-3 text-lg font-semibold">Reports</h2>
+      <AdminStatusTabs
+        items={[
+          {
+            href: "/admin/moderation",
+            label: "Open",
+            active: reportFilter === "open",
+            count: stats?.openReports,
+          },
+          {
+            href: "/admin/moderation?reports=all",
+            label: "All",
+            active: reportFilter === "all",
+          },
+        ]}
+      />
       {reports.rows.length === 0 ? (
-        <EmptyState title="No reports" body="People can report a post from the feed. Open reports stay here until an operator acts." />
+        <EmptyState
+          title={reportFilter === "open" ? "No open reports" : "No reports"}
+          body="People can report posts, passports and listings. Open reports stay here until an operator acts."
+        />
       ) : (
         <AdminTable caption="Reports" headers={["Reporter", "Target", "Reason", "Status", "When", "Actions"]}>
           {reports.rows.map((row) => (
@@ -52,8 +74,22 @@ export default async function AdminModerationPage({
                   "—"
                 )}
               </td>
-              <td className="px-3 py-3 text-xs text-muted-foreground">
-                {row.entity_kind} · {row.entity_id.slice(0, 8)}
+              <td className="px-3 py-3">
+                <p className="text-sm font-medium">{row.target?.label ?? `${row.entity_kind}`}</p>
+                <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="capitalize">{row.entity_kind}</span>
+                  {row.target?.held ? <Badge variant="warning">Already held</Badge> : null}
+                  {row.target?.adminHref ? (
+                    <Link href={row.target.adminHref} className="text-primary hover:underline">
+                      Console
+                    </Link>
+                  ) : null}
+                  {row.target?.href ? (
+                    <Link href={row.target.href} className="text-primary hover:underline">
+                      Public
+                    </Link>
+                  ) : null}
+                </p>
               </td>
               <td className="px-3 py-3">{row.reason ?? "—"}</td>
               <td className="px-3 py-3">
@@ -63,7 +99,7 @@ export default async function AdminModerationPage({
               <td className="px-3 py-3">
                 {row.status === "open" ? (
                   <div className="flex flex-wrap gap-1">
-                    {["post", "profile", "organisation", "job", "gig"].includes(row.entity_kind) ? (
+                    {REPORT_TAKEDOWN_KINDS.has(row.entity_kind) ? (
                       <AdminActionButton
                         label="Take down"
                         variant="destructive"
