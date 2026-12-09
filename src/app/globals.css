@@ -3,6 +3,20 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Drawn2 → Identiti token map (live drawn2.withtatva.ai, 2026-05)
+ * -----------------------------------------------------------------
+ * Drawn2 primary #c24400 (terracotta)  → Identiti --brand / --primary (vivid navy #1f35d8)
+ * Drawn2 ring #ff7043                  → Identiti --ring (navy glow #4f63ff)
+ * Drawn2 stage #f9fafb→#fff1ec→#ffe4d9 → Identiti warm paper + peach/navy washes
+ * Drawn2 fg stone-950 #0f172a          → Identiti --foreground / --ink
+ * Drawn2 muted stone-600 #4b5563       → Identiti --muted-foreground
+ * Drawn2 CTA pill + orange glow        → Identiti pill CTA + navy glow (--shadow-cta)
+ * Drawn2 nav rail white/92, r=20       → Identiti frosted header, r-xl surfaces
+ * Drawn2 Manrope + Newsreader          → Identiti --font-sans / --font-display
+ * Brand navy stays Identiti identity; atmosphere & chrome copy Drawn2 energy.
+ */
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -35,55 +49,63 @@
   --color-text-secondary: var(--text-secondary);
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
-  --font-sans: var(--font-source-sans), "Source Sans 3", ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-source-serif), "Source Serif 4", ui-serif, Georgia, serif;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --color-paper: var(--paper);
+  --color-peach: var(--peach);
+  --font-sans: var(--font-manrope), "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-display: var(--font-newsreader), "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --spacing-page: 1.5rem;
 }
 
 :root {
-  --background: #eef1f7;
-  --foreground: #0e1638;
-  --ink: #0b1028;
-  --ink-soft: #1a2248;
+  /* Warm paper stage (Drawn2 cream-peach energy) */
+  --background: #f7f4ef;
+  --foreground: #0f172a;
+  --ink: #0b1224;
+  --ink-soft: #161f36;
+  --paper: #f3efe9;
+  --peach: #ffe4d9;
   --card: #ffffff;
-  --card-foreground: #111a42;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #111a42;
-  --primary: #2437d4;
+  --popover-foreground: #0f172a;
+  /* Identiti navy — vivid, not dull slate */
+  --primary: #1f35d8;
   --primary-foreground: #ffffff;
-  --secondary: #eef1f5;
-  --secondary-foreground: #1c2bb3;
-  --muted: #f6f7fa;
-  /* Kept ≥4.5:1 on page ground and white surfaces. */
-  --muted-foreground: #4e5570;
-  --accent: #eef1f5;
-  --accent-foreground: #111a42;
+  --secondary: #eef0fb;
+  --secondary-foreground: #1a2bb8;
+  --muted: #f3efe9;
+  --muted-foreground: #4b5563;
+  --accent: #fff1ec;
+  --accent-foreground: #0f172a;
   --destructive: #be123c;
-  --border: #dde1ea;
-  --border-strong: #c0c6d4;
-  --input: #d4d9e4;
-  --ring: #2437d4;
+  --border: color-mix(in srgb, #0f172a 9%, white);
+  --border-strong: color-mix(in srgb, #0f172a 16%, white);
+  --input: color-mix(in srgb, #0f172a 12%, white);
+  --ring: #4f63ff;
   --verify: #0f7a56;
   --success: #0f7a56;
   --warning: #b45309;
-  --info: #2437d4;
-  --brand: #2437d4;
-  --brand-hover: #1c2bb3;
+  --info: #1f35d8;
+  --brand: #1f35d8;
+  --brand-hover: #1829b4;
   --surface: #ffffff;
-  --surface-muted: #f6f7fa;
+  --surface-muted: #f3efe9;
   --surface-elevated: #ffffff;
-  --text-secondary: #2f3654;
-  --shadow-xs: 0 1px 0 rgba(17, 26, 66, 0.05);
-  --shadow-sm: 0 1px 2px rgba(17, 26, 66, 0.06);
-  --shadow-md: 0 10px 28px rgba(17, 26, 66, 0.08);
-  --shadow-card: 0 1px 0 rgba(17, 26, 66, 0.05), 0 8px 24px rgba(17, 26, 66, 0.04);
-  --grid-line: rgba(255, 255, 255, 0.05);
-  --page-grid-line: color-mix(in srgb, var(--brand) 4%, transparent);
+  --text-secondary: #374151;
+  --shadow-xs: 0 1px 0 rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 10px 32px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 1px 0 rgba(15, 23, 42, 0.04), 0 8px 28px rgba(15, 23, 42, 0.06);
+  --shadow-float: 0 2px 4px rgba(15, 23, 42, 0.04), 0 18px 48px rgba(15, 23, 42, 0.1);
+  --shadow-cta: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent), 0 12px 40px -12px color-mix(in srgb, var(--brand) 42%, transparent);
+  --grid-line: rgba(255, 255, 255, 0.06);
+  --page-grid-line: color-mix(in srgb, var(--brand) 3.5%, transparent);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 140ms;
   --duration: 200ms;
   --duration-slow: 320ms;
@@ -96,12 +118,10 @@
   html {
     scroll-behavior: smooth;
     overflow-x: clip;
-    /* Keep anchor targets and focused controls clear of the sticky header (WCAG 2.4.11). */
-    scroll-padding-top: calc(3.5rem + env(safe-area-inset-top));
+    scroll-padding-top: calc(3.75rem + env(safe-area-inset-top));
   }
   @media (max-width: 1023.98px) {
     html {
-      /* ...and of the fixed mobile bottom nav. */
       scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom));
     }
   }
@@ -110,13 +130,14 @@
     overflow-x: clip;
     font-feature-settings: "ss01" on, "cv11" on;
     text-rendering: optimizeLegibility;
+    letter-spacing: -0.011em;
     background-color: var(--background);
+    /* Drawn2-style warm stage: cream → peach with navy wash */
     background-image:
-      radial-gradient(ellipse 90% 55% at 0% -10%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 55%),
-      radial-gradient(ellipse 60% 40% at 100% 0%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 50%),
-      linear-gradient(to right, var(--page-grid-line) 1px, transparent 1px),
-      linear-gradient(to bottom, var(--page-grid-line) 1px, transparent 1px);
-    background-size: auto, auto, 48px 48px, 48px 48px;
+      radial-gradient(ellipse 80% 55% at 0% -8%, color-mix(in srgb, var(--brand) 11%, transparent), transparent 58%),
+      radial-gradient(ellipse 70% 50% at 100% 0%, color-mix(in srgb, #ff8a5c 16%, transparent), transparent 55%),
+      radial-gradient(ellipse 55% 40% at 70% 100%, color-mix(in srgb, #ffe4d9 70%, transparent), transparent 60%),
+      linear-gradient(165deg, #f9fafb 0%, #fff6f1 48%, #ffe8dc 100%);
     background-attachment: fixed;
   }
   ::selection {
@@ -150,10 +171,6 @@
   }
 }
 
-/*
- * Phones: text fields below 16px make iOS Safari zoom the page on focus. Unlayered so it wins over
- * text-xs/text-sm utilities on fields; only applies below the md breakpoint.
- */
 @media (max-width: 767.98px) {
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
   textarea,
@@ -178,6 +195,7 @@
 @utility surface-panel {
   background: var(--surface);
   border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 
 @utility page-wrap {
@@ -192,15 +210,17 @@
   max-width: 1080px;
 }
 
-/** Compact ink strip for people/gig directories — atmosphere without empty half-viewport banners. */
+/** Compact directory hero — warm ink strip, not an empty navy void. */
 @utility passport-directory-hero {
   background-color: var(--ink);
   background-image:
-    radial-gradient(ellipse 80% 120% at 0% 50%, color-mix(in srgb, var(--brand) 28%, transparent), transparent 62%),
+    radial-gradient(ellipse 90% 140% at 0% 40%, color-mix(in srgb, var(--brand) 36%, transparent), transparent 58%),
+    radial-gradient(ellipse 50% 80% at 100% 0%, color-mix(in srgb, #ff8a5c 18%, transparent), transparent 50%),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px, 28px 28px;
-  border: 1px solid color-mix(in srgb, var(--brand) 35%, transparent);
+  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
 }
 
@@ -214,52 +234,63 @@
 
 @utility ink-wash {
   background:
-    radial-gradient(ellipse 80% 60% at 12% 0%, color-mix(in srgb, var(--brand) 28%, transparent), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 90% 20%, rgba(255, 255, 255, 0.06), transparent 50%),
+    radial-gradient(ellipse 80% 60% at 12% 0%, color-mix(in srgb, var(--brand) 34%, transparent), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 95% 20%, color-mix(in srgb, #ff8a5c 14%, transparent), transparent 50%),
     var(--ink);
 }
 
-/** Full-bleed marketing hero: ink grid + brand wash, first viewport. */
+/**
+ * Full-bleed marketing hero — Drawn2 light stage (cream→peach), not empty navy.
+ * Pair with dark type + navy CTAs.
+ */
 @utility marketing-hero {
-  background-color: var(--ink);
+  position: relative;
+  isolation: isolate;
+  background-color: #fff8f4;
   background-image:
-    radial-gradient(ellipse 90% 70% at 8% -10%, color-mix(in srgb, var(--brand) 32%, transparent), transparent 58%),
-    radial-gradient(ellipse 55% 45% at 100% 15%, rgba(255, 255, 255, 0.07), transparent 52%),
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+    radial-gradient(ellipse 70% 60% at 8% 0%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 55%),
+    radial-gradient(ellipse 55% 50% at 100% 10%, color-mix(in srgb, #ff8a5c 22%, transparent), transparent 52%),
+    linear-gradient(165deg, #f9fafb 0%, #fff1ec 48%, #ffe4d9 100%);
+}
+
+@utility chrome-float {
+  background: color-mix(in srgb, white 92%, transparent);
+  border: 1px solid color-mix(in srgb, #0f172a 8%, white);
+  box-shadow: var(--shadow-float);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 
 /*
  * --theme() inlines the stack here. A var(--font-display) reference resolves on
- * :root, where next/font's --font-source-serif (set on <body>) does not exist yet,
- * so every display heading silently fell back to the body sans stack.
+ * :root, where next/font's variable (set on <body>) does not exist yet.
  */
 @utility type-display {
   font-family: --theme(--font-display);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
 }
 
 @utility type-page {
-  font-size: 1.65rem;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
 }
 
 @utility type-section {
-  font-size: 1.125rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
+  font-size: 1.2rem;
+  font-weight: 500;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  font-family: --theme(--font-display);
 }
 
 @utility type-card {
   font-size: 0.9375rem;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   line-height: 1.3;
 }
 
@@ -273,7 +304,7 @@
 @utility type-micro {
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
@@ -313,12 +344,11 @@
     box-shadow var(--duration) var(--ease-out);
 }
 .lift:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
 }
 
-/* Extends a small control's pointer target to at least 44x44px without changing its visual size. */
 @utility hit-area {
   position: relative;
   &::after {
@@ -356,7 +386,6 @@
   }
 }
 
-/* Subtle staggered entrance for dense directory rows (respects reduced motion). */
 @keyframes directory-row-in {
   from {
     opacity: 0;

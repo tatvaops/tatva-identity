@@ -19,11 +19,11 @@ export function PageHeader({
   className?: string;
 }>) {
   return (
-    <header className={cn("mb-3.5 flex flex-wrap items-end justify-between gap-2.5 sm:mb-5 sm:gap-3.5", className)}>
+    <header className={cn("mb-4 flex flex-wrap items-end justify-between gap-2.5 sm:mb-6 sm:gap-3.5", className)}>
       <div className="min-w-0 max-w-3xl">
-        {eyebrow ? <Eyebrow className="mb-1">{eyebrow}</Eyebrow> : null}
-        <h1 className="type-display type-page text-[1.35rem] sm:text-[1.65rem]">{title}</h1>
-        {body ? <p className="mt-1.5 max-w-2xl text-sm leading-6 text-text-secondary">{body}</p> : null}
+        {eyebrow ? <Eyebrow className="mb-1.5">{eyebrow}</Eyebrow> : null}
+        <h1 className="type-display type-page text-[1.55rem] sm:text-[1.85rem]">{title}</h1>
+        {body ? <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary sm:text-[15px] sm:leading-7">{body}</p> : null}
       </div>
       {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
     </header>
@@ -46,7 +46,7 @@ export function Section({
   boxed?: boolean;
 }) {
   return (
-    <section className={cn(boxed ? "rounded-lg border border-border bg-white p-3.5 sm:p-4" : "space-y-3 sm:space-y-3.5", className)}>
+    <section className={cn(boxed ? "rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:p-4" : "space-y-3 sm:space-y-3.5", className)}>
       {title || action ? (
         <div className={cn("flex items-end justify-between gap-3 sm:gap-4", boxed && "mb-2.5 sm:mb-3")}>
           <div>

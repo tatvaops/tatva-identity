@@ -24,9 +24,9 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
         style={{
           margin: 0,
           minHeight: "100vh",
-          background: "#f4f5f8",
-          color: "#0b1028",
-          fontFamily: '"Source Sans 3", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+          background: "linear-gradient(165deg, #f9fafb 0%, #fff1ec 48%, #ffe4d9 100%)",
+          color: "#0f172a",
+          fontFamily: 'Manrope, "Segoe UI", system-ui, sans-serif',
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -40,9 +40,11 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
             width: "100%",
             maxWidth: "480px",
             background: "#ffffff",
-            border: "1px solid #dde1ea",
+            border: "1px solid rgba(15, 23, 42, 0.1)",
+            borderRadius: "16px",
             padding: "28px 24px",
             boxSizing: "border-box",
+            boxShadow: "0 8px 28px rgba(15, 23, 42, 0.06)",
           }}
         >
           <p
@@ -52,7 +54,7 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
               fontWeight: 600,
               letterSpacing: "0.08em",
               textTransform: "uppercase",
-              color: "#111a42",
+              color: "#1f35d8",
             }}
           >
             {product.name}
@@ -60,16 +62,17 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
           <h1
             style={{
               margin: "12px 0 0",
-              fontFamily: '"Source Serif 4", Georgia, "Times New Roman", serif',
+              fontFamily: 'Newsreader, Georgia, "Times New Roman", serif',
               fontSize: "28px",
-              fontWeight: 600,
-              lineHeight: 1.2,
-              color: "#111a42",
+              fontWeight: 500,
+              lineHeight: 1.15,
+              letterSpacing: "-0.03em",
+              color: "#0f172a",
             }}
           >
             Something went wrong
           </h1>
-          <p style={{ margin: "12px 0 0", fontSize: "14px", lineHeight: 1.6, color: "#3d4463" }}>
+          <p style={{ margin: "12px 0 0", fontSize: "14px", lineHeight: 1.6, color: "#4b5563" }}>
             This page couldn&apos;t load. Try again in a moment. If it keeps happening, go back to the home page.
           </p>
           <div style={{ marginTop: "20px", display: "flex", gap: "14px", alignItems: "center", flexWrap: "wrap" }}>
@@ -77,21 +80,23 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
               type="button"
               onClick={reset}
               style={{
-                background: "#2437d4",
+                background: "#1f35d8",
                 color: "#ffffff",
                 border: "none",
+                borderRadius: "9999px",
                 padding: "10px 18px",
                 fontSize: "14px",
                 fontWeight: 600,
                 cursor: "pointer",
                 fontFamily: "inherit",
+                boxShadow: "0 12px 40px -12px rgba(31, 53, 216, 0.42)",
               }}
             >
               Try again
             </button>
             {/* A plain anchor on purpose: the router may be what failed. */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-            <a href="/" style={{ fontSize: "14px", fontWeight: 500, color: "#2437d4" }}>
+            <a href="/" style={{ fontSize: "14px", fontWeight: 500, color: "#1f35d8" }}>
               Go to home
             </a>
           </div>

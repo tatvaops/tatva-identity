@@ -16,7 +16,7 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-white px-3.5 py-4 text-left motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 sm:px-4 sm:py-5",
+        "rounded-2xl border border-border bg-white/95 px-3.5 py-4 text-left shadow-[var(--shadow-xs)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1 motion-safe:duration-500 sm:px-4 sm:py-5",
         className,
       )}
       role="status"

@@ -125,9 +125,9 @@ export function JournalsFeedView({
   );
   return (
     <div className="min-w-0">
-      <section className="passport-directory-hero relative mb-4 overflow-hidden rounded-lg px-4 py-4 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:mb-5 sm:px-5 sm:py-4">
+      <section className="passport-directory-hero relative mb-4 overflow-hidden rounded-2xl px-4 py-4 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:mb-5 sm:px-5 sm:py-5">
         <p className="type-micro text-white/55">Site journals</p>
-        <h1 className="type-display mt-1 max-w-2xl text-[1.35rem] text-white sm:text-[1.55rem]">Live execution diaries</h1>
+        <h1 className="type-display mt-1 max-w-2xl text-[1.45rem] text-white sm:text-[1.7rem]">Live execution diaries</h1>
         <p className="mt-1.5 max-w-xl text-sm leading-6 text-white/70">
           Weekly field notes for procurement, labour, milestones and risk — a site timeline, not a verified project
           record. Does not hire, quote, or score sites.
@@ -138,7 +138,7 @@ export function JournalsFeedView({
       {mine}
 
       {pulse.published > 0 ? (
-        <dl className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:mb-5 sm:grid-cols-4">
+        <dl className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:mb-5 sm:grid-cols-4">
           {(
             [
               ["Published", pulse.published],
@@ -158,7 +158,7 @@ export function JournalsFeedView({
       <form
         role="search"
         aria-label="Filter site journals"
-        className="mb-4 flex flex-col gap-3 rounded-lg border border-border bg-white p-3 sm:mb-5 sm:p-3.5 lg:flex-row lg:items-end lg:gap-2.5"
+        className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-white/95 p-3 shadow-[var(--shadow-xs)] sm:mb-5 sm:p-3.5 lg:flex-row lg:items-end lg:gap-2.5"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);

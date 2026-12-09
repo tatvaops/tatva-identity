@@ -59,11 +59,11 @@ export function ForumsHubView({
           are set — IDENTITI does not invent forum threads.
         </p>
       ) : null}
-      <section className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
-        <div className="grid gap-3 p-3.5 sm:gap-3.5 sm:p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-4">
+      <section className="overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+        <div className="grid gap-3 p-4 sm:gap-3.5 sm:p-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-4">
           <div className="min-w-0">
             <IdentitiChip active>Vantage</IdentitiChip>
-            <h1 className="type-display mt-2 break-words text-[1.55rem] text-foreground sm:mt-2.5 sm:text-[1.95rem]">
+            <h1 className="type-display mt-2 break-words text-[1.65rem] text-foreground sm:mt-2.5 sm:text-[2.05rem]">
               {featured ? `${featured.name} discussions` : "Brand forum"}
             </h1>
             {featured ? <DemoBadge id={featured.id} className="mt-1.5" /> : null}
@@ -89,7 +89,7 @@ export function ForumsHubView({
             </div>
           </div>
           <span
-            className="hidden size-10 place-items-center rounded-md bg-secondary text-brand lg:grid"
+            className="hidden size-11 place-items-center rounded-2xl bg-secondary text-brand ring-1 ring-border/80 lg:grid"
             aria-hidden
           >
             <MessagesSquare className="size-4" />

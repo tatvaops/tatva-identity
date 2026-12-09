@@ -70,7 +70,7 @@ export function IdentityHeader({
 }) {
   return (
     <section
-      className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
+      className="overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
       aria-label={`${title} identity`}
     >
       <ProfileCover src={cover} />
@@ -220,7 +220,7 @@ export function IdentitiSection({
       id={id}
       className={cn(
         "min-w-0 scroll-mt-24",
-        boxed ? "rounded-lg border border-border bg-white p-3.5 sm:p-4" : "space-y-3 sm:space-y-3.5",
+        boxed ? "rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:p-4" : "space-y-3 sm:space-y-3.5",
         className,
       )}
     >

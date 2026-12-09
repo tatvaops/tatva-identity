@@ -5,11 +5,11 @@ import { publicMediaUrl } from "@/lib/media/public-url";
 import { cn } from "@/lib/utils";
 
 const INK_TONES: Record<string, string> = {
-  site: "from-slate-800 via-slate-700 to-[#1c2bb3]",
-  studio: "from-[#2437d4] via-slate-800 to-slate-700",
-  office: "from-[#1c2bb3] via-slate-800 to-slate-700",
-  workshop: "from-stone-800 via-slate-800 to-[#2437d4]",
-  plant: "from-zinc-800 via-slate-700 to-[#1c2bb3]",
+  site: "from-slate-800 via-slate-700 to-[#1f35d8]",
+  studio: "from-[#1f35d8] via-slate-800 to-slate-700",
+  office: "from-[#1526b0] via-slate-800 to-slate-700",
+  workshop: "from-stone-800 via-slate-800 to-[#1f35d8]",
+  plant: "from-zinc-800 via-slate-700 to-[#1f35d8]",
 };
 
 /**

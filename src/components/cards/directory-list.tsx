@@ -16,7 +16,7 @@ export function DirectoryList({
     <ul
       aria-label={ariaLabel}
       className={cn(
-        "directory-list divide-y divide-border/80 overflow-hidden rounded-lg border border-border bg-white shadow-[var(--shadow-card)]",
+        "directory-list divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)]",
         className,
       )}
     >
@@ -33,7 +33,7 @@ export function DirectoryListItem({
 }
 
 export const DIRECTORY_ROW =
-  "group relative flex min-h-[3.75rem] min-w-0 items-start gap-3 px-3 py-2.5 transition-[background-color,transform] duration-200 motion-reduce:transition-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-transparent before:transition-colors before:duration-200 hover:bg-brand/[0.04] hover:before:bg-brand focus-within:bg-brand/[0.04] focus-within:before:bg-brand active:scale-[0.997] motion-reduce:active:scale-100 sm:min-h-[4rem] sm:items-center sm:gap-3.5 sm:px-4 sm:py-3";
+  "group relative flex min-h-[3.75rem] min-w-0 items-start gap-3 px-3.5 py-3 transition-[background-color,transform] duration-200 motion-reduce:transition-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-transparent before:transition-colors before:duration-200 hover:bg-brand/[0.045] hover:before:bg-brand focus-within:bg-brand/[0.045] focus-within:before:bg-brand active:scale-[0.997] motion-reduce:active:scale-100 sm:min-h-[4rem] sm:items-center sm:gap-3.5 sm:px-4 sm:py-3.5";
 
 export const DIRECTORY_ROW_LINKED = cn(DIRECTORY_ROW, "cursor-pointer");
 

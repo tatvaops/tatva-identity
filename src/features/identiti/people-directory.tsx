@@ -76,7 +76,7 @@ function DirectoryFilters({
       </label>
       <button
         type="submit"
-        className="pressable h-11 w-full rounded-md bg-brand text-sm font-medium text-primary-foreground hover:bg-brand-hover lg:h-10"
+        className="pressable h-11 w-full rounded-full bg-brand text-sm font-medium text-primary-foreground shadow-[var(--shadow-cta)] hover:bg-brand-hover lg:h-10"
       >
         Apply filters
       </button>
@@ -236,7 +236,7 @@ export async function IdentitiPeopleDirectory({
         ]}
       />
       <FilterDrawer title="Filters">
-        <div className="h-fit rounded-lg border border-border bg-white p-3.5 sm:p-4">
+        <div className="h-fit rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:p-4">
           <DirectoryFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>
@@ -329,7 +329,7 @@ export function GigWorkerDirectory({
         ]}
       />
       <FilterDrawer title="Filters">
-        <div className="h-fit rounded-lg border border-border bg-white p-3.5 sm:p-4">
+        <div className="h-fit rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:p-4">
           <DirectoryFilters query={query} city={city} availability={availability} skill={skill} />
         </div>
       </FilterDrawer>

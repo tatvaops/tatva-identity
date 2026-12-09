@@ -119,7 +119,7 @@ function BrandFilters({
   categories: string[];
 }>) {
   return (
-    <form method="get" className="h-fit space-y-3.5 rounded-lg border border-border bg-white p-3.5 shadow-[var(--shadow-xs)] sm:space-y-4 sm:p-4">
+    <form method="get" className="h-fit space-y-3.5 rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:space-y-4 sm:p-4">
       <fieldset className="space-y-2">
         <legend className={fieldLabel}>Search</legend>
         <label className="sr-only" htmlFor="brand-q">
@@ -173,7 +173,7 @@ function BrandFilters({
       </fieldset>
       <button
         type="submit"
-        className="pressable h-11 w-full rounded-md bg-brand text-sm font-medium text-primary-foreground hover:bg-brand-hover lg:h-10"
+        className="pressable h-11 w-full rounded-full bg-brand text-sm font-medium text-primary-foreground shadow-[var(--shadow-cta)] hover:bg-brand-hover lg:h-10"
       >
         Apply filters
       </button>
@@ -197,7 +197,7 @@ function DirectoryStats({ brands }: Readonly<{ brands: IdentitiBrand[] }>) {
   return (
     <dl
       className={cn(
-        "mb-4 grid overflow-hidden rounded-lg border border-border bg-white shadow-[var(--shadow-xs)] sm:mb-5",
+        "mb-4 grid overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-xs)] sm:mb-5",
         items.length === 2 && "grid-cols-2",
         items.length === 3 && "grid-cols-3",
         items.length >= 4 && "grid-cols-2 sm:grid-cols-4",
@@ -325,7 +325,7 @@ export function BrandDirectory({
             </Link>
             <Link
               href="/companies/new"
-              className="inline-flex h-9 items-center rounded-md bg-brand px-3 text-sm font-medium text-white hover:bg-brand-hover"
+              className="inline-flex h-9 items-center rounded-full bg-brand px-4 text-sm font-medium text-white shadow-[var(--shadow-cta)] hover:bg-brand-hover"
             >
               {copy.invite}
             </Link>

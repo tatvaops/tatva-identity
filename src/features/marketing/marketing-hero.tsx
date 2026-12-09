@@ -13,16 +13,16 @@ export function MarketingHeroSection({
   visual: ReactNode;
 }>) {
   const reduce = useReducedMotion();
-  const from = reduce ? false : { opacity: 0, y: 10 };
+  const from = reduce ? false : { opacity: 0, y: 14 };
   const animate = reduce ? undefined : { opacity: 1, y: 0 };
   return (
-    <section className="marketing-hero relative flex flex-col text-white">
-      <div className="page-wrap grid items-center gap-6 px-4 py-8 sm:px-6 sm:py-9 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-8 lg:py-10 lg:min-h-[min(34rem,calc(100dvh-3.5rem))]">
+    <section className="marketing-hero relative flex flex-col text-foreground">
+      <div className="page-wrap grid items-center gap-7 px-4 py-10 sm:px-6 sm:py-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:gap-10 lg:py-14 lg:min-h-[min(36rem,calc(100dvh-4rem))]">
         <motion.div
           className="min-w-0"
           initial={from}
           animate={animate}
-          transition={{ duration: 0.55, ease: EASE }}
+          transition={{ duration: 0.6, ease: EASE }}
         >
           {copy}
         </motion.div>
@@ -30,7 +30,7 @@ export function MarketingHeroSection({
           className="min-w-0 lg:justify-self-end"
           initial={from}
           animate={animate}
-          transition={{ duration: 0.62, ease: EASE, delay: reduce ? 0 : 0.08 }}
+          transition={{ duration: 0.68, ease: EASE, delay: reduce ? 0 : 0.1 }}
         >
           {visual}
         </motion.div>

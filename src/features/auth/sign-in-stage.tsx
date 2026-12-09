@@ -41,17 +41,21 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
     >
       {/* Solid ink panel — brand + form always sit on opaque ink, never on the photo. */}
       <section className="relative z-10 flex w-full flex-1 flex-col bg-ink px-4 sm:px-6 lg:max-w-[26rem] lg:flex-none lg:shadow-[12px_0_48px_rgba(11,16,40,0.45)] xl:max-w-[28rem]">
-        <div className="py-2 sm:py-2.5">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_0%_0%,color-mix(in_srgb,var(--brand)_34%,transparent),transparent_55%),radial-gradient(ellipse_50%_40%_at_100%_100%,color-mix(in_srgb,#c24400_18%,transparent),transparent_50%)]"
+        />
+        <div className="relative py-2 sm:py-2.5">
           <Link
             href="/"
-            className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
           >
             <ArrowLeft className="size-4" aria-hidden />
             {backLabel}
           </Link>
         </div>
 
-        <div className="flex flex-1 flex-col justify-center pt-4 pb-8 sm:pb-10 lg:pb-12">
+        <div className="relative flex flex-1 flex-col justify-center pt-4 pb-8 sm:pb-10 lg:pb-12">
           <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 motion-safe:ease-out">
             <IdentitiLockup size="panel" tone="inverse" showMark showRule />
           </div>

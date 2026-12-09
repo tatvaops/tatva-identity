@@ -1,15 +1,79 @@
-export const ADMIN_NAV = [
-  { href: "/admin", label: "Overview", description: "Queues and platform volume" },
-  { href: "/admin/verifications", label: "Verifications", description: "File or review passport checks" },
-  { href: "/admin/people", label: "People", description: "Add people, photos, flags and hide" },
-  { href: "/admin/organisations", label: "Organisations", description: "Add brands, media, products and credentials" },
-  { href: "/admin/projects", label: "Projects", description: "Add projects, covers and video" },
-  { href: "/admin/site-journals", label: "Site journals", description: "Review weekly execution diaries" },
-  { href: "/admin/opportunities", label: "Jobs & gigs", description: "Publish or close listings" },
-  { href: "/admin/contacts", label: "Contacts", description: "Vendor requests, messages and applications" },
-  { href: "/admin/moderation", label: "Moderation", description: "Publish posts, hide rows, reports" },
-  { href: "/admin/activity", label: "Activity", description: "First-party events from the last 7 days" },
-  { href: "/admin/audit", label: "Audit", description: "What operators changed" },
-  { href: "/admin/forums", label: "Forums", description: "Vantage thread mappings and AI source" },
-  { href: "/admin/settings", label: "Settings", description: "Demo data, operators and credentials" },
-] as const;
+export type AdminNavItem = {
+  href: string;
+  label: string;
+  description: string;
+  keywords?: readonly string[];
+};
+
+export type AdminNavGroup = {
+  id: string;
+  label: string | null;
+  items: readonly AdminNavItem[];
+};
+
+/**
+ * Operator IA: queues first, then directory (people → brands → projects → careers),
+ * then network surfaces, then system. Flat `ADMIN_NAV` stays available for jump/search.
+ */
+export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
+  {
+    id: "home",
+    label: null,
+    items: [{ href: "/admin", label: "Overview", description: "Command center — queues and health", keywords: ["home", "dashboard", "command"] }],
+  },
+  {
+    id: "queues",
+    label: "Needs action",
+    items: [
+      { href: "/admin/verifications", label: "Verifications", description: "File or review passport checks", keywords: ["passport", "identity", "approve"] },
+      { href: "/admin/site-journals", label: "Site journals", description: "Review weekly execution diaries", keywords: ["journals", "diary", "publish"] },
+      { href: "/admin/moderation", label: "Moderation", description: "Publish posts, hide rows, reports", keywords: ["reports", "posts", "feed"] },
+      { href: "/admin/contacts", label: "Contacts / inbox", description: "Vendor requests, messages and applications", keywords: ["inbox", "messages", "applications", "vendors"] },
+    ],
+  },
+  {
+    id: "directory",
+    label: "Directory",
+    items: [
+      { href: "/admin/people", label: "People", description: "Passports, photos, flags and hide", keywords: ["passports", "profiles", "members"] },
+      {
+        href: "/admin/organisations",
+        label: "Organisations / brands",
+        description: "Companies, brands, media and credentials",
+        keywords: ["brands", "companies", "orgs"],
+      },
+      { href: "/admin/projects", label: "Projects", description: "Covers, video and verification", keywords: ["sites", "builds"] },
+      {
+        href: "/admin/opportunities",
+        label: "Careers / jobs",
+        description: "Publish or close jobs and gigs",
+        keywords: ["jobs", "gigs", "listings", "careers", "hiring"],
+      },
+    ],
+  },
+  {
+    id: "network",
+    label: "Network",
+    items: [
+      { href: "/admin/forums", label: "Forums", description: "Vantage thread mappings and AI source", keywords: ["vantage", "discuss", "threads", "mapping"] },
+      { href: "/admin/activity", label: "Activity", description: "First-party events from the last 7 days", keywords: ["analytics", "events"] },
+      { href: "/admin/audit", label: "Audit", description: "What operators changed", keywords: ["log", "history"] },
+    ],
+  },
+  {
+    id: "system",
+    label: "System",
+    items: [
+      {
+        href: "/admin/settings",
+        label: "Settings",
+        description: "Demo data, operators, TatvaOps and Vantage",
+        keywords: ["env", "whatsapp", "otp", "credentials", "seed"],
+      },
+    ],
+  },
+];
+
+export const ADMIN_NAV: readonly AdminNavItem[] = ADMIN_NAV_GROUPS.flatMap(
+  (group): readonly AdminNavItem[] => group.items,
+);

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Source_Sans_3, Source_Serif_4 } from "next/font/google";
+import { Manrope, Newsreader } from "next/font/google";
 import { cookies } from "next/headers";
 import { AppProviders } from "@/components/providers/app-providers";
 import { product } from "@/lib/config";
@@ -7,16 +7,17 @@ import { LOCALE_COOKIE, parseLocale } from "@/lib/i18n";
 import { SITE_SHORT_NAME, TITLE_TEMPLATE, metadataBase } from "@/lib/seo/site";
 import "./globals.css";
 
-const sans = Source_Sans_3({
+/* Drawn2-caliber stacks: Manrope UI + Newsreader display. */
+const sans = Manrope({
   subsets: ["latin"],
-  variable: "--font-source-sans",
+  variable: "--font-manrope",
   weight: ["400", "500", "600", "700"],
 });
 
-const display = Source_Serif_4({
+const display = Newsreader({
   subsets: ["latin"],
-  variable: "--font-source-serif",
-  weight: ["400", "600"],
+  variable: "--font-newsreader",
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -34,7 +35,7 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
-  themeColor: "#111a42",
+  themeColor: "#1f35d8",
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

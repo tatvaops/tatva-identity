@@ -33,10 +33,10 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "whitespace-nowrap border-b-2 px-2.5 py-3 text-[13px] font-semibold tracking-[-0.01em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold tracking-[-0.015em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         active
-          ? "border-brand text-foreground"
-          : "border-transparent text-foreground/70 hover:text-foreground",
+          ? "bg-secondary text-brand"
+          : "text-foreground/65 hover:bg-white/70 hover:text-foreground",
       )}
     >
       {label}
@@ -79,22 +79,23 @@ export function GlobalHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-white/95 pt-[env(safe-area-inset-top)] shadow-[0_1px_0_rgba(17,26,66,0.04)] backdrop-blur-md">
-      <div className="page-wrap flex h-[3.25rem] min-w-0 items-center gap-2 px-3 sm:h-14 sm:gap-3.5 sm:px-6">
-        <Wordmark />
-        <nav className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex" aria-label="Primary">
-          {primary.map((item) => {
-            const onOwnProfile =
-              Boolean(profile) &&
-              pathname === profileHref &&
-              (item.href === "/gig-workers" || item.href === "/professionals");
-            const active = pathname.startsWith(item.href) && !onOwnProfile;
-            return <NavLink key={item.href} href={item.href} label={item.label} active={active} />;
-          })}
-          {isPlatformAdmin ? <NavLink href="/admin" label="Admin" active={pathname.startsWith("/admin")} /> : null}
-        </nav>
+    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
+      <div className="page-wrap px-2 pt-2 sm:px-4 sm:pt-2.5">
+        <div className="chrome-float flex h-12 min-w-0 items-center gap-2 rounded-[20px] px-3 sm:h-[3.25rem] sm:gap-3.5 sm:px-4">
+          <Wordmark />
+          <nav className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex" aria-label="Primary">
+            {primary.map((item) => {
+              const onOwnProfile =
+                Boolean(profile) &&
+                pathname === profileHref &&
+                (item.href === "/gig-workers" || item.href === "/professionals");
+              const active = pathname.startsWith(item.href) && !onOwnProfile;
+              return <NavLink key={item.href} href={item.href} label={item.label} active={active} />;
+            })}
+            {isPlatformAdmin ? <NavLink href="/admin" label="Admin" active={pathname.startsWith("/admin")} /> : null}
+          </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="sm" className="hidden lg:inline-flex xl:hidden">
@@ -252,6 +253,7 @@ export function GlobalHeader() {
             </Button>
           )}
         </div>
+        </div>
       </div>
     </header>
   );
@@ -284,7 +286,7 @@ export function MobileBottomNav() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-white/92 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_32px_rgba(15,23,42,0.06)] backdrop-blur-md md:hidden"
       aria-label="Mobile"
     >
       <ul className="grid grid-cols-6">
