@@ -24,7 +24,7 @@ import {
 import { limitAction, notify } from "@/lib/actions/notify";
 import { slugify } from "@/lib/domain/slug";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
-import { handleIsGenerated, handleIsReserved, normalizeHandle, ONBOARDING_STEPS, shouldClaimOnboardingHandle } from "@/lib/domain/onboarding";
+import { handleBlocksPublicClaim, normalizeHandle, ONBOARDING_STEPS, shouldClaimOnboardingHandle } from "@/lib/domain/onboarding";
 import { availabilityPatchSchema, availabilityUpdates, profileAboutUpdates, updateOwnProfile } from "@/lib/data/profile-write";
 import { ACTION_LIMITS, isUniqueViolation } from "@/lib/actions/action-guards";
 import type { OccupationMode } from "@/lib/types/identity";
@@ -52,7 +52,7 @@ async function claimHandle(
 ) {
   const handle = normalizeHandle(raw);
   const parsed = handleSchema.safeParse(handle);
-  if (!parsed.success || handleIsReserved(handle) || handleIsGenerated(handle)) {
+  if (!parsed.success || handleBlocksPublicClaim(handle)) {
     return { error: "Choose a public handle with 3–64 letters, numbers or hyphens." as const, handle: null };
   }
   const existing = await supabase.from("profiles").select("id").eq("handle", handle).maybeSingle();

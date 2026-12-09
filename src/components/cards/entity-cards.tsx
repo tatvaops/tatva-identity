@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/identity/demo-badge";
-import { Banknote, Building2, Clock, MapPin } from "lucide-react";
+import { Banknote, Building2, ChevronRight, Clock, MapPin } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { InitialsAvatar } from "@/components/identity/visuals";
@@ -196,6 +196,67 @@ export function CompanyCard({ org }: { org: Organisation; following?: boolean })
         </div>
       </div>
     </article>
+  );
+}
+
+/** Editorial careers listing row — divider-led, not a card shell. */
+export function CareerJobRow({
+  job,
+  organisationName,
+  hrefBase = "/careers",
+  sharedSkills = [],
+}: Readonly<{
+  job: JobPost;
+  organisationName?: string;
+  hrefBase?: "/jobs" | "/careers";
+  sharedSkills?: string[];
+}>) {
+  const meta = [
+    job.city,
+    humanize(job.employmentType),
+    job.experienceLabel,
+    job.salaryLabel,
+  ].filter(Boolean);
+  return (
+    <Link
+      href={`${hrefBase}/${job.id}`}
+      className="group grid gap-3 border-b border-border py-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-6 sm:py-6"
+    >
+      <div className="min-w-0">
+        <p className="type-micro truncate text-brand">{organisationName ?? "Organisation"}</p>
+        <p className="mt-1.5 break-words text-lg font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-xl">
+          {job.title}
+        </p>
+        {meta.length > 0 ? (
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{meta.join(" · ")}</p>
+        ) : null}
+        {job.skills.length > 0 ? (
+          <p className="mt-2 line-clamp-1 text-sm text-text-secondary">
+            Skills: {job.skills.slice(0, 5).join(", ")}
+            {job.skills.length > 5 ? ` +${job.skills.length - 5}` : ""}
+          </p>
+        ) : null}
+        {sharedSkills.length > 0 ? (
+          <p className="mt-2 text-xs leading-5 text-text-secondary">
+            Overlaps your passport: {sharedSkills.slice(0, 3).join(", ")}
+            {sharedSkills.length > 3 ? ` +${sharedSkills.length - 3}` : ""}
+          </p>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-col items-start gap-2 sm:items-end sm:text-right">
+        <span className="flex flex-wrap items-center gap-1.5 sm:justify-end">
+          <DemoBadge id={job.id} />
+          <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
+        </span>
+        <p className="type-meta">
+          Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}
+        </p>
+        <span className="inline-flex items-center gap-1 text-sm font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 sm:opacity-100">
+          View role
+          <ChevronRight className="size-3.5" aria-hidden />
+        </span>
+      </div>
+    </Link>
   );
 }
 

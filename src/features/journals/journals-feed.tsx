@@ -6,7 +6,6 @@ import { MapPin, NotebookPen, Search } from "lucide-react";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { EmptyState } from "@/components/states/empty-state";
-import { PageHeader } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SiteJournalProject } from "@/lib/domain/site-journal";
@@ -116,13 +115,17 @@ export function JournalsFeedView({
     </Button>
   );
   return (
-    <div>
-      <PageHeader
-        eyebrow="Site journals"
-        title="Live execution diaries"
-        body="Weekly field updates for procurement, labour, milestones and risk. This is not a Vertex site record and it does not hire or quote."
-        action={startAction}
-      />
+    <div className="min-w-0">
+      <section className="passport-directory-hero relative -mx-3 mb-8 overflow-hidden px-5 py-10 text-white sm:-mx-6 sm:px-8 sm:py-12">
+        <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
+        <p className="type-micro mt-2 text-white/55">Site journals</p>
+        <h1 className="type-display mt-4 max-w-2xl text-3xl text-white sm:text-[2.35rem]">Live execution diaries</h1>
+        <p className="mt-4 max-w-xl text-sm leading-7 text-white/72 sm:text-[15px]">
+          Weekly field notes for procurement, labour, milestones and risk — read as a timeline from the site, not a
+          verified project record. Does not hire, quote or score sites.
+        </p>
+        <div className="mt-6">{startAction}</div>
+      </section>
 
       {mine}
 
@@ -254,10 +257,20 @@ export function JournalsFeedView({
           />
         )
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {journals.map((journal) => (
-            <li key={journal.id} className="min-w-0">
-              <JournalCard journal={journal} />
+        <ul className="relative space-y-0">
+          {journals.map((journal, index) => (
+            <li key={journal.id} className="relative min-w-0 pl-0 lg:pl-10">
+              <span
+                className="absolute top-8 hidden h-[calc(100%+1rem)] w-px bg-border lg:left-[15px] lg:block"
+                aria-hidden
+              />
+              <span
+                className="absolute top-8 hidden size-[9px] -translate-x-1/2 rounded-full border-2 border-brand bg-white lg:left-[15px] lg:block"
+                aria-hidden
+              />
+              <div className={cn("pb-6 lg:pb-8", index === 0 && "lg:pt-0")}>
+                <JournalCard journal={journal} />
+              </div>
             </li>
           ))}
         </ul>

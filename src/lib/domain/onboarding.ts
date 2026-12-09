@@ -1,4 +1,5 @@
 import { isValidHandle, suggestedHandle } from "@/lib/admin/create-helpers";
+import { isReservedOperatorHandle } from "@/lib/admin/bootstrap";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import type { OccupationMode, PublicProfile } from "@/lib/types/identity";
 
@@ -56,6 +57,11 @@ export function handleIsReserved(handle: string) {
   return RESERVED_HANDLES.has(handle);
 }
 
+/** Static route handles, generated signup handles, and env-listed operator bootstrap handles. */
+export function handleBlocksPublicClaim(handle: string, env: Record<string, string | undefined> = process.env) {
+  return handleIsReserved(handle) || handleIsGenerated(handle) || isReservedOperatorHandle(handle, env);
+}
+
 export function handleIsGenerated(handle: string) {
   return handle.startsWith("u-");
 }
@@ -106,7 +112,7 @@ export function defaultHandleFromName(name: string) {
 export function shouldClaimOnboardingHandle(handle?: string | null, skipHandle?: boolean) {
   if (skipHandle) return false;
   const normalised = normalizeHandle(handle ?? "");
-  if (!normalised || handleIsGenerated(normalised) || handleIsReserved(normalised)) return false;
+  if (!normalised || handleBlocksPublicClaim(normalised)) return false;
   return isValidHandle(normalised);
 }
 

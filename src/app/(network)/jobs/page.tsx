@@ -3,6 +3,8 @@ import { JobsView } from "@/features/jobs/jobs-gigs";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/section";
 
+export const revalidate = 60;
+
 export default async function JobsPage({
   searchParams,
 }: {

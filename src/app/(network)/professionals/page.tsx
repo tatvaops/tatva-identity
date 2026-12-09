@@ -5,6 +5,8 @@ import { QueryNotice } from "@/components/states/empty-state";
 
 const PAGE_SIZE = 24;
 
+export const revalidate = 60;
+
 export default async function ProfessionalsPage({
   searchParams,
 }: {

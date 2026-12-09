@@ -7,7 +7,7 @@ import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { CARD_SHELL_LINKED, CARD_TITLE, CardMeta, STRETCHED_LINK } from "@/components/cards/entity-cards";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
-import { initialsFromName } from "@/lib/domain/passport-strength";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
 import type { IdentitiBrand } from "@/lib/data/identiti";
 
@@ -65,7 +65,14 @@ function BrandCard({ brand, href }: Readonly<{ brand: IdentitiBrand; href: strin
   const summary = brand.tagline || brand.about;
   return (
     <article className={CARD_SHELL_LINKED}>
-      <PhotoFrame src={brand.coverPath} alt="" className="aspect-[16/9] w-full" />
+      <PhotoFrame
+        src={brand.coverPath}
+        alt=""
+        className="aspect-[16/9] w-full"
+        fallbackLabel={initialsFromName(brand.name)}
+        fallbackHue={hueFromId(brand.id)}
+        fallbackTone="office"
+      />
       <div className="flex min-w-0 flex-1 flex-col px-4 pb-4 sm:px-5 sm:pb-5">
         <InitialsAvatar
           initials={initialsFromName(brand.name)}

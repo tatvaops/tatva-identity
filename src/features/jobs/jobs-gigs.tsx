@@ -1,11 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { GigCard, JobCard } from "@/components/cards/entity-cards";
+import { CareerJobRow, GigCard, JobCard } from "@/components/cards/entity-cards";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
 import { PageNav } from "@/components/layout/page-nav";
 import { Input } from "@/components/ui/input";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
-import { getOrganisationById, listGigs, listJobs } from "@/lib/data/network";
+import { getOrganisationsByIds, listGigs, listJobs } from "@/lib/data/network";
 import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
 import { pageSkillOverlapSummary } from "@/lib/domain/opening-fit";
 
@@ -84,7 +84,8 @@ export async function JobsView({
     listJobs({ city, employmentType }, { page, pageSize: PAGE_SIZE }),
     loadViewerOpening(),
   ]);
-  const names = await Promise.all(jobs.data.map((j) => getOrganisationById(j.organisationId)));
+  const orgRows = await getOrganisationsByIds(jobs.data.map((j) => j.organisationId));
+  const orgById = new Map(orgRows.map((org) => [org.id, org]));
   const isCareers = basePath === "/careers";
   const filtered = Boolean(city?.trim() || employmentType);
   const overlaps = jobs.data.map(
@@ -158,14 +159,26 @@ export async function JobsView({
               }
             />
           )
+        ) : isCareers ? (
+          <div className="border-t border-border">
+            {jobs.data.map((j, i) => (
+              <CareerJobRow
+                key={j.id}
+                job={j}
+                organisationName={orgById.get(j.organisationId)?.name}
+                hrefBase="/careers"
+                sharedSkills={overlaps[i] ?? []}
+              />
+            ))}
+          </div>
         ) : (
           <ul className="grid gap-3">
             {jobs.data.map((j, i) => (
               <li key={j.id} className="min-w-0">
                 <JobCard
                   job={j}
-                  organisationName={names[i]?.data?.name}
-                  hrefBase={isCareers ? "/careers" : "/jobs"}
+                  organisationName={orgById.get(j.organisationId)?.name}
+                  hrefBase="/jobs"
                   sharedSkills={overlaps[i] ?? []}
                 />
               </li>
@@ -183,7 +196,8 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
     listGigs({ city, trade }, { page, pageSize: PAGE_SIZE }),
     loadViewerOpening(),
   ]);
-  const names = await Promise.all(gigs.data.map((g) => getOrganisationById(g.organisationId)));
+  const orgRows = await getOrganisationsByIds(gigs.data.map((g) => g.organisationId));
+  const orgById = new Map(orgRows.map((org) => [org.id, org]));
   const filtered = Boolean(city?.trim() || trade?.trim());
   const overlaps = gigs.data.map(
     (gig) => comparisonForListing(viewer, { labels: gig.trade ? [gig.trade] : [], place: gig.siteName }).sharedLabels,
@@ -245,7 +259,7 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
           <ul className="grid gap-3">
             {gigs.data.map((g, i) => (
               <li key={g.id} className="min-w-0">
-                <GigCard gig={g} organisationName={names[i]?.data?.name} sharedSkills={overlaps[i] ?? []} />
+                <GigCard gig={g} organisationName={orgById.get(g.organisationId)?.name} sharedSkills={overlaps[i] ?? []} />
               </li>
             ))}
           </ul>

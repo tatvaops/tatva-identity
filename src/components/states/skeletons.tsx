@@ -143,6 +143,41 @@ export function DirectorySkeleton() {
   );
 }
 
+/** Matches filter sidebar + card grid on company and people directories. */
+export function FilteredDirectorySkeleton() {
+  return (
+    <div
+      className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[260px_minmax(0,1fr)]"
+      aria-busy="true"
+      aria-label="Loading directory"
+    >
+      <div className="surface-card hidden space-y-4 p-4 lg:block">
+        <SkeletonPulse className="h-3 w-20" />
+        <SkeletonPulse className="h-11 w-full" />
+        <SkeletonPulse className="h-3 w-16" />
+        <SkeletonPulse className="h-11 w-full" />
+        <SkeletonPulse className="h-11 w-full" />
+      </div>
+      <div className="min-w-0 space-y-3">
+        <SkeletonPulse className="h-4 w-48" />
+        <DirectorySkeleton />
+      </div>
+    </div>
+  );
+}
+
+export function DirectoryPageSkeleton({ action }: Readonly<{ action?: boolean }>) {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading page">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SkeletonPulse className="h-7 w-36" />
+        {action ? <SkeletonPulse className="h-11 w-44 sm:h-10" /> : null}
+      </div>
+      <FilteredDirectorySkeleton />
+    </div>
+  );
+}
+
 export function SearchSkeleton() {
   return (
     <div className="space-y-6" aria-busy="true" aria-label="Loading search results">

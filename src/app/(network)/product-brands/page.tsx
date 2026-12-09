@@ -1,9 +1,11 @@
 import { BrandDirectory } from "@/features/identiti/brand-directory";
-import { listIdentitiBrands } from "@/lib/data/identiti";
+import { getCachedIdentitiBrands } from "@/lib/data/identiti";
 import { QueryNotice } from "@/components/states/empty-state";
 
+export const revalidate = 60;
+
 export default async function ProductBrandsPage() {
-  const brands = await listIdentitiBrands("product_brand");
+  const brands = await getCachedIdentitiBrands("product_brand");
   return (
     <>
       <QueryNotice configured={brands.meta.configured} error={brands.meta.error} />

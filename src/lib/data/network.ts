@@ -355,6 +355,9 @@ export const getProjectBySlug = cache(async function getProjectBySlug(slug: stri
   return itemOk(byId.data ? mapProject(byId.data) : null);
 });
 
+const JOB_LIST_COLUMNS =
+  "id, organisation_id, recruiter_profile_id, title, city, employment_type, experience_label, salary_label, skills, description, responsibilities, requirements, easy_apply, closed_at, created_at";
+
 export async function listJobs(
   filters: { city?: string; employmentType?: string; query?: string } = {},
   options: ListOptions = {},
@@ -362,7 +365,11 @@ export async function listJobs(
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
   const query = sanitizeFilter(filters.query);
-  let q = supabase.from("job_posts").select("*", { count: "exact" }).is("closed_at", null).order("created_at", { ascending: false });
+  let q = supabase
+    .from("job_posts")
+    .select(JOB_LIST_COLUMNS, { count: "exact" })
+    .is("closed_at", null)
+    .order("created_at", { ascending: false });
   if (filters.city) q = q.ilike("city", `%${sanitizeFilter(filters.city)}%`);
   if (filters.employmentType) q = q.eq("employment_type", filters.employmentType);
   if (query) q = q.or(`title.ilike.%${query}%,description.ilike.%${query}%`);
@@ -383,6 +390,9 @@ export const getJob = cache(async function getJob(id: string): Promise<ItemResul
   return itemOk(data ? mapJob(data) : null);
 });
 
+const GIG_LIST_COLUMNS =
+  "id, organisation_id, title, site_name, project_id, trade, shift_label, pay_label, distance_km, start_label, seats, duration, description, closed_at, created_at";
+
 export async function listGigs(
   filters: { city?: string; trade?: string; query?: string } = {},
   options: ListOptions = {},
@@ -391,7 +401,11 @@ export async function listGigs(
   if (!supabase) return unconfiguredList();
   const query = sanitizeFilter(filters.query || filters.trade);
   const city = sanitizeFilter(filters.city);
-  let q = supabase.from("gig_posts").select("*", { count: "exact" }).is("closed_at", null).order("created_at", { ascending: false });
+  let q = supabase
+    .from("gig_posts")
+    .select(GIG_LIST_COLUMNS, { count: "exact" })
+    .is("closed_at", null)
+    .order("created_at", { ascending: false });
   if (filters.trade) q = q.ilike("trade", `%${sanitizeFilter(filters.trade)}%`);
   if (city) q = q.or(`site_name.ilike.%${city}%,trade.ilike.%${city}%`);
   if (query && !filters.trade) q = q.or(`title.ilike.%${query}%,trade.ilike.%${query}%,site_name.ilike.%${query}%`);

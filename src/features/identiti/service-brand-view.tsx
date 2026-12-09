@@ -31,6 +31,7 @@ import {
 } from "@/features/identiti/identiti-chrome";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import { cn } from "@/lib/utils";
+import { motion, useReducedMotion } from "framer-motion";
 
 const FIT_COPY: Record<string, string> = { strong: "Strong match", good: "Good match", clarify: "Clarify" };
 const FIT_VARIANT: Record<string, "verify" | "warning"> = { strong: "verify", good: "verify", clarify: "warning" };
@@ -98,9 +99,13 @@ export function ServiceBrandView({
   const delivered = performance?.completedProjects ?? projects.length;
   const performanceHint = performance ? performance.provenanceLabel : null;
   const hasCapacity = brand.deliverySlots != null || brand.designLeadWeeks != null || brand.activeCities != null;
+  const reduce = useReducedMotion();
+  const reveal = reduce ? undefined : { opacity: 0, y: 10 };
+  const shown = reduce ? undefined : { opacity: 1, y: 0 };
 
   return (
     <div className="content-wrap space-y-5 pb-14 sm:space-y-6">
+      <motion.div initial={reveal} animate={shown} transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}>
       <IdentityHeader
         cover={hero}
         demoId={brand.id}
@@ -208,6 +213,7 @@ export function ServiceBrandView({
           </div>
         ) : null}
       </IdentityHeader>
+      </motion.div>
 
       <div className="grid gap-5 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div className="min-w-0 space-y-5 sm:space-y-6">

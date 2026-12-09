@@ -83,6 +83,21 @@ function DirectoryFilters({
   );
 }
 
+export function PassportDirectoryHero({
+  micro,
+  title,
+  body,
+}: Readonly<{ micro: string; title: string; body: string }>) {
+  return (
+    <section className="passport-directory-hero relative -mx-3 mb-8 overflow-hidden px-5 py-10 text-white sm:-mx-6 sm:px-8 sm:py-12">
+      <p className="font-display text-[13px] font-semibold tracking-[0.18em] text-white/75">Tatva IDENTITI</p>
+      <p className="type-micro mt-2 text-white/55">{micro}</p>
+      <h1 className="type-display mt-4 max-w-2xl text-3xl text-white sm:text-[2.25rem]">{title}</h1>
+      <p className="mt-4 max-w-xl text-sm leading-7 text-white/72 sm:text-[15px]">{body}</p>
+    </section>
+  );
+}
+
 /** Title, intro, and a one-line summary of what is showing. Sits above the filter column so phones read it first. */
 function DirectoryHeader({
   title,
@@ -92,6 +107,7 @@ function DirectoryHeader({
   page,
   noun,
   filters,
+  hideTitle = false,
 }: Readonly<{
   title: string;
   body: string;
@@ -100,13 +116,20 @@ function DirectoryHeader({
   page: number;
   noun: [string, string];
   filters: Array<[string, string | undefined]>;
+  hideTitle?: boolean;
 }>) {
   const active = filters.filter((entry): entry is [string, string] => Boolean(entry[1]));
   const all = typeof total === "number" ? total : count;
   return (
     <header className="min-w-0 lg:col-span-2">
-      <h1 className="type-page text-foreground">{title}</h1>
-      <p className="mt-2 max-w-3xl text-[15px] leading-7 text-text-secondary">{body}</p>
+      {hideTitle ? (
+        <h2 className="sr-only">{title}</h2>
+      ) : (
+        <>
+          <h1 className="type-page text-foreground">{title}</h1>
+          <p className="mt-2 max-w-3xl text-[15px] leading-7 text-text-secondary">{body}</p>
+        </>
+      )}
       {count > 0 || active.length > 0 ? (
         <div className="mt-4 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
           <p className="type-meta">
@@ -194,10 +217,13 @@ export async function IdentitiPeopleDirectory({
   const filtered = Boolean(query || city || availability || skill);
   const pastEnd = paging.page > 1 && people.length === 0;
   return (
-    <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="min-w-0">
+      <PassportDirectoryHero micro="Professionals" title={title} body={body} />
+      <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
       <DirectoryHeader
         title={title}
         body={body}
+        hideTitle
         count={people.length}
         total={paging.total}
         page={paging.page}
@@ -253,6 +279,7 @@ export async function IdentitiPeopleDirectory({
           params={{ q: query, skill, city, availability }}
         />
       </div>
+      </div>
     </div>
   );
 }
@@ -280,11 +307,16 @@ export function GigWorkerDirectory({
   const workers = people;
   const filtered = Boolean(query || city || availability || skill);
   const pastEnd = paging.page > 1 && workers.length === 0;
+  const gigTitle = "Gig workers";
+  const gigBody = "Tradespeople shown by delivered work, availability and supervisor reviews.";
   return (
-    <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+    <div className="min-w-0">
+      <PassportDirectoryHero micro="Gig workers" title={gigTitle} body={gigBody} />
+      <div className="grid min-w-0 gap-x-8 gap-y-5 lg:grid-cols-[240px_minmax(0,1fr)]">
       <DirectoryHeader
-        title="Gig workers"
-        body="Tradespeople shown by delivered work, availability and supervisor reviews."
+        title={gigTitle}
+        body={gigBody}
+        hideTitle
         count={workers.length}
         total={paging.total}
         page={paging.page}
@@ -339,6 +371,7 @@ export function GigWorkerDirectory({
           hasMore={hasMorePages({ page: paging.page, pageSize: paging.pageSize, total: paging.total, received: workers.length })}
           params={{ q: query, skill, city, availability }}
         />
+      </div>
       </div>
     </div>
   );

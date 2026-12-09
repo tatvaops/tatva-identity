@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   clampOnboardingStep,
+  handleBlocksPublicClaim,
   handleIsGenerated,
   handleIsReserved,
   normalizeHandle,
@@ -48,5 +49,12 @@ describe("onboarding helpers", () => {
     assert.equal(shouldClaimOnboardingHandle("", false), false);
     assert.equal(shouldClaimOnboardingHandle("u-abc123def456", false), false);
     assert.equal(shouldClaimOnboardingHandle("dev-tester", false), true);
+  });
+
+  it("blocks operator bootstrap handles listed in env", () => {
+    const env = { PLATFORM_ADMIN_HANDLES: "ops-lead, dev-tester" };
+    assert.equal(handleBlocksPublicClaim("ops-lead", env), true);
+    assert.equal(handleBlocksPublicClaim("dev-tester", env), true);
+    assert.equal(handleBlocksPublicClaim("ananya-rao", env), false);
   });
 });

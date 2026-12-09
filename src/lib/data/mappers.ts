@@ -237,9 +237,9 @@ export function mapJob(row: {
   experience_label: string | null;
   salary_label: string | null;
   skills: string[] | null;
-  description: string | null;
-  responsibilities: string[] | null;
-  requirements: string[] | null;
+  description?: string | null;
+  responsibilities?: string[] | null;
+  requirements?: string[] | null;
   easy_apply: boolean;
   closed_at?: string | null;
   created_at: string;
@@ -254,7 +254,7 @@ export function mapJob(row: {
     experienceLabel: row.experience_label,
     salaryLabel: row.salary_label,
     skills: row.skills ?? [],
-    description: row.description,
+    description: row.description ?? null,
     responsibilities: row.responsibilities ?? [],
     requirements: row.requirements ?? [],
     easyApply: row.easy_apply,
@@ -276,7 +276,7 @@ export function mapGig(row: {
   start_label: string | null;
   seats: number | null;
   duration: string | null;
-  description: string | null;
+  description?: string | null;
   closed_at?: string | null;
   created_at: string;
 }): GigPost {
@@ -293,7 +293,7 @@ export function mapGig(row: {
     startLabel: row.start_label,
     seats: row.seats,
     duration: row.duration,
-    description: row.description,
+    description: row.description ?? null,
     closedAt: row.closed_at ?? null,
     createdAt: row.created_at,
   };

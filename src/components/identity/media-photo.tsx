@@ -4,6 +4,55 @@ import { useState } from "react";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import { cn } from "@/lib/utils";
 
+const INK_TONES: Record<string, string> = {
+  site: "from-slate-800 via-slate-700 to-[#111a42]",
+  studio: "from-[#111a42] via-slate-800 to-stone-700",
+  office: "from-[#111a42] via-slate-800 to-slate-700",
+  workshop: "from-stone-800 via-amber-950 to-slate-800",
+  plant: "from-zinc-800 via-slate-700 to-slate-900",
+};
+
+export function MediaInkFallback({
+  className,
+  label,
+  hue = 228,
+  tone = "studio",
+}: {
+  className?: string;
+  label?: string;
+  hue?: number;
+  tone?: keyof typeof INK_TONES | string;
+}) {
+  const gradient = INK_TONES[tone] ?? INK_TONES.studio;
+  return (
+    <div
+      className={cn("absolute inset-0 bg-gradient-to-br", gradient, className)}
+      aria-hidden={!label}
+      role={label ? "img" : undefined}
+      aria-label={label}
+    >
+      <div
+        className="absolute inset-0 opacity-[0.35]"
+        style={{
+          backgroundImage:
+            "linear-gradient(to right, rgba(255,255,255,.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.07) 1px, transparent 1px)",
+          backgroundSize: "24px 24px",
+        }}
+      />
+      {label ? (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+          <span
+            className="font-display text-lg font-semibold tracking-tight text-white/90 sm:text-xl"
+            style={{ textShadow: `0 1px 24px hsl(${hue} 40% 18% / 0.85)` }}
+          >
+            {label}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function SafeMediaImg({
   src,
   alt,
@@ -41,12 +90,19 @@ export function PhotoFrame({
   className,
   imgClassName,
   fallback = true,
+  fallbackLabel,
+  fallbackHue,
+  fallbackTone,
 }: {
   src?: string | null;
   alt: string;
   className?: string;
   imgClassName?: string;
   fallback?: boolean;
+  /** Shown on missing or broken media — initials or a short title. */
+  fallbackLabel?: string;
+  fallbackHue?: number;
+  fallbackTone?: keyof typeof INK_TONES | string;
 }) {
   const url = publicMediaUrl(src);
   const [failed, setFailed] = useState(false);
@@ -64,15 +120,7 @@ export function PhotoFrame({
           onError={() => setFailed(true)}
         />
       ) : (
-        <div
-          className="absolute inset-0"
-          style={{
-            backgroundImage:
-              "linear-gradient(to right, rgba(17,26,66,.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(17,26,66,.05) 1px, transparent 1px)",
-            backgroundSize: "20px 20px",
-          }}
-          aria-hidden
-        />
+        <MediaInkFallback label={fallbackLabel} hue={fallbackHue} tone={fallbackTone} />
       )}
     </div>
   );
@@ -89,7 +137,7 @@ export function SafePhotoStrip({
   const [failed, setFailed] = useState<string[]>([]);
   const visible = resolved.filter((url) => !failed.includes(url));
   if (visible.length === 0) {
-    return <PhotoFrame src={null} alt="" className={className} />;
+    return <PhotoFrame src={null} alt="" className={className} fallbackTone="site" />;
   }
   const cols = ["grid-cols-1", "grid-cols-2", "grid-cols-3"][Math.min(visible.length, 3) - 1];
   return (

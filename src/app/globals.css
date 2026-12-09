@@ -198,6 +198,26 @@
     var(--ink);
 }
 
+/** Full-bleed marketing hero: ink grid + brand wash, first viewport. */
+@utility marketing-hero {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 8% -10%, color-mix(in srgb, var(--brand) 32%, transparent), transparent 58%),
+    radial-gradient(ellipse 55% 45% at 100% 15%, rgba(255, 255, 255, 0.07), transparent 52%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+@utility passport-directory-hero {
+  background-color: var(--ink);
+  background-image:
+    radial-gradient(ellipse 70% 80% at 0% 50%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 60%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 32px 32px, 32px 32px;
+}
+
 @utility type-display {
   font-family: var(--font-display);
   font-weight: 600;

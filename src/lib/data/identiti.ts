@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getAuthContext, itemFail, itemMissing,
   itemOk, listFail, listOk, unconfiguredItem, unconfiguredList, type ItemResult, type ListResult } from "@/lib/data/query";
@@ -110,17 +111,57 @@ function mapBrand(row: Record<string, unknown>, viewerId?: string | null, review
   };
 }
 
-export async function listIdentitiBrands(kind: "service_brand" | "product_brand"): Promise<ListResult<IdentitiBrand>> {
+/** ISR for public brand directories (service / product). */
+export const PUBLIC_BRAND_CACHE_REVALIDATE = 60;
+
+const SERVICE_ORG_TYPES = ["service_provider", "subcontractor", "general_contractor", "developer", "consultancy"];
+const PRODUCT_ORG_TYPES = ["manufacturer", "brand", "vendor"];
+
+function brandDirectoryOrFilter(kind: "service_brand" | "product_brand") {
+  const types = (kind === "service_brand" ? SERVICE_ORG_TYPES : PRODUCT_ORG_TYPES).join(",");
+  return `passport_kind.eq.${kind},and(passport_kind.is.null,organisation_type.in.(${types}))`;
+}
+
+export type IdentitiBrandListOptions = { limit?: number };
+
+async function fetchIdentitiBrands(
+  kind: "service_brand" | "product_brand",
+  options: IdentitiBrandListOptions = {},
+  viewerId?: string | null,
+): Promise<ListResult<IdentitiBrand>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
-  const session = await getAuthContext();
-  const full = await supabase.from("organisations").select(ORGANISATION_GRANTED_COLUMNS).order("name");
-  const fallback = full.error ? await supabase.from("organisations").select(ORGANISATION_SAFE_COLUMNS).order("name") : null;
-  if (full.error && fallback?.error) return listFail();
-  const rows = (full.error ? fallback?.data : full.data) ?? [];
-  const brands = rows.map((row) => mapBrand(row, session.userId)).filter((brand) => brand.passportKind === kind);
+  const sessionUserId =
+    viewerId !== undefined ? viewerId : ((await getAuthContext()).userId ?? null);
+  const run = async (columns: string) => {
+    let q = supabase.from("organisations").select(columns).or(brandDirectoryOrFilter(kind)).order("name");
+    if (options.limit) q = q.limit(options.limit);
+    return q;
+  };
+  const full = await run(ORGANISATION_GRANTED_COLUMNS);
+  const fallback = full.error ? await run(ORGANISATION_SAFE_COLUMNS) : null;
+  if (full.error && fallback?.error) return listFail(full.error.message);
+  const rows = ((full.error ? fallback?.data : full.data) ?? []) as unknown as Record<string, unknown>[];
+  const brands = rows
+    .map((row) => mapBrand(row, sessionUserId))
+    .filter((brand) => brand.passportKind === kind);
   const stats = await loadReviewStats(supabase, brands.map((brand) => brand.id));
   return listOk(brands.map((brand) => withReviewStats(brand, stats.get(brand.id))));
+}
+
+export async function listIdentitiBrands(
+  kind: "service_brand" | "product_brand",
+  options: IdentitiBrandListOptions = {},
+): Promise<ListResult<IdentitiBrand>> {
+  return fetchIdentitiBrands(kind, options);
+}
+
+/** Cached full directory for anonymous visitors (revalidated on admin publish). */
+export function getCachedIdentitiBrands(kind: "service_brand" | "product_brand"): Promise<ListResult<IdentitiBrand>> {
+  return unstable_cache(() => fetchIdentitiBrands(kind, {}, null), ["identiti-brands", kind], {
+    revalidate: PUBLIC_BRAND_CACHE_REVALIDATE,
+    tags: [`identiti-brands-${kind}`],
+  })();
 }
 
 function withReviewStats(brand: IdentitiBrand, stats: BrandReviewStats | undefined): IdentitiBrand {
@@ -182,7 +223,7 @@ function mapProject(row: {
 const PROJECT_COLUMNS =
   "id, slug, name, project_type, city, size_label, value_label, duration_label, youtube_url, youtube_duration, cover_image_url, summary, qc_notes, testimonial, customer_verified, verified";
 
-export async function listFeaturedProjects(): Promise<IdentitiProject[]> {
+export async function listFeaturedProjects(limit = 8): Promise<IdentitiProject[]> {
   const supabase = await createServerSupabase();
   if (!supabase) return [];
   const { data } = await supabase
@@ -190,7 +231,7 @@ export async function listFeaturedProjects(): Promise<IdentitiProject[]> {
     .select(PROJECT_COLUMNS)
     .not("cover_image_url", "is", null)
     .order("name")
-    .limit(8);
+    .limit(limit);
   return (data ?? []).map(mapProject);
 }
 
@@ -284,20 +325,26 @@ export async function getBrandProduct(organisationId: string, productSlug: strin
   return data;
 }
 
-export async function listProfessionals(filters: { query?: string; city?: string; availability?: string; skill?: string } = {}) {
+export async function listProfessionals(
+  filters: { query?: string; city?: string; availability?: string; skill?: string } = {},
+  options: { pageSize?: number } = {},
+) {
   return listPublicProfiles(
     { ...filters, query: filters.query },
-    { pageSize: 60 },
+    { pageSize: options.pageSize ?? 60 },
   ).then((result) => ({
     ...result,
     data: result.data.filter((person) => person.occupationMode === "white_collar" || person.occupationMode === "freelancer"),
   }));
 }
 
-export async function listGigWorkers(filters: { query?: string; city?: string; availability?: string; skill?: string } = {}) {
+export async function listGigWorkers(
+  filters: { query?: string; city?: string; availability?: string; skill?: string } = {},
+  options: { pageSize?: number } = {},
+) {
   return listPublicProfiles(
     { ...filters, query: filters.query, trade: filters.skill },
-    { pageSize: 60 },
+    { pageSize: options.pageSize ?? 60 },
   ).then((result) => ({
     ...result,
     data: result.data.filter((person) => person.occupationMode === "blue_collar" || person.occupationMode === "contractor"),
