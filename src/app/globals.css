@@ -218,8 +218,13 @@
   background-size: 100% 100%, 32px 32px, 32px 32px;
 }
 
+/*
+ * --theme() inlines the stack here. A var(--font-display) reference resolves on
+ * :root, where next/font's --font-source-serif (set on <body>) does not exist yet,
+ * so every display heading silently fell back to Inter.
+ */
 @utility type-display {
-  font-family: var(--font-display);
+  font-family: --theme(--font-display);
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
