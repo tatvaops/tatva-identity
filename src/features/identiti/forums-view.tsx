@@ -25,11 +25,14 @@ export function ForumsHubView({
   products,
   links,
   signedIn,
+  discussLive = true,
 }: Readonly<{
   brands: IdentitiBrand[];
   products: { id: string; slug: string; name: string; organisation_id: string }[];
   links: ForumRow[];
   signedIn: boolean;
+  /** False when VANTAGE_* / signing keys are missing — never invent live threads. */
+  discussLive?: boolean;
 }>) {
   const byEntity = new Map(links.map((row) => [`${row.entity_type}:${row.entity_id}`, row]));
   const featured = brands[0] ?? null;
@@ -38,6 +41,15 @@ export function ForumsHubView({
   if (signedIn) startHref = featured ? `/forum/new/${featuredType}/${featured.id}` : "/forums";
   return (
     <div className="space-y-8 pb-14">
+      {!discussLive ? (
+        <p
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950"
+          role="status"
+        >
+          Discuss is not connected on this deployment. Mapped threads below are for operators only until Vantage API
+          keys and the IDENTITI signing key are set — IDENTITI does not invent forum threads.
+        </p>
+      ) : null}
       <section className="surface-card overflow-hidden">
         <div className="grid gap-6 p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-10">
           <div className="min-w-0">
@@ -52,9 +64,15 @@ export function ForumsHubView({
               or starts a signed draft.
             </p>
             <div className="mt-6 flex flex-col gap-3 min-[420px]:flex-row min-[420px]:flex-wrap">
-              <Button asChild className="h-11 px-5 font-semibold">
-                <Link href={startHref}>Start a discussion</Link>
-              </Button>
+              {discussLive ? (
+                <Button asChild className="h-11 px-5 font-semibold">
+                  <Link href={startHref}>Start a discussion</Link>
+                </Button>
+              ) : (
+                <Button type="button" disabled className="h-11 px-5 font-semibold">
+                  Discuss unavailable
+                </Button>
+              )}
               {featured ? (
                 <Button asChild variant="outline" className="h-11 px-5 font-semibold">
                   <Link href={brandPublicHref(featured.passportKind, featured.slug)}>View brand profile</Link>
