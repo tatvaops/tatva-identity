@@ -348,20 +348,42 @@ export async function listAdminVerifications(status = "pending", page = 1, query
   };
 }
 
-export async function listAdminJobs(query = "", page = 1) {
+export type AdminListingState = "all" | "open" | "closed" | "taken_down";
+
+function applyListingStateFilter<T extends { is: (column: string, value: null) => T; not: (column: string, op: string, value: null) => T; eq: (column: string, value: boolean) => T }>(
+  q: T,
+  state: AdminListingState,
+  hasHiddenColumn: boolean,
+): T {
+  if (state === "open") {
+    q = q.is("closed_at", null);
+    if (hasHiddenColumn) q = q.eq("admin_hidden", false);
+    return q;
+  }
+  if (state === "closed") {
+    q = q.not("closed_at", "is", null);
+    if (hasHiddenColumn) q = q.eq("admin_hidden", false);
+    return q;
+  }
+  if (state === "taken_down" && hasHiddenColumn) return q.eq("admin_hidden", true);
+  return q;
+}
+
+export async function listAdminJobs(query = "", page = 1, state: AdminListingState = "all") {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
   const term = adminSearchTerm(query);
-  const run = (columns: string) => {
+  const run = (columns: string, withHidden: boolean) => {
     let q = admin.from("job_posts").select(columns, { count: "exact" }).order("created_at", { ascending: false }).range(from, to);
+    q = applyListingStateFilter(q, state, withHidden);
     if (term) q = q.or(`title.ilike.%${term}%,city.ilike.%${term}%`);
     return q;
   };
   const base = "id, title, city, employment_type, closed_at, created_at, organisation_id";
   // admin_hidden arrives with the listing takedown migration; until then every row reads as not taken down.
-  const first = await run(`${base}, admin_hidden`);
-  const result = first.error ? await run(base) : first;
+  const first = await run(`${base}, admin_hidden`, true);
+  const result = first.error ? await run(base, false) : first;
   const { data, count } = result;
   const rows = ((data ?? []) as unknown as {
     id: string;
@@ -382,19 +404,20 @@ export async function listAdminJobs(query = "", page = 1) {
   };
 }
 
-export async function listAdminGigs(query = "", page = 1) {
+export async function listAdminGigs(query = "", page = 1, state: AdminListingState = "all") {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
   const term = adminSearchTerm(query);
-  const run = (columns: string) => {
+  const run = (columns: string, withHidden: boolean) => {
     let q = admin.from("gig_posts").select(columns, { count: "exact" }).order("created_at", { ascending: false }).range(from, to);
+    q = applyListingStateFilter(q, state, withHidden);
     if (term) q = q.or(`title.ilike.%${term}%,trade.ilike.%${term}%,site_name.ilike.%${term}%`);
     return q;
   };
   const base = "id, title, trade, site_name, closed_at, created_at, seats, organisation_id";
-  const first = await run(`${base}, admin_hidden`);
-  const result = first.error ? await run(base) : first;
+  const first = await run(`${base}, admin_hidden`, true);
+  const result = first.error ? await run(base, false) : first;
   const { data, count } = result;
   const rows = ((data ?? []) as unknown as {
     id: string;

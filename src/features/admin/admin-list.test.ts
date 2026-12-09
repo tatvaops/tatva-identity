@@ -6,6 +6,7 @@ import {
   adminPageHref,
   adminPageRange,
   parseAdminCreateIntent,
+  parseAdminListingState,
   parseAdminPage,
   parseAdminQuery,
   parseAdminVisibility,
@@ -57,6 +58,16 @@ describe("parseAdminVisibility", () => {
     assert.equal(parseAdminVisibility("hidden"), "hidden");
     assert.equal(parseAdminVisibility("VISIBLE"), "visible");
     assert.equal(parseAdminVisibility("nope"), "all");
+  });
+});
+
+describe("parseAdminListingState", () => {
+  it("accepts open, closed and taken_down", () => {
+    assert.equal(parseAdminListingState(undefined), "all");
+    assert.equal(parseAdminListingState("open"), "open");
+    assert.equal(parseAdminListingState("CLOSED"), "closed");
+    assert.equal(parseAdminListingState("taken_down"), "taken_down");
+    assert.equal(parseAdminListingState("hidden"), "all");
   });
 });
 

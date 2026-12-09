@@ -45,6 +45,13 @@ export function parseAdminVisibility(raw: SearchParamValue): "all" | "hidden" | 
   return "all";
 }
 
+/** `?state=` for job/gig tables: all (default), open, closed, or taken_down. */
+export function parseAdminListingState(raw: SearchParamValue): "all" | "open" | "closed" | "taken_down" {
+  const value = (firstValue(raw) ?? "").trim().toLowerCase();
+  if (value === "open" || value === "closed" || value === "taken_down") return value;
+  return "all";
+}
+
 /** Inclusive PostgREST range for a 1-based page. */
 export function adminPageRange(page: number, pageSize: number): { from: number; to: number } {
   const safePage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), MAX_PAGE) : 1;

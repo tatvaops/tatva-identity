@@ -2,11 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
-import { ADMIN_PAGE_SIZE, parseAdminCreateIntent, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import {
+  ADMIN_PAGE_SIZE,
+  parseAdminCreateIntent,
+  parseAdminListingState,
+  parseAdminPage,
+  parseAdminQuery,
+} from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateGigForm, AdminCreateJobForm } from "@/features/admin/admin-create-forms";
+import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { CopyJobLinkButton } from "@/features/admin/copy-job-link-button";
 import { adminCloseGig, adminCloseJob, adminSetGigTakedown, adminSetJobTakedown } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminGigs, listAdminJobs } from "@/lib/admin/data";
@@ -17,23 +24,32 @@ export const metadata: Metadata = { title: "Jobs & gigs" };
 export default async function AdminOpportunitiesPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; jobsPage?: string; gigsPage?: string; create?: string }>;
+  searchParams: Promise<{ q?: string; jobsPage?: string; gigsPage?: string; create?: string; state?: string }>;
 }>) {
   await requireOperatorPage("/admin/opportunities");
   const params = await searchParams;
   const query = parseAdminQuery(params.q);
   const jobsPage = parseAdminPage(params.jobsPage);
   const gigsPage = parseAdminPage(params.gigsPage);
+  const state = parseAdminListingState(params.state);
   const [jobs, gigs, choices] = await Promise.all([
-    listAdminJobs(query, jobsPage),
-    listAdminGigs(query, gigsPage),
+    listAdminJobs(query, jobsPage, state),
+    listAdminGigs(query, gigsPage, state),
     listAdminChoices(),
   ]);
   const createJob = parseAdminCreateIntent(params.create, ["job", "1", "true", "yes"]);
   const createGig = parseAdminCreateIntent(params.create, ["gig"]);
-  const openJob = createJob || (!createGig && jobs.rows.length === 0 && !query);
-  const openGig = createGig || (!createJob && gigs.rows.length === 0 && !query);
-  const keep = { q: query, jobsPage: params.jobsPage, gigsPage: params.gigsPage };
+  const openJob = createJob || (!createGig && jobs.rows.length === 0 && !query && state === "all");
+  const openGig = createGig || (!createJob && gigs.rows.length === 0 && !query && state === "all");
+  const stateParam = state === "all" ? undefined : state;
+  const keep = { q: query, jobsPage: params.jobsPage, gigsPage: params.gigsPage, state: stateParam };
+  const stateHref = (next: string) => {
+    const parts = [
+      next === "all" ? null : `state=${next}`,
+      query ? `q=${encodeURIComponent(query)}` : null,
+    ].filter(Boolean);
+    return parts.length ? `/admin/opportunities?${parts.join("&")}` : "/admin/opportunities";
+  };
   return (
     <div>
       <AdminHeader
@@ -47,12 +63,25 @@ export default async function AdminOpportunitiesPage({
         defaultValue={query}
         placeholder="Title, city, trade or site"
         label="Search jobs and gigs"
+        hidden={{ state: stateParam }}
+      />
+      <AdminStatusTabs
+        items={[
+          { href: stateHref("all"), label: "All", active: state === "all" },
+          { href: stateHref("open"), label: "Open", active: state === "open" },
+          { href: stateHref("closed"), label: "Closed", active: state === "closed" },
+          { href: stateHref("taken_down"), label: "Taken down", active: state === "taken_down" },
+        ]}
       />
       <h2 className="mb-3 text-lg font-semibold">Jobs</h2>
       {jobs.rows.length === 0 ? (
         <EmptyState
-          title={query ? "No jobs matched" : "No jobs"}
-          body={query ? "Try a different title or city." : "Publish a job above. Open listings appear on the public jobs directory."}
+          title={query || state !== "all" ? "No jobs matched" : "No jobs"}
+          body={
+            query || state !== "all"
+              ? "Try a different title, city or listing state."
+              : "Publish a job above. Open listings appear on the public jobs directory."
+          }
         />
       ) : (
         <AdminTable caption="Jobs" headers={["Job", "Organisation", "City", "Type", "State", "Created", "Actions"]}>
@@ -134,8 +163,12 @@ export default async function AdminOpportunitiesPage({
       <h2 className="mb-3 mt-8 text-lg font-semibold">Gigs</h2>
       {gigs.rows.length === 0 ? (
         <EmptyState
-          title={query ? "No gigs matched" : "No gigs"}
-          body={query ? "Try a different title, trade or site." : "Publish a gig above. Open listings appear on the public gigs directory."}
+          title={query || state !== "all" ? "No gigs matched" : "No gigs"}
+          body={
+            query || state !== "all"
+              ? "Try a different title, trade, site or listing state."
+              : "Publish a gig above. Open listings appear on the public gigs directory."
+          }
         />
       ) : (
         <AdminTable caption="Gigs" headers={["Gig", "Organisation", "Trade", "Site", "State", "Created", "Actions"]}>
