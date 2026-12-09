@@ -192,7 +192,7 @@
   max-width: 1080px;
 }
 
-/** Compact ink strip for directory pages — atmosphere without empty half-viewport banners. */
+/** Compact ink strip for people/gig directories — atmosphere without empty half-viewport banners. */
 @utility passport-directory-hero {
   background-color: var(--ink);
   background-image:
@@ -228,15 +228,6 @@
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
-}
-
-@utility passport-directory-hero {
-  background-color: var(--ink);
-  background-image:
-    radial-gradient(ellipse 70% 80% at 0% 50%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 60%),
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 32px 32px, 32px 32px;
 }
 
 /*
