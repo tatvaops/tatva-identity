@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminSectionNav } from "@/features/admin/admin-chrome";
 import { AdminForumLinkForm } from "@/features/admin/admin-forms";
 import { AdminEnvRow } from "@/features/admin/admin-ops";
 import { EmptyState } from "@/components/states/empty-state";
@@ -22,7 +22,17 @@ export default async function AdminForumsPage() {
         title="Forum mappings"
         body="Map IDENTITI brands and products to Vantage thread slugs. IDENTITI never hosts the discussion and never invents threads."
       />
-      <Card className={`mb-6 p-5 ${live ? "border-success/30 bg-success/5" : "border-warning/35 bg-warning/5"}`}>
+      <AdminSectionNav
+        items={[
+          { href: "#status", label: "Handoff status" },
+          { href: "#mapping-form", label: "Add mapping" },
+          { href: "#mappings", label: "Saved mappings" },
+        ]}
+      />
+      <Card
+        id="status"
+        className={`mb-6 scroll-mt-24 p-5 ${live ? "border-success/30 bg-success/5" : "border-warning/35 bg-warning/5"}`}
+      >
         <p className="text-sm font-semibold">{live ? "Vantage handoff is configured" : "Vantage handoff is not configured"}</p>
         <p className="mt-1 text-sm text-muted-foreground">
           {live
@@ -42,14 +52,20 @@ export default async function AdminForumsPage() {
           </Link>
         </p>
       </Card>
-      <Card className="mb-6 p-5">
+      <Card id="mapping-form" className="mb-6 scroll-mt-24 p-5">
         <p className="mb-3 text-sm font-semibold">Add or update a mapping</p>
         <AdminForumLinkForm />
       </Card>
+      <div id="mappings" className="scroll-mt-24">
       {links.length === 0 ? (
         <EmptyState
           title="No forum mappings yet"
           body="Attach a Vantage thread slug to a brand or product when one exists. Without VANTAGE_* keys, public Discuss remains disabled."
+          action={
+            <Link href="#mapping-form" className="text-sm font-medium text-[#2437d4] hover:underline">
+              Add a mapping
+            </Link>
+          }
         />
       ) : (
         <div className="space-y-4">
@@ -75,6 +91,7 @@ export default async function AdminForumsPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

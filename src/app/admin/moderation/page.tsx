@@ -180,6 +180,22 @@ export default async function AdminModerationPage({
         <EmptyState
           title={query ? "No posts matched" : "No posts"}
           body={query ? "Try different words from the post." : "Publish a post above, or hide a row once the feed has updates."}
+          action={
+            query ? (
+              <Link
+                href={adminFilterHref("/admin/moderation", {
+                  reports: reportFilter === "all" ? "all" : undefined,
+                })}
+                className="text-sm font-medium text-[#2437d4] hover:underline"
+              >
+                Clear search
+              </Link>
+            ) : (
+              <Link href="/admin/moderation?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Publish a feed post
+              </Link>
+            )
+          }
         />
       ) : (
         <AdminTable caption="Posts" headers={["Author", "Type", "Body", "State", "When", "Actions"]}>
