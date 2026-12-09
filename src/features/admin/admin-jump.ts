@@ -97,6 +97,11 @@ const SEARCH_TARGETS: ReadonlyArray<{ group: AdminJumpGroup; label: string; href
     label: "Search audit for",
     href: (q) => `/admin/audit?q=${encodeURIComponent(q)}`,
   },
+  {
+    group: "Search",
+    label: "Search activity for",
+    href: (q) => `/admin/activity?q=${encodeURIComponent(q)}`,
+  },
 ];
 
 /** Static sections and one-click publish paths every operator can jump to. */

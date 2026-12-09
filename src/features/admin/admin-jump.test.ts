@@ -50,6 +50,7 @@ describe("buildAdminJumpSearchItems", () => {
     assert.ok(items.some((item) => item.href === "/admin/contacts?q=aurum"));
     assert.ok(items.some((item) => item.href === "/admin/moderation?q=aurum"));
     assert.ok(items.some((item) => item.href === "/admin/audit?q=aurum"));
+    assert.ok(items.some((item) => item.href === "/admin/activity?q=aurum"));
   });
 });
 
