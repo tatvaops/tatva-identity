@@ -43,7 +43,15 @@ export default async function AdminOverviewPage() {
           </Button>
         </div>
         {pending.rows.length === 0 ? (
-          <EmptyState title="No pending checks" body="When someone requests identity, employment or trade verification, it appears here first." />
+          <EmptyState
+            title="No pending checks"
+            body="When someone requests identity, employment or trade verification, it appears here first."
+            action={
+              <Link href="/admin/verifications?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                File a verification request
+              </Link>
+            }
+          />
         ) : (
           <ul className="space-y-2">
             {pending.rows.slice(0, 6).map((row) => (
