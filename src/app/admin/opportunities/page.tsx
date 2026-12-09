@@ -104,11 +104,11 @@ export default async function AdminOpportunitiesPage({
           }
           action={
             query || state !== "all" ? (
-              <Link href="/admin/opportunities" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/opportunities" className="text-sm font-medium text-ops-link hover:underline">
                 Clear filters
               </Link>
             ) : (
-              <Link href="/admin/opportunities?create=job#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/opportunities?create=job#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Publish a job
               </Link>
             )
@@ -202,11 +202,11 @@ export default async function AdminOpportunitiesPage({
           }
           action={
             query || state !== "all" ? (
-              <Link href="/admin/opportunities" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/opportunities" className="text-sm font-medium text-ops-link hover:underline">
                 Clear filters
               </Link>
             ) : (
-              <Link href="/admin/opportunities?create=gig#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/opportunities?create=gig#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Publish a gig
               </Link>
             )

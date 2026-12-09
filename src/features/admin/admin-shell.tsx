@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AdminJumpPalette } from "@/features/admin/admin-jump-palette";
 import type { AdminJumpChoices } from "@/features/admin/admin-jump";
-import { ADMIN_NAV } from "@/lib/admin/nav";
+import { ADMIN_NAV, ADMIN_NAV_GROUPS } from "@/lib/admin/nav";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
 import type { PublicProfile } from "@/lib/types/identity";
@@ -43,37 +43,44 @@ function AdminNavLinks({
 }: Readonly<{ pathname: string; onNavigate?: () => void; badges?: AdminQueueBadges }>) {
   return (
     <>
-      {ADMIN_NAV.map((item) => {
-        const active = isActive(pathname, item.href);
-        const count = navBadgeCount(item.href, badges);
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            onClick={onNavigate}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "block px-3 py-2 text-sm text-white/70 hover:bg-white/10 hover:text-white",
-              active && "bg-white/10 text-white",
-            )}
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="font-medium">{item.label}</span>
-              {count > 0 ? (
-                <span className="rounded-full bg-[#2437d4] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
-                  {count > 99 ? "99+" : count}
+      {ADMIN_NAV_GROUPS.map((group) => (
+        <div key={group.id} className={group.label ? "mt-3 first:mt-0" : undefined}>
+          {group.label ? (
+            <p className="px-3 pb-1 pt-1 text-[10px] font-semibold tracking-[0.14em] text-ops-rail-faint uppercase">{group.label}</p>
+          ) : null}
+          {group.items.map((item) => {
+            const active = isActive(pathname, item.href);
+            const count = navBadgeCount(item.href, badges);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={onNavigate}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "block px-3 py-1.5 text-sm text-ops-rail-fg/70 hover:bg-white/10 hover:text-ops-rail-fg",
+                  active && "bg-white/10 text-ops-rail-fg",
+                )}
+              >
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-medium leading-snug">{item.label}</span>
+                  {count > 0 ? (
+                    <span className="rounded-md bg-ops-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ops-rail-fg">
+                      {count > 99 ? "99+" : count}
+                    </span>
+                  ) : null}
                 </span>
-              ) : null}
-            </span>
-            <span className="mt-0.5 block text-[11px] text-white/45">{item.description}</span>
-          </Link>
-        );
-      })}
+                <span className="mt-0.5 block text-[11px] leading-snug text-ops-rail-faint">{item.description}</span>
+              </Link>
+            );
+          })}
+        </div>
+      ))}
     </>
   );
 }
 
-const AUDIT_NOTE = "Operator actions are audited. Hire, Quote and Vertex work history stay out of this console.";
+const AUDIT_NOTE = "Operator actions are audited. This console does not run Vertex Hire, Quote, or work history.";
 
 /**
  * Below the lg breakpoint the sidebar collapses into a "Menu" button that
@@ -99,7 +106,7 @@ function AdminMobileMenu({
           <Menu aria-hidden="true" />
           <span>{current?.label ?? "Menu"}</span>
           {pending > 0 ? (
-            <span className="rounded-full bg-[#2437d4] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+            <span className="rounded-md bg-ops-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ops-rail-fg">
               {pending > 99 ? "99+" : pending}
             </span>
           ) : null}
@@ -107,13 +114,13 @@ function AdminMobileMenu({
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40 lg:hidden" />
-        <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col bg-[#111a42] text-white shadow-md outline-none lg:hidden">
-          <div className="flex items-start justify-between border-b border-white/10 px-4 py-4">
+        <DialogPrimitive.Content className="ops-rail fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col shadow-md outline-none lg:hidden">
+          <div className="flex items-start justify-between border-b border-ops-rail-border px-4 py-4">
             <div>
-              <DialogPrimitive.Title className="type-micro text-white/50">Control room</DialogPrimitive.Title>
-              <p className="mt-1 text-sm font-semibold tracking-[0.12em]">IDENTITI</p>
+              <DialogPrimitive.Title className="type-micro text-ops-rail-muted">Control room</DialogPrimitive.Title>
+              <p className="mt-1 text-sm font-semibold tracking-[0.12em] text-ops-rail-fg">IDENTITI</p>
             </div>
-            <DialogPrimitive.Close className="rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white">
+            <DialogPrimitive.Close className="rounded-md p-1 text-ops-rail-fg/70 hover:bg-white/10 hover:text-ops-rail-fg">
               <X className="size-4" aria-hidden="true" />
               <span className="sr-only">Close menu</span>
             </DialogPrimitive.Close>
@@ -122,7 +129,7 @@ function AdminMobileMenu({
           <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
             <AdminNavLinks pathname={pathname} badges={badges} onNavigate={() => setOpen(false)} />
           </nav>
-          <div className="border-t border-white/10 p-4 text-xs text-white/45">{AUDIT_NOTE}</div>
+          <div className="border-t border-ops-rail-border p-4 text-xs text-ops-rail-muted">{AUDIT_NOTE}</div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -145,18 +152,18 @@ export function AdminShell({
     <div className="min-h-screen bg-background">
       <SkipLink label="Skip to operations content" />
       <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-white/10 bg-[#111a42] text-white lg:flex lg:flex-col">
-          <div className="border-b border-white/10 px-4 py-4">
-            <p className="type-micro text-white/50">Control room</p>
-            <p className="mt-1 text-sm font-semibold tracking-[0.12em]">IDENTITI</p>
+        <aside className="ops-rail hidden w-64 shrink-0 border-r border-ops-rail-border lg:flex lg:flex-col">
+          <div className="border-b border-ops-rail-border px-4 py-4">
+            <p className="type-micro text-ops-rail-muted">Control room</p>
+            <p className="mt-1 text-sm font-semibold tracking-[0.12em] text-ops-rail-fg">IDENTITI</p>
           </div>
-          <nav className="flex-1 space-y-0.5 p-3" aria-label="Operations">
+          <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
             <AdminNavLinks pathname={pathname} badges={badges} />
           </nav>
-          <div className="border-t border-white/10 p-4 text-xs text-white/45">{AUDIT_NOTE}</div>
+          <div className="border-t border-ops-rail-border p-4 text-xs text-ops-rail-muted">{AUDIT_NOTE}</div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-white px-4">
+          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
             <AdminMobileMenu pathname={pathname} badges={badges} />
             <div className="hidden sm:block lg:hidden">
               <Wordmark compact />
@@ -164,7 +171,7 @@ export function AdminShell({
             <p className="hidden text-sm font-medium text-muted-foreground lg:block">Platform operations</p>
             <div className="ml-auto flex items-center gap-3">
               <AdminJumpPalette choices={choices} />
-              <Link href="/feed" className="text-sm font-medium text-brand hover:underline">
+              <Link href="/feed" className="text-sm font-medium text-ops-link hover:underline">
                 Back to network
               </Link>
               <div className="flex items-center gap-2">
@@ -173,7 +180,7 @@ export function AdminShell({
               </div>
             </div>
           </header>
-          <main id="main-content" className="min-w-0 flex-1 px-4 py-6 md:px-8">
+          <main id="main-content" className="min-w-0 flex-1 px-4 py-5 md:px-6 lg:px-8">
             {children}
           </main>
         </div>
@@ -195,8 +202,8 @@ export function AdminDenied({ message, profileId }: { message?: string | null; p
       ) : (
         <>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            This console is only for named platform operators. It is not a public directory and it does not bypass
-            Vertex. Ask an existing operator to grant your handle from Settings.
+            This console is only for named platform operators. It is not a public directory. Ask an existing operator
+            to grant your handle from Settings.
           </p>
           {profileId ? (
             <div className="mt-5 rounded-lg border border-border bg-card p-4">

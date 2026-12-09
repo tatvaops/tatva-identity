@@ -16,7 +16,7 @@ export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: S
         title="No journals matched"
         body="Try a different title, city or status."
         action={
-          <Link href="/admin/site-journals" className="text-sm font-medium text-[#2437d4] hover:underline">
+          <Link href="/admin/site-journals" className="text-sm font-medium text-ops-link hover:underline">
             Clear filters
           </Link>
         }
@@ -26,7 +26,7 @@ export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: S
         title="No site journals"
         body="When someone starts a diary, it appears here for review."
         action={
-          <Link href="/journals" className="text-sm font-medium text-[#2437d4] hover:underline">
+          <Link href="/journals" className="text-sm font-medium text-ops-link hover:underline">
             Open public journals
           </Link>
         }

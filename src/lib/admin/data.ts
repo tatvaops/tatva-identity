@@ -35,6 +35,9 @@ export type AdminStats = {
   jobApplications: number;
   gigApplications: number;
   pendingSiteJournals: number;
+  forumMappings: number;
+  /** Visible people without avatar + visible brands without logo/cover + projects without cover. */
+  missingMedia: number;
 };
 
 async function adminClient() {
@@ -66,6 +69,10 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
     jobApplications,
     gigApplications,
     pendingJournals,
+    forumMappings,
+    peopleMissingAvatar,
+    orgsMissingMedia,
+    projectsMissingCover,
   ] = await Promise.all([
     admin.from("profiles").select("id", { count: "exact", head: true }),
     admin.from("profiles").select("id", { count: "exact", head: true }).in("occupation_mode", ["white_collar", "freelancer"]),
@@ -89,6 +96,19 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
       .from("site_journals")
       .select("id", { count: "exact", head: true })
       .in("status", ["draft", "pending_review"]),
+    admin.from("forum_entity_links").select("id", { count: "exact", head: true }),
+    admin
+      .from("profiles")
+      .select("id", { count: "exact", head: true })
+      .eq("admin_hidden", false)
+      .is("avatar_path", null),
+    admin
+      .from("organisations")
+      .select("id", { count: "exact", head: true })
+      .eq("admin_hidden", false)
+      .is("logo_path", null)
+      .is("cover_path", null),
+    admin.from("network_projects").select("id", { count: "exact", head: true }).is("cover_image_url", null),
   ]);
   return {
     people: people.count ?? 0,
@@ -110,6 +130,8 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
     jobApplications: jobApplications.count ?? 0,
     gigApplications: gigApplications.count ?? 0,
     pendingSiteJournals: pendingJournals.count ?? 0,
+    forumMappings: forumMappings.count ?? 0,
+    missingMedia: (peopleMissingAvatar.count ?? 0) + (orgsMissingMedia.count ?? 0) + (projectsMissingCover.count ?? 0),
   };
 }
 

@@ -111,11 +111,11 @@ export default async function AdminPeoplePage({
           }
           action={
             query || visibility !== "all" || source !== "all" ? (
-              <Link href="/admin/people" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/people" className="text-sm font-medium text-ops-link hover:underline">
                 Clear filters
               </Link>
             ) : (
-              <Link href="/admin/people?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/people?create=1#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Add a person
               </Link>
             )

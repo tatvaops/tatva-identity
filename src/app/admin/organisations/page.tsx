@@ -111,11 +111,11 @@ export default async function AdminOrganisationsPage({
           }
           action={
             query || visibility !== "all" || source !== "all" ? (
-              <Link href="/admin/organisations" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/organisations" className="text-sm font-medium text-ops-link hover:underline">
                 Clear filters
               </Link>
             ) : (
-              <Link href="/admin/organisations?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/organisations?create=1#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Add an organisation
               </Link>
             )

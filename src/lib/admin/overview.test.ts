@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildAdminQueues } from "./overview";
+import { buildAdminHealth, buildAdminQueues, emptyDirectoryHref } from "./overview";
 import type { AdminStats } from "@/lib/admin/data";
 
 function baseStats(overrides: Partial<AdminStats> = {}): AdminStats {
@@ -24,6 +24,8 @@ function baseStats(overrides: Partial<AdminStats> = {}): AdminStats {
     jobApplications: 0,
     gigApplications: 0,
     pendingSiteJournals: 0,
+    forumMappings: 2,
+    missingMedia: 0,
     ...overrides,
   };
 }
@@ -58,5 +60,41 @@ describe("buildAdminQueues", () => {
     const queues = buildAdminQueues(baseStats({ seedEnabled: false }));
     assert.deepEqual(queues.map((q) => q.id), ["demo-hidden"]);
     assert.equal(queues[0]?.href, "/admin/settings#demo-data");
+  });
+
+  it("flags empty directories and missing media", () => {
+    const queues = buildAdminQueues(
+      baseStats({
+        people: 0,
+        organisations: 0,
+        projects: 0,
+        openJobs: 0,
+        openGigs: 0,
+        missingMedia: 5,
+      }),
+    );
+    assert.ok(queues.some((q) => q.id === "empty-dirs"));
+    assert.equal(queues.find((q) => q.id === "empty-dirs")?.count, 4);
+    assert.equal(emptyDirectoryHref(baseStats({ people: 0 })), "/admin/people?create=1#admin-create");
+    assert.ok(queues.some((q) => q.id === "missing-media" && q.count === 5));
+  });
+
+  it("surfaces forum configuration and mapping gaps", () => {
+    const unconfigured = buildAdminQueues(baseStats({ forumMappings: 0 }), { mappings: 0, configured: false });
+    assert.ok(unconfigured.some((q) => q.id === "forums-env"));
+    const unmapped = buildAdminQueues(baseStats({ forumMappings: 0 }), { mappings: 0, configured: true });
+    assert.ok(unmapped.some((q) => q.id === "forums-map"));
+  });
+});
+
+describe("buildAdminHealth", () => {
+  it("reports seed, forums, media and operators", () => {
+    const chips = buildAdminHealth(baseStats({ missingMedia: 3, forumMappings: 0 }), {
+      mappings: 0,
+      configured: true,
+    });
+    assert.equal(chips.find((c) => c.id === "seed")?.value, "Visible");
+    assert.equal(chips.find((c) => c.id === "forums")?.ok, false);
+    assert.equal(chips.find((c) => c.id === "media")?.value, "3 records");
   });
 });

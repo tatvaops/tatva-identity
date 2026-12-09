@@ -6,31 +6,54 @@ import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DirectoryList, DirectoryListItem, DirectoryTrailing } from "@/components/cards/directory-list";
 import { cn } from "@/lib/utils";
-import type { AdminQueueItem } from "@/lib/admin/overview";
+import type { AdminHealthChip, AdminQueueItem } from "@/lib/admin/overview";
 
 const QUICK_PUBLISH = [
-  { href: "/admin/people?create=1", label: "Add person" },
-  { href: "/admin/organisations?create=1", label: "Add organisation" },
-  { href: "/admin/projects?create=1", label: "Add project" },
-  { href: "/admin/opportunities?create=job", label: "Post job or gig" },
-  { href: "/admin/moderation?create=1", label: "Publish post" },
+  { href: "/admin/people?create=1#admin-create", label: "Person" },
+  { href: "/admin/organisations?create=1#admin-create", label: "Brand" },
+  { href: "/admin/projects?create=1#admin-create", label: "Project" },
+  { href: "/admin/opportunities?create=job#admin-create", label: "Job / gig" },
+  { href: "/admin/moderation?create=1#admin-create", label: "Post" },
+  { href: "/admin/verifications?create=1#admin-create", label: "Verification" },
 ] as const;
+
+export function AdminHealthStrip({ chips }: Readonly<{ chips: AdminHealthChip[] }>) {
+  return (
+    <section className="mb-5" aria-label="Platform health">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {chips.map((chip) => (
+          <Link
+            key={chip.id}
+            href={chip.href}
+            className={cn(
+              "rounded-md border px-3 py-2.5 transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              chip.ok ? "border-border bg-white" : "border-warning/35 bg-warning/5",
+            )}
+          >
+            <p className="type-micro">{chip.label}</p>
+            <p className={cn("mt-0.5 text-sm font-semibold tabular-nums", !chip.ok && "text-amber-950")}>{chip.value}</p>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }>) {
   return (
-    <section className="mb-8" aria-labelledby="admin-next-steps">
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
+    <section className="mb-6" aria-labelledby="admin-next-steps">
+      <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 id="admin-next-steps" className="text-lg font-semibold text-foreground">
-            Do this next
+          <h2 id="admin-next-steps" className="text-base font-semibold tracking-tight text-foreground">
+            Command center
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Queues and one-click paths — start here every visit.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">Queues needing action — one click into each queue.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           {QUICK_PUBLISH.map((item) => (
-            <Button key={item.href} asChild size="sm" variant="outline" className="border-brand/25 text-brand hover:bg-brand/5">
+            <Button key={item.href} asChild size="sm" variant="outline" className="h-8 border-ops-accent/25 px-2.5 text-xs text-ops-link hover:bg-ops-accent/5">
               <Link href={item.href}>
-                <Plus className="mr-1 size-3.5" aria-hidden />
+                <Plus className="mr-1 size-3" aria-hidden />
                 {item.label}
               </Link>
             </Button>
@@ -38,10 +61,10 @@ export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }
         </div>
       </div>
       {queues.length === 0 ? (
-        <div className="rounded-lg border border-success/30 bg-success/5 p-4 sm:p-5">
+        <div className="rounded-md border border-success/30 bg-success/5 px-3.5 py-3">
           <p className="text-sm font-semibold">All queues clear</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            No pending verifications, journals, or reports. Use the buttons above to publish new live records.
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            No pending verifications, journals, reports, empty directories or media gaps. Publish with the buttons above.
           </p>
         </div>
       ) : (
@@ -51,19 +74,19 @@ export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }
               <Link
                 href={item.href}
                 className={cn(
-                  "flex min-h-[4.25rem] items-center gap-3 px-3.5 py-3 hover:bg-surface-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 sm:py-3.5",
+                  "flex min-h-[3.5rem] items-center gap-3 px-3 py-2.5 hover:bg-surface-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-3.5",
                   item.tone === "urgent" && "bg-warning/5",
                   item.tone === "watch" && "bg-secondary/40",
                 )}
               >
                 <div className="min-w-0 flex-1">
-                  <p className="type-card truncate">{item.label}</p>
-                  <p className="mt-0.5 line-clamp-1 text-sm text-muted-foreground">{item.body}</p>
-                  <p className="mt-0.5 text-xs font-medium text-brand">{item.cta}</p>
+                  <p className="truncate text-sm font-semibold">{item.label}</p>
+                  <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.body}</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-ops-link">{item.cta}</p>
                 </div>
                 <DirectoryTrailing showChevron>
                   {item.count > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-brand px-1.5 text-[11px] font-semibold tabular-nums text-white">
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-ops-accent px-1.5 text-[11px] font-semibold tabular-nums text-ops-rail-fg">
                       {item.count}
                     </span>
                   ) : null}
@@ -141,7 +164,7 @@ export function AdminMoreFields({
     <div className="md:col-span-2">
       <button
         type="button"
-        className="text-sm font-medium text-[#2437d4] hover:underline"
+        className="text-sm font-medium text-ops-link hover:underline"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
@@ -165,15 +188,15 @@ export function AdminStatusTabs({
           href={item.href}
           aria-current={item.active ? "page" : undefined}
           className={cn(
-            "rounded-full border px-3 py-1 text-sm transition-colors",
+            "rounded-md border px-2.5 py-1 text-xs transition-colors sm:text-sm",
             item.active
-              ? "border-[#2437d4] bg-[#2437d4] font-medium text-white"
-              : "border-border bg-white text-muted-foreground hover:border-brand/30 hover:text-foreground",
+              ? "border-ops-accent bg-ops-accent font-medium text-ops-rail-fg"
+              : "border-border bg-surface text-muted-foreground hover:border-brand/30 hover:text-foreground",
           )}
         >
           {item.label}
           {item.count !== undefined && item.count > 0 ? (
-            <span className={cn("ml-1.5 tabular-nums", item.active ? "text-white/90" : "text-foreground")}>
+            <span className={cn("ml-1.5 tabular-nums", item.active ? "text-ops-rail-fg/90" : "text-foreground")}>
               ({item.count})
             </span>
           ) : null}
@@ -207,19 +230,19 @@ export function AdminEnvRow({
 }
 
 export function AdminVolumeToggle({ children }: Readonly<{ children: ReactNode }>) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   return (
-    <section className="mt-8" aria-labelledby="admin-volume">
+    <section className="mt-6" aria-labelledby="admin-volume">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-white px-4 py-3 text-left text-sm font-semibold hover:bg-surface-muted/50"
+        className="flex w-full items-center justify-between gap-2 rounded-md border border-border bg-white px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-surface-muted/50"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
         <span id="admin-volume">Platform volume</span>
         <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
-      {open ? <div className="mt-3">{children}</div> : null}
+      {open ? <div className="mt-2.5">{children}</div> : null}
     </section>
   );
 }

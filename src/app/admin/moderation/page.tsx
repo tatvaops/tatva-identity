@@ -74,11 +74,11 @@ export default async function AdminModerationPage({
           body="People can report posts, passports and listings. Open reports stay here until an operator acts."
           action={
             reportFilter === "open" ? (
-              <Link href="/admin/moderation?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/moderation?create=1#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Publish a feed post
               </Link>
             ) : (
-              <Link href="/admin/moderation" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/moderation" className="text-sm font-medium text-ops-link hover:underline">
                 Show open reports
               </Link>
             )
@@ -186,12 +186,12 @@ export default async function AdminModerationPage({
                 href={adminFilterHref("/admin/moderation", {
                   reports: reportFilter === "all" ? "all" : undefined,
                 })}
-                className="text-sm font-medium text-[#2437d4] hover:underline"
+                className="text-sm font-medium text-ops-link hover:underline"
               >
                 Clear search
               </Link>
             ) : (
-              <Link href="/admin/moderation?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/moderation?create=1#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Publish a feed post
               </Link>
             )

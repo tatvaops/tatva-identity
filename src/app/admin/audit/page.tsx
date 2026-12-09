@@ -44,11 +44,11 @@ export default async function AdminAuditPage({
           body={query ? "Try a different action or entity kind." : "Hide, verify, grant and close actions write a row here."}
           action={
             query ? (
-              <Link href="/admin/audit" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/audit" className="text-sm font-medium text-ops-link hover:underline">
                 Clear search
               </Link>
             ) : (
-              <Link href="/admin" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin" className="text-sm font-medium text-ops-link hover:underline">
                 Back to overview
               </Link>
             )

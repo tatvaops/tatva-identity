@@ -51,6 +51,14 @@
   --color-ink-soft: var(--ink-soft);
   --color-paper: var(--paper);
   --color-peach: var(--peach);
+  --color-ops-rail: var(--ops-rail);
+  --color-ops-rail-soft: var(--ops-rail-soft);
+  --color-ops-rail-fg: var(--ops-rail-fg);
+  --color-ops-rail-muted: var(--ops-rail-muted);
+  --color-ops-rail-faint: var(--ops-rail-faint);
+  --color-ops-rail-border: var(--ops-rail-border);
+  --color-ops-accent: var(--ops-accent);
+  --color-ops-link: var(--ops-link);
   --font-sans: var(--font-manrope), "Manrope", "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-newsreader), "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
   --radius-sm: 8px;
@@ -109,6 +117,18 @@
   --duration-fast: 140ms;
   --duration: 200ms;
   --duration-slow: 320ms;
+  /*
+   * Admin control-room chrome. Aliases Drawn2/IDENTITI tokens so style retunes
+   * of --ink / --brand flow into /admin without hardcoded hex.
+   */
+  --ops-rail: var(--ink);
+  --ops-rail-soft: var(--ink-soft);
+  --ops-rail-fg: #ffffff;
+  --ops-rail-muted: color-mix(in srgb, white 42%, transparent);
+  --ops-rail-faint: color-mix(in srgb, white 35%, transparent);
+  --ops-rail-border: color-mix(in srgb, white 10%, transparent);
+  --ops-accent: var(--brand);
+  --ops-link: var(--brand);
 }
 
 @layer base {
@@ -259,6 +279,18 @@
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+}
+
+/** Admin control-room rail — ink + brand wash via --ops-* aliases. */
+@utility ops-rail {
+  background-color: var(--ops-rail);
+  background-image:
+    radial-gradient(ellipse 90% 70% at 0% 0%, color-mix(in srgb, var(--ops-accent) 34%, transparent), transparent 58%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, color-mix(in srgb, #ff8a5c 12%, transparent), transparent 55%),
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+  color: var(--ops-rail-fg);
 }
 
 /*

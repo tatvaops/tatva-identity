@@ -132,12 +132,12 @@ export default async function AdminContactsPage({
                 query ? (
                   <Link
                     href={adminFilterHref("/admin/contacts", { section: sectionParam })}
-                    className="text-sm font-medium text-[#2437d4] hover:underline"
+                    className="text-sm font-medium text-ops-link hover:underline"
                   >
                     Clear search
                   </Link>
                 ) : (
-                  <Link href="/service-brands" className="text-sm font-medium text-[#2437d4] hover:underline">
+                  <Link href="/service-brands" className="text-sm font-medium text-ops-link hover:underline">
                     Open service brands
                   </Link>
                 )
@@ -190,12 +190,12 @@ export default async function AdminContactsPage({
                 query ? (
                   <Link
                     href={adminFilterHref("/admin/contacts", { section: sectionParam })}
-                    className="text-sm font-medium text-[#2437d4] hover:underline"
+                    className="text-sm font-medium text-ops-link hover:underline"
                   >
                     Clear search
                   </Link>
                 ) : (
-                  <Link href="/admin/opportunities?create=job" className="text-sm font-medium text-[#2437d4] hover:underline">
+                  <Link href="/admin/opportunities?create=job" className="text-sm font-medium text-ops-link hover:underline">
                     Publish a job
                   </Link>
                 )
@@ -245,12 +245,12 @@ export default async function AdminContactsPage({
                 query ? (
                   <Link
                     href={adminFilterHref("/admin/contacts", { section: sectionParam })}
-                    className="text-sm font-medium text-[#2437d4] hover:underline"
+                    className="text-sm font-medium text-ops-link hover:underline"
                   >
                     Clear search
                   </Link>
                 ) : (
-                  <Link href="/admin/opportunities?create=gig" className="text-sm font-medium text-[#2437d4] hover:underline">
+                  <Link href="/admin/opportunities?create=gig" className="text-sm font-medium text-ops-link hover:underline">
                     Publish a gig
                   </Link>
                 )

@@ -108,11 +108,11 @@ export default async function AdminProjectsPage({
           }
           action={
             query || verified !== "all" || source !== "all" ? (
-              <Link href="/admin/projects" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/projects" className="text-sm font-medium text-ops-link hover:underline">
                 Clear filters
               </Link>
             ) : (
-              <Link href="/admin/projects?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/projects?create=1#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 Add a project
               </Link>
             )

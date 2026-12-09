@@ -58,7 +58,7 @@ export default async function AdminActivityPage({
           }
           action={
             query ? (
-              <Link href="/admin/activity" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/activity" className="text-sm font-medium text-ops-link hover:underline">
                 Clear search
               </Link>
             ) : null

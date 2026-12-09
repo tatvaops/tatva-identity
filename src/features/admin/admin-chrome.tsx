@@ -27,14 +27,14 @@ export function AdminStat({
   const inner = (
     <div
       className={cn(
-        "rounded-lg border border-border bg-white p-4 transition-colors hover:bg-surface-muted/50",
+        "rounded-md border border-border bg-surface px-3.5 py-3 transition-colors hover:bg-surface-muted/50",
         tone === "warn" && "border-warning/30 bg-warning/5 hover:bg-warning/10",
         tone === "ok" && "border-success/30",
       )}
     >
       <p className="type-micro">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
+      <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums text-ink">{value}</p>
+      {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
     </div>
   );
   if (href) {
@@ -63,19 +63,19 @@ export function AdminHeader({
   back?: { href: string; label: string };
 }) {
   return (
-    <div className="mb-6">
+    <div className="mb-4">
       {back ? (
-        <p className="mb-2">
-          <Link href={back.href} className="text-sm font-medium text-[#2437d4] hover:underline">
+        <p className="mb-1.5">
+          <Link href={back.href} className="text-sm font-medium text-ops-link hover:underline">
             ← {back.label}
           </Link>
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="type-page">{title}</h1>
+        <h1 className="type-page text-[1.65rem] leading-tight">{title}</h1>
         {badge}
       </div>
-      <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{body}</p>
+      <p className="mt-1 max-w-2xl text-sm leading-snug text-muted-foreground">{body}</p>
     </div>
   );
 }
@@ -90,7 +90,7 @@ export function AdminSectionNav({
   return (
     <nav aria-label="On this page" className="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm">
       {items.map((item) => (
-        <Link key={item.href} href={item.href} className="font-medium text-[#2437d4] hover:underline">
+        <Link key={item.href} href={item.href} className="font-medium text-ops-link hover:underline">
           {item.label}
         </Link>
       ))}
@@ -220,12 +220,15 @@ export function AdminTable({
   caption,
   children,
   minWidthClassName = "min-w-[720px]",
+  stickyActions = true,
 }: {
   headers: string[];
   /** What the table lists. Read by screen readers and used to label the scroll region. */
   caption: string;
   children: ReactNode;
   minWidthClassName?: string;
+  /** Keep the last column (usually Actions) pinned while scrolling sideways. */
+  stickyActions?: boolean;
 }) {
   return (
     <div className="relative">
@@ -237,23 +240,41 @@ export function AdminTable({
       >
         <table className={cn("w-full text-left text-sm", minWidthClassName)}>
           <caption className="sr-only">{caption}</caption>
-          <thead className="sticky top-0 border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+          <thead className="sticky top-0 z-20 border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
             <tr>
-              {headers.map((header) => (
-                <th key={header} scope="col" className="px-3 py-2.5 font-medium">
-                  {header}
-                </th>
-              ))}
+              {headers.map((header, index) => {
+                const isAction = stickyActions && index === headers.length - 1;
+                return (
+                  <th
+                    key={`${header || "actions"}-${index}`}
+                    scope="col"
+                    className={cn(
+                      "px-3 py-2.5 font-medium",
+                      isAction && "sticky right-0 z-30 bg-surface-muted text-right shadow-[-6px_0_8px_-6px_rgba(17,26,66,0.12)]",
+                    )}
+                  >
+                    {header || <span className="sr-only">Actions</span>}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border [&_tr:hover]:bg-surface-muted">{children}</tbody>
+          <tbody
+            className={cn(
+              "divide-y divide-border [&_tr:hover]:bg-surface-muted",
+              stickyActions &&
+                "[&_td:last-child]:sticky [&_td:last-child]:right-0 [&_td:last-child]:z-10 [&_td:last-child]:bg-white [&_td:last-child]:shadow-[-6px_0_8px_-6px_rgba(17,26,66,0.1)] [&_tr:hover_td:last-child]:bg-surface-muted",
+            )}
+          >
+            {children}
+          </tbody>
         </table>
       </div>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-y-px right-px w-6 bg-gradient-to-l from-white to-transparent md:hidden"
       />
-      <p className="mt-1 text-xs text-muted-foreground md:hidden">Swipe sideways to see every column.</p>
+      <p className="mt-1 text-xs text-muted-foreground md:hidden">Swipe sideways — actions stay pinned on the right.</p>
     </div>
   );
 }

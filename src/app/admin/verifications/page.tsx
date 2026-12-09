@@ -78,15 +78,15 @@ export default async function AdminVerificationsPage({
           }
           action={
             query ? (
-              <Link href={adminFilterHref("/admin/verifications", { status: statusParam })} className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href={adminFilterHref("/admin/verifications", { status: statusParam })} className="text-sm font-medium text-ops-link hover:underline">
                 Clear search
               </Link>
             ) : current === "pending" ? (
-              <Link href="/admin/verifications?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/verifications?create=1#admin-create" className="text-sm font-medium text-ops-link hover:underline">
                 File a verification request
               </Link>
             ) : (
-              <Link href="/admin/verifications" className="text-sm font-medium text-[#2437d4] hover:underline">
+              <Link href="/admin/verifications" className="text-sm font-medium text-ops-link hover:underline">
                 Back to pending queue
               </Link>
             )

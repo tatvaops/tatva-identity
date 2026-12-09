@@ -1,6 +1,6 @@
 import { ADMIN_NAV } from "@/lib/admin/nav";
 
-export type AdminJumpGroup = "Go to" | "Publish" | "Settings" | "People" | "Organisations" | "Projects" | "Search";
+export type AdminJumpGroup = "Go to" | "Publish" | "Queues" | "Settings" | "People" | "Organisations" | "Projects" | "Search";
 
 export type AdminJumpItem = {
   id: string;
@@ -18,12 +18,51 @@ export type AdminJumpChoices = {
 };
 
 const QUICK_PUBLISH: ReadonlyArray<{ href: string; label: string; keywords: readonly string[] }> = [
-  { href: "/admin/people?create=1", label: "Add person", keywords: ["create", "new", "passport"] },
-  { href: "/admin/organisations?create=1", label: "Add organisation", keywords: ["create", "new", "brand", "company"] },
-  { href: "/admin/projects?create=1", label: "Add project", keywords: ["create", "new"] },
-  { href: "/admin/opportunities?create=job", label: "Post job or gig", keywords: ["create", "listing", "hire"] },
-  { href: "/admin/moderation?create=1", label: "Publish feed post", keywords: ["create", "new", "post", "feed"] },
-  { href: "/admin/verifications?create=1", label: "File verification", keywords: ["create", "review", "passport", "check"] },
+  { href: "/admin/people?create=1#admin-create", label: "Add person", keywords: ["create", "new", "passport"] },
+  {
+    href: "/admin/organisations?create=1#admin-create",
+    label: "Add organisation / brand",
+    keywords: ["create", "new", "brand", "company"],
+  },
+  { href: "/admin/projects?create=1#admin-create", label: "Add project", keywords: ["create", "new"] },
+  {
+    href: "/admin/opportunities?create=job#admin-create",
+    label: "Post job",
+    keywords: ["create", "listing", "career", "careers"],
+  },
+  {
+    href: "/admin/opportunities?create=gig#admin-create",
+    label: "Post gig",
+    keywords: ["create", "listing", "gig"],
+  },
+  { href: "/admin/moderation?create=1#admin-create", label: "Publish feed post", keywords: ["create", "new", "post", "feed"] },
+  {
+    href: "/admin/verifications?create=1#admin-create",
+    label: "File verification",
+    keywords: ["create", "review", "passport", "check"],
+  },
+  {
+    href: "/admin/forums#mapping-form",
+    label: "Map forum thread",
+    keywords: ["create", "vantage", "discuss", "mapping"],
+  },
+];
+
+const QUEUE_JUMPS: ReadonlyArray<{ href: string; label: string; keywords: readonly string[] }> = [
+  { href: "/admin/verifications", label: "Pending verifications", keywords: ["queue", "approve", "decline"] },
+  {
+    href: "/admin/site-journals?status=pending_review",
+    label: "Journals pending review",
+    keywords: ["queue", "diary", "publish"],
+  },
+  { href: "/admin/moderation", label: "Open moderation reports", keywords: ["queue", "reports", "takedown"] },
+  { href: "/admin/contacts", label: "Contacts inbox", keywords: ["queue", "inbox", "messages"] },
+  { href: "/admin/contacts?section=vendors#vendors", label: "Vendor contacts", keywords: ["queue", "vendor"] },
+  { href: "/admin/contacts?section=jobs#jobs", label: "Job applications", keywords: ["queue", "careers", "apply"] },
+  { href: "/admin/contacts?section=gigs#gigs", label: "Gig applications", keywords: ["queue", "apply"] },
+  { href: "/admin/people?visibility=hidden", label: "Hidden people", keywords: ["queue", "hidden"] },
+  { href: "/admin/organisations?visibility=hidden", label: "Hidden brands", keywords: ["queue", "hidden", "orgs"] },
+  { href: "/admin/settings#demo-data", label: "Seed / demo data", keywords: ["queue", "seed", "health"] },
 ];
 
 const SETTINGS_JUMPS: ReadonlyArray<{ href: string; label: string; keywords: readonly string[] }> = [
@@ -33,14 +72,19 @@ const SETTINGS_JUMPS: ReadonlyArray<{ href: string; label: string; keywords: rea
     keywords: ["seed", "demo", "hide", "show"],
   },
   {
+    href: "/admin/settings#access",
+    label: "Access mode",
+    keywords: ["platform_admin", "bootstrap", "open"],
+  },
+  {
     href: "/admin/settings#grant-operator",
     label: "Grant an operator",
     keywords: ["access", "admin", "handle"],
   },
   {
     href: "/admin/settings#whatsapp-otp",
-    label: "WhatsApp OTP status",
-    keywords: ["vision", "tatva", "sign-in", "otp"],
+    label: "WhatsApp / TatvaOps OTP",
+    keywords: ["vision", "tatva", "sign-in", "otp", "tatvaops"],
   },
   {
     href: "/admin/settings#vantage-forums",
@@ -56,6 +100,11 @@ const SETTINGS_JUMPS: ReadonlyArray<{ href: string; label: string; keywords: rea
     href: "/admin/settings#api-credentials",
     label: "Mint API credential",
     keywords: ["token", "webhook", "vantage"],
+  },
+  {
+    href: "/admin/settings#scope",
+    label: "What this console covers",
+    keywords: ["vertex", "hire", "quote", "scope"],
   },
 ];
 
@@ -94,6 +143,11 @@ const SEARCH_TARGETS: ReadonlyArray<{ group: AdminJumpGroup; label: string; href
   },
   {
     group: "Search",
+    label: "Search forums for",
+    href: (q) => `/admin/forums`,
+  },
+  {
+    group: "Search",
     label: "Search audit for",
     href: (q) => `/admin/audit?q=${encodeURIComponent(q)}`,
   },
@@ -112,13 +166,20 @@ export function buildAdminJumpBaseItems(): AdminJumpItem[] {
     hint: item.description,
     href: item.href,
     group: "Go to",
-    keywords: [item.href.replace("/admin/", ""), item.description],
+    keywords: [item.href.replace("/admin/", ""), item.description, ...(item.keywords ?? [])],
   }));
   const publish: AdminJumpItem[] = QUICK_PUBLISH.map((item) => ({
     id: `publish:${item.href}`,
     label: item.label,
     href: item.href,
     group: "Publish",
+    keywords: item.keywords,
+  }));
+  const queues: AdminJumpItem[] = QUEUE_JUMPS.map((item) => ({
+    id: `queue:${item.href}`,
+    label: item.label,
+    href: item.href,
+    group: "Queues",
     keywords: item.keywords,
   }));
   const settings: AdminJumpItem[] = SETTINGS_JUMPS.map((item) => ({
@@ -128,7 +189,7 @@ export function buildAdminJumpBaseItems(): AdminJumpItem[] {
     group: "Settings",
     keywords: item.keywords,
   }));
-  return [...pages, ...publish, ...settings];
+  return [...pages, ...publish, ...queues, ...settings];
 }
 
 /** People, organisations and projects from the shared admin picker lists. */
@@ -147,7 +208,7 @@ export function buildAdminJumpRecordItems(choices: AdminJumpChoices): AdminJumpI
     hint: row.slug ? `/${row.slug}` : undefined,
     href: `/admin/organisations/${row.id}`,
     group: "Organisations",
-    keywords: [row.slug ?? "", row.id],
+    keywords: [row.slug ?? "", row.id, "brand"],
   }));
   const projects: AdminJumpItem[] = choices.projects.map((row) => ({
     id: `project:${row.id}`,
@@ -195,6 +256,7 @@ export function filterAdminJumpItems(items: readonly AdminJumpItem[], query: str
 export const ADMIN_JUMP_GROUP_ORDER: readonly AdminJumpGroup[] = [
   "Search",
   "Go to",
+  "Queues",
   "Publish",
   "Settings",
   "People",

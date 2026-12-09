@@ -10,6 +10,11 @@ export type AdminQueueItem = {
   body: string;
 };
 
+export type AdminForumHealth = {
+  mappings: number;
+  configured: boolean;
+};
+
 /** Deep-link into the contacts inbox section that actually has volume. */
 export function contactsQueueHref(
   stats: Pick<AdminStats, "vendorContacts" | "jobApplications" | "gigApplications">,
@@ -26,8 +31,29 @@ export function contactsQueueHref(
   return "/admin/contacts";
 }
 
+/** Prefer the emptiest directory create flow when the platform has no live rows yet. */
+export function emptyDirectoryHref(stats: Pick<AdminStats, "people" | "organisations" | "projects" | "openJobs" | "openGigs">): string {
+  if (stats.people === 0) return "/admin/people?create=1#admin-create";
+  if (stats.organisations === 0) return "/admin/organisations?create=1#admin-create";
+  if (stats.projects === 0) return "/admin/projects?create=1#admin-create";
+  if (stats.openJobs + stats.openGigs === 0) return "/admin/opportunities?create=job#admin-create";
+  return "/admin/people?create=1#admin-create";
+}
+
+function emptyDirectoryCount(stats: Pick<AdminStats, "people" | "organisations" | "projects" | "openJobs" | "openGigs">): number {
+  return (
+    Number(stats.people === 0) +
+    Number(stats.organisations === 0) +
+    Number(stats.projects === 0) +
+    Number(stats.openJobs + stats.openGigs === 0)
+  );
+}
+
 /** Operator-facing queues sorted by urgency (work to do before browsing totals). */
-export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
+export function buildAdminQueues(
+  stats: AdminStats,
+  forum: AdminForumHealth = { mappings: stats.forumMappings, configured: true },
+): AdminQueueItem[] {
   const items: AdminQueueItem[] = [];
   if (stats.pendingVerifications > 0) {
     items.push({
@@ -69,9 +95,53 @@ export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
       label: "Vendor contacts & applications",
       count: inbound,
       href: contactsQueueHref(stats),
-      cta: "View contacts",
+      cta: "View inbox",
       tone: "watch",
       body: "Messages, vendor requests, and job or gig applications waiting for operator awareness.",
+    });
+  }
+  const emptyDirs = emptyDirectoryCount(stats);
+  if (emptyDirs > 0) {
+    items.push({
+      id: "empty-dirs",
+      label: "Empty directories",
+      count: emptyDirs,
+      href: emptyDirectoryHref(stats),
+      cta: "Publish first records",
+      tone: "watch",
+      body: "People, brands, projects or open listings still have zero rows — seed the directory before demos.",
+    });
+  }
+  if (stats.missingMedia > 0) {
+    items.push({
+      id: "missing-media",
+      label: "Missing media",
+      count: stats.missingMedia,
+      href: "/admin/people?visibility=visible",
+      cta: "Fix photos & covers",
+      tone: "watch",
+      body: "Visible people without avatars, brands without logo/cover, or projects without a cover photo.",
+    });
+  }
+  if (!forum.configured) {
+    items.push({
+      id: "forums-env",
+      label: "Vantage Forums not configured",
+      count: 0,
+      href: "/admin/settings#vantage-forums",
+      cta: "Check Settings",
+      tone: "watch",
+      body: "Signing key or Vantage tokens are missing. Public Discuss stays honestly disabled — no invented threads.",
+    });
+  } else if (forum.mappings === 0) {
+    items.push({
+      id: "forums-map",
+      label: "No forum mappings",
+      count: 0,
+      href: "/admin/forums#mapping-form",
+      cta: "Map a brand",
+      tone: "default",
+      body: "Keys are present but no brand or product is linked to a Vantage thread slug yet.",
     });
   }
   if (!stats.seedEnabled) {
@@ -86,4 +156,49 @@ export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
     });
   }
   return items;
+}
+
+export type AdminHealthChip = {
+  id: string;
+  label: string;
+  value: string;
+  href: string;
+  ok: boolean;
+};
+
+/** Always-on health strip for seed, forums and media — not a work queue. */
+export function buildAdminHealth(
+  stats: AdminStats,
+  forum: AdminForumHealth = { mappings: stats.forumMappings, configured: true },
+): AdminHealthChip[] {
+  return [
+    {
+      id: "seed",
+      label: "Demo data",
+      value: stats.seedEnabled ? "Visible" : "Hidden",
+      href: "/admin/settings#demo-data",
+      ok: true,
+    },
+    {
+      id: "forums",
+      label: "Forums",
+      value: !forum.configured ? "Keys missing" : forum.mappings > 0 ? `${forum.mappings} mapped` : "No mappings",
+      href: forum.configured ? "/admin/forums" : "/admin/settings#vantage-forums",
+      ok: forum.configured && forum.mappings > 0,
+    },
+    {
+      id: "media",
+      label: "Media gaps",
+      value: stats.missingMedia > 0 ? `${stats.missingMedia} records` : "Clear",
+      href: stats.missingMedia > 0 ? "/admin/people?visibility=visible" : "/admin/projects",
+      ok: stats.missingMedia === 0,
+    },
+    {
+      id: "operators",
+      label: "Operators",
+      value: String(stats.operators),
+      href: "/admin/settings#operators",
+      ok: stats.operators > 0,
+    },
+  ];
 }

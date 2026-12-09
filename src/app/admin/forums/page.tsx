@@ -47,7 +47,7 @@ export default async function AdminForumsPage() {
           <AdminEnvRow label="Vantage origin" ok={Boolean(forum.vantageOrigin)} detail={forum.vantageOrigin} />
         </ul>
         <p className="mt-3 text-sm">
-          <Link href="/admin/settings#vantage-forums" className="font-medium text-[#2437d4] hover:underline">
+          <Link href="/admin/settings#vantage-forums" className="font-medium text-ops-link hover:underline">
             Open Settings for the full integration checklist →
           </Link>
         </p>
@@ -62,7 +62,7 @@ export default async function AdminForumsPage() {
           title="No forum mappings yet"
           body="Attach a Vantage thread slug to a brand or product when one exists. Without VANTAGE_* keys, public Discuss remains disabled."
           action={
-            <Link href="#mapping-form" className="text-sm font-medium text-[#2437d4] hover:underline">
+            <Link href="#mapping-form" className="text-sm font-medium text-ops-link hover:underline">
               Add a mapping
             </Link>
           }

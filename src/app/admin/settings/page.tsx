@@ -35,19 +35,28 @@ export default async function AdminSettingsPage() {
     <div>
       <AdminHeader
         title="Settings"
-        body="Demonstration data visibility, who can open this console, and integration status. Only named operators can enter; every write here is audited."
+        body="Demonstration data, operator access, TatvaOps WhatsApp OTP and Vantage Forums — status is read from env, never invented. Every write here is audited."
       />
       <AdminSectionNav
         items={[
+          { href: "#scope", label: "Scope" },
           { href: "#demo-data", label: "Demo data" },
           { href: "#access", label: "Access" },
-          { href: "#whatsapp-otp", label: "WhatsApp OTP" },
+          { href: "#whatsapp-otp", label: "TatvaOps / WhatsApp" },
           { href: "#vantage-forums", label: "Vantage Forums" },
           { href: "#grant-operator", label: "Grant operator" },
           { href: "#operators", label: "Operators" },
           { href: "#api-credentials", label: "API credentials" },
         ]}
       />
+      <Card id="scope" className="mb-4 scroll-mt-24 border-border p-5">
+        <p className="text-sm font-semibold">What this console covers</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          IDENTITI people, brands, projects, journals, careers listings, verifications, contacts, forums mappings and
+          operator access. It does <span className="font-medium text-foreground">not</span> run Vertex Hire, Vertex
+          Quote, payroll, Aadhaar capture, or invent live Vantage threads when keys are missing.
+        </p>
+      </Card>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card id="demo-data" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Demonstration data</p>
@@ -164,17 +173,24 @@ export default async function AdminSettingsPage() {
       <Card id="vantage-forums" className="mt-4 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Vantage Forums</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          IDENTITI maps brands to Vantage. Secrets stay in server env. This card never prints key values.
+          IDENTITI maps brands to Vantage. Secrets stay in server env. This card never prints key values and never
+          pretends Discuss is live when keys are missing.
         </p>
         <ul className="mt-4 divide-y divide-border">
           <AdminEnvRow label="Forums origin" ok={Boolean(forum.vantageOrigin)} detail={forum.vantageOrigin} />
           <AdminEnvRow label="Return origin" ok={Boolean(forum.appOrigin)} detail={forum.appOrigin} />
           <AdminEnvRow label="Signing key (IDENTITI_FORUM_PRIVATE_KEY)" ok={Boolean(forum.signingKey)} />
-          <AdminEnvRow label="Webhook write token" ok={Boolean(forum.writeToken)} />
+          <AdminEnvRow label="Webhook write token (VANTAGE_FORUM_WRITE_TOKEN)" ok={Boolean(forum.writeToken)} />
           <AdminEnvRow
             label="Read API"
             ok={Boolean(forum.apiBaseUrl && forum.readToken)}
-            detail={forum.apiBaseUrl && forum.readToken ? "Connected" : "Not connected yet"}
+            detail={
+              forum.apiBaseUrl && forum.readToken
+                ? "Connected"
+                : !forum.apiBaseUrl
+                  ? "VANTAGE_API_BASE_URL unset"
+                  : "VANTAGE_FORUM_READ_TOKEN unset"
+            }
           />
           <AdminEnvRow
             label="Webhook URL"
@@ -182,12 +198,17 @@ export default async function AdminSettingsPage() {
             detail={`${forum.appOrigin}${forum.webhookPath}`}
           />
         </ul>
-        {!forum.signingKey ? (
+        {!forum.signingKey || !forum.writeToken || !forum.apiBaseUrl || !forum.readToken ? (
           <p className="mt-3 text-sm text-amber-800">
-            Discuss is blocked until this key is set on the Vercel deployment. Generate one with openssl rand -base64 48,
-            add it as IDENTITI_FORUM_PRIVATE_KEY, and give Vantage the same value. IDENTITI never invents a live thread.
+            Public Discuss stays disabled until signing key, write token, API base and read token are all set on this
+            deployment. IDENTITI never invents a live thread or a fake “connected” state.
           </p>
         ) : null}
+        <p className="mt-3 text-sm">
+          <Link href="/admin/forums" className="font-medium text-ops-link hover:underline">
+            Manage brand → thread mappings →
+          </Link>
+        </p>
       </Card>
       <Card id="grant-operator" className="mt-4 scroll-mt-24 border-brand/15 p-5">
         <p className="text-sm font-semibold">Grant an operator</p>

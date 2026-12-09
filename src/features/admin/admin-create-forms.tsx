@@ -19,10 +19,17 @@ import {
   adminCreateVerificationRequest,
   adminUpdatePerson,
 } from "@/lib/admin/create-actions";
+import { isValidHandle } from "@/lib/admin/create-helpers";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
 import { AdminCreatePanel, AdminMoreFields } from "@/features/admin/admin-ops";
 import type { ActionResult } from "@/lib/actions/shared";
+
+function indianMobileOk(raw: string) {
+  const digits = raw.replace(/\D/g, "");
+  const national = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  return /^[6-9]\d{9}$/.test(national);
+}
 
 type Choice = { id: string; name?: string; full_name?: string; handle?: string };
 
@@ -117,15 +124,33 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
           event.preventDefault();
           const target = event.currentTarget;
           const form = new FormData(target);
+          const phone = String(form.get("phone") ?? "");
+          const handle = String(form.get("handle") ?? "").trim();
+          const fullName = String(form.get("fullName") ?? "").trim();
+          if (!fullName) {
+            setError("Full name is required.");
+            toast.error("Full name is required.");
+            return;
+          }
+          if (!indianMobileOk(phone)) {
+            setError("Use a 10-digit Indian mobile starting with 6–9.");
+            toast.error("Use a 10-digit Indian mobile starting with 6–9.");
+            return;
+          }
+          if (handle && !isValidHandle(handle)) {
+            setError("Handle must be 3–64 lowercase letters, numbers or hyphens.");
+            toast.error("Handle must be 3–64 lowercase letters, numbers or hyphens.");
+            return;
+          }
           submitForm(
             start,
             setError,
             router,
             () =>
               adminCreatePerson({
-                phone: String(form.get("phone") ?? ""),
-                fullName: String(form.get("fullName") ?? ""),
-                handle: String(form.get("handle") ?? ""),
+                phone,
+                fullName,
+                handle,
                 headline: String(form.get("headline") ?? ""),
                 about: String(form.get("about") ?? ""),
                 city: String(form.get("city") ?? ""),
@@ -143,11 +168,26 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
           );
         }}
       >
-        <Input name="fullName" required placeholder="Full name *" aria-label="Full name" />
-        <Input name="phone" required placeholder="Indian mobile * e.g. 9876543210" aria-label="Mobile number" />
+        <Input name="fullName" required placeholder="Full name *" aria-label="Full name" autoComplete="name" />
+        <Input
+          name="phone"
+          required
+          inputMode="tel"
+          autoComplete="tel"
+          placeholder="Indian mobile * e.g. 9876543210"
+          aria-label="Mobile number"
+          pattern="(?:\+?91[\s-]?)?[6-9]\d{9}"
+          title="10-digit Indian mobile starting with 6–9"
+        />
         <Input name="headline" placeholder="Headline (optional)" aria-label="Headline" className="md:col-span-2" />
         <AdminMoreFields>
-          <Input name="handle" placeholder="Custom handle" aria-label="Handle" />
+          <Input
+            name="handle"
+            placeholder="Custom handle"
+            aria-label="Handle"
+            pattern="[a-z0-9][a-z0-9-]{1,62}[a-z0-9]"
+            title="3–64 lowercase letters, numbers or hyphens"
+          />
           <Select name="occupationMode" label="Occupation" defaultValue="white_collar">
             <option value="white_collar">Professional</option>
             <option value="freelancer">Freelancer</option>
