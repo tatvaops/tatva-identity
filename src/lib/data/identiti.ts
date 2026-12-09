@@ -1,4 +1,6 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
+import { createAnonSupabase } from "@/lib/supabase/anon";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getAuthContext, itemFail, itemMissing,
   itemOk, listFail, listOk, unconfiguredItem, unconfiguredList, type ItemResult, type ListResult } from "@/lib/data/query";
@@ -70,7 +72,7 @@ export type IdentitiProject = {
  * PostgREST URL stays short.
  */
 async function loadReviewStats(
-  supabase: NonNullable<Awaited<ReturnType<typeof createServerSupabase>>>,
+  supabase: SupabaseClient,
   organisationIds: string[],
 ): Promise<Map<string, BrandReviewStats>> {
   const ids = [...new Set(organisationIds.filter(Boolean))];
@@ -128,9 +130,10 @@ async function fetchIdentitiBrands(
   kind: "service_brand" | "product_brand",
   options: IdentitiBrandListOptions = {},
   viewerId?: string | null,
+  supabaseClient?: SupabaseClient | null,
 ): Promise<ListResult<IdentitiBrand>> {
-  const supabase = await createServerSupabase();
-  if (!supabase) return unconfiguredList();
+  const supabase = supabaseClient ?? (await createServerSupabase());
+  if (!supabase) return unconfiguredList<IdentitiBrand>();
   const sessionUserId =
     viewerId !== undefined ? viewerId : ((await getAuthContext()).userId ?? null);
   const run = async (columns: string) => {
@@ -158,10 +161,18 @@ export async function listIdentitiBrands(
 
 /** Cached full directory for anonymous visitors (revalidated on admin publish). */
 export function getCachedIdentitiBrands(kind: "service_brand" | "product_brand"): Promise<ListResult<IdentitiBrand>> {
-  return unstable_cache(() => fetchIdentitiBrands(kind, {}, null), ["identiti-brands", kind], {
-    revalidate: PUBLIC_BRAND_CACHE_REVALIDATE,
-    tags: [`identiti-brands-${kind}`],
-  })();
+  return unstable_cache(
+    async (): Promise<ListResult<IdentitiBrand>> => {
+      const supabase = createAnonSupabase();
+      if (!supabase) return unconfiguredList<IdentitiBrand>();
+      return fetchIdentitiBrands(kind, {}, null, supabase);
+    },
+    ["identiti-brands", kind],
+    {
+      revalidate: PUBLIC_BRAND_CACHE_REVALIDATE,
+      tags: [`identiti-brands-${kind}`],
+    },
+  )();
 }
 
 function withReviewStats(brand: IdentitiBrand, stats: BrandReviewStats | undefined): IdentitiBrand {
