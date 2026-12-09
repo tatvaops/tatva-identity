@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Wordmark } from "@/components/layout/app-shell";
 import { useDictionary } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/auth/next-path";
 import { formatMessage } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import {
   RESEND_COOLDOWN_SECONDS,
   extractOtp,
@@ -20,6 +20,12 @@ import {
 } from "@/features/auth/sign-in-logic";
 
 type Pending = "send" | "resend" | "verify" | null;
+
+/** Fields sit on the ink stage: solid white, 16px text (no iOS zoom), white focus ring off the ink. */
+const FIELD =
+  "h-12 rounded-md border-transparent px-3.5 text-base focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:bg-white/85 disabled:text-foreground/70";
+const TEXT_ACTION =
+  "min-h-11 rounded-sm text-sm text-white/85 underline-offset-4 hover:text-white hover:underline focus-visible:ring-white focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:text-white/45 disabled:no-underline";
 
 async function postJson(url: string, body: Record<string, string>) {
   const response = await fetch(url, {
@@ -147,16 +153,13 @@ export function SignInForm() {
   const describedBy = errorText ? "sign-in-help sign-in-error" : "sign-in-help";
 
   return (
-    <main id="main-content" tabIndex={-1} className="flex min-h-dvh items-center justify-center bg-background px-4 py-16 outline-none">
-      <div className="w-full max-w-md border border-border bg-white p-8">
-        <Wordmark />
-        <p className="mt-6 type-micro text-brand">{t.eyebrow}</p>
-        <h1 className="mt-2 type-page">{t.title}</h1>
-        <p id="sign-in-help" className="mt-1 text-sm text-muted-foreground">
+    <div className="w-full max-w-[27rem]">
+        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight text-white sm:text-[2rem]">{t.title}</h1>
+        <p id="sign-in-help" className="mt-2 max-w-sm text-[15px] leading-6 text-white/72">
           {helpText}
         </p>
         <form
-          className="mt-4 space-y-3"
+          className="mt-6 space-y-3"
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
@@ -166,7 +169,7 @@ export function SignInForm() {
           <div className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="grid h-10 place-items-center rounded-lg border border-input bg-muted px-3 text-sm text-muted-foreground"
+              className="grid h-12 shrink-0 place-items-center rounded-md border border-white/15 bg-white/[0.08] px-3.5 text-[15px] font-medium text-white/85"
             >
               {t.countryCode}
             </span>
@@ -186,11 +189,11 @@ export function SignInForm() {
               disabled={busy || step === "code"}
               aria-describedby={describedBy}
               aria-invalid={errorKey === "invalidPhone" || undefined}
-              className="h-10"
+              className={FIELD}
             />
           </div>
           {step === "code" ? (
-            <>
+            <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-300">
               <label htmlFor="otp-code" className="sr-only">
                 {t.codeLabel}
               </label>
@@ -207,19 +210,25 @@ export function SignInForm() {
                 disabled={busy}
                 aria-describedby={describedBy}
                 aria-invalid={errorKey === "invalidCode" || errorKey === "wrongOrExpired" || undefined}
-                className="h-10"
+                className={cn(FIELD, "tracking-[0.3em] placeholder:tracking-normal")}
               />
-            </>
+            </div>
           ) : null}
-          <Button type="submit" className="w-full" disabled={busy} aria-disabled={busy}>
+          <Button
+            type="submit"
+            size="lg"
+            className="h-12 w-full bg-white text-[15px] font-semibold text-ink hover:bg-white/90 focus-visible:ring-white focus-visible:ring-offset-ink"
+            disabled={busy}
+            aria-disabled={busy}
+          >
             {submitLabel}
           </Button>
         </form>
         {step === "code" ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
-              className="text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline"
+              className={cn(TEXT_ACTION, "font-medium")}
               disabled={busy || secondsLeft > 0}
               onClick={() => void requestCode("resend")}
             >
@@ -227,7 +236,7 @@ export function SignInForm() {
             </button>
             <button
               type="button"
-              className="text-sm text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground"
+              className={TEXT_ACTION}
               disabled={busy}
               onClick={() => {
                 setStep("phone");
@@ -245,23 +254,40 @@ export function SignInForm() {
         <p className="sr-only" aria-live="polite" aria-atomic="true">
           {resendAnnouncement}
         </p>
-        <p className={notice ? "mt-3 text-sm text-muted-foreground" : "sr-only"} role="status" aria-live="polite">
+        <p className={notice ? "mt-3 text-sm text-white/75" : "sr-only"} role="status" aria-live="polite">
           {notice}
         </p>
         {devOtp ? (
-          <output className="mt-3 block text-sm text-slate-700">
+          <output className="mt-3 block text-sm text-white/80">
             {formatMessage(t.devCode, { code: devOtp })}
           </output>
         ) : null}
         {errorText ? (
-          <p id="sign-in-error" className="mt-3 text-sm text-rose-700" role="alert">
+          <p id="sign-in-error" className="mt-3 text-sm leading-6 text-rose-300" role="alert">
             {errorText}
           </p>
         ) : null}
-        <Button variant="ghost" className="mt-4" disabled={busy} onClick={() => router.push("/")}>
-          {t.back}
-        </Button>
+    </div>
+  );
+}
+
+/** Same footprint as the form, so the stage does not jump when it hydrates. */
+export function SignInFormSkeleton({ label }: Readonly<{ label: string }>) {
+  return (
+    <div className="w-full max-w-[27rem]">
+      <span className="sr-only" role="status">
+        {label}
+      </span>
+      <div aria-hidden>
+        <div className="h-9 w-32 rounded-md bg-white/10" />
+        <div className="mt-3 h-4 w-full max-w-sm rounded bg-white/10" />
+        <div className="mt-2 h-4 w-2/3 rounded bg-white/10" />
+        <div className="mt-6 flex gap-2">
+          <div className="h-12 w-14 rounded-md bg-white/[0.08]" />
+          <div className="h-12 flex-1 rounded-md bg-white/15" />
+        </div>
+        <div className="mt-3 h-12 rounded-md bg-white/25" />
       </div>
-    </main>
+    </div>
   );
 }
