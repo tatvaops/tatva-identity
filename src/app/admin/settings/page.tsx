@@ -14,6 +14,7 @@ import {
   isPlatformAdminOpenToSignedIn,
 } from "@/lib/admin/bootstrap";
 import { forumEnvStatus } from "@/lib/domain/forum-env";
+import { AdminEnvRow } from "@/features/admin/admin-ops";
 import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -65,24 +66,31 @@ export default async function AdminSettingsPage() {
           )}
         </Card>
         <Card className="p-5">
-          <p className="text-sm font-semibold">Console access</p>
+          <p className="text-sm font-semibold">Who can open this console</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Operators are the people listed below. A profile ID in PLATFORM_ADMIN_USER_IDS is admitted on first visit.
-            A handle in PLATFORM_ADMIN_HANDLES is honoured only while no operator exists, because handles can change
-            owner.
+            Only people in the operator list below (or a profile ID in PLATFORM_ADMIN_USER_IDS on first visit). Handles
+            in PLATFORM_ADMIN_HANDLES work only until someone has been granted — handles can change owner.
           </p>
-          <ul className="mt-3 space-y-1 text-sm">
-            <li>
-              Mode:{" "}
-              {isPlatformAdminOpenToSignedIn()
-                ? "development open mode (every signed-in account on this machine)"
-                : "named operators only"}
-            </li>
-            <li>Profile IDs listed: {bootstrapIds.length}</li>
-            <li>
-              Handles listed: {bootstrapHandles.length}
-              {bootstrapHandles.length > 0 && operators.length > 0 ? " (inactive: an operator already exists)" : ""}
-            </li>
+          <ul className="mt-4 divide-y divide-border">
+            <AdminEnvRow
+              label="Access mode"
+              ok={!isPlatformAdminOpenToSignedIn()}
+              detail={
+                isPlatformAdminOpenToSignedIn()
+                  ? "Open mode — any signed-in account on this machine"
+                  : "Named operators only (production-safe)"
+              }
+            />
+            <AdminEnvRow label="Bootstrap profile IDs" ok={bootstrapIds.length > 0} detail={`${bootstrapIds.length} listed`} />
+            <AdminEnvRow
+              label="Bootstrap handles"
+              ok={bootstrapHandles.length > 0 && operators.length === 0}
+              detail={
+                bootstrapHandles.length > 0 && operators.length > 0
+                  ? `${bootstrapHandles.length} listed (inactive — an operator exists)`
+                  : `${bootstrapHandles.length} listed`
+              }
+            />
           </ul>
           {isPlatformAdminOpenIgnored() ? (
             <p className="mt-3 text-sm text-amber-800">
@@ -97,16 +105,21 @@ export default async function AdminSettingsPage() {
         <p className="mt-1 text-sm text-muted-foreground">
           IDENTITI maps brands to Vantage. Secrets stay in server env. This card never prints key values.
         </p>
-        <ul className="mt-3 space-y-1 text-sm">
-          <li>Forums origin: {forum.vantageOrigin}</li>
-          <li>Return origin: {forum.appOrigin}</li>
-          <li>Signing key (IDENTITI_FORUM_PRIVATE_KEY): {forum.signingKey ? "set" : "missing"}</li>
-          <li>Webhook write token: {forum.writeToken ? "set" : "missing"}</li>
-          <li>Read API: {forum.apiBaseUrl && forum.readToken ? "connected" : "not connected (planned)"}</li>
-          <li>
-            Webhook: {forum.appOrigin}
-            {forum.webhookPath}
-          </li>
+        <ul className="mt-4 divide-y divide-border">
+          <AdminEnvRow label="Forums origin" ok={Boolean(forum.vantageOrigin)} detail={forum.vantageOrigin} />
+          <AdminEnvRow label="Return origin" ok={Boolean(forum.appOrigin)} detail={forum.appOrigin} />
+          <AdminEnvRow label="Signing key (IDENTITI_FORUM_PRIVATE_KEY)" ok={Boolean(forum.signingKey)} />
+          <AdminEnvRow label="Webhook write token" ok={Boolean(forum.writeToken)} />
+          <AdminEnvRow
+            label="Read API"
+            ok={Boolean(forum.apiBaseUrl && forum.readToken)}
+            detail={forum.apiBaseUrl && forum.readToken ? "Connected" : "Not connected yet"}
+          />
+          <AdminEnvRow
+            label="Webhook URL"
+            ok={Boolean(forum.appOrigin)}
+            detail={`${forum.appOrigin}${forum.webhookPath}`}
+          />
         </ul>
         {!forum.signingKey ? (
           <p className="mt-3 text-sm text-amber-800">
@@ -115,10 +128,11 @@ export default async function AdminSettingsPage() {
           </p>
         ) : null}
       </Card>
-      <Card className="mt-4 p-5">
+      <Card className="mt-4 border-brand/15 p-5">
         <p className="text-sm font-semibold">Grant an operator</p>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
-          Enter a public profile handle. They will see Operations in the account menu after refresh.
+          Type their @handle (no secrets). They see Operations in the account menu after a refresh.
+          Every grant is audited.
         </p>
         <AdminGrantForm />
       </Card>

@@ -2,8 +2,8 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -21,17 +21,26 @@ import {
 } from "@/lib/admin/create-actions";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
+import { AdminCreatePanel, AdminMoreFields } from "@/features/admin/admin-ops";
 import type { ActionResult } from "@/lib/actions/shared";
 
 type Choice = { id: string; name?: string; full_name?: string; handle?: string };
 
-function CreateCard({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+function CreateCard({
+  title,
+  body,
+  defaultOpen = true,
+  children,
+}: {
+  title: string;
+  body: string;
+  defaultOpen?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <Card className="mb-6 p-5">
-      <p className="text-sm font-semibold">{title}</p>
-      <p className="mb-3 mt-1 text-sm text-muted-foreground">{body}</p>
+    <AdminCreatePanel title={title} description={body} defaultOpen={defaultOpen}>
       {children}
-    </Card>
+    </AdminCreatePanel>
   );
 }
 
@@ -68,26 +77,31 @@ function submitForm(
   router: ReturnType<typeof useRouter>,
   action: () => Promise<ActionResult>,
   redirectTo?: (id: string) => string,
+  successToast?: string,
 ) {
   start(async () => {
     const result = await action();
-    if (!result.ok) setError(result.error);
-    else {
-      setError(null);
-      if (result.id && redirectTo) router.push(redirectTo(result.id));
-      else router.refresh();
+    if (!result.ok) {
+      setError(result.error);
+      toast.error(result.error);
+      return;
     }
+    setError(null);
+    toast.success(successToast ?? "Published — saved to the directory");
+    if (result.id && redirectTo) router.push(redirectTo(result.id));
+    else router.refresh();
   });
 }
 
-export function AdminCreatePersonForm() {
+export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ defaultOpen?: boolean }>) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <CreateCard
+      defaultOpen={defaultOpen}
       title="Add a person"
-      body="Creates a new passport they can later open with WhatsApp OTP. A number that already has an account is refused: find that person in People search instead. This does not store Aadhaar, bank or home address."
+      body="Name and mobile are enough to publish. They can sign in later with WhatsApp OTP. No Aadhaar, bank or home address."
     >
       <form
         className="grid gap-2 md:grid-cols-2"
@@ -109,27 +123,30 @@ export function AdminCreatePersonForm() {
               website: String(form.get("website") ?? ""),
             }),
             (id) => `/admin/people/${id}`,
+            "Person published",
           );
         }}
       >
-        <Input name="fullName" required placeholder="Full name" aria-label="Full name" />
-        <Input name="phone" required placeholder="Indian mobile, e.g. 9876543210" aria-label="Mobile number" />
-        <Input name="handle" placeholder="handle (optional)" aria-label="Handle" />
-        <Input name="headline" placeholder="Headline" aria-label="Headline" />
-        <Input name="city" placeholder="City" aria-label="City" />
-        <Input name="state" placeholder="State" aria-label="State" />
-        <Select name="occupationMode" label="Occupation">
-          <option value="white_collar">Professional</option>
-          <option value="freelancer">Freelancer</option>
-          <option value="blue_collar">Gig / site worker</option>
-          <option value="contractor">Contractor</option>
-        </Select>
-        <Input name="website" placeholder="https://your-studio.in (website URL)" aria-label="Website" />
-        <div className="md:col-span-2">
-          <Textarea name="about" placeholder="About" className="min-h-20" aria-label="About" />
-        </div>
-        <AdminMediaField name="avatarPath" label="Portrait" />
-        <AdminMediaField name="coverPath" label="Cover photo" />
+        <Input name="fullName" required placeholder="Full name *" aria-label="Full name" />
+        <Input name="phone" required placeholder="Indian mobile * e.g. 9876543210" aria-label="Mobile number" />
+        <Input name="headline" placeholder="Headline (optional)" aria-label="Headline" className="md:col-span-2" />
+        <AdminMoreFields>
+          <Input name="handle" placeholder="Custom handle" aria-label="Handle" />
+          <Select name="occupationMode" label="Occupation" defaultValue="white_collar">
+            <option value="white_collar">Professional</option>
+            <option value="freelancer">Freelancer</option>
+            <option value="blue_collar">Gig / site worker</option>
+            <option value="contractor">Contractor</option>
+          </Select>
+          <Input name="city" placeholder="City" aria-label="City" />
+          <Input name="state" placeholder="State" aria-label="State" />
+          <Input name="website" placeholder="Website URL" aria-label="Website" />
+          <div className="md:col-span-2">
+            <Textarea name="about" placeholder="About" className="min-h-20" aria-label="About" />
+          </div>
+          <AdminMediaField name="avatarPath" label="Portrait" />
+          <AdminMediaField name="coverPath" label="Cover photo" />
+        </AdminMoreFields>
         <div className="md:col-span-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : "Publish person"}
@@ -220,14 +237,15 @@ export function AdminEditPersonForm({
   );
 }
 
-export function AdminCreateOrganisationForm() {
+export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ defaultOpen?: boolean }>) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <CreateCard
+      defaultOpen={defaultOpen}
       title="Add an organisation"
-      body="Publishes a live company, service brand or product brand. Upload a cover and logo. GSTIN stays off the public record."
+      body="Name and type are enough to publish. Paste image URLs or upload cover and logo below."
     >
       <form
         className="grid gap-2 md:grid-cols-2"
@@ -255,11 +273,11 @@ export function AdminCreateOrganisationForm() {
                 logoPath: String(form.get("logoPath") ?? ""),
               }),
             (id) => `/admin/organisations/${id}`,
+            "Organisation published",
           );
         }}
       >
-        <Input name="name" required placeholder="Organisation name" aria-label="Organisation name" />
-        <Input name="tagline" placeholder="Tagline" aria-label="Tagline" />
+        <Input name="name" required placeholder="Organisation name *" aria-label="Organisation name" />
         <Select name="type" label="Organisation type">
           {organisationTypes.map((type) => (
             <option key={type} value={type}>
@@ -267,22 +285,25 @@ export function AdminCreateOrganisationForm() {
             </option>
           ))}
         </Select>
-        <Select name="passportKind" label="Public kind">
-          <option value="other">Company</option>
-          <option value="service_brand">Service brand</option>
-          <option value="product_brand">Product brand</option>
-        </Select>
-        <Input name="industry" placeholder="Industry" aria-label="Industry" />
-        <Input name="categoryLabel" placeholder="Category label" aria-label="Category label" />
-        <Input name="city" placeholder="City" aria-label="City" />
-        <Input name="state" placeholder="State" aria-label="State" />
-        <Input name="website" placeholder="https://your-studio.in (website URL)" aria-label="Website" />
-        <Input name="servingRegions" placeholder="Serving regions" aria-label="Serving regions" />
-        <div className="md:col-span-2">
-          <Textarea name="about" placeholder="About" className="min-h-20" aria-label="About" />
-        </div>
-        <AdminMediaField name="coverPath" label="Cover photo" />
-        <AdminMediaField name="logoPath" label="Logo" />
+        <AdminMoreFields>
+          <Input name="tagline" placeholder="Tagline" aria-label="Tagline" />
+          <Select name="passportKind" label="Public kind" defaultValue="other">
+            <option value="other">Company</option>
+            <option value="service_brand">Service brand</option>
+            <option value="product_brand">Product brand</option>
+          </Select>
+          <Input name="industry" placeholder="Industry" aria-label="Industry" />
+          <Input name="categoryLabel" placeholder="Category label" aria-label="Category label" />
+          <Input name="city" placeholder="City" aria-label="City" />
+          <Input name="state" placeholder="State" aria-label="State" />
+          <Input name="website" placeholder="Website URL" aria-label="Website" />
+          <Input name="servingRegions" placeholder="Serving regions" aria-label="Serving regions" />
+          <div className="md:col-span-2">
+            <Textarea name="about" placeholder="About" className="min-h-20" aria-label="About" />
+          </div>
+          <AdminMediaField name="coverPath" label="Cover photo" />
+          <AdminMediaField name="logoPath" label="Logo" />
+        </AdminMoreFields>
         <div className="md:col-span-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : "Publish organisation"}
@@ -296,72 +317,87 @@ export function AdminCreateOrganisationForm() {
   );
 }
 
-export function AdminCreateProjectForm({ organisations }: { organisations: Choice[] }) {
+export function AdminCreateProjectForm({
+  organisations,
+  defaultOpen = true,
+}: {
+  organisations: Choice[];
+  defaultOpen?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <CreateCard
+      defaultOpen={defaultOpen}
       title="Add a project"
-      body="Network project with a cover photo and optional YouTube walkthrough. This is not a Vertex site record."
+      body="Name, city and status are enough. Cover photo and video are optional."
     >
       <form
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          submitForm(start, setError, router, () =>
-            adminCreateProject({
-              name: String(form.get("name") ?? ""),
-              summary: String(form.get("summary") ?? ""),
-              projectType: String(form.get("projectType") ?? ""),
-              status: String(form.get("status") ?? ""),
-              city: String(form.get("city") ?? ""),
-              state: String(form.get("state") ?? ""),
-              coverImageUrl: String(form.get("coverImageUrl") ?? ""),
-              youtubeUrl: String(form.get("youtubeUrl") ?? ""),
-              valueLabel: String(form.get("valueLabel") ?? ""),
-              durationLabel: String(form.get("durationLabel") ?? ""),
-              clientOrganisationId: String(form.get("clientOrganisationId") ?? ""),
-              mainContractorId: String(form.get("mainContractorId") ?? ""),
-            }),
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminCreateProject({
+                name: String(form.get("name") ?? ""),
+                summary: String(form.get("summary") ?? ""),
+                projectType: String(form.get("projectType") ?? ""),
+                status: String(form.get("status") ?? ""),
+                city: String(form.get("city") ?? ""),
+                state: String(form.get("state") ?? ""),
+                coverImageUrl: String(form.get("coverImageUrl") ?? ""),
+                youtubeUrl: String(form.get("youtubeUrl") ?? ""),
+                valueLabel: String(form.get("valueLabel") ?? ""),
+                durationLabel: String(form.get("durationLabel") ?? ""),
+                clientOrganisationId: String(form.get("clientOrganisationId") ?? ""),
+                mainContractorId: String(form.get("mainContractorId") ?? ""),
+              }),
+            undefined,
+            "Project published",
           );
         }}
       >
-        <Input name="name" required placeholder="Project name" aria-label="Project name" />
-        <Input name="projectType" placeholder="Type, e.g. fit-out" aria-label="Project type" />
+        <Input name="name" required placeholder="Project name *" aria-label="Project name" />
         <Input name="city" placeholder="City" aria-label="City" />
-        <Input name="state" placeholder="State" aria-label="State" />
-        <Select name="status" label="Status">
+        <Select name="status" label="Status" defaultValue="in_progress">
           <option value="in_progress">In progress</option>
           <option value="completed">Completed</option>
           <option value="handover">Handover</option>
         </Select>
-        <Input name="valueLabel" placeholder="Value label" aria-label="Value label" />
-        <Input name="durationLabel" placeholder="Duration label" aria-label="Duration label" />
-        <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" />
-        <Select name="clientOrganisationId" label="Client organisation">
-          <option value="">No client organisation</option>
-          {organisations.map((org) => (
-            <option key={org.id} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </Select>
-        <Select name="mainContractorId" label="Main contractor">
-          <option value="">No main contractor</option>
-          {organisations.map((org) => (
-            <option key={`mc-${org.id}`} value={org.id}>
-              {org.name}
-            </option>
-          ))}
-        </Select>
-        <div className="md:col-span-2">
-          <Textarea name="summary" placeholder="Summary" className="min-h-20" aria-label="Summary" />
-        </div>
-        <div className="md:col-span-2">
-          <AdminMediaField name="coverImageUrl" label="Project cover" />
-        </div>
+        <AdminMoreFields>
+          <Input name="projectType" placeholder="Type, e.g. fit-out" aria-label="Project type" />
+          <Input name="state" placeholder="State" aria-label="State" />
+          <Input name="valueLabel" placeholder="Value label" aria-label="Value label" />
+          <Input name="durationLabel" placeholder="Duration label" aria-label="Duration label" />
+          <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" />
+          <Select name="clientOrganisationId" label="Client organisation">
+            <option value="">No client organisation</option>
+            {organisations.map((org) => (
+              <option key={org.id} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </Select>
+          <Select name="mainContractorId" label="Main contractor">
+            <option value="">No main contractor</option>
+            {organisations.map((org) => (
+              <option key={`mc-${org.id}`} value={org.id}>
+                {org.name}
+              </option>
+            ))}
+          </Select>
+          <div className="md:col-span-2">
+            <Textarea name="summary" placeholder="Summary" className="min-h-20" aria-label="Summary" />
+          </div>
+          <div className="md:col-span-2">
+            <AdminMediaField name="coverImageUrl" label="Project cover" />
+          </div>
+        </AdminMoreFields>
         <div className="md:col-span-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Saving…" : "Publish project"}
@@ -387,29 +423,35 @@ export function AdminCreateJobForm({ organisations }: { organisations: Choice[] 
     );
   }
   return (
-    <CreateCard title="Add a job" body="Publishes an open job on the network. This does not hire or staff a site.">
+    <CreateCard title="Add a job" body="Title, organisation and city are enough to publish. Details can come later.">
       <form
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          submitForm(start, setError, router, () =>
-            adminCreateJob({
-              organisationId: String(form.get("organisationId") ?? ""),
-              title: String(form.get("title") ?? ""),
-              city: String(form.get("city") ?? ""),
-              employmentType: String(form.get("employmentType") ?? ""),
-              experienceLabel: String(form.get("experienceLabel") ?? ""),
-              salaryLabel: String(form.get("salaryLabel") ?? ""),
-              skills: String(form.get("skills") ?? ""),
-              description: String(form.get("description") ?? ""),
-              responsibilities: String(form.get("responsibilities") ?? ""),
-              requirements: String(form.get("requirements") ?? ""),
-            }),
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminCreateJob({
+                organisationId: String(form.get("organisationId") ?? ""),
+                title: String(form.get("title") ?? ""),
+                city: String(form.get("city") ?? ""),
+                employmentType: String(form.get("employmentType") ?? ""),
+                experienceLabel: String(form.get("experienceLabel") ?? ""),
+                salaryLabel: String(form.get("salaryLabel") ?? ""),
+                skills: String(form.get("skills") ?? ""),
+                description: String(form.get("description") ?? ""),
+                responsibilities: String(form.get("responsibilities") ?? ""),
+                requirements: String(form.get("requirements") ?? ""),
+              }),
+            undefined,
+            "Job published",
           );
         }}
       >
-        <Input name="title" required placeholder="Job title" aria-label="Job title" />
+        <Input name="title" required placeholder="Job title *" aria-label="Job title" />
         <Select name="organisationId" label="Organisation">
           {organisations.map((org) => (
             <option key={org.id} value={org.id}>
@@ -418,37 +460,39 @@ export function AdminCreateJobForm({ organisations }: { organisations: Choice[] 
           ))}
         </Select>
         <Input name="city" placeholder="City" aria-label="City" />
-        <Select name="employmentType" label="Type">
+        <Select name="employmentType" label="Type" defaultValue="permanent">
           <option value="permanent">permanent</option>
           <option value="contract">contract</option>
           <option value="part_time">part time</option>
           <option value="temporary">temporary</option>
           <option value="internship">internship</option>
         </Select>
-        <Input name="experienceLabel" placeholder="Experience label" aria-label="Experience" />
-        <Input name="salaryLabel" placeholder="Salary label" aria-label="Salary label" />
-        <div className="md:col-span-2">
-          <Input name="skills" placeholder="Skills, comma separated" aria-label="Skills" />
-        </div>
-        <div className="md:col-span-2">
-          <Textarea name="description" placeholder="Description" className="min-h-20" aria-label="Description" />
-        </div>
-        <div className="md:col-span-2">
-          <Textarea
-            name="responsibilities"
-            placeholder="Responsibilities, one per line"
-            className="min-h-24"
-            aria-label="Responsibilities"
-          />
-        </div>
-        <div className="md:col-span-2">
-          <Textarea
-            name="requirements"
-            placeholder="Requirements, one per line"
-            className="min-h-24"
-            aria-label="Requirements"
-          />
-        </div>
+        <AdminMoreFields label="More fields (description & pay)">
+          <Input name="experienceLabel" placeholder="Experience label" aria-label="Experience" />
+          <Input name="salaryLabel" placeholder="Salary label" aria-label="Salary label" />
+          <div className="md:col-span-2">
+            <Input name="skills" placeholder="Skills, comma separated" aria-label="Skills" />
+          </div>
+          <div className="md:col-span-2">
+            <Textarea name="description" placeholder="Description" className="min-h-20" aria-label="Description" />
+          </div>
+          <div className="md:col-span-2">
+            <Textarea
+              name="responsibilities"
+              placeholder="Responsibilities, one per line"
+              className="min-h-24"
+              aria-label="Responsibilities"
+            />
+          </div>
+          <div className="md:col-span-2">
+            <Textarea
+              name="requirements"
+              placeholder="Requirements, one per line"
+              className="min-h-24"
+              aria-label="Requirements"
+            />
+          </div>
+        </AdminMoreFields>
         <div className="md:col-span-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Publishing…" : "Publish job"}
@@ -480,30 +524,36 @@ export function AdminCreateGigForm({
     );
   }
   return (
-    <CreateCard title="Add a gig" body="Publishes an open gig. This does not quote or dispatch a crew.">
+    <CreateCard title="Add a gig" body="Title, organisation and trade are enough to publish.">
       <form
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
-          submitForm(start, setError, router, () =>
-            adminCreateGig({
-              organisationId: String(form.get("organisationId") ?? ""),
-              title: String(form.get("title") ?? ""),
-              trade: String(form.get("trade") ?? ""),
-              siteName: String(form.get("siteName") ?? ""),
-              shiftLabel: String(form.get("shiftLabel") ?? ""),
-              payLabel: String(form.get("payLabel") ?? ""),
-              startLabel: String(form.get("startLabel") ?? ""),
-              seats: String(form.get("seats") ?? ""),
-              duration: String(form.get("duration") ?? ""),
-              description: String(form.get("description") ?? ""),
-              projectId: String(form.get("projectId") ?? ""),
-            }),
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminCreateGig({
+                organisationId: String(form.get("organisationId") ?? ""),
+                title: String(form.get("title") ?? ""),
+                trade: String(form.get("trade") ?? ""),
+                siteName: String(form.get("siteName") ?? ""),
+                shiftLabel: String(form.get("shiftLabel") ?? ""),
+                payLabel: String(form.get("payLabel") ?? ""),
+                startLabel: String(form.get("startLabel") ?? ""),
+                seats: String(form.get("seats") ?? ""),
+                duration: String(form.get("duration") ?? ""),
+                description: String(form.get("description") ?? ""),
+                projectId: String(form.get("projectId") ?? ""),
+              }),
+            undefined,
+            "Gig published",
           );
         }}
       >
-        <Input name="title" required placeholder="Gig title" aria-label="Gig title" />
+        <Input name="title" required placeholder="Gig title *" aria-label="Gig title" />
         <Select name="organisationId" label="Organisation">
           {organisations.map((org) => (
             <option key={org.id} value={org.id}>
@@ -511,31 +561,33 @@ export function AdminCreateGigForm({
             </option>
           ))}
         </Select>
-        <Input name="trade" placeholder="Trade" aria-label="Trade" />
+        <Input name="trade" required placeholder="Trade *" aria-label="Trade" />
         <Input name="siteName" placeholder="Site name" aria-label="Site name" />
-        <Input name="shiftLabel" placeholder="Shift" aria-label="Shift" />
-        <Input name="payLabel" placeholder="Pay label" aria-label="Pay label" />
-        <Input name="startLabel" placeholder="Start label" aria-label="Start label" />
-        <Input name="seats" type="number" min={1} placeholder="Seats" aria-label="Seats" />
-        <Select name="duration" label="Duration">
-          <option value="1_day">1 day</option>
-          <option value="1_shift">1 shift</option>
-          <option value="4_hours">4 hours</option>
-          <option value="3_days">3 days</option>
-          <option value="1_week">1 week</option>
-          <option value="project">project</option>
-        </Select>
-        <Select name="projectId" label="Linked project">
-          <option value="">No linked project</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </Select>
-        <div className="md:col-span-2">
-          <Textarea name="description" placeholder="Description" className="min-h-20" aria-label="Description" />
-        </div>
+        <AdminMoreFields>
+          <Input name="shiftLabel" placeholder="Shift" aria-label="Shift" />
+          <Input name="payLabel" placeholder="Pay label" aria-label="Pay label" />
+          <Input name="startLabel" placeholder="Start label" aria-label="Start label" />
+          <Input name="seats" type="number" min={1} placeholder="Seats" aria-label="Seats" />
+          <Select name="duration" label="Duration" defaultValue="1_day">
+            <option value="1_day">1 day</option>
+            <option value="1_shift">1 shift</option>
+            <option value="4_hours">4 hours</option>
+            <option value="3_days">3 days</option>
+            <option value="1_week">1 week</option>
+            <option value="project">project</option>
+          </Select>
+          <Select name="projectId" label="Linked project">
+            <option value="">No linked project</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </Select>
+          <div className="md:col-span-2">
+            <Textarea name="description" placeholder="Description" className="min-h-20" aria-label="Description" />
+          </div>
+        </AdminMoreFields>
         <div className="md:col-span-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Publishing…" : "Publish gig"}

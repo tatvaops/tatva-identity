@@ -8,7 +8,8 @@ import { verificationApproval, verificationKindLabel } from "@/features/admin/ad
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
-import { listAdminChoices, listAdminVerifications } from "@/lib/admin/data";
+import { AdminStatusTabs } from "@/features/admin/admin-ops";
+import { listAdminChoices, listAdminVerifications, loadAdminStats } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Verifications" };
@@ -22,7 +23,11 @@ export default async function AdminVerificationsPage({
   const params = await searchParams;
   const current = params.status === "approved" || params.status === "declined" ? params.status : "pending";
   const page = parseAdminPage(params.page);
-  const [{ rows, total }, choices] = await Promise.all([listAdminVerifications(current, page), listAdminChoices()]);
+  const [{ rows, total }, choices, stats] = await Promise.all([
+    listAdminVerifications(current, page),
+    listAdminChoices(),
+    loadAdminStats(),
+  ]);
   return (
     <div>
       <AdminHeader
@@ -30,18 +35,14 @@ export default async function AdminVerificationsPage({
         body="Approve identity, employment or trade requests with an evidence note: approval sets only that verified mark and tells the member. Other request kinds have no passport flag, so act on the specific record and decline them with a note. This does not mint a Vertex credential."
       />
       <AdminCreateVerificationForm people={choices.people} />
-      <nav aria-label="Request status" className="mb-4 flex gap-3 text-sm">
-        {(["pending", "approved", "declined"] as const).map((value) => (
-          <Link
-            key={value}
-            href={value === "pending" ? "/admin/verifications" : `/admin/verifications?status=${value}`}
-            aria-current={current === value ? "page" : undefined}
-            className={current === value ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"}
-          >
-            {value}
-          </Link>
-        ))}
-      </nav>
+      <AdminStatusTabs
+        items={(["pending", "approved", "declined"] as const).map((value) => ({
+          href: value === "pending" ? "/admin/verifications" : `/admin/verifications?status=${value}`,
+          label: value.charAt(0).toUpperCase() + value.slice(1),
+          active: current === value,
+          count: value === "pending" ? stats?.pendingVerifications : undefined,
+        }))}
+      />
       {current === "pending" && total > 0 ? (
         <p className="mb-3 text-sm text-muted-foreground">
           {total} pending, oldest first so the longest-waiting requests are reviewed before newer ones.

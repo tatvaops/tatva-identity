@@ -30,7 +30,7 @@ export default async function AdminProjectsPage({
         title="Projects"
         body="Add a live project with cover photo and YouTube walkthrough, or mark an existing one verified. This does not write Vertex work history."
       />
-      <AdminCreateProjectForm organisations={choices.organisations} />
+      <AdminCreateProjectForm organisations={choices.organisations} defaultOpen={rows.length === 0 && !query} />
       <AdminSearch action="/admin/projects" defaultValue={query} placeholder="Name, slug or city" label="Search projects" />
       {rows.length === 0 ? (
         <EmptyState

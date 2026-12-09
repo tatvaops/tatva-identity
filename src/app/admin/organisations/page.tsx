@@ -34,7 +34,7 @@ export default async function AdminOrganisationsPage({
         title="Organisations"
         body="Add a live company or brand, upload cover and logo, then hide from discovery if needed. This is not Vertex company operations."
       />
-      <AdminCreateOrganisationForm />
+      <AdminCreateOrganisationForm defaultOpen={rows.length === 0 && !query} />
       <AdminSearch action="/admin/organisations" defaultValue={query} placeholder="Name, slug or city" label="Search organisations" />
       {rows.length === 0 ? (
         <EmptyState title="No organisations matched" body="Add an organisation above, or search a different name." />

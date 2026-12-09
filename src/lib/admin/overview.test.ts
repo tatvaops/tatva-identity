@@ -1,0 +1,53 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { buildAdminQueues } from "./overview";
+import type { AdminStats } from "@/lib/admin/data";
+
+function baseStats(overrides: Partial<AdminStats> = {}): AdminStats {
+  return {
+    people: 10,
+    professionals: 8,
+    gigWorkers: 2,
+    organisations: 3,
+    projects: 4,
+    openJobs: 1,
+    openGigs: 0,
+    posts: 5,
+    conversations: 2,
+    pendingVerifications: 0,
+    openReports: 0,
+    operators: 1,
+    seedEnabled: true,
+    hiddenPeople: 0,
+    hiddenOrganisations: 0,
+    vendorContacts: 0,
+    jobApplications: 0,
+    gigApplications: 0,
+    pendingSiteJournals: 0,
+    ...overrides,
+  };
+}
+
+describe("buildAdminQueues", () => {
+  it("prioritises verification and moderation work", () => {
+    const queues = buildAdminQueues(
+      baseStats({ pendingVerifications: 2, openReports: 1, pendingSiteJournals: 3 }),
+    );
+    assert.deepEqual(
+      queues.map((q) => q.id),
+      ["verifications", "journals", "reports"],
+    );
+    assert.equal(queues[0]?.tone, "urgent");
+  });
+
+  it("includes contacts when inbound volume exists", () => {
+    const queues = buildAdminQueues(baseStats({ vendorContacts: 1, jobApplications: 2 }));
+    assert.ok(queues.some((q) => q.id === "contacts"));
+    assert.equal(queues.find((q) => q.id === "contacts")?.count, 3);
+  });
+
+  it("nudges operators when demo data is hidden", () => {
+    const queues = buildAdminQueues(baseStats({ seedEnabled: false }));
+    assert.deepEqual(queues.map((q) => q.id), ["demo-hidden"]);
+  });
+});

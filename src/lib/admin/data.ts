@@ -32,6 +32,7 @@ export type AdminStats = {
   vendorContacts: number;
   jobApplications: number;
   gigApplications: number;
+  pendingSiteJournals: number;
 };
 
 async function adminClient() {
@@ -62,6 +63,7 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
     vendorContacts,
     jobApplications,
     gigApplications,
+    pendingJournals,
   ] = await Promise.all([
     admin.from("profiles").select("id", { count: "exact", head: true }),
     admin.from("profiles").select("id", { count: "exact", head: true }).in("occupation_mode", ["white_collar", "freelancer"]),
@@ -81,6 +83,10 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
     admin.from("conversations").select("id", { count: "exact", head: true }).in("kind", ["enquiry", "organisation"]),
     admin.from("job_applications").select("id", { count: "exact", head: true }),
     admin.from("gig_applications").select("id", { count: "exact", head: true }),
+    admin
+      .from("site_journals")
+      .select("id", { count: "exact", head: true })
+      .in("status", ["draft", "pending_review"]),
   ]);
   return {
     people: people.count ?? 0,
@@ -101,6 +107,7 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
     vendorContacts: vendorContacts.count ?? 0,
     jobApplications: jobApplications.count ?? 0,
     gigApplications: gigApplications.count ?? 0,
+    pendingSiteJournals: pendingJournals.count ?? 0,
   };
 }
 

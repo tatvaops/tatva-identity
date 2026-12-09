@@ -25,7 +25,13 @@ export function AdminStat({
   tone?: "default" | "warn" | "ok";
 }) {
   const inner = (
-    <Card className={cn("p-4", tone === "warn" && "border-warning/30", tone === "ok" && "border-success/30")}>
+    <Card
+      className={cn(
+        "p-4 transition-shadow hover:shadow-sm",
+        tone === "warn" && "border-warning/30 bg-warning/5",
+        tone === "ok" && "border-success/30",
+      )}
+    >
       <p className="type-micro">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</p>
       {hint ? <p className="mt-1 text-xs text-muted-foreground">{hint}</p> : null}
@@ -67,15 +73,26 @@ export function AdminSearch({
   /** Other filters to keep when searching (for example the status tab). Searching always returns to page 1. */
   hidden?: Readonly<Record<string, string | undefined>>;
 }) {
+  const clearParams = new URLSearchParams();
+  for (const [name, value] of Object.entries(hidden ?? {})) {
+    if (value) clearParams.set(name, value);
+  }
+  const clearQs = clearParams.toString();
+  const clearHref = clearQs ? `${action}?${clearQs}` : action;
   return (
-    <form action={action} role="search" className="mb-4 flex max-w-xl gap-2">
+    <form action={action} role="search" className="mb-4 flex max-w-xl flex-wrap gap-2">
       {Object.entries(hidden ?? {}).map(([name, value]) =>
         value ? <input key={name} type="hidden" name={name} value={value} /> : null,
       )}
-      <Input type="search" name="q" defaultValue={defaultValue} placeholder={placeholder} aria-label={label} />
+      <Input type="search" name="q" defaultValue={defaultValue} placeholder={placeholder} aria-label={label} className="flex-1" />
       <Button type="submit" variant="outline">
         Search
       </Button>
+      {defaultValue ? (
+        <Button type="button" variant="ghost" asChild>
+          <Link href={clearHref}>Clear</Link>
+        </Button>
+      ) : null}
     </form>
   );
 }
