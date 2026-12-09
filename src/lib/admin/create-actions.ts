@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { limitAction } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
@@ -37,6 +37,8 @@ function revalidateAdmin() {
   revalidatePath("/projects");
   revalidatePath("/forums");
   revalidatePath("/search");
+  updateTag("identiti-brands-service_brand");
+  updateTag("identiti-brands-product_brand");
 }
 
 function optionalMediaRef(value: string): { ok: true; value: string | null } | { ok: false; error: string } {

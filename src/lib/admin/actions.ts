@@ -18,7 +18,7 @@ import {
   type OrganisationCheck,
   type ProfileCheck,
 } from "@/features/admin/admin-trust";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 function revalidateAdmin() {
@@ -36,6 +36,8 @@ function revalidateAdmin() {
   revalidatePath("/projects");
   revalidatePath("/forums");
   revalidatePath("/search");
+  updateTag("identiti-brands-service_brand");
+  updateTag("identiti-brands-product_brand");
 }
 
 function optionalMediaRef(value: string): { ok: true; value: string | null } | { ok: false; error: string } {
