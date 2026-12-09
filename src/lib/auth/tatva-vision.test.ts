@@ -1,6 +1,22 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseVisionProfile, visionVerificationAccepted } from "@/lib/auth/tatva-vision";
+import {
+  VISION_PROFILE_PATHS,
+  VISION_SEND_OTP_PATH,
+  VISION_VERIFY_OTP_PATH,
+  parseVisionProfile,
+  visionVerificationAccepted,
+} from "@/lib/auth/tatva-vision";
+
+describe("vision routes", () => {
+  it("calls the live Users API paths, not the retired /vision routes", () => {
+    assert.equal(VISION_SEND_OTP_PATH, "/users/api/auth/send-otp");
+    assert.equal(VISION_VERIFY_OTP_PATH, "/users/api/auth/verify-otp");
+    assert.equal(VISION_PROFILE_PATHS[0], "/users/api/users/me");
+    assert.equal(VISION_SEND_OTP_PATH.includes("/vision/"), false);
+    assert.equal(VISION_VERIFY_OTP_PATH.includes("/vision/"), false);
+  });
+});
 
 describe("visionVerificationAccepted", () => {
   it("accepts a 2xx answer that does not report failure", () => {

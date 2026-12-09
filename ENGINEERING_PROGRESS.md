@@ -4,6 +4,7 @@ Branch: `sprint/ultimate-hardening`. This file records what was actually impleme
 
 ## Done this session
 
+- README operator-access docs corrected to match fail-closed `PLATFORM_ADMIN_OPEN` (closed by default; production always ignores open mode). Conflicting untracked `seed_network_expansion` migration removed in favour of committed `seed_identiti_network`. Unused `OnboardingForm` deleted.
 - Repository state inspected: latest commit `e5dcc7e`, uncommitted README and schema-bundle edits already present.
 - Existing seed path inspected (`seed_auth_user`, `seed_demo_data`, `seed_identiti_marketplace`, `unseed_platform`, `seed_manifest`).
 - Added `supabase/migrations/20261208120000_identiti_network_seed.sql`.
@@ -23,6 +24,7 @@ Signed-in passports are compared with open roles using skills and city already s
 - Job and gig pages explain the overlap, or say clearly when skills are missing or could not be loaded.
 - `/jobs`, `/careers` and `/gigs` say how many listings on the current page name a passport skill.
 - Other open roles on a job page are ordered by skills shared with that role, then by the existing recency order.
+- Local check on `http://localhost:3210`: `/jobs`, `/gigs`, `/careers` and `/professionals` returned 200 with the honest empty states and no load-error banner. The comparison note stays hidden while signed out. The in-app browser was not available for a click-through.
 
 ## Not done, and why
 

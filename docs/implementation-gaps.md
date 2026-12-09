@@ -61,7 +61,7 @@ Demo rows are labelled demonstration data. They are not fabricated work history 
 
 ## Platform operations (`/admin`)
 
-The temporary development default keeps `/admin` open to signed-in accounts. This is intentionally deferred and must not be treated as production-safe. Before production, set `PLATFORM_ADMIN_OPEN=false` and bootstrap the first operator with `PLATFORM_ADMIN_HANDLES` or `PLATFORM_ADMIN_USER_IDS`, then grant others from Settings. All writes go through the service role after `requirePlatformAdmin()`. Hidden profiles/orgs/posts stay off public discovery. Identity / employment / trade flags can be set by a reviewer here. Hire, Quote and Vertex tables are not in this console.
+`/admin` is **closed by default**. Open mode needs an explicit `PLATFORM_ADMIN_OPEN=true` and is refused by every production build. Bootstrap the first operator with `PLATFORM_ADMIN_USER_IDS` (preferred) or `PLATFORM_ADMIN_HANDLES` while `platform_admins` is empty, then grant others from Settings. All writes go through the service role after `requirePlatformAdmin()`. Hidden profiles/orgs/posts stay off public discovery. Identity / employment / trade flags can be set by a reviewer here. Hire, Quote and Vertex tables are not in this console.
 
 ---
 

@@ -27,7 +27,7 @@ export async function sendPhoneOtp(digits: string) {
   }
 
   const result = await visionSendOtp(digits);
-  if (!result.ok) {
+  if (!result.ok || !visionVerificationAccepted(result.status, result.json)) {
     return { ok: false as const, error: "Could not send the WhatsApp code. Try again in a moment." };
   }
   return { ok: true as const, provider: "tatva-vision" as const };
