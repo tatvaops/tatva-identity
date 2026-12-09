@@ -4,9 +4,11 @@ import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/f
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
   ADMIN_PAGE_SIZE,
+  adminFilterHref,
   parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminSource,
   parseAdminVerifiedFilter,
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
@@ -24,27 +26,25 @@ export const metadata: Metadata = { title: "Projects" };
 export default async function AdminProjectsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string; create?: string; verified?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string; verified?: string; source?: string }>;
 }>) {
   await requireOperatorPage("/admin/projects");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
   const verified = parseAdminVerifiedFilter(params.verified);
+  const source = parseAdminSource(params.source);
   const [{ rows, total }, choices, stats] = await Promise.all([
-    listAdminProjects(query, page, verified),
+    listAdminProjects(query, page, verified, source),
     listAdminChoices(),
     loadAdminStats(),
   ]);
-  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && verified === "all");
+  const openCreate =
+    parseAdminCreateIntent(params.create) ||
+    (rows.length === 0 && !query && verified === "all" && source === "all");
   const verifiedParam = verified === "all" ? undefined : verified;
-  const tabHref = (next: string) => {
-    const parts = [
-      next === "all" ? null : `verified=${next}`,
-      query ? `q=${encodeURIComponent(query)}` : null,
-    ].filter(Boolean);
-    return parts.length ? `/admin/projects?${parts.join("&")}` : "/admin/projects";
-  };
+  const sourceParam = source === "all" ? undefined : source;
+  const keep = { q: query || undefined, verified: verifiedParam, source: sourceParam };
   return (
     <div>
       <AdminHeader
@@ -54,9 +54,41 @@ export default async function AdminProjectsPage({
       <AdminCreateProjectForm organisations={choices.organisations} defaultOpen={openCreate} />
       <AdminStatusTabs
         items={[
-          { href: tabHref("all"), label: "All", active: verified === "all", count: stats?.projects },
-          { href: tabHref("yes"), label: "Verified", active: verified === "yes" },
-          { href: tabHref("no"), label: "Unverified", active: verified === "no" },
+          {
+            href: adminFilterHref("/admin/projects", { ...keep, verified: undefined }),
+            label: "All",
+            active: verified === "all",
+            count: source === "all" ? stats?.projects : undefined,
+          },
+          {
+            href: adminFilterHref("/admin/projects", { ...keep, verified: "yes" }),
+            label: "Verified",
+            active: verified === "yes",
+          },
+          {
+            href: adminFilterHref("/admin/projects", { ...keep, verified: "no" }),
+            label: "Unverified",
+            active: verified === "no",
+          },
+        ]}
+      />
+      <AdminStatusTabs
+        items={[
+          {
+            href: adminFilterHref("/admin/projects", { ...keep, source: undefined }),
+            label: "Any source",
+            active: source === "all",
+          },
+          {
+            href: adminFilterHref("/admin/projects", { ...keep, source: "live" }),
+            label: "Live",
+            active: source === "live",
+          },
+          {
+            href: adminFilterHref("/admin/projects", { ...keep, source: "demo" }),
+            label: "Demo",
+            active: source === "demo",
+          },
         ]}
       />
       <AdminSearch
@@ -64,14 +96,14 @@ export default async function AdminProjectsPage({
         defaultValue={query}
         placeholder="Name, slug or city"
         label="Search projects"
-        hidden={{ verified: verifiedParam }}
+        hidden={{ verified: verifiedParam, source: sourceParam }}
       />
       {rows.length === 0 ? (
         <EmptyState
-          title={query || verified !== "all" ? "No projects matched" : "No projects yet"}
+          title={query || verified !== "all" || source !== "all" ? "No projects matched" : "No projects yet"}
           body={
-            query || verified !== "all"
-              ? "Try a different name, slug, city or verification filter."
+            query || verified !== "all" || source !== "all"
+              ? "Try a different name, slug, city, verification or source filter."
               : "Add a project above. It will appear on the public projects directory."
           }
         />
@@ -112,7 +144,7 @@ export default async function AdminProjectsPage({
             pageSize={ADMIN_PAGE_SIZE}
             href="/admin/projects"
             query={query}
-            params={{ verified: verifiedParam }}
+            params={{ verified: verifiedParam, source: sourceParam }}
             label="Project pages"
           />
           <h2 className="mb-3 mt-8 text-lg font-semibold">Project media on this page</h2>

@@ -12,6 +12,8 @@ describe("buildAdminJumpBaseItems", () => {
     const items = buildAdminJumpBaseItems();
     assert.ok(items.some((item) => item.href === "/admin/verifications" && item.group === "Go to"));
     assert.ok(items.some((item) => item.href === "/admin/people?create=1" && item.group === "Publish"));
+    assert.ok(items.some((item) => item.href === "/admin/moderation?create=1" && item.group === "Publish"));
+    assert.ok(items.some((item) => item.href === "/admin/verifications?create=1" && item.group === "Publish"));
     assert.ok(items.every((item) => item.href.startsWith("/admin")));
   });
 });
@@ -39,10 +41,13 @@ describe("buildAdminJumpSearchItems", () => {
   it("stays quiet for short queries and encodes list searches", () => {
     assert.deepEqual(buildAdminJumpSearchItems("a"), []);
     const items = buildAdminJumpSearchItems("  aurum  ");
-    assert.ok(items.length >= 4);
+    assert.ok(items.length >= 8);
     assert.ok(items.every((item) => item.group === "Search"));
     assert.ok(items.some((item) => item.href === "/admin/organisations?q=aurum"));
     assert.ok(items.some((item) => item.href === "/admin/verifications?q=aurum"));
+    assert.ok(items.some((item) => item.href === "/admin/contacts?q=aurum"));
+    assert.ok(items.some((item) => item.href === "/admin/moderation?q=aurum"));
+    assert.ok(items.some((item) => item.href === "/admin/audit?q=aurum"));
   });
 });
 

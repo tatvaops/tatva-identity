@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
-import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import {
+  ADMIN_PAGE_SIZE,
+  adminFilterHref,
+  parseAdminCreateIntent,
+  parseAdminPage,
+  parseAdminQuery,
+} from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +24,7 @@ export const metadata: Metadata = { title: "Moderation" };
 export default async function AdminModerationPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; reportsPage?: string; postsPage?: string; reports?: string }>;
+  searchParams: Promise<{ q?: string; reportsPage?: string; postsPage?: string; reports?: string; create?: string }>;
 }>) {
   await requireOperatorPage("/admin/moderation");
   const params = await searchParams;
@@ -32,25 +38,31 @@ export default async function AdminModerationPage({
     listAdminChoices(),
     loadAdminStats(),
   ]);
-  const keep = { q: query, reportsPage: params.reportsPage, postsPage: params.postsPage, reports: params.reports };
+  const openCreate = parseAdminCreateIntent(params.create) || (posts.rows.length === 0 && !query);
+  const keep = {
+    q: query || undefined,
+    reportsPage: params.reportsPage,
+    postsPage: params.postsPage,
+    reports: reportFilter === "all" ? "all" : undefined,
+  };
   return (
     <div>
       <AdminHeader
         title="Moderation"
         body="Publish a live feed post with an optional image, or hold a report and hide rows. Hidden posts remain visible to their author."
       />
-      <AdminCreatePostForm people={choices.people} organisations={choices.organisations} />
+      <AdminCreatePostForm people={choices.people} organisations={choices.organisations} defaultOpen={openCreate} />
       <h2 className="mb-3 text-lg font-semibold">Reports</h2>
       <AdminStatusTabs
         items={[
           {
-            href: "/admin/moderation",
+            href: adminFilterHref("/admin/moderation", { ...keep, reports: undefined }),
             label: "Open",
             active: reportFilter === "open",
             count: stats?.openReports,
           },
           {
-            href: "/admin/moderation?reports=all",
+            href: adminFilterHref("/admin/moderation", { ...keep, reports: "all" }),
             label: "All",
             active: reportFilter === "all",
           },
@@ -146,7 +158,13 @@ export default async function AdminModerationPage({
         label="Report pages"
       />
       <h2 className="mb-3 mt-8 text-lg font-semibold">Posts</h2>
-      <AdminSearch action="/admin/moderation" defaultValue={query} placeholder="Words in the post" label="Search posts" />
+      <AdminSearch
+        action="/admin/moderation"
+        defaultValue={query}
+        placeholder="Words in the post"
+        label="Search posts"
+        hidden={{ reports: reportFilter === "all" ? "all" : undefined }}
+      />
       {posts.rows.length === 0 ? (
         <EmptyState
           title={query ? "No posts matched" : "No posts"}

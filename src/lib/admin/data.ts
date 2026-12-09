@@ -541,6 +541,7 @@ export async function listAdminProjects(
   query = "",
   page = 1,
   verified: "all" | "yes" | "no" = "all",
+  source: "all" | "live" | "demo" = "all",
 ) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
@@ -554,6 +555,7 @@ export async function listAdminProjects(
     .range(from, to);
   if (verified === "yes") q = q.eq("verified", true);
   if (verified === "no") q = q.eq("verified", false);
+  q = applyAdminSourceFilter(q, source);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`name.ilike.%${term}%,slug.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;

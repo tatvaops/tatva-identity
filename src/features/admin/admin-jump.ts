@@ -22,6 +22,8 @@ const QUICK_PUBLISH: ReadonlyArray<{ href: string; label: string; keywords: read
   { href: "/admin/organisations?create=1", label: "Add organisation", keywords: ["create", "new", "brand", "company"] },
   { href: "/admin/projects?create=1", label: "Add project", keywords: ["create", "new"] },
   { href: "/admin/opportunities?create=job", label: "Post job or gig", keywords: ["create", "listing", "hire"] },
+  { href: "/admin/moderation?create=1", label: "Publish feed post", keywords: ["create", "new", "post", "feed"] },
+  { href: "/admin/verifications?create=1", label: "File verification", keywords: ["create", "review", "passport", "check"] },
 ];
 
 const SEARCH_TARGETS: ReadonlyArray<{ group: AdminJumpGroup; label: string; href: (q: string) => string }> = [
@@ -41,6 +43,26 @@ const SEARCH_TARGETS: ReadonlyArray<{ group: AdminJumpGroup; label: string; href
     group: "Search",
     label: "Search jobs & gigs for",
     href: (q) => `/admin/opportunities?q=${encodeURIComponent(q)}`,
+  },
+  {
+    group: "Search",
+    label: "Search contacts for",
+    href: (q) => `/admin/contacts?q=${encodeURIComponent(q)}`,
+  },
+  {
+    group: "Search",
+    label: "Search posts for",
+    href: (q) => `/admin/moderation?q=${encodeURIComponent(q)}`,
+  },
+  {
+    group: "Search",
+    label: "Search site journals for",
+    href: (q) => `/admin/site-journals?q=${encodeURIComponent(q)}`,
+  },
+  {
+    group: "Search",
+    label: "Search audit for",
+    href: (q) => `/admin/audit?q=${encodeURIComponent(q)}`,
   },
 ];
 

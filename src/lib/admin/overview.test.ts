@@ -44,6 +44,14 @@ describe("buildAdminQueues", () => {
     const queues = buildAdminQueues(baseStats({ vendorContacts: 1, jobApplications: 2 }));
     assert.ok(queues.some((q) => q.id === "contacts"));
     assert.equal(queues.find((q) => q.id === "contacts")?.count, 3);
+    assert.equal(queues.find((q) => q.id === "contacts")?.href, "/admin/contacts");
+  });
+
+  it("deep-links contacts into the single inbox that has volume", () => {
+    const jobsOnly = buildAdminQueues(baseStats({ jobApplications: 4 }));
+    assert.equal(jobsOnly.find((q) => q.id === "contacts")?.href, "/admin/contacts?section=jobs#jobs");
+    const vendorsOnly = buildAdminQueues(baseStats({ vendorContacts: 2 }));
+    assert.equal(vendorsOnly.find((q) => q.id === "contacts")?.href, "/admin/contacts?section=vendors#vendors");
   });
 
   it("nudges operators when demo data is hidden", () => {

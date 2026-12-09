@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AdminHeader, AdminPager, AdminSearch } from "@/features/admin/admin-chrome";
-import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import { ADMIN_PAGE_SIZE, adminFilterHref, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { SiteJournalsTable } from "@/features/admin/site-journals-table";
 import { ErrorState } from "@/components/states/empty-state";
@@ -28,6 +28,7 @@ export default async function AdminSiteJournalsPage({
     loadAdminSiteJournals({ status, q: query, page }),
     loadAdminStats(),
   ]);
+  const keep = { q: query || undefined, status };
   return (
     <div>
       <AdminHeader
@@ -36,14 +37,9 @@ export default async function AdminSiteJournalsPage({
       />
       <AdminStatusTabs
         items={([undefined, ...JOURNAL_STATUSES] as const).map((value) => {
-          const search = new URLSearchParams();
-          if (value) search.set("status", value);
-          if (query) search.set("q", query);
-          const qs = search.toString();
-          const href = qs ? `/admin/site-journals?${qs}` : "/admin/site-journals";
           const label = value ? value.replaceAll("_", " ") : "All";
           return {
-            href,
+            href: adminFilterHref("/admin/site-journals", { ...keep, status: value }),
             label,
             active: status === value,
             count:

@@ -635,20 +635,32 @@ export function AdminCreateGigForm({
   );
 }
 
-export function AdminCreatePostForm({ people, organisations }: { people: Choice[]; organisations: Choice[] }) {
+export function AdminCreatePostForm({
+  people,
+  organisations,
+  defaultOpen = true,
+}: {
+  people: Choice[];
+  organisations: Choice[];
+  defaultOpen?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [authorKind, setAuthorKind] = useState<"person" | "organisation">("person");
   if (people.length === 0 && organisations.length === 0) {
     return (
-      <CreateCard title="Add a post" body="Create a person or organisation first, then publish to the feed.">
+      <CreateCard defaultOpen={defaultOpen} title="Add a post" body="Create a person or organisation first, then publish to the feed.">
         <p className="text-sm text-muted-foreground">No authors yet.</p>
       </CreateCard>
     );
   }
   return (
-    <CreateCard title="Add a post" body="Publishes a live feed update with an optional image. Hidden posts stay visible to the author.">
+    <CreateCard
+      defaultOpen={defaultOpen}
+      title="Add a post"
+      body="Publishes a live feed update with an optional image. Hidden posts stay visible to the author."
+    >
       <form
         className="grid gap-2"
         onSubmit={(event) => {
@@ -712,19 +724,30 @@ export function AdminCreatePostForm({ people, organisations }: { people: Choice[
   );
 }
 
-export function AdminCreateVerificationForm({ people }: { people: Choice[] }) {
+export function AdminCreateVerificationForm({
+  people,
+  defaultOpen = true,
+}: {
+  people: Choice[];
+  defaultOpen?: boolean;
+}) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (people.length === 0) {
     return (
-      <CreateCard title="File a verification request" body="Add a person first, then file identity, employment or trade.">
+      <CreateCard
+        defaultOpen={defaultOpen}
+        title="File a verification request"
+        body="Add a person first, then file identity, employment or trade."
+      >
         <p className="text-sm text-muted-foreground">No people yet.</p>
       </CreateCard>
     );
   }
   return (
     <CreateCard
+      defaultOpen={defaultOpen}
       title="File a verification request"
       body="Creates a pending check for a reviewer. Approval sets the matching public flag. This does not mint a Vertex credential."
     >

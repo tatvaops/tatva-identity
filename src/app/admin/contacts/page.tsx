@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
-import { parseAdminQuery } from "@/features/admin/admin-list";
+import { adminFilterHref, parseAdminQuery } from "@/features/admin/admin-list";
 import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -52,13 +52,8 @@ export default async function AdminContactsPage({
   const showVendors = section === "all" || section === "vendors";
   const showJobs = section === "all" || section === "jobs";
   const showGigs = section === "all" || section === "gigs";
-  const tabQs = (next: string) => {
-    const parts = [
-      next === "all" ? null : `section=${next}`,
-      query ? `q=${encodeURIComponent(query)}` : null,
-    ].filter(Boolean);
-    return parts.length ? `/admin/contacts?${parts.join("&")}` : "/admin/contacts";
-  };
+  const sectionParam = section === "all" ? undefined : section;
+  const keep = { q: query || undefined, section: sectionParam };
   return (
     <div>
       <AdminHeader
@@ -70,14 +65,34 @@ export default async function AdminContactsPage({
         defaultValue={query}
         placeholder="Person, brand, job, gig or note"
         label="Search contacts and applications"
-        hidden={{ section: section === "all" ? undefined : section }}
+        hidden={{ section: sectionParam }}
       />
       <AdminStatusTabs
         items={[
-          { href: tabQs("all"), label: "All", active: section === "all", count: contacts.length + jobs.length + gigs.length },
-          { href: tabQs("vendors"), label: "Vendor contacts", active: section === "vendors", count: contacts.length },
-          { href: tabQs("jobs"), label: "Job applications", active: section === "jobs", count: jobs.length },
-          { href: tabQs("gigs"), label: "Gig applications", active: section === "gigs", count: gigs.length },
+          {
+            href: adminFilterHref("/admin/contacts", { ...keep, section: undefined }),
+            label: "All",
+            active: section === "all",
+            count: contacts.length + jobs.length + gigs.length,
+          },
+          {
+            href: adminFilterHref("/admin/contacts", { ...keep, section: "vendors" }),
+            label: "Vendor contacts",
+            active: section === "vendors",
+            count: contacts.length,
+          },
+          {
+            href: adminFilterHref("/admin/contacts", { ...keep, section: "jobs" }),
+            label: "Job applications",
+            active: section === "jobs",
+            count: jobs.length,
+          },
+          {
+            href: adminFilterHref("/admin/contacts", { ...keep, section: "gigs" }),
+            label: "Gig applications",
+            active: section === "gigs",
+            count: gigs.length,
+          },
         ]}
       />
       {showVendors ? (

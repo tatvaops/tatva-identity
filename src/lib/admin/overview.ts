@@ -10,6 +10,22 @@ export type AdminQueueItem = {
   body: string;
 };
 
+/** Deep-link into the contacts inbox section that actually has volume. */
+export function contactsQueueHref(
+  stats: Pick<AdminStats, "vendorContacts" | "jobApplications" | "gigApplications">,
+): string {
+  const vendors = stats.vendorContacts > 0;
+  const jobs = stats.jobApplications > 0;
+  const gigs = stats.gigApplications > 0;
+  const kinds = Number(vendors) + Number(jobs) + Number(gigs);
+  if (kinds === 1) {
+    if (vendors) return "/admin/contacts?section=vendors#vendors";
+    if (jobs) return "/admin/contacts?section=jobs#jobs";
+    return "/admin/contacts?section=gigs#gigs";
+  }
+  return "/admin/contacts";
+}
+
 /** Operator-facing queues sorted by urgency (work to do before browsing totals). */
 export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
   const items: AdminQueueItem[] = [];
@@ -52,7 +68,7 @@ export function buildAdminQueues(stats: AdminStats): AdminQueueItem[] {
       id: "contacts",
       label: "Vendor contacts & applications",
       count: inbound,
-      href: "/admin/contacts?section=all",
+      href: contactsQueueHref(stats),
       cta: "View contacts",
       tone: "watch",
       body: "Messages, vendor requests, and job or gig applications waiting for operator awareness.",

@@ -13,6 +13,7 @@ const QUICK_PUBLISH = [
   { href: "/admin/organisations?create=1", label: "Add organisation" },
   { href: "/admin/projects?create=1", label: "Add project" },
   { href: "/admin/opportunities?create=job", label: "Post job or gig" },
+  { href: "/admin/moderation?create=1", label: "Publish post" },
 ] as const;
 
 export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }>) {

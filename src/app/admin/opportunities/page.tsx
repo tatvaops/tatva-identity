@@ -4,6 +4,7 @@ import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/f
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
   ADMIN_PAGE_SIZE,
+  adminFilterHref,
   parseAdminCreateIntent,
   parseAdminListingState,
   parseAdminPage,
@@ -42,13 +43,11 @@ export default async function AdminOpportunitiesPage({
   const openJob = createJob || (!createGig && jobs.rows.length === 0 && !query && state === "all");
   const openGig = createGig || (!createJob && gigs.rows.length === 0 && !query && state === "all");
   const stateParam = state === "all" ? undefined : state;
-  const keep = { q: query, jobsPage: params.jobsPage, gigsPage: params.gigsPage, state: stateParam };
-  const stateHref = (next: string) => {
-    const parts = [
-      next === "all" ? null : `state=${next}`,
-      query ? `q=${encodeURIComponent(query)}` : null,
-    ].filter(Boolean);
-    return parts.length ? `/admin/opportunities?${parts.join("&")}` : "/admin/opportunities";
+  const keep = {
+    q: query || undefined,
+    jobsPage: params.jobsPage,
+    gigsPage: params.gigsPage,
+    state: stateParam,
   };
   return (
     <div>
@@ -67,10 +66,31 @@ export default async function AdminOpportunitiesPage({
       />
       <AdminStatusTabs
         items={[
-          { href: stateHref("all"), label: "All", active: state === "all" },
-          { href: stateHref("open"), label: "Open", active: state === "open" },
-          { href: stateHref("closed"), label: "Closed", active: state === "closed" },
-          { href: stateHref("taken_down"), label: "Taken down", active: state === "taken_down" },
+          {
+            href: adminFilterHref("/admin/opportunities", { ...keep, state: undefined, jobsPage: undefined, gigsPage: undefined }),
+            label: "All",
+            active: state === "all",
+          },
+          {
+            href: adminFilterHref("/admin/opportunities", { ...keep, state: "open", jobsPage: undefined, gigsPage: undefined }),
+            label: "Open",
+            active: state === "open",
+          },
+          {
+            href: adminFilterHref("/admin/opportunities", { ...keep, state: "closed", jobsPage: undefined, gigsPage: undefined }),
+            label: "Closed",
+            active: state === "closed",
+          },
+          {
+            href: adminFilterHref("/admin/opportunities", {
+              ...keep,
+              state: "taken_down",
+              jobsPage: undefined,
+              gigsPage: undefined,
+            }),
+            label: "Taken down",
+            active: state === "taken_down",
+          },
         ]}
       />
       <h2 className="mb-3 text-lg font-semibold">Jobs</h2>

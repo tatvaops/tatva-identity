@@ -3,7 +3,13 @@ import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminCreateVerificationForm } from "@/features/admin/admin-create-forms";
 import { AdminReviewForm } from "@/features/admin/admin-forms";
-import { ADMIN_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import {
+  ADMIN_PAGE_SIZE,
+  adminFilterHref,
+  parseAdminCreateIntent,
+  parseAdminPage,
+  parseAdminQuery,
+} from "@/features/admin/admin-list";
 import { verificationApproval, verificationKindLabel } from "@/features/admin/admin-trust";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
@@ -17,7 +23,7 @@ export const metadata: Metadata = { title: "Verifications" };
 export default async function AdminVerificationsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ status?: string; page?: string; q?: string }>;
+  searchParams: Promise<{ status?: string; page?: string; q?: string; create?: string }>;
 }>) {
   await requireOperatorPage("/admin/verifications");
   const params = await searchParams;
@@ -29,30 +35,29 @@ export default async function AdminVerificationsPage({
     listAdminChoices(),
     loadAdminStats(),
   ]);
-  const tabHref = (value: "pending" | "approved" | "declined") => {
-    const parts = [
-      value === "pending" ? null : `status=${value}`,
-      query ? `q=${encodeURIComponent(query)}` : null,
-    ].filter(Boolean);
-    return parts.length ? `/admin/verifications?${parts.join("&")}` : "/admin/verifications";
-  };
+  const openCreate = parseAdminCreateIntent(params.create);
+  const statusParam = current === "pending" ? undefined : current;
+  const keep = { q: query || undefined, status: statusParam };
   return (
     <div>
       <AdminHeader
         title="Verifications"
         body="Approve identity, employment or trade requests with an evidence note: approval sets only that verified mark and tells the member. Other request kinds have no passport flag, so act on the specific record and decline them with a note. This does not mint a Vertex credential."
       />
-      <AdminCreateVerificationForm people={choices.people} />
+      <AdminCreateVerificationForm people={choices.people} defaultOpen={openCreate || rows.length === 0} />
       <AdminSearch
         action="/admin/verifications"
         defaultValue={query}
         placeholder="Name, handle or organisation"
         label="Search verification requests"
-        hidden={{ status: current === "pending" ? undefined : current }}
+        hidden={{ status: statusParam }}
       />
       <AdminStatusTabs
         items={(["pending", "approved", "declined"] as const).map((value) => ({
-          href: tabHref(value),
+          href: adminFilterHref("/admin/verifications", {
+            ...keep,
+            status: value === "pending" ? undefined : value,
+          }),
           label: value.charAt(0).toUpperCase() + value.slice(1),
           active: current === value,
           count: value === "pending" && !query ? stats?.pendingVerifications : undefined,
