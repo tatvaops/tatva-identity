@@ -9,6 +9,7 @@ import {
   parseAdminListingState,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminVerifiedFilter,
   parseAdminVisibility,
   verificationQueueAscending,
 } from "./admin-list";
@@ -68,6 +69,17 @@ describe("parseAdminListingState", () => {
     assert.equal(parseAdminListingState("CLOSED"), "closed");
     assert.equal(parseAdminListingState("taken_down"), "taken_down");
     assert.equal(parseAdminListingState("hidden"), "all");
+  });
+});
+
+describe("parseAdminVerifiedFilter", () => {
+  it("accepts yes and no, otherwise all", () => {
+    assert.equal(parseAdminVerifiedFilter(undefined), "all");
+    assert.equal(parseAdminVerifiedFilter("yes"), "yes");
+    assert.equal(parseAdminVerifiedFilter("TRUE"), "yes");
+    assert.equal(parseAdminVerifiedFilter("no"), "no");
+    assert.equal(parseAdminVerifiedFilter("0"), "no");
+    assert.equal(parseAdminVerifiedFilter("maybe"), "all");
   });
 });
 

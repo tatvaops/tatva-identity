@@ -523,7 +523,11 @@ async function loadReportTargets(
   return out;
 }
 
-export async function listAdminProjects(query = "", page = 1) {
+export async function listAdminProjects(
+  query = "",
+  page = 1,
+  verified: "all" | "yes" | "no" = "all",
+) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
@@ -534,6 +538,8 @@ export async function listAdminProjects(query = "", page = 1) {
     })
     .order("created_at", { ascending: false })
     .range(from, to);
+  if (verified === "yes") q = q.eq("verified", true);
+  if (verified === "no") q = q.eq("verified", false);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`name.ilike.%${term}%,slug.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;

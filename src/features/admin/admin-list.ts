@@ -52,6 +52,14 @@ export function parseAdminListingState(raw: SearchParamValue): "all" | "open" | 
   return "all";
 }
 
+/** `?verified=` for projects: all (default), yes, or no. */
+export function parseAdminVerifiedFilter(raw: SearchParamValue): "all" | "yes" | "no" {
+  const value = (firstValue(raw) ?? "").trim().toLowerCase();
+  if (value === "yes" || value === "true" || value === "1") return "yes";
+  if (value === "no" || value === "false" || value === "0") return "no";
+  return "all";
+}
+
 /** Inclusive PostgREST range for a 1-based page. */
 export function adminPageRange(page: number, pageSize: number): { from: number; to: number } {
   const safePage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), MAX_PAGE) : 1;
