@@ -3,6 +3,8 @@ import { CompanyDirectory } from "@/features/company/company-directory";
 import { Button } from "@/components/ui/button";
 import { parsePageParam } from "@/lib/data/query";
 
+export const revalidate = 60;
+
 export default async function CompaniesPage({
   searchParams,
 }: {

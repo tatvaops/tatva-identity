@@ -4,6 +4,8 @@ import { getIdentitiBrand, listIdentitiProjects } from "@/lib/data/identiti";
 import { listProjects } from "@/lib/data/network";
 import type { NetworkProject } from "@/lib/types/identity";
 
+export const revalidate = 60;
+
 export default async function ProjectsPage({
   searchParams,
 }: {

@@ -4,6 +4,8 @@ import { listPeopleDirectory } from "@/lib/data/network";
 import { parsePageParam } from "@/lib/data/query";
 import { QueryNotice } from "@/components/states/empty-state";
 
+export const revalidate = 60;
+
 const PAGE_SIZE = 24;
 
 export default async function GigWorkersPage({

@@ -5,6 +5,8 @@ import { PageHeader } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 import { listAllServices } from "@/lib/data/network";
 
+export const revalidate = 60;
+
 export default async function ServicesPage() {
   const services = await listAllServices();
   return (
