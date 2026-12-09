@@ -8,13 +8,15 @@ import {
   parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminVisibility,
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateOrganisationForm } from "@/features/admin/admin-create-forms";
+import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { adminHideOrganisation } from "@/lib/admin/actions";
-import { listAdminOrganisations } from "@/lib/admin/data";
+import { listAdminOrganisations, loadAdminStats } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Organisations" };
@@ -22,14 +24,19 @@ export const metadata: Metadata = { title: "Organisations" };
 export default async function AdminOrganisationsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string; create?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string; visibility?: string }>;
 }>) {
   await requireOperatorPage("/admin/organisations");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
-  const { rows, total } = await listAdminOrganisations(query, page);
-  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query);
+  const visibility = parseAdminVisibility(params.visibility);
+  const [{ rows, total }, stats] = await Promise.all([
+    listAdminOrganisations(query, page, visibility),
+    loadAdminStats(),
+  ]);
+  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && visibility === "all");
+  const visibilityParam = visibility === "all" ? undefined : visibility;
   return (
     <div>
       <AdminHeader
@@ -37,7 +44,39 @@ export default async function AdminOrganisationsPage({
         body="Add a live company or brand, upload cover and logo, then hide from discovery if needed. This is not Vertex company operations."
       />
       <AdminCreateOrganisationForm defaultOpen={openCreate} />
-      <AdminSearch action="/admin/organisations" defaultValue={query} placeholder="Name, slug or city" label="Search organisations" />
+      <AdminStatusTabs
+        items={[
+          {
+            href: query ? `/admin/organisations?q=${encodeURIComponent(query)}` : "/admin/organisations",
+            label: "All",
+            active: visibility === "all",
+            count: stats?.organisations,
+          },
+          {
+            href: query
+              ? `/admin/organisations?visibility=visible&q=${encodeURIComponent(query)}`
+              : "/admin/organisations?visibility=visible",
+            label: "Visible",
+            active: visibility === "visible",
+            count: stats ? Math.max(0, stats.organisations - stats.hiddenOrganisations) : undefined,
+          },
+          {
+            href: query
+              ? `/admin/organisations?visibility=hidden&q=${encodeURIComponent(query)}`
+              : "/admin/organisations?visibility=hidden",
+            label: "Hidden",
+            active: visibility === "hidden",
+            count: stats?.hiddenOrganisations,
+          },
+        ]}
+      />
+      <AdminSearch
+        action="/admin/organisations"
+        defaultValue={query}
+        placeholder="Name, slug or city"
+        label="Search organisations"
+        hidden={{ visibility: visibilityParam }}
+      />
       {rows.length === 0 ? (
         <EmptyState title="No organisations matched" body="Add an organisation above, or search a different name." />
       ) : (
@@ -86,6 +125,7 @@ export default async function AdminOrganisationsPage({
         pageSize={ADMIN_PAGE_SIZE}
         href="/admin/organisations"
         query={query}
+        params={{ visibility: visibilityParam }}
         label="Organisation pages"
       />
     </div>

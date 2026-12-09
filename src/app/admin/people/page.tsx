@@ -2,12 +2,19 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { Button } from "@/components/ui/button";
-import { ADMIN_PAGE_SIZE, parseAdminCreateIntent, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
+import {
+  ADMIN_PAGE_SIZE,
+  parseAdminCreateIntent,
+  parseAdminPage,
+  parseAdminQuery,
+  parseAdminVisibility,
+} from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreatePersonForm } from "@/features/admin/admin-create-forms";
-import { listAdminPeople } from "@/lib/admin/data";
+import { AdminStatusTabs } from "@/features/admin/admin-ops";
+import { listAdminPeople, loadAdminStats } from "@/lib/admin/data";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { requireOperatorPage } from "@/lib/admin/access";
 
@@ -16,14 +23,19 @@ export const metadata: Metadata = { title: "People" };
 export default async function AdminPeoplePage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string; create?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string; visibility?: string }>;
 }>) {
   await requireOperatorPage("/admin/people");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
-  const { rows, total } = await listAdminPeople(query, page);
-  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query);
+  const visibility = parseAdminVisibility(params.visibility);
+  const [{ rows, total }, stats] = await Promise.all([
+    listAdminPeople(query, page, visibility),
+    loadAdminStats(),
+  ]);
+  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && visibility === "all");
+  const visibilityParam = visibility === "all" ? undefined : visibility;
   return (
     <div>
       <AdminHeader
@@ -31,7 +43,35 @@ export default async function AdminPeoplePage({
         body="Add a live passport, upload photos, set verification flags, or hide a profile from public discovery. Hidden profiles stay visible to their owner."
       />
       <AdminCreatePersonForm defaultOpen={openCreate} />
-      <AdminSearch action="/admin/people" defaultValue={query} placeholder="Name, handle or city" label="Search people" />
+      <AdminStatusTabs
+        items={[
+          {
+            href: query ? `/admin/people?q=${encodeURIComponent(query)}` : "/admin/people",
+            label: "All",
+            active: visibility === "all",
+            count: stats?.people,
+          },
+          {
+            href: query ? `/admin/people?visibility=visible&q=${encodeURIComponent(query)}` : "/admin/people?visibility=visible",
+            label: "Visible",
+            active: visibility === "visible",
+            count: stats ? Math.max(0, stats.people - stats.hiddenPeople) : undefined,
+          },
+          {
+            href: query ? `/admin/people?visibility=hidden&q=${encodeURIComponent(query)}` : "/admin/people?visibility=hidden",
+            label: "Hidden",
+            active: visibility === "hidden",
+            count: stats?.hiddenPeople,
+          },
+        ]}
+      />
+      <AdminSearch
+        action="/admin/people"
+        defaultValue={query}
+        placeholder="Name, handle or city"
+        label="Search people"
+        hidden={{ visibility: visibilityParam }}
+      />
       {rows.length === 0 ? (
         <EmptyState title="No people matched" body="Add a person above, or try a different handle or city." />
       ) : (
@@ -72,7 +112,15 @@ export default async function AdminPeoplePage({
           ))}
         </AdminTable>
       )}
-      <AdminPager page={page} total={total} pageSize={ADMIN_PAGE_SIZE} href="/admin/people" query={query} label="People pages" />
+      <AdminPager
+        page={page}
+        total={total}
+        pageSize={ADMIN_PAGE_SIZE}
+        href="/admin/people"
+        query={query}
+        params={{ visibility: visibilityParam }}
+        label="People pages"
+      />
     </div>
   );
 }

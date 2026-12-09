@@ -38,6 +38,13 @@ export function parseAdminCreateIntent(
   return matches.includes(value);
 }
 
+/** `?visibility=` for directory tables: all (default), hidden, or visible. */
+export function parseAdminVisibility(raw: SearchParamValue): "all" | "hidden" | "visible" {
+  const value = (firstValue(raw) ?? "").trim().toLowerCase();
+  if (value === "hidden" || value === "visible") return value;
+  return "all";
+}
+
 /** Inclusive PostgREST range for a 1-based page. */
 export function adminPageRange(page: number, pageSize: number): { from: number; to: number } {
   const safePage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), MAX_PAGE) : 1;

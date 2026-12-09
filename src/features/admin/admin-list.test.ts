@@ -8,6 +8,7 @@ import {
   parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminVisibility,
   verificationQueueAscending,
 } from "./admin-list";
 
@@ -47,6 +48,15 @@ describe("parseAdminCreateIntent", () => {
     assert.equal(parseAdminCreateIntent("TRUE"), true);
     assert.equal(parseAdminCreateIntent("job", ["job", "1"]), true);
     assert.equal(parseAdminCreateIntent("gig", ["job", "1"]), false);
+  });
+});
+
+describe("parseAdminVisibility", () => {
+  it("accepts hidden and visible, otherwise all", () => {
+    assert.equal(parseAdminVisibility(undefined), "all");
+    assert.equal(parseAdminVisibility("hidden"), "hidden");
+    assert.equal(parseAdminVisibility("VISIBLE"), "visible");
+    assert.equal(parseAdminVisibility("nope"), "all");
   });
 });
 

@@ -111,7 +111,11 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
   };
 }
 
-export async function listAdminPeople(query: string, page = 1) {
+export async function listAdminPeople(
+  query: string,
+  page = 1,
+  visibility: "all" | "hidden" | "visible" = "all",
+) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
@@ -123,6 +127,8 @@ export async function listAdminPeople(query: string, page = 1) {
     )
     .order("created_at", { ascending: false })
     .range(from, to);
+  if (visibility === "hidden") q = q.eq("admin_hidden", true);
+  if (visibility === "visible") q = q.eq("admin_hidden", false);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`full_name.ilike.%${term}%,handle.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;
@@ -153,7 +159,11 @@ export async function getAdminPerson(id: string) {
   };
 }
 
-export async function listAdminOrganisations(query: string, page = 1) {
+export async function listAdminOrganisations(
+  query: string,
+  page = 1,
+  visibility: "all" | "hidden" | "visible" = "all",
+) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
@@ -162,6 +172,8 @@ export async function listAdminOrganisations(query: string, page = 1) {
     .select("id, slug, name, organisation_type, passport_kind, city, industry, admin_hidden, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
+  if (visibility === "hidden") q = q.eq("admin_hidden", true);
+  if (visibility === "visible") q = q.eq("admin_hidden", false);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`name.ilike.%${term}%,slug.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;
