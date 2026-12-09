@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { PhotoFrame } from "@/components/identity/media-photo";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { getAuthContext } from "@/lib/data/query";
 import { resolveForumTarget } from "@/lib/data/identiti";
 import { isForumEntityType } from "@/lib/domain/identiti-routes";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { outboundDiscussionUrl, resolveForumLink } from "@/lib/integrations/vantage-forums";
 
 export default async function ForumGoPage({
@@ -22,14 +23,21 @@ export default async function ForumGoPage({
   const session = await getAuthContext();
   return (
     <div className="mx-auto max-w-xl overflow-hidden rounded-lg border border-border bg-white">
-      <PhotoFrame
-        src={target.brand.coverPath || target.brand.logoPath}
-        alt={`${target.brand.name} cover`}
-        className="aspect-[21/9] w-full"
-      />
+      <div className="flex items-center gap-3 border-b border-border px-3.5 py-3.5 sm:px-5 sm:py-4">
+        <InitialsAvatar
+          initials={initialsFromName(target.brand.name)}
+          hue={hueFromId(target.brand.id)}
+          size={40}
+          src={target.brand.logoPath}
+          className="rounded-md"
+        />
+        <div className="min-w-0">
+          <p className="type-micro text-brand">Vantage Forums</p>
+          <p className="truncate text-sm font-semibold text-foreground">{target.brand.name}</p>
+        </div>
+      </div>
       <div className="p-3.5 sm:p-5">
-        <p className="type-micro text-brand">Vantage Forums</p>
-        <h1 className="type-card mt-2 text-foreground sm:text-xl">No Vantage thread mapped yet</h1>
+        <h1 className="type-card text-foreground sm:text-xl">No Vantage thread mapped yet</h1>
         <p className="mt-2 text-sm leading-6 text-text-secondary">
           {target.brand.name} has no linked Vantage thread yet. IDENTITI does not host forum content; once mapped, this
           link goes straight to Vantage. No API key is placed in the URL.

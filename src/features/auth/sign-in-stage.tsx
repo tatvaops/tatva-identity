@@ -13,7 +13,7 @@ const SITE_PHOTO = "https://images.unsplash.com/photo-1541888946425-d81bb19240f5
 
 /**
  * Unsplash resizes at its CDN, so the srcset skips a cold hop through /_next/image.
- * The photo sits under an ink scrim: cap at 2048px and q55 (~0.5 MB AVIF, not 2.4 MB at 3840).
+ * Cap at 2048px and q55 (~0.5 MB AVIF) — the photo is atmosphere behind the ink panel.
  */
 function unsplashLoader({ src, width, quality }: ImageLoaderProps) {
   return `${src}?auto=format&fit=crop&w=${Math.min(width, 2048)}&q=${quality ?? 55}`;
@@ -23,13 +23,13 @@ const { props: photo } = getImageProps({
   src: SITE_PHOTO,
   alt: "Site team standing on a finished concrete slab",
   fill: true,
-  sizes: "100vw",
+  sizes: "(min-width: 1024px) 70vw, 100vw",
   loader: unsplashLoader,
 });
 
 /**
- * Sign-in as one composition: a full-bleed site photograph under an ink scrim,
- * the brand lockup at product scale (not billboard), and the form as the only CTA.
+ * Sign-in composition: opaque ink auth panel (readable brand + form) beside a
+ * full-bleed site photograph. Never draw white type directly on the photo.
  */
 export function SignInStage({ backLabel, children }: Readonly<{ backLabel: string; children: ReactNode }>) {
   preload(photo.src, { as: "image", imageSrcSet: photo.srcSet, imageSizes: photo.sizes, fetchPriority: "high" });
@@ -37,22 +37,10 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
     <main
       id="main-content"
       tabIndex={-1}
-      className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-ink text-white outline-none"
+      className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-ink text-white outline-none lg:flex-row"
     >
-      <div aria-hidden className="absolute inset-x-0 top-0 -z-10 h-[46svh] min-h-72 lg:inset-y-0 lg:h-auto">
-        {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps output; a loader cannot cross into next/image's client component */}
-        <img
-          {...photo}
-          alt="Site team standing on a finished concrete slab"
-          fetchPriority="high"
-          loading="eager"
-          className="object-cover object-[60%_45%] motion-safe:animate-in motion-safe:zoom-in-105 motion-safe:duration-[1800ms] motion-safe:ease-out"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-ink/25 via-ink/65 to-ink lg:bg-gradient-to-r lg:from-ink lg:from-15% lg:via-ink/80 lg:via-40% lg:to-ink/0 lg:to-80%" />
-        <div className="absolute inset-x-0 bottom-0 hidden h-40 bg-gradient-to-t from-ink/70 to-transparent lg:block" />
-      </div>
-
-      <div className="page-wrap flex w-full flex-1 flex-col px-4 sm:px-6">
+      {/* Solid ink panel — brand + form always sit on opaque ink, never on the photo. */}
+      <section className="relative z-10 flex w-full flex-1 flex-col bg-ink px-4 sm:px-6 lg:max-w-[26rem] lg:flex-none lg:shadow-[12px_0_48px_rgba(11,16,40,0.45)] xl:max-w-[28rem]">
         <div className="py-2 sm:py-2.5">
           <Link
             href="/"
@@ -63,7 +51,7 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
           </Link>
         </div>
 
-        <div className="flex flex-1 flex-col justify-center pt-4 pb-8 sm:pb-10 lg:max-w-[22.5rem] lg:pt-0 lg:pb-12">
+        <div className="flex flex-1 flex-col justify-center pt-4 pb-8 sm:pb-10 lg:pb-12">
           <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 motion-safe:ease-out">
             <IdentitiLockup size="panel" tone="inverse" showMark showRule />
           </div>
@@ -71,6 +59,19 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
             {children}
           </div>
         </div>
+      </section>
+
+      {/* Site photo — desktop companion only; mobile stays solid ink so OTP stays readable. */}
+      <div aria-hidden className="relative hidden min-h-dvh flex-1 lg:block">
+        {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps output; a loader cannot cross into next/image's client component */}
+        <img
+          {...photo}
+          alt=""
+          fetchPriority="high"
+          loading="eager"
+          className="absolute inset-0 h-full w-full object-cover object-[60%_45%] motion-safe:animate-in motion-safe:zoom-in-105 motion-safe:duration-[1800ms] motion-safe:ease-out"
+        />
+        <div className="absolute inset-0 bg-gradient-to-r from-ink/55 via-ink/15 to-transparent" />
       </div>
     </main>
   );

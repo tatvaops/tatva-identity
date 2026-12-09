@@ -3,10 +3,20 @@ import { MessagesSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
-import { PhotoFrame } from "@/components/identity/media-photo";
+import { InitialsAvatar } from "@/components/identity/visuals";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DIRECTORY_ABOVE,
+  DIRECTORY_ROW,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { existingThreadUrl, vantageForumsOrigin } from "@/lib/domain/forum";
 import { IdentitiChip, IdentitiSection } from "@/features/identiti/identiti-chrome";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { cn } from "@/lib/utils";
 import type { IdentitiBrand } from "@/lib/data/identiti";
 
 type ForumRow = {
@@ -17,8 +27,7 @@ type ForumRow = {
   status: string;
 };
 
-/** Shared button sizing: 44px tall on touch screens, compact on desktop. */
-const ROW_BUTTON = "h-11 flex-1 px-4 font-semibold sm:h-9 sm:flex-none";
+const ROW_BUTTON = "h-9 px-3 text-sm font-semibold";
 
 export function ForumsHubView({
   brands,
@@ -51,7 +60,7 @@ export function ForumsHubView({
         </p>
       ) : null}
       <section className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
-        <div className="grid gap-3.5 p-3.5 sm:gap-4 sm:p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-5 lg:p-4">
+        <div className="grid gap-3 p-3.5 sm:gap-3.5 sm:p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-4">
           <div className="min-w-0">
             <IdentitiChip active>Vantage</IdentitiChip>
             <h1 className="type-display mt-2 break-words text-[1.55rem] text-foreground sm:mt-2.5 sm:text-[1.95rem]">
@@ -62,7 +71,7 @@ export function ForumsHubView({
               Ask about quality, pricing, timelines, and after-sales. Conversations stay on Vantage Forums; IDENTITI
               maps a brand or product to an existing thread, or starts a signed draft.
             </p>
-            <div className="mt-3.5 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-4 sm:gap-3">
+            <div className="mt-3 flex flex-col gap-2 min-[420px]:flex-row min-[420px]:flex-wrap sm:mt-3.5 sm:gap-2.5">
               {discussLive ? (
                 <Button asChild className="h-11 px-5 font-semibold sm:h-10">
                   <Link href={startHref}>Start a discussion</Link>
@@ -93,7 +102,7 @@ export function ForumsHubView({
       </section>
 
       <IdentitiSection eyebrow="Community threads" title="Brand discussions">
-        <p className="-mt-2 mb-3 text-sm leading-6 text-muted-foreground sm:mb-4">
+        <p className="-mt-2 mb-3 text-sm leading-6 text-muted-foreground sm:mb-3.5">
           Browse mapped Vantage threads or start a signed discussion for a brand or product.
         </p>
         {brands.length === 0 ? (
@@ -102,7 +111,7 @@ export function ForumsHubView({
             body="Forum entries appear when a service or product brand is published. Threads map only when one exists on Vantage."
           />
         ) : (
-          <ul className="space-y-3">
+          <DirectoryList aria-label="Brand discussions">
             {brands.map((brand) => {
               const entityType = brand.passportKind === "product_brand" ? "product_brand" : "service_brand";
               const link = byEntity.get(`${entityType}:${brand.id}`);
@@ -122,19 +131,19 @@ export function ForumsHubView({
                   : null,
               );
               return (
-                <li key={brand.id}>
+                <DirectoryListItem key={brand.id}>
                   <ForumEntry
                     id={brand.id}
-                    imageSrc={brand.coverPath || brand.logoPath}
-                    imageAlt={`${brand.name} cover`}
-                    kind={entityType.replace("_", " ")}
+                    logoSrc={brand.logoPath}
+                    kind={entityType === "product_brand" ? "Product brand" : "Service brand"}
                     mapped={Boolean(existing)}
                     name={brand.name}
                     detail={brand.tagline || brand.city}
                     goHref={`/forum/go/${entityType}/${brand.id}`}
                     startHref={signedIn ? `/forum/new/${entityType}/${brand.id}` : `/auth/sign-in?next=/forums`}
+                    discussLive={discussLive}
                   />
-                </li>
+                </DirectoryListItem>
               );
             })}
             {products.map((product) => {
@@ -156,22 +165,22 @@ export function ForumsHubView({
                   : null,
               );
               return (
-                <li key={product.id}>
+                <DirectoryListItem key={product.id}>
                   <ForumEntry
                     id={product.id}
-                    imageSrc={brand?.coverPath || brand?.logoPath}
-                    imageAlt={`${product.name} product context`}
-                    kind="product"
+                    logoSrc={brand?.logoPath}
+                    kind="Product"
                     mapped={Boolean(existing)}
                     name={product.name}
                     detail={brand?.name ?? "Product"}
                     goHref={`/forum/go/product/${product.id}`}
                     startHref={signedIn ? `/forum/new/product/${product.id}` : `/auth/sign-in?next=/forums`}
+                    discussLive={discussLive}
                   />
-                </li>
+                </DirectoryListItem>
               );
             })}
-          </ul>
+          </DirectoryList>
         )}
       </IdentitiSection>
     </div>
@@ -180,47 +189,61 @@ export function ForumsHubView({
 
 function ForumEntry({
   id,
-  imageSrc,
-  imageAlt,
+  logoSrc,
   kind,
   mapped,
   name,
   detail,
   goHref,
   startHref,
+  discussLive,
 }: Readonly<{
   id: string;
-  imageSrc: string | null | undefined;
-  imageAlt: string;
+  logoSrc: string | null | undefined;
   kind: string;
   mapped: boolean;
   name: string;
   detail: string | null;
   goHref: string;
   startHref: string;
+  discussLive: boolean;
 }>) {
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-white p-3.5 md:flex-row md:items-center md:justify-between md:gap-4 md:p-4">
-      <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-        <PhotoFrame src={imageSrc} alt={imageAlt} className="hidden aspect-[5/4] w-16 shrink-0 rounded-md sm:block sm:w-20" />
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <DemoBadge id={id} />
-            <IdentitiChip>{kind}</IdentitiChip>
-            <IdentitiChip active={mapped}>{mapped ? "Thread mapped" : "Pending mapping"}</IdentitiChip>
-          </div>
-          <h3 className="type-section mt-1.5 break-words text-foreground sm:mt-2">{name}</h3>
-          {detail ? <p className="mt-0.5 text-sm text-muted-foreground">{detail}</p> : null}
+    <article className={cn(DIRECTORY_ROW, "items-start sm:items-center")}>
+      <InitialsAvatar
+        initials={initialsFromName(name)}
+        hue={hueFromId(id)}
+        size={36}
+        src={logoSrc}
+        className="mt-0.5 rounded-md sm:mt-0"
+      />
+      <div className="min-w-0 flex-1">
+        <div className={cn("flex flex-wrap items-center gap-1.5", DIRECTORY_ABOVE)}>
+          <DemoBadge id={id} />
+          <IdentitiChip>{kind}</IdentitiChip>
+          {mapped ? (
+            <IdentitiChip active>Thread mapped</IdentitiChip>
+          ) : (
+            <span className="type-meta text-muted-foreground">Not mapped yet</span>
+          )}
         </div>
+        <h3 className={cn(DIRECTORY_TITLE, "mt-1")}>{name}</h3>
+        <DirectoryMeta items={[detail, mapped ? "Open on Vantage" : "Start a signed draft to map"]} />
       </div>
-      <div className="flex shrink-0 flex-wrap gap-2">
+      <div className={cn("flex w-full shrink-0 flex-wrap gap-2 sm:ml-auto sm:w-auto sm:justify-end", DIRECTORY_ABOVE)}>
         <Button asChild variant="outline" className={ROW_BUTTON}>
           <Link href={goHref}>{mapped ? "Open discussion" : "View status"}</Link>
         </Button>
-        <Button asChild className={ROW_BUTTON}>
-          <Link href={startHref}>Start a discussion</Link>
-        </Button>
+        {discussLive ? (
+          <Button asChild className={ROW_BUTTON}>
+            <Link href={startHref}>Start a discussion</Link>
+          </Button>
+        ) : (
+          <Button type="button" disabled className={ROW_BUTTON}>
+            Discuss unavailable
+          </Button>
+        )}
       </div>
-    </div>
+    </article>
   );
 }

@@ -12,7 +12,10 @@ const INK_TONES: Record<string, string> = {
   plant: "from-zinc-800 via-slate-700 to-[#1c2bb3]",
 };
 
-/** Quiet light drafting grid — default missing-media surface (no hollow dark panel). */
+/**
+ * Missing-media surface. Solid brand wash + optional mark — never a hollow
+ * light-blue grid that reads as a broken image load.
+ */
 export function MediaSurfaceFallback({
   className,
   label,
@@ -20,29 +23,24 @@ export function MediaSurfaceFallback({
   className?: string;
   label?: string;
 }) {
+  const mark = label?.trim().slice(0, 2).toUpperCase() || null;
   return (
     <div
-      className={cn("absolute inset-0 bg-[#f1f3f7]", className)}
+      className={cn(
+        "absolute inset-0 flex items-center justify-center bg-[color-mix(in_srgb,var(--brand)_12%,#eef0f6)]",
+        className,
+      )}
       aria-hidden={!label}
       role={label ? "img" : undefined}
       aria-label={label}
-      style={{
-        backgroundImage: [
-          "radial-gradient(ellipse 75% 120% at 0% 0%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 72%)",
-          "radial-gradient(ellipse 50% 80% at 100% 100%, color-mix(in srgb, var(--brand) 6%, transparent), transparent 70%)",
-          "linear-gradient(to right, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px)",
-          "linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 5%, transparent) 1px, transparent 1px)",
-        ].join(", "),
-        backgroundSize: "100% 100%, 100% 100%, 28px 28px, 28px 28px",
-      }}
     >
-      {label ? (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-          <span className="font-display text-base font-semibold tracking-tight text-brand/55 sm:text-lg">
-            {label}
-          </span>
-        </div>
-      ) : null}
+      {mark ? (
+        <span className="font-display text-[clamp(0.75rem,30%,1.25rem)] font-semibold tracking-tight text-brand/70">
+          {mark}
+        </span>
+      ) : (
+        <span className="size-1/3 max-h-8 max-w-8 rounded-sm bg-brand/20" aria-hidden />
+      )}
     </div>
   );
 }
@@ -144,8 +142,10 @@ export function PhotoFrame({
   const show = Boolean(url) && !failed;
   if (!show && !fallback) return null;
   const useInk = Boolean(fallbackTone && fallbackTone in INK_TONES);
+  // Prefer an explicit label; otherwise derive a short mark from alt so thumbs never look hollow.
+  const surfaceLabel = fallbackLabel ?? (alt ? alt.trim().slice(0, 48) : undefined);
   return (
-    <div className={cn("relative overflow-hidden bg-[#eceef4]", className)}>
+    <div className={cn("relative overflow-hidden bg-[color-mix(in_srgb,var(--brand)_8%,#eef0f6)]", className)}>
       {show ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -156,9 +156,9 @@ export function PhotoFrame({
           onError={() => setFailed(true)}
         />
       ) : useInk ? (
-        <MediaInkFallback label={fallbackLabel} hue={fallbackHue} tone={fallbackTone} />
+        <MediaInkFallback label={surfaceLabel} hue={fallbackHue} tone={fallbackTone} />
       ) : (
-        <MediaSurfaceFallback label={fallbackLabel} />
+        <MediaSurfaceFallback label={surfaceLabel} />
       )}
     </div>
   );

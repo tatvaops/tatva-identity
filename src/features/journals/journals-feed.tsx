@@ -3,11 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MapPin, NotebookPen, Search } from "lucide-react";
-import { PhotoFrame } from "@/components/identity/media-photo";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { EmptyState } from "@/components/states/empty-state";
 import { Button } from "@/components/ui/button";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DIRECTORY_ABOVE,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_STRETCH,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { cn } from "@/lib/utils";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { SiteJournalProject } from "@/lib/domain/site-journal";
 import { NEW_SITE_JOURNAL_PATH, SITE_JOURNALS_PATH, siteJournalPath } from "@/lib/domain/site-journal-routes";
 
@@ -35,51 +45,50 @@ export function HealthChip({ health, className }: Readonly<{ health: SiteJournal
 }
 
 const CONTROL =
-  "h-11 w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
+  "h-10 w-full min-w-0 rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
-export function JournalCard({ journal }: Readonly<{ journal: SiteJournalProject }>) {
+function JournalRow({ journal }: Readonly<{ journal: SiteJournalProject }>) {
   const place = [journal.city, journal.region].filter(Boolean).join(", ");
   return (
-    <Link
-      href={siteJournalPath(journal.slug)}
-      className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-    >
-      <article className="flex gap-3 overflow-hidden rounded-lg border border-border bg-white p-3 transition-colors group-hover:border-border-strong sm:gap-3.5 sm:p-3.5">
-        <div className="media-hover relative size-16 shrink-0 overflow-hidden rounded-md sm:size-20">
-          <PhotoFrame src={journal.mediaCover || null} alt={journal.title} className="size-full" />
+    <article className={DIRECTORY_ROW_LINKED}>
+      <InitialsAvatar
+        initials={initialsFromName(journal.title)}
+        hue={hueFromId(journal.id)}
+        size={36}
+        src={journal.mediaCover}
+        className="rounded-md"
+      />
+      <div className="min-w-0 flex-1">
+        <div className={cn("flex flex-wrap items-center gap-1.5", DIRECTORY_ABOVE)}>
+          <HealthChip health={journal.health} />
+          <DemoBadge id={journal.id} />
+          {journal.featured ? (
+            <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-brand">Featured</span>
+          ) : null}
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <NotebookPen className="size-3" aria-hidden />
+            Diary
+          </span>
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <HealthChip health={journal.health} />
-            <DemoBadge id={journal.id} />
-            {journal.featured ? (
-              <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-brand">Featured</span>
-            ) : null}
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-              <NotebookPen className="size-3" aria-hidden />
-              Diary
-            </span>
-          </div>
-          <h2 className="font-display mt-1.5 line-clamp-2 break-words text-[15px] font-semibold tracking-[-0.015em] text-foreground group-hover:text-brand">
+        <h2 className="mt-1 min-w-0">
+          <Link href={siteJournalPath(journal.slug)} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
             {journal.title}
-          </h2>
-          <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="size-3.5 shrink-0" aria-hidden />
-            <span className="truncate">
-              {place || "Location not set"}
-              {journal.projectType ? ` · ${journal.projectType}` : ""}
-            </span>
-          </p>
-          <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-text-secondary">
-            {journal.updatePreview || "No weekly entry yet."}
-          </p>
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span className="font-medium text-foreground">Week {journal.timeline.week}</span>
-            {journal.budgetRange ? <span className="truncate">{journal.budgetRange}</span> : null}
-          </div>
-        </div>
-      </article>
-    </Link>
+          </Link>
+        </h2>
+        <DirectoryMeta
+          items={[
+            place || "Location not set",
+            journal.projectType,
+            `Week ${journal.timeline.week}`,
+            journal.budgetRange,
+          ]}
+        />
+        <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">
+          {journal.updatePreview || "No weekly entry yet."}
+        </p>
+      </div>
+      <MapPin className={cn("size-4 shrink-0 text-muted-foreground/70", DIRECTORY_ABOVE)} aria-hidden />
+    </article>
   );
 }
 
@@ -129,7 +138,7 @@ export function JournalsFeedView({
       {mine}
 
       {pulse.published > 0 ? (
-        <dl className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:mb-6 sm:grid-cols-4">
+        <dl className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border sm:mb-5 sm:grid-cols-4">
           {(
             [
               ["Published", pulse.published],
@@ -138,9 +147,9 @@ export function JournalsFeedView({
               ["Cities", pulse.cities],
             ] as const
           ).map(([label, value]) => (
-            <div key={label} className="min-w-0 bg-white px-3.5 py-3 sm:px-4 sm:py-3.5">
+            <div key={label} className="min-w-0 bg-white px-3 py-2.5 sm:px-3.5 sm:py-3">
               <dt className="type-micro truncate">{label}</dt>
-              <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums text-foreground sm:text-xl">{value}</dd>
+              <dd className="mt-0.5 text-lg font-semibold tracking-tight tabular-nums text-foreground">{value}</dd>
             </div>
           ))}
         </dl>
@@ -149,7 +158,7 @@ export function JournalsFeedView({
       <form
         role="search"
         aria-label="Filter site journals"
-        className="mb-5 grid gap-3 rounded-lg border border-border bg-white p-3 sm:mb-5 sm:p-3.5 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))_auto] md:items-end"
+        className="mb-4 flex flex-col gap-3 rounded-lg border border-border bg-white p-3 sm:mb-5 sm:p-3.5 lg:flex-row lg:items-end lg:gap-2.5"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -163,8 +172,8 @@ export function JournalsFeedView({
           router.push(query ? `${SITE_JOURNALS_PATH}?${query}` : SITE_JOURNALS_PATH);
         }}
       >
-        <div className="min-w-0">
-          <label htmlFor="journal-q" className="mb-1.5 block text-xs font-medium text-text-secondary">
+        <div className="min-w-0 flex-1">
+          <label htmlFor="journal-q" className="mb-1 block text-xs font-medium text-text-secondary">
             Search
           </label>
           <div className="relative">
@@ -179,9 +188,9 @@ export function JournalsFeedView({
             />
           </div>
         </div>
-        <div className="grid min-w-0 grid-cols-2 gap-3 md:contents">
-          <div className="min-w-0">
-            <label htmlFor="journal-city" className="mb-1.5 block text-xs font-medium text-text-secondary">
+        <div className="grid min-w-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:contents">
+          <div className="min-w-0 lg:w-[9.5rem]">
+            <label htmlFor="journal-city" className="mb-1 block text-xs font-medium text-text-secondary">
               City
             </label>
             <select id="journal-city" name="city" defaultValue={filters.city ?? ""} className={CONTROL}>
@@ -193,8 +202,8 @@ export function JournalsFeedView({
               ))}
             </select>
           </div>
-          <div className="min-w-0">
-            <label htmlFor="journal-type" className="mb-1.5 block text-xs font-medium text-text-secondary">
+          <div className="min-w-0 lg:w-[10.5rem]">
+            <label htmlFor="journal-type" className="mb-1 block text-xs font-medium text-text-secondary">
               Project type
             </label>
             <select id="journal-type" name="projectType" defaultValue={filters.projectType ?? ""} className={CONTROL}>
@@ -206,8 +215,8 @@ export function JournalsFeedView({
               ))}
             </select>
           </div>
-          <div className="col-span-2 min-w-0 md:col-span-1">
-            <label htmlFor="journal-risk" className="mb-1.5 block text-xs font-medium text-text-secondary">
+          <div className="col-span-2 min-w-0 sm:col-span-1 lg:w-[10.5rem]">
+            <label htmlFor="journal-risk" className="mb-1 block text-xs font-medium text-text-secondary">
               Health
             </label>
             <select id="journal-risk" name="risk" defaultValue={filters.risk ?? "all"} className={CONTROL}>
@@ -218,13 +227,13 @@ export function JournalsFeedView({
             </select>
           </div>
         </div>
-        <Button type="submit" className="h-11 w-full md:h-10 md:w-auto md:px-5">
+        <Button type="submit" className="h-10 w-full shrink-0 px-5 lg:w-auto">
           Filter
         </Button>
       </form>
 
       {filtered ? (
-        <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
           <p className="text-text-secondary">
             {journals.length} {journals.length === 1 ? "journal matches" : "journals match"} these filters
           </p>
@@ -256,23 +265,13 @@ export function JournalsFeedView({
           />
         )
       ) : (
-        <ul className="directory-list relative space-y-0 border-0 bg-transparent">
-          {journals.map((journal, index) => (
-            <li key={journal.id} className="relative min-w-0 border-0 pl-0 lg:pl-10">
-              <span
-                className="absolute top-8 hidden h-[calc(100%+1rem)] w-px bg-border lg:left-[15px] lg:block"
-                aria-hidden
-              />
-              <span
-                className="absolute top-8 hidden size-[9px] -translate-x-1/2 rounded-full border-2 border-brand bg-white lg:left-[15px] lg:block"
-                aria-hidden
-              />
-              <div className={cn("pb-5 lg:pb-6", index === 0 && "lg:pt-0")}>
-                <JournalCard journal={journal} />
-              </div>
-            </li>
+        <DirectoryList aria-label="Published site journals">
+          {journals.map((journal) => (
+            <DirectoryListItem key={journal.id}>
+              <JournalRow journal={journal} />
+            </DirectoryListItem>
           ))}
-        </ul>
+        </DirectoryList>
       )}
     </div>
   );

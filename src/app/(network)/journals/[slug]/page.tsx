@@ -4,7 +4,7 @@ import { SiteJournalView } from "@/features/journals/journal-view";
 import { MyJournalsSection } from "@/features/journals/my-journals";
 import { getSiteJournalBySlug, listFieldNotesByEntries, listMyJournalInvitations } from "@/lib/data/site-journals";
 import { getAuthContext } from "@/lib/data/query";
-import { QueryNotice } from "@/components/states/empty-state";
+import { ErrorState, QueryNotice } from "@/components/states/empty-state";
 import { PageHeader } from "@/components/ui/section";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { getJournalSeo } from "@/lib/seo/loaders";
@@ -22,7 +22,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SiteJournalPage({ params }: PageProps) {
   const { slug } = await params;
   const journal = await getSiteJournalBySlug(slug, true);
-  if (journal.meta.error) return <QueryNotice configured={journal.meta.configured} error={journal.meta.error} />;
+  if (journal.meta.error) {
+    return (
+      <main id="main-content" tabIndex={-1} className="outline-none">
+        <ErrorState message={journal.meta.error} />
+      </main>
+    );
+  }
   const session = await getAuthContext();
   if (!journal.data) {
     if (!journal.meta.configured) return <QueryNotice configured={false} error={null} />;

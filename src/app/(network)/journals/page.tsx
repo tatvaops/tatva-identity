@@ -28,12 +28,16 @@ export default async function JournalsPage({
     signedIn ? listMyJournals() : null,
     signedIn ? listMyJournalInvitations() : null,
   ]);
-  const mineError = mine?.meta.error ?? invitations?.meta.error ?? null;
+  const journals = directory.journals.data;
+  // Hard-fail only when the directory itself failed and there is nothing to show.
+  // Owner/mine invite noise must not blank a working public list.
+  const directoryError =
+    directory.meta.error && journals.length === 0 ? directory.meta.error : null;
   return (
     <div>
-      <QueryNotice configured={directory.meta.configured} error={directory.meta.error ?? mineError} />
+      <QueryNotice configured={directory.meta.configured} error={directoryError} />
       <JournalsFeedView
-        journals={directory.journals.data}
+        journals={journals}
         cities={directory.facets.cities}
         types={directory.facets.types}
         pulse={directory.pulse}

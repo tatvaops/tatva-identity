@@ -59,10 +59,14 @@ export function ErrorState({
   );
 }
 
+/**
+ * Directory/page data notice.
+ * - Missing Supabase env → soft setup copy (not a hard crash banner).
+ * - Configured but fetch failed → ErrorState once (honest failure; never a blank page).
+ * Callers that still have usable rows should pass error=null and keep rendering.
+ */
 export function QueryNotice({ configured, error }: Readonly<{ configured: boolean; error: string | null }>) {
-  // Soft transport/RLS noise must not paint a hard "Couldn't load" banner over live directory rows.
   if (!configured) {
-    if (error) return <ErrorState message={error} />;
     return (
       <p className="mb-4 text-sm text-muted-foreground" role="status" aria-live="polite">
         Live data requires Supabase. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, then apply
@@ -70,5 +74,6 @@ export function QueryNotice({ configured, error }: Readonly<{ configured: boolea
       </p>
     );
   }
+  if (error) return <ErrorState message={error} />;
   return null;
 }
