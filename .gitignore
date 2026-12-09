@@ -33,6 +33,10 @@ yarn-error.log*
 .env*.local
 .env
 
+# local full-data dumps (scripts/backup-data.mjs) — never commit dumps or secrets
+/backups/*
+!/backups/.gitkeep
+
 # vercel
 .vercel
 

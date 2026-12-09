@@ -9,11 +9,65 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 | Web app | Vercel, functions in `hnd1` (Tokyo) | Set in `vercel.json`. Keep it in the same region as the database. |
 | Database, auth, storage | Supabase project `ridivwybxpmryutaublg` (Tokyo, `ap-northeast-1`), shared with the estimator app | Schema = `supabase/migrations`, applied in filename order. IDENTITI profiles are created only for IDENTITI accounts. |
 | Keep-alive | Vercel Cron daily → `/api/cron/keepalive`, plus GitHub Actions daily → `/api/health` | Two independent pings, so a free-plan project never counts as idle. |
-| Backups | GitHub Actions nightly → `scripts/backup-export.mjs` (every public table + auth user list via the API, service-role key), encrypted, 30 days | `.github/workflows/db-backup.yml`; restore with `scripts/backup-restore.mjs` |
+| Backups | Local one-command + GitHub Actions nightly | `scripts/backup-data.mjs` → `backups/` (gitignored); CI encrypts via `.github/workflows/db-backup.yml` |
 | Health | `GET /api/health` → 200 ok / 503 degraded | Point an uptime monitor at it. |
 | Outage behaviour | Supabase clients time out and fail fast (`src/lib/supabase/resilient-fetch.ts`) | Pages show "unavailable right now" in under a second instead of hanging. |
 
-**Strongly recommended for a real product: Supabase Pro.** Pro projects are never paused and include daily backups with point-in-time recovery as an add-on. The keep-alive and GitHub backups are the free-plan safety net, not a substitute.
+**Strongly recommended for a real product: Supabase Pro.** Pro projects are never paused and include daily backups with point-in-time recovery as an add-on. The keep-alive and GitHub / local API backups are the free-plan safety net, not a substitute.
+
+## Local backup and one-shot restore
+
+Application-level export through the **service-role API** (no `pg_dump`, works on Windows). Writes under `backups/` (gitignored). Does not weaken RLS. Storage object **lists** are included; binary files are not downloaded.
+
+### Prerequisites
+
+| Variable | Notes |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_URL` | Project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key (secret; never commit) |
+| Optional `SUPABASE_DB_URL` | Only if you also want a native `pg_dump` / `psql` path |
+
+```bash
+# Dry-run (discover tables / migrations, write nothing)
+node --env-file=.env.local scripts/backup-data.mjs --dry-run
+
+# Full backup → backups/backup-<UTC-stamp>/
+npm run backup:data
+# or: node --env-file=.env.local scripts/backup-data.mjs
+```
+
+Each backup folder contains `manifest.json`, `tables/*.json`, `auth-users.json` (ids / phone / metadata — never password hashes), `migrations.txt`, and `storage/` object lists for `identity-public` / `identity-private`.
+
+### One-shot restore (destructive)
+
+Target must already have schema: apply `supabase/bundles/identiti-schema-production.sql`, then any newer files in `supabase/migrations/` in **filename order**.
+
+```bash
+# Plan only
+node --env-file=.env.local scripts/restore-data.mjs --dry-run
+
+# Restore LATEST backup: truncate matching public tables, reload, recreate auth users
+npm run restore:data -- --confirm --users
+# or: node --env-file=.env.local scripts/restore-data.mjs latest --confirm --users
+
+# Specific stamp / path
+node --env-file=.env.local scripts/restore-data.mjs backup-20261209T120000Z --confirm --users
+
+# Upsert only (no truncate)
+node --env-file=.env.local scripts/restore-data.mjs latest --confirm --merge --users
+```
+
+`--confirm` is required. Default mode is truncate + reload (fails closed if truncate stalls). People sign in again with WhatsApp OTP after `--users`. Re-copy Storage buckets from the old project if binaries are needed (see `storage-manifest.json`).
+
+### Optional `pg_dump` (when you have the DB password)
+
+```bash
+docker run --rm -e PGPASSWORD=<db-password> postgres:16 \
+  pg_dump -h db.<ref>.supabase.co -p 5432 -U postgres -d postgres --schema=public \
+  -Fc -f - > backups/pgdump-<stamp>.dump
+```
+
+The Node scripts remain the supported path when only the service-role key is available (shared project / Windows).
 
 ## First-time setup of a new Supabase project
 
@@ -42,13 +96,12 @@ How IDENTITI is kept up, backed up and recovered. Keep this current.
 6. **Uptime monitor:** add `https://<your-domain>/api/health` to a free monitor (UptimeRobot or Better Stack), alerting by email/WhatsApp.
 7. **Verify:** open `/api/health` (expect `"status":"ok"`), sign in, open `/admin`.
 
-## Restore from a backup
+## Restore from a GitHub Actions artifact
 
 1. GitHub → Actions → "Database backup and keep-alive" → pick a run → download the artifact.
 2. Decrypt and unpack: `gpg --batch --passphrase "<BACKUP_PASSPHRASE>" --output identiti.tar.gz --decrypt identiti-<stamp>.tar.gz.gpg && tar -xzf identiti.tar.gz`
-3. Into a project that already has the schema (apply `supabase/bundles/identiti-schema-production.sql` first on a new project):
-   `SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/backup-restore.mjs backup-<stamp> --users`
-   (`--users` re-creates accounts with their original ids; people sign in again with WhatsApp OTP.)
+3. Prefer one-shot: `node --env-file=.env.local scripts/restore-data.mjs ./backup-<stamp> --confirm --users`
+   (or merge-only: `node scripts/backup-restore.mjs backup-<stamp> --users`).
 4. Point Vercel at the project and redeploy. Storage files are not in the export; copy the `identity-public` and `identity-private` buckets with the Supabase CLI or dashboard if the old project is reachable.
 
 Test a restore into a scratch project at least once a quarter: a backup that has never been restored is a hope, not a backup.

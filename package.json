@@ -14,6 +14,8 @@
     "db:serve": "node tests/db/local-db.mjs serve",
     "db:reset": "node tests/db/local-db.mjs reset",
     "db:status": "node tests/db/local-db.mjs status",
+    "backup:data": "node --env-file=.env.local scripts/backup-data.mjs",
+    "restore:data": "node --env-file=.env.local scripts/restore-data.mjs",
     "check": "npm run typecheck && npm run lint && npm test"
   },
   "dependencies": {

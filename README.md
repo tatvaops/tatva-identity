@@ -32,7 +32,7 @@ Serving and uptime:
 | Region | `vercel.json` pins functions to **`hnd1` (Tokyo)**, next to the current Supabase project (`ap-northeast-1`). An earlier pass used Mumbai; Tokyo is the current setting because that is where the database is. |
 | Health | `GET /api/health` returns **200** when the app and database answer, **503** otherwise. Body is status, a boolean, latency, region and a short commit SHA. No secrets or row data. |
 | Keep-alive | Vercel Cron (`17 3 * * *`) calls `GET /api/cron/keepalive`. It requires `Authorization: Bearer <CRON_SECRET>`. One real query a day so a free-plan project is not paused for inactivity. GitHub Actions also pings `/api/health` as a second keep-alive. |
-| Backups | Nightly GitHub Actions (`.github/workflows/db-backup.yml`, 02:10 IST, 30-day artifacts). `scripts/backup-export.mjs` exports every public table (discovered from the PostgREST schema) and the auth user list through the **service-role API**. No database password and no extra role. The workflow gzip-compresses the export and **AES-256** encrypts it with repository secret `BACKUP_PASSPHRASE`. `scripts/backup-restore.mjs` upserts a backup back, retrying tables in passes so foreign keys resolve. A live test exported 82 tables, 8,534 rows and 2 users with 0 errors in 28 s. |
+| Backups | Local: `npm run backup:data` → `backups/backup-<stamp>/` (gitignored); one-shot restore: `npm run restore:data -- --confirm --users` (`scripts/backup-data.mjs` / `restore-data.mjs`). Nightly GitHub Actions (`.github/workflows/db-backup.yml`) encrypts the same service-role export. No `pg_dump` required on Windows. Details: [`docs/OPERATIONS.md`](docs/OPERATIONS.md). |
 | Schema bundles | `supabase/bundles/identiti-schema-production.sql` (no demo) and `identiti-schema-with-demo.sql` are one-paste schemas for a new project. Apply any newer file in `supabase/migrations/` after the bundle. |
 
 Repository secrets for backups: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `BACKUP_PASSPHRASE`. Optional Actions variable: `HEALTH_URL`. Vercel also needs `CRON_SECRET`.
@@ -1247,6 +1247,21 @@ Defined in `src/app/globals.css` (Tailwind v4 `@theme inline` + CSS variables).
 2. Set env on Vercel (section 5) and redeploy.
 3. Sign in with WhatsApp OTP. Open `/admin` (you will be refused until bootstrapped).
 4. Put your profile id into `PLATFORM_ADMIN_USER_IDS`, remove `PLATFORM_ADMIN_OPEN` from Vercel if present, redeploy, open `/admin` again, then grant others in **Settings**.
+
+**Backup and one-shot restore**
+
+Requires `NEXT_PUBLIC_SUPABASE_URL` (or `SUPABASE_URL`) and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. Dumps land in `backups/` and are gitignored.
+
+```bash
+npm run backup:data
+# → backups/backup-<UTC-stamp>/  (tables + auth users + storage object lists)
+
+npm run restore:data -- --dry-run
+npm run restore:data -- --confirm --users          # truncate + reload latest
+npm run restore:data -- backup-<stamp> --confirm --users
+```
+
+Schema must exist first (`supabase/bundles/identiti-schema-production.sql`, then newer `supabase/migrations/` in filename order). Full runbook: [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
 **Demo data**
 
