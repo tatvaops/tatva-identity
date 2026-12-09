@@ -78,6 +78,24 @@ export function AdminHeader({
   );
 }
 
+/** Compact in-page jumps for long operator detail screens. */
+export function AdminSectionNav({
+  items,
+}: Readonly<{
+  items: ReadonlyArray<{ href: string; label: string }>;
+}>) {
+  if (items.length === 0) return null;
+  return (
+    <nav aria-label="On this page" className="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+      {items.map((item) => (
+        <Link key={item.href} href={item.href} className="font-medium text-[#2437d4] hover:underline">
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
 export function AdminSearch({
   action,
   defaultValue,

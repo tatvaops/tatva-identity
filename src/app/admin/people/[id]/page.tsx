@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminHeader, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminSectionNav, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import { AdminCreateCertificationForm, AdminCreateExperienceForm, AdminEditPersonForm } from "@/features/admin/admin-create-forms";
 import { AdminCertificationState, AdminPortfolioForm, AdminProfileMediaForm, AdminReviewForm, AdminSkillFactForm, AdminSupervisorReviewForm } from "@/features/admin/admin-forms";
@@ -30,7 +30,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         badge={<DemoBadge id={profile.id} />}
         back={{ href: "/admin/people", label: "People" }}
       />
-      <div className="mb-6 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap gap-2">
         <Link href={personPublicHref(profile.handle, profile.occupation_mode ?? "white_collar")} className="text-sm text-primary hover:underline">
           Open public profile
         </Link>
@@ -38,8 +38,18 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
           Public passport
         </Link>
       </div>
+      <AdminSectionNav
+        items={[
+          { href: "#identity", label: "Identity" },
+          { href: "#verifications", label: "Verifications" },
+          { href: "#portfolio", label: "Work photos" },
+          { href: "#credentials", label: "Credentials" },
+          { href: "#applications", label: "Applications" },
+          { href: "#posts", label: "Posts" },
+        ]}
+      />
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
+        <Card id="identity" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Identity</p>
           <p className="mt-1 mb-3 text-sm text-muted-foreground">Edits write to the public passport immediately. Phone, Aadhaar and bank details stay off this form.</p>
           <AdminEditPersonForm profile={profile} />
@@ -101,7 +111,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             <AdminProfileMediaForm profileId={profile.id} avatarPath={profile.avatar_path} coverPath={profile.cover_path} />
           </div>
         </Card>
-        <Card className="p-5">
+        <Card id="verifications" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Verification requests</p>
           {requests.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">No requests yet.</p>
@@ -131,7 +141,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         </Card>
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
+        <Card id="portfolio" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Work photos</p>
           <p className="mt-1 mb-3 text-sm text-muted-foreground">Shown on the gig-worker page. Link a project when the photo is from named work.</p>
           <AdminPortfolioForm profileId={profile.id} projects={projects} />
@@ -149,8 +159,8 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         <p className="mt-1 mb-3 text-sm text-muted-foreground">Public career rows. No payroll, rates or home address.</p>
         <AdminCreateExperienceForm profileId={profile.id} />
       </Card>
-      <Card className="mt-4 p-5">
-        <p className="text-sm font-semibold">Credentials on the wallet</p>
+        <Card id="credentials" className="mt-4 scroll-mt-24 p-5">
+          <p className="text-sm font-semibold">Credentials on the wallet</p>
         <div className="mb-4 mt-3">
           <AdminCreateCertificationForm profileId={profile.id} />
         </div>
@@ -174,7 +184,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         )}
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
+        <Card id="applications" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Applications</p>
           {jobApplications.length + gigApplications.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">This person has not applied to a job or gig yet.</p>
@@ -193,7 +203,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             </ul>
           )}
         </Card>
-        <Card className="p-5">
+        <Card id="posts" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Posts</p>
           {posts.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">No posts from this person yet.</p>

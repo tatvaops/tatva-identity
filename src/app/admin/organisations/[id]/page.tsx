@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminHeader, adminDate } from "@/features/admin/admin-chrome";
+import { AdminHeader, AdminSectionNav, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
   AdminAiSourceForm,
@@ -49,7 +49,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         badge={<DemoBadge id={organisation.id} />}
         back={{ href: "/admin/organisations", label: "Organisations" }}
       />
-      <div className="mb-6 flex flex-wrap gap-3 text-sm">
+      <div className="mb-4 flex flex-wrap gap-3 text-sm">
         <Link href={adminOrganisationPublicHref(organisation.passport_kind, organisation.slug)} className="text-primary hover:underline">
           Open public company
         </Link>
@@ -58,7 +58,18 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         </span>
         <span className="text-muted-foreground">Created {adminDate(organisation.created_at)}</span>
       </div>
-      <Card className="p-5">
+      <AdminSectionNav
+        items={[
+          { href: "#discovery", label: "Discovery" },
+          { href: "#verification", label: "Verification" },
+          { href: "#credentials", label: "Credentials" },
+          { href: "#projects", label: "Projects" },
+          { href: "#products", label: "Products" },
+          { href: "#media", label: "Media" },
+          { href: "#operator-note", label: "Operator note" },
+        ]}
+      />
+      <Card id="discovery" className="scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Discovery</p>
         <p className="mt-1 text-sm text-muted-foreground">
           Workplace phone and email stay on the organisation record for members. They are not dumped here.
@@ -87,7 +98,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           <AdminPassportKindForm organisationId={organisation.id} current={organisation.passport_kind} />
         </div>
       </Card>
-      <Card className="mt-4 p-5">
+      <Card id="verification" className="mt-4 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Business verification</p>
         <p className="mt-1 text-sm text-muted-foreground">
           GST and KYC checks set the public &quot;GST verified&quot; and &quot;KYC verified&quot; marks. Each change needs an evidence note and is kept in
@@ -138,7 +149,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         </div>
       </Card>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <Card className="p-5">
+        <Card id="credentials" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Credentials</p>
           {credentials.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">None listed.</p>
@@ -160,7 +171,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           )}
           <AdminCreateOrgCredentialForm organisationId={organisation.id} />
         </Card>
-        <Card className="p-5">
+        <Card id="projects" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Linked projects</p>
           {projects.length === 0 ? (
             <p className="mt-2 text-sm text-muted-foreground">No opted-in projects linked as client or main contractor.</p>
@@ -268,7 +279,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         ) : null}
         <AdminContributorForm projects={projects} people={people} />
       </Card>
-      <Card className="mt-4 p-5">
+      <Card id="media" className="mt-4 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Brand media</p>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           Public cover and logo. Empty URLs hide the photo instead of leaving a blank box.
@@ -281,7 +292,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           servingRegions={organisation.serving_regions}
         />
       </Card>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div id="products" className="mt-4 grid scroll-mt-24 gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <p className="text-sm font-semibold">Products</p>
           <p className="mt-1 mb-3 text-sm text-muted-foreground">Each product gets its own public page under this brand.</p>
@@ -335,7 +346,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
             {ai?.minimum_source_count != null ? ` (minimum ${ai.minimum_source_count})` : ""}.
           </p>
         ) : null}
-        <div className="mt-6 border-t border-border pt-4">
+        <div id="operator-note" className="mt-6 scroll-mt-24 border-t border-border pt-4">
           <p className="text-sm font-semibold">Operator note</p>
           <p className="mt-1 mb-3 text-sm text-muted-foreground">
             Shown on the brand page as &quot;Operator note, written by TatvaOps operations&quot;, never as AI and never with a source count.
