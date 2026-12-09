@@ -109,6 +109,17 @@ export default async function AdminPeoplePage({
                 ? "No demonstration people matched. Clear the Demo filter to see live passports."
                 : "Add a person above, or try a different handle or city."
           }
+          action={
+            query || visibility !== "all" || source !== "all" ? (
+              <Link href="/admin/people" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Clear filters
+              </Link>
+            ) : (
+              <Link href="/admin/people?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Add a person
+              </Link>
+            )
+          }
         />
       ) : (
         <AdminTable caption="People" headers={["Person", "Location", "Flags", "Hidden", "Joined", ""]}>

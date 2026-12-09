@@ -102,6 +102,17 @@ export default async function AdminOpportunitiesPage({
               ? "Try a different title, city or listing state."
               : "Publish a job above. Open listings appear on the public jobs directory."
           }
+          action={
+            query || state !== "all" ? (
+              <Link href="/admin/opportunities" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Clear filters
+              </Link>
+            ) : (
+              <Link href="/admin/opportunities?create=job#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Publish a job
+              </Link>
+            )
+          }
         />
       ) : (
         <AdminTable caption="Jobs" headers={["Job", "Organisation", "City", "Type", "State", "Created", "Actions"]}>
@@ -188,6 +199,17 @@ export default async function AdminOpportunitiesPage({
             query || state !== "all"
               ? "Try a different title, trade, site or listing state."
               : "Publish a gig above. Open listings appear on the public gigs directory."
+          }
+          action={
+            query || state !== "all" ? (
+              <Link href="/admin/opportunities" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Clear filters
+              </Link>
+            ) : (
+              <Link href="/admin/opportunities?create=gig#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Publish a gig
+              </Link>
+            )
           }
         />
       ) : (

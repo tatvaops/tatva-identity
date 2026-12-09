@@ -12,9 +12,25 @@ import { siteJournalPath } from "@/lib/domain/site-journal-routes";
 export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: SiteJournalRow[]; filtered?: boolean }>) {
   if (rows.length === 0) {
     return filtered ? (
-      <EmptyState title="No journals matched" body="Try a different title, city or status." />
+      <EmptyState
+        title="No journals matched"
+        body="Try a different title, city or status."
+        action={
+          <Link href="/admin/site-journals" className="text-sm font-medium text-[#2437d4] hover:underline">
+            Clear filters
+          </Link>
+        }
+      />
     ) : (
-      <EmptyState title="No site journals" body="When someone starts a diary, it appears here for review." />
+      <EmptyState
+        title="No site journals"
+        body="When someone starts a diary, it appears here for review."
+        action={
+          <Link href="/journals" className="text-sm font-medium text-[#2437d4] hover:underline">
+            Open public journals
+          </Link>
+        }
+      />
     );
   }
   return (

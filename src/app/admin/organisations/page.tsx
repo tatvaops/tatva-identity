@@ -109,6 +109,17 @@ export default async function AdminOrganisationsPage({
                 ? "No demonstration organisations matched. Clear the Demo filter to see live brands."
                 : "Add an organisation above, or search a different name."
           }
+          action={
+            query || visibility !== "all" || source !== "all" ? (
+              <Link href="/admin/organisations" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Clear filters
+              </Link>
+            ) : (
+              <Link href="/admin/organisations?create=1#admin-create" className="text-sm font-medium text-[#2437d4] hover:underline">
+                Add an organisation
+              </Link>
+            )
+          }
         />
       ) : (
         <AdminTable caption="Organisations" headers={["Organisation", "Type", "Location", "Hidden", "Created", "Actions"]}>

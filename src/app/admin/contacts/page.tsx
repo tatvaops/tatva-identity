@@ -106,6 +106,20 @@ export default async function AdminContactsPage({
                   ? "Try another name, brand or note fragment."
                   : "Use Contact this vendor or Request this vendor on a brand page. Operators see the note here."
               }
+              action={
+                query ? (
+                  <Link
+                    href={adminFilterHref("/admin/contacts", { section: sectionParam })}
+                    className="text-sm font-medium text-[#2437d4] hover:underline"
+                  >
+                    Clear search
+                  </Link>
+                ) : (
+                  <Link href="/service-brands" className="text-sm font-medium text-[#2437d4] hover:underline">
+                    Open service brands
+                  </Link>
+                )
+              }
             />
           ) : (
             <AdminTable caption="Vendor contacts" headers={["When", "From", "Vendor", "Kind", "Latest note"]}>
@@ -150,6 +164,20 @@ export default async function AdminContactsPage({
             <EmptyState
               title={query ? "No job applications matched" : "No job applications"}
               body={query ? "Try another applicant, role or organisation." : "When someone applies to a job, the row appears here."}
+              action={
+                query ? (
+                  <Link
+                    href={adminFilterHref("/admin/contacts", { section: sectionParam })}
+                    className="text-sm font-medium text-[#2437d4] hover:underline"
+                  >
+                    Clear search
+                  </Link>
+                ) : (
+                  <Link href="/admin/opportunities?create=job" className="text-sm font-medium text-[#2437d4] hover:underline">
+                    Publish a job
+                  </Link>
+                )
+              }
             />
           ) : (
             <AdminTable caption="Job applications" headers={["When", "Applicant", "Job", "Organisation", "Status"]}>
@@ -191,6 +219,20 @@ export default async function AdminContactsPage({
             <EmptyState
               title={query ? "No gig applications matched" : "No gig applications"}
               body={query ? "Try another applicant, gig or organisation." : "When someone applies to a gig, the row appears here."}
+              action={
+                query ? (
+                  <Link
+                    href={adminFilterHref("/admin/contacts", { section: sectionParam })}
+                    className="text-sm font-medium text-[#2437d4] hover:underline"
+                  >
+                    Clear search
+                  </Link>
+                ) : (
+                  <Link href="/admin/opportunities?create=gig" className="text-sm font-medium text-[#2437d4] hover:underline">
+                    Publish a gig
+                  </Link>
+                )
+              }
             />
           ) : (
             <AdminTable caption="Gig applications" headers={["When", "Applicant", "Gig", "Organisation", "Status"]}>
