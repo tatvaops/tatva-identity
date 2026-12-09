@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ChevronDown, Plus } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -47,29 +47,31 @@ export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {queues.map((item) => (
             <li key={item.id}>
-              <Card
-                className={cn(
-                  "flex h-full flex-col p-4",
-                  item.tone === "urgent" && "border-warning/40 bg-warning/5",
-                  item.tone === "watch" && "border-brand/25",
-                )}
+              <Link
+                href={item.href}
+                className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-semibold">{item.label}</p>
-                  {item.count > 0 ? (
-                    <span className="rounded-full bg-[#2437d4] px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
-                      {item.count}
-                    </span>
-                  ) : null}
-                </div>
-                <p className="mt-2 flex-1 text-sm text-muted-foreground">{item.body}</p>
-                <Link
-                  href={item.href}
-                  className="mt-3 inline-flex text-sm font-medium text-[#2437d4] hover:underline"
+                <Card
+                  className={cn(
+                    "flex h-full flex-col p-4 transition-shadow hover:shadow-sm",
+                    item.tone === "urgent" && "border-warning/40 bg-warning/5",
+                    item.tone === "watch" && "border-brand/25",
+                  )}
                 >
-                  {item.cta} →
-                </Link>
-              </Card>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold">{item.label}</p>
+                    {item.count > 0 ? (
+                      <span className="rounded-full bg-[#2437d4] px-2 py-0.5 text-xs font-semibold tabular-nums text-white">
+                        {item.count}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="mt-2 flex-1 text-sm text-muted-foreground">{item.body}</p>
+                  <span className="mt-3 inline-flex text-sm font-medium text-[#2437d4]">
+                    {item.cta} →
+                  </span>
+                </Card>
+              </Link>
             </li>
           ))}
         </ul>
@@ -91,8 +93,27 @@ export function AdminCreatePanel({
   children: ReactNode;
 }>) {
   const [open, setOpen] = useState(defaultOpen);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!defaultOpen) return;
+    setOpen(true);
+    const panel = panelRef.current;
+    if (panel) {
+      panel.scrollIntoView({ behavior: "smooth", block: "start" });
+      const firstField = panel.querySelector<HTMLElement>("input, select, textarea, button[type='submit']");
+      firstField?.focus({ preventScroll: true });
+    }
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("create")) return;
+    url.searchParams.delete("create");
+    const next = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState({}, "", next);
+  }, [defaultOpen]);
+
   return (
-    <Card className="mb-6 overflow-hidden border-brand/15">
+    <Card ref={panelRef} id="admin-create" className="mb-6 scroll-mt-20 overflow-hidden border-brand/15">
       <button
         type="button"
         className="flex w-full items-start justify-between gap-3 p-5 text-left hover:bg-surface-muted/50"

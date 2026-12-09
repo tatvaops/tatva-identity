@@ -59,6 +59,7 @@ export function AdminActionButton({
       const result = evidenceLabel ? await action(note) : await action();
       if (!result.ok) {
         setError(result.error);
+        toast.error(result.error);
         return;
       }
       setError(null);

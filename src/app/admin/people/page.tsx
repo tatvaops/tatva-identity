@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { AdminFlagCell, AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { Button } from "@/components/ui/button";
 import {
   ADMIN_PAGE_SIZE,
@@ -129,11 +129,13 @@ export default async function AdminPeoplePage({
               </td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap gap-1">
-                  {row.identity_verified ? <Badge variant="verify">Identity</Badge> : null}
-                  {row.employment_verified ? <Badge variant="success">Employment</Badge> : null}
-                  {row.trade_verified ? <Badge variant="primary">Trade</Badge> : null}
-                </div>
+                <AdminFlagCell
+                  flags={[
+                    { show: row.identity_verified, label: "Identity", variant: "verify" },
+                    { show: row.employment_verified, label: "Employment", variant: "success" },
+                    { show: row.trade_verified, label: "Trade", variant: "primary" },
+                  ]}
+                />
               </td>
               <td className="px-3 py-3">{row.admin_hidden ? <Badge variant="warning">Hidden</Badge> : "Visible"}</td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>

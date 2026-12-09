@@ -64,6 +64,7 @@ export function AdminGrantForm() {
       const result = await adminGrantOperator(handle);
       if (!result.ok) {
         setError(result.error);
+        toast.error(result.error);
         return;
       }
       setError(null);

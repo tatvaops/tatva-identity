@@ -20,11 +20,32 @@ function isActive(pathname: string, href: string) {
   return href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function AdminNavLinks({ pathname, onNavigate }: Readonly<{ pathname: string; onNavigate?: () => void }>) {
+export type AdminQueueBadges = {
+  verifications?: number;
+  journals?: number;
+  moderation?: number;
+  contacts?: number;
+};
+
+function navBadgeCount(href: string, badges?: AdminQueueBadges) {
+  if (!badges) return 0;
+  if (href === "/admin/verifications") return badges.verifications ?? 0;
+  if (href === "/admin/site-journals") return badges.journals ?? 0;
+  if (href === "/admin/moderation") return badges.moderation ?? 0;
+  if (href === "/admin/contacts") return badges.contacts ?? 0;
+  return 0;
+}
+
+function AdminNavLinks({
+  pathname,
+  onNavigate,
+  badges,
+}: Readonly<{ pathname: string; onNavigate?: () => void; badges?: AdminQueueBadges }>) {
   return (
     <>
       {ADMIN_NAV.map((item) => {
         const active = isActive(pathname, item.href);
+        const count = navBadgeCount(item.href, badges);
         return (
           <Link
             key={item.href}
@@ -36,7 +57,14 @@ function AdminNavLinks({ pathname, onNavigate }: Readonly<{ pathname: string; on
               active && "bg-white/10 text-white",
             )}
           >
-            <span className="font-medium">{item.label}</span>
+            <span className="flex items-center justify-between gap-2">
+              <span className="font-medium">{item.label}</span>
+              {count > 0 ? (
+                <span className="rounded-full bg-[#2437d4] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+                  {count > 99 ? "99+" : count}
+                </span>
+              ) : null}
+            </span>
             <span className="mt-0.5 block text-[11px] text-white/45">{item.description}</span>
           </Link>
         );
@@ -53,15 +81,28 @@ const AUDIT_NOTE = "Operator actions are audited. Hire, Quote and Vertex work hi
  * Escape to close, focus returns to the button), so tables keep the full
  * width of the screen.
  */
-function AdminMobileMenu({ pathname }: Readonly<{ pathname: string }>) {
+function AdminMobileMenu({
+  pathname,
+  badges,
+}: Readonly<{ pathname: string; badges?: AdminQueueBadges }>) {
   const [open, setOpen] = useState(false);
   const current = ADMIN_NAV.find((item) => isActive(pathname, item.href));
+  const pending =
+    (badges?.verifications ?? 0) +
+    (badges?.journals ?? 0) +
+    (badges?.moderation ?? 0) +
+    (badges?.contacts ?? 0);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
         <Button type="button" variant="outline" size="sm" className="lg:hidden" aria-label="Open operations menu">
           <Menu aria-hidden="true" />
           <span>{current?.label ?? "Menu"}</span>
+          {pending > 0 ? (
+            <span className="rounded-full bg-[#2437d4] px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white">
+              {pending > 99 ? "99+" : pending}
+            </span>
+          ) : null}
         </Button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
@@ -79,7 +120,7 @@ function AdminMobileMenu({ pathname }: Readonly<{ pathname: string }>) {
           </div>
           <DialogPrimitive.Description className="sr-only">Operations sections</DialogPrimitive.Description>
           <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
-            <AdminNavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
+            <AdminNavLinks pathname={pathname} badges={badges} onNavigate={() => setOpen(false)} />
           </nav>
           <div className="border-t border-white/10 p-4 text-xs text-white/45">{AUDIT_NOTE}</div>
         </DialogPrimitive.Content>
@@ -91,10 +132,12 @@ function AdminMobileMenu({ pathname }: Readonly<{ pathname: string }>) {
 export function AdminShell({
   profile,
   choices,
+  badges,
   children,
 }: Readonly<{
   profile: PublicProfile;
   choices: AdminJumpChoices;
+  badges?: AdminQueueBadges;
   children: ReactNode;
 }>) {
   const pathname = usePathname();
@@ -108,13 +151,13 @@ export function AdminShell({
             <p className="mt-1 text-sm font-semibold tracking-[0.12em]">IDENTITI</p>
           </div>
           <nav className="flex-1 space-y-0.5 p-3" aria-label="Operations">
-            <AdminNavLinks pathname={pathname} />
+            <AdminNavLinks pathname={pathname} badges={badges} />
           </nav>
           <div className="border-t border-white/10 p-4 text-xs text-white/45">{AUDIT_NOTE}</div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-white px-4">
-            <AdminMobileMenu pathname={pathname} />
+            <AdminMobileMenu pathname={pathname} badges={badges} />
             <div className="hidden sm:block lg:hidden">
               <Wordmark compact />
             </div>

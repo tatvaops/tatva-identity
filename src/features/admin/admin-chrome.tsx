@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,19 +126,54 @@ export function AdminPager({
   return (
     <nav aria-label={label} className="mt-4 flex flex-wrap items-center gap-3 text-sm">
       {page > 1 ? (
-        <Link href={linkFor(Math.min(page - 1, pages))} className="text-primary hover:underline" rel="prev">
-          Previous
-        </Link>
+        <>
+          {pages > 2 ? (
+            <Link href={linkFor(1)} className="text-primary hover:underline">
+              First
+            </Link>
+          ) : null}
+          <Link href={linkFor(Math.min(page - 1, pages))} className="text-primary hover:underline" rel="prev">
+            Previous
+          </Link>
+        </>
       ) : null}
       <span className="text-muted-foreground" aria-current="page">
         Page {current} of {pages} · {total} {total === 1 ? "row" : "rows"}
       </span>
       {page < pages ? (
-        <Link href={linkFor(page + 1)} className="text-primary hover:underline" rel="next">
-          Next
-        </Link>
+        <>
+          <Link href={linkFor(page + 1)} className="text-primary hover:underline" rel="next">
+            Next
+          </Link>
+          {pages > 2 ? (
+            <Link href={linkFor(pages)} className="text-primary hover:underline">
+              Last
+            </Link>
+          ) : null}
+        </>
       ) : null}
     </nav>
+  );
+}
+
+/** Compact verification / trust badges; shows an em dash when none apply. */
+export function AdminFlagCell({
+  flags,
+}: Readonly<{
+  flags: ReadonlyArray<{ show: boolean; label: string; variant?: "verify" | "success" | "primary" | "warning" }>;
+}>) {
+  const visible = flags.filter((flag) => flag.show);
+  if (visible.length === 0) {
+    return <span className="text-muted-foreground">—</span>;
+  }
+  return (
+    <div className="flex flex-wrap gap-1">
+      {visible.map((flag) => (
+        <Badge key={flag.label} variant={flag.variant ?? "outline"}>
+          {flag.label}
+        </Badge>
+      ))}
+    </div>
   );
 }
 

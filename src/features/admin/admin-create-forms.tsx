@@ -76,20 +76,28 @@ function submitForm(
   setError: (value: string | null) => void,
   router: ReturnType<typeof useRouter>,
   action: () => Promise<ActionResult>,
-  redirectTo?: (id: string) => string,
-  successToast?: string,
+  options?: {
+    redirectTo?: (id: string) => string;
+    successToast?: string;
+    form?: HTMLFormElement;
+  },
 ) {
   start(async () => {
+    const toastId = toast.loading("Saving…");
     const result = await action();
     if (!result.ok) {
       setError(result.error);
-      toast.error(result.error);
+      toast.error(result.error, { id: toastId });
       return;
     }
     setError(null);
-    toast.success(successToast ?? "Published — saved to the directory");
-    if (result.id && redirectTo) router.push(redirectTo(result.id));
-    else router.refresh();
+    toast.success(options?.successToast ?? "Published — saved to the directory", { id: toastId });
+    if (result.id && options?.redirectTo) {
+      router.push(options.redirectTo(result.id));
+      return;
+    }
+    options?.form?.reset();
+    router.refresh();
   });
 }
 
@@ -107,23 +115,31 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          submitForm(start, setError, router, () =>
-            adminCreatePerson({
-              phone: String(form.get("phone") ?? ""),
-              fullName: String(form.get("fullName") ?? ""),
-              handle: String(form.get("handle") ?? ""),
-              headline: String(form.get("headline") ?? ""),
-              about: String(form.get("about") ?? ""),
-              city: String(form.get("city") ?? ""),
-              state: String(form.get("state") ?? ""),
-              occupationMode: String(form.get("occupationMode") ?? ""),
-              avatarPath: String(form.get("avatarPath") ?? ""),
-              coverPath: String(form.get("coverPath") ?? ""),
-              website: String(form.get("website") ?? ""),
-            }),
-            (id) => `/admin/people/${id}`,
-            "Person published",
+          const target = event.currentTarget;
+          const form = new FormData(target);
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminCreatePerson({
+                phone: String(form.get("phone") ?? ""),
+                fullName: String(form.get("fullName") ?? ""),
+                handle: String(form.get("handle") ?? ""),
+                headline: String(form.get("headline") ?? ""),
+                about: String(form.get("about") ?? ""),
+                city: String(form.get("city") ?? ""),
+                state: String(form.get("state") ?? ""),
+                occupationMode: String(form.get("occupationMode") ?? ""),
+                avatarPath: String(form.get("avatarPath") ?? ""),
+                coverPath: String(form.get("coverPath") ?? ""),
+                website: String(form.get("website") ?? ""),
+              }),
+            {
+              redirectTo: (id) => `/admin/people/${id}`,
+              successToast: "Person published",
+              form: target,
+            },
           );
         }}
       >
@@ -182,24 +198,30 @@ export function AdminEditPersonForm({
   return (
     <form
       className="grid gap-2 md:grid-cols-2"
-      onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        submitForm(start, setError, router, () =>
-          adminUpdatePerson({
-            profileId: profile.id,
-            fullName: String(form.get("fullName") ?? ""),
-            handle: String(form.get("handle") ?? ""),
-            headline: String(form.get("headline") ?? ""),
-            about: String(form.get("about") ?? ""),
-            city: String(form.get("city") ?? ""),
-            state: String(form.get("state") ?? ""),
-            occupationMode: String(form.get("occupationMode") ?? ""),
-            website: String(form.get("website") ?? ""),
-            availabilityStatus: String(form.get("availabilityStatus") ?? ""),
-          }),
-        );
-      }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const target = event.currentTarget;
+          const form = new FormData(target);
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminUpdatePerson({
+                profileId: profile.id,
+                fullName: String(form.get("fullName") ?? ""),
+                handle: String(form.get("handle") ?? ""),
+                headline: String(form.get("headline") ?? ""),
+                about: String(form.get("about") ?? ""),
+                city: String(form.get("city") ?? ""),
+                state: String(form.get("state") ?? ""),
+                occupationMode: String(form.get("occupationMode") ?? ""),
+                website: String(form.get("website") ?? ""),
+                availabilityStatus: String(form.get("availabilityStatus") ?? ""),
+              }),
+            { successToast: "Identity saved", form: target },
+          );
+        }}
     >
       <Input name="fullName" required defaultValue={profile.full_name} aria-label="Full name" />
       <Input name="handle" defaultValue={profile.handle} aria-label="Handle" />
@@ -251,7 +273,8 @@ export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ d
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const target = event.currentTarget;
+          const form = new FormData(target);
           submitForm(
             start,
             setError,
@@ -272,8 +295,11 @@ export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ d
                 coverPath: String(form.get("coverPath") ?? ""),
                 logoPath: String(form.get("logoPath") ?? ""),
               }),
-            (id) => `/admin/organisations/${id}`,
-            "Organisation published",
+            {
+              redirectTo: (id) => `/admin/organisations/${id}`,
+              successToast: "Organisation published",
+              form: target,
+            },
           );
         }}
       >
@@ -337,7 +363,8 @@ export function AdminCreateProjectForm({
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const target = event.currentTarget;
+          const form = new FormData(target);
           submitForm(
             start,
             setError,
@@ -357,8 +384,7 @@ export function AdminCreateProjectForm({
                 clientOrganisationId: String(form.get("clientOrganisationId") ?? ""),
                 mainContractorId: String(form.get("mainContractorId") ?? ""),
               }),
-            undefined,
-            "Project published",
+            { successToast: "Project published", form: target },
           );
         }}
       >
@@ -434,7 +460,8 @@ export function AdminCreateJobForm({
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const target = event.currentTarget;
+          const form = new FormData(target);
           submitForm(
             start,
             setError,
@@ -452,8 +479,7 @@ export function AdminCreateJobForm({
                 responsibilities: String(form.get("responsibilities") ?? ""),
                 requirements: String(form.get("requirements") ?? ""),
               }),
-            undefined,
-            "Job published",
+            { successToast: "Job published", form: target },
           );
         }}
       >
@@ -537,7 +563,8 @@ export function AdminCreateGigForm({
         className="grid gap-2 md:grid-cols-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
+          const target = event.currentTarget;
+          const form = new FormData(target);
           submitForm(
             start,
             setError,
@@ -556,8 +583,7 @@ export function AdminCreateGigForm({
                 description: String(form.get("description") ?? ""),
                 projectId: String(form.get("projectId") ?? ""),
               }),
-            undefined,
-            "Gig published",
+            { successToast: "Gig published", form: target },
           );
         }}
       >
@@ -627,15 +653,21 @@ export function AdminCreatePostForm({ people, organisations }: { people: Choice[
         className="grid gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          submitForm(start, setError, router, () =>
-            adminCreatePost({
-              authorProfileId: authorKind === "person" ? String(form.get("authorId") ?? "") : "",
-              authorOrganisationId: authorKind === "organisation" ? String(form.get("authorId") ?? "") : "",
-              body: String(form.get("body") ?? ""),
-              postType: String(form.get("postType") ?? ""),
-              imagePath: String(form.get("imagePath") ?? ""),
-            }),
+          const target = event.currentTarget;
+          const form = new FormData(target);
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminCreatePost({
+                authorProfileId: authorKind === "person" ? String(form.get("authorId") ?? "") : "",
+                authorOrganisationId: authorKind === "organisation" ? String(form.get("authorId") ?? "") : "",
+                body: String(form.get("body") ?? ""),
+                postType: String(form.get("postType") ?? ""),
+                imagePath: String(form.get("imagePath") ?? ""),
+              }),
+            { successToast: "Post published", form: target },
           );
         }}
       >
@@ -700,12 +732,18 @@ export function AdminCreateVerificationForm({ people }: { people: Choice[] }) {
         className="grid gap-2 md:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
-          const form = new FormData(event.currentTarget);
-          submitForm(start, setError, router, () =>
-            adminCreateVerificationRequest({
-              profileId: String(form.get("profileId") ?? ""),
-              kind: String(form.get("kind") ?? ""),
-            }),
+          const target = event.currentTarget;
+          const form = new FormData(target);
+          submitForm(
+            start,
+            setError,
+            router,
+            () =>
+              adminCreateVerificationRequest({
+                profileId: String(form.get("profileId") ?? ""),
+                kind: String(form.get("kind") ?? ""),
+              }),
+            { successToast: "Verification request filed", form: target },
           );
         }}
       >
@@ -741,16 +779,22 @@ export function AdminCreateExperienceForm({ profileId }: { profileId: string }) 
       className="grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        submitForm(start, setError, router, () =>
-          adminCreateExperience({
-            profileId,
-            title: String(form.get("title") ?? ""),
-            organisationName: String(form.get("organisationName") ?? ""),
-            locationLabel: String(form.get("locationLabel") ?? ""),
-            startDate: String(form.get("startDate") ?? ""),
-            endDate: String(form.get("endDate") ?? ""),
-          }),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        submitForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminCreateExperience({
+              profileId,
+              title: String(form.get("title") ?? ""),
+              organisationName: String(form.get("organisationName") ?? ""),
+              locationLabel: String(form.get("locationLabel") ?? ""),
+              startDate: String(form.get("startDate") ?? ""),
+              endDate: String(form.get("endDate") ?? ""),
+            }),
+          { successToast: "Experience added", form: target },
         );
       }}
     >
@@ -776,14 +820,20 @@ export function AdminCreateCertificationForm({ profileId }: { profileId: string 
       className="grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        submitForm(start, setError, router, () =>
-          adminCreateCertification({
-            profileId,
-            name: String(form.get("name") ?? ""),
-            issuer: String(form.get("issuer") ?? ""),
-            category: String(form.get("category") ?? ""),
-          }),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        submitForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminCreateCertification({
+              profileId,
+              name: String(form.get("name") ?? ""),
+              issuer: String(form.get("issuer") ?? ""),
+              category: String(form.get("category") ?? ""),
+            }),
+          { successToast: "Credential added", form: target },
         );
       }}
     >
@@ -813,13 +863,19 @@ export function AdminCreateOrgCredentialForm({ organisationId }: { organisationI
       className="mt-4 grid gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        submitForm(start, setError, router, () =>
-          adminCreateOrgCredential({
-            organisationId,
-            name: String(form.get("name") ?? ""),
-            category: String(form.get("category") ?? ""),
-          }),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        submitForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminCreateOrgCredential({
+              organisationId,
+              name: String(form.get("name") ?? ""),
+              category: String(form.get("category") ?? ""),
+            }),
+          { successToast: "Organisation credential added", form: target },
         );
       }}
     >
