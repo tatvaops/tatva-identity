@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminHeader, AdminStat, AdminTable } from "@/features/admin/admin-chrome";
 import { EmptyState } from "@/components/states/empty-state";
+import { adminActivityLabel } from "@/lib/admin/activity-labels";
 import { countAdminViews, listAdminEvents } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
 
@@ -33,7 +34,10 @@ export default async function AdminActivityPage() {
         <AdminTable caption="Product events in the last 7 days" headers={["Event", "Count"]} minWidthClassName="min-w-[320px]">
           {events.rows.map((row) => (
             <tr key={row.name}>
-              <td className="px-3 py-2 font-medium">{row.name.replaceAll("_", " ")}</td>
+              <td className="px-3 py-2">
+                <p className="font-medium">{adminActivityLabel(row.name)}</p>
+                <p className="text-xs text-muted-foreground">{row.name}</p>
+              </td>
               <td className="px-3 py-2 tabular-nums">{row.count}</td>
             </tr>
           ))}
