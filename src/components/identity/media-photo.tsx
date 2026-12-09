@@ -12,6 +12,40 @@ const INK_TONES: Record<string, string> = {
   plant: "from-zinc-800 via-slate-700 to-slate-900",
 };
 
+/** Quiet light drafting grid — default missing-media surface (no hollow dark panel). */
+export function MediaSurfaceFallback({
+  className,
+  label,
+}: {
+  className?: string;
+  label?: string;
+}) {
+  return (
+    <div
+      className={cn("absolute inset-0 bg-[#eceef4]", className)}
+      aria-hidden={!label}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      style={{
+        backgroundImage: [
+          "radial-gradient(ellipse 70% 120% at 0% 0%, color-mix(in srgb, var(--brand) 10%, transparent), transparent 70%)",
+          "linear-gradient(to right, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
+          "linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
+        ].join(", "),
+        backgroundSize: "100% 100%, 28px 28px, 28px 28px",
+      }}
+    >
+      {label ? (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
+          <span className="font-display text-base font-semibold tracking-tight text-foreground/55 sm:text-lg">
+            {label}
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function MediaInkFallback({
   className,
   label,
@@ -108,6 +142,7 @@ export function PhotoFrame({
   const [failed, setFailed] = useState(false);
   const show = Boolean(url) && !failed;
   if (!show && !fallback) return null;
+  const useInk = Boolean(fallbackTone && fallbackTone in INK_TONES);
   return (
     <div className={cn("relative overflow-hidden bg-[#eceef4]", className)}>
       {show ? (
@@ -119,8 +154,10 @@ export function PhotoFrame({
           className={cn("media-hover-img h-full w-full object-cover", imgClassName)}
           onError={() => setFailed(true)}
         />
-      ) : (
+      ) : useInk ? (
         <MediaInkFallback label={fallbackLabel} hue={fallbackHue} tone={fallbackTone} />
+      ) : (
+        <MediaSurfaceFallback label={fallbackLabel} />
       )}
     </div>
   );
@@ -137,7 +174,7 @@ export function SafePhotoStrip({
   const [failed, setFailed] = useState<string[]>([]);
   const visible = resolved.filter((url) => !failed.includes(url));
   if (visible.length === 0) {
-    return <PhotoFrame src={null} alt="" className={className} fallbackTone="site" />;
+    return <PhotoFrame src={null} alt="" className={className} fallbackLabel="Site photos" />;
   }
   const cols = ["grid-cols-1", "grid-cols-2", "grid-cols-3"][Math.min(visible.length, 3) - 1];
   return (

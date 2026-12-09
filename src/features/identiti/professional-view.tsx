@@ -8,6 +8,14 @@ import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
 import { IdentitiNetworkBar } from "@/features/identiti/identiti-network-bar";
 import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
+import {
   ActionRow,
   EvidenceChips,
   EvidenceStrip,
@@ -19,6 +27,7 @@ import {
   ReadableText,
   visibleAbout,
 } from "@/features/identiti/identiti-chrome";
+import { cn } from "@/lib/utils";
 import { RecommendForm } from "@/features/profile/recommend-form";
 import { ProfileShareButton } from "@/features/profile/profile-share";
 import { availabilityLabel } from "@/lib/domain/availability";
@@ -199,30 +208,28 @@ export function ProfessionalView({
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <DirectoryList>
                 {projects.map((project) => (
-                  <Link
-                    key={project.id}
-                    href={`/projects/${project.slug}`}
-                    className="group lift flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white"
-                  >
-                    <MediaCardImage src={project.coverImageUrl} alt="">
-                      {project.verified ? (
-                        <span className="absolute left-3 top-3">
-                          <Badge variant="verify" className="bg-white px-2 py-1 shadow-sm">Verified project</Badge>
-                        </span>
-                      ) : null}
-                    </MediaCardImage>
-                    <div className="flex flex-1 flex-col p-4">
-                      {project.type ? <p className="type-micro">{project.type}</p> : null}
-                      <h3 className="type-card mt-1 break-words group-hover:text-brand sm:text-base">{project.name}</h3>
-                      {project.city || project.valueLabel ? (
-                        <p className="mt-1 text-sm text-muted-foreground">{[project.city, project.valueLabel].filter(Boolean).join(" · ")}</p>
-                      ) : null}
-                    </div>
-                  </Link>
+                  <DirectoryListItem key={project.id}>
+                    <Link href={`/projects/${project.slug}`} className={DIRECTORY_ROW_LINKED}>
+                      <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
+                        <MediaCardImage src={project.coverImageUrl} alt="" ratio="aspect-square" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        {project.type ? <p className="type-micro">{project.type}</p> : null}
+                        <h3 className={cn(DIRECTORY_TITLE, project.type && "mt-0.5")}>{project.name}</h3>
+                        <DirectoryMeta items={[project.city, project.valueLabel]} />
+                        {project.verified ? (
+                          <Badge variant="verify" className="mt-1.5">
+                            Verified project
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <DirectoryTrailing />
+                    </Link>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
           </IdentitiSection>
 

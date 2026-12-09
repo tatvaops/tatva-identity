@@ -154,8 +154,8 @@ export function SignInForm() {
 
   return (
     <div className="w-full max-w-[27rem]">
-        <h1 className="text-[1.75rem] leading-tight font-semibold tracking-tight text-white sm:text-[2rem]">{t.title}</h1>
-        <p id="sign-in-help" className="mt-2 max-w-sm text-[15px] leading-6 text-white/72">
+        <h1 className="type-display text-[1.85rem] text-white sm:text-[2.15rem]">{t.title}</h1>
+        <p id="sign-in-help" className="mt-2.5 max-w-sm text-[15px] leading-6 text-white/70">
           {helpText}
         </p>
         <form

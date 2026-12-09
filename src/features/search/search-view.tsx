@@ -36,10 +36,13 @@ function SearchResultGroup({
 }) {
   if (count === 0) return null;
   return (
-    <section>
-      <h2 className="mb-3 text-[15px] font-semibold">
-        {title} <span className="text-muted-foreground">({count})</span>
-      </h2>
+    <section className="min-w-0">
+      <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-border pb-2">
+        <h2 className="type-section text-foreground">{title}</h2>
+        <p className="type-meta tabular-nums">
+          {count} {count === 1 ? "result" : "results"}
+        </p>
+      </div>
       {children}
     </section>
   );
@@ -84,28 +87,49 @@ export async function SearchView({
       (show("services") ? results.services.length : 0) ===
     0;
 
+  const totalShown =
+    (show("people") ? results.people.length : 0) +
+    (show("organisations") ? results.companies.length : 0) +
+    (show("jobs") ? results.jobs.length : 0) +
+    (show("gigs") ? results.gigs.length : 0) +
+    (show("projects") ? results.projects.length : 0) +
+    (show("posts") ? results.posts.length : 0) +
+    (show("skills") ? results.skills.length : 0) +
+    (show("services") ? results.services.length : 0);
+
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
+      <div className="space-y-4">
         <SearchBox key={`${initialQuery}-${entity}`} initialQuery={initialQuery} size="page" entity={entity} />
-        {/* These are links to filtered result pages, not tabs with panels, so they use nav + aria-current. */}
-        <nav aria-label="Search category">
-          <ul className="flex flex-wrap gap-2">
-            {ENTITY_FILTERS.map(([value, label]) => (
-              <li key={value}>
-                <Link
-                  href={`/search?q=${encodeURIComponent(initialQuery)}&type=${value}`}
-                  aria-current={entity === value ? "page" : undefined}
-                  className={`inline-flex min-h-11 items-center border px-3 py-1 text-sm sm:min-h-8 ${
-                    entity === value ? "border-brand bg-secondary text-brand" : "border-border text-text-secondary"
-                  }`}
-                >
-                  {label}
-                </Link>
-              </li>
-            ))}
+        {/* Links to filtered result pages — nav + aria-current, not tabs. */}
+        <nav aria-label="Search category" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <ul className="flex min-w-min gap-1.5 sm:flex-wrap">
+            {ENTITY_FILTERS.map(([value, label]) => {
+              const active = entity === value;
+              return (
+                <li key={value}>
+                  <Link
+                    href={`/search?q=${encodeURIComponent(initialQuery)}&type=${value}`}
+                    aria-current={active ? "page" : undefined}
+                    className={
+                      active
+                        ? "inline-flex min-h-9 items-center rounded-md bg-brand px-3 text-sm font-medium text-primary-foreground"
+                        : "inline-flex min-h-9 items-center rounded-md border border-border bg-white px-3 text-sm text-text-secondary hover:border-border-strong hover:text-foreground"
+                    }
+                  >
+                    {label}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </nav>
+        {!empty && initialQuery.trim() ? (
+          <p className="type-meta">
+            {totalShown} {totalShown === 1 ? "match" : "matches"} for “{initialQuery.trim()}”
+            {entity !== "all" ? ` in ${ENTITY_FILTERS.find(([value]) => value === entity)?.[1] ?? entity}` : ""}
+          </p>
+        ) : null}
       </div>
       <QueryNotice configured={results.meta.configured} error={results.meta.error} />
       {empty ? (
@@ -118,7 +142,7 @@ export async function SearchView({
           }
         />
       ) : (
-        <>
+        <div className="space-y-8">
           {show("people") && (
             <SearchResultGroup title="People" count={results.people.length}>
               <DirectoryList>
@@ -198,12 +222,14 @@ export async function SearchView({
           )}
           {show("posts") && (
             <SearchResultGroup title="Posts" count={results.posts.length}>
-              {results.posts.map((p) => (
-                <PostCard key={p.id} post={p} />
-              ))}
+              <div className="space-y-3">
+                {results.posts.map((p) => (
+                  <PostCard key={p.id} post={p} />
+                ))}
+              </div>
             </SearchResultGroup>
           )}
-        </>
+        </div>
       )}
     </div>
   );

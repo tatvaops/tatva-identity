@@ -17,6 +17,14 @@ import { SaveButton } from "@/components/identity/save-button";
 import { VendorContactForm } from "@/features/company/vendor-contact-form";
 import { PersonCard } from "@/components/cards/entity-cards";
 import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
+import {
   ActionRow,
   EvidenceChips,
   EvidenceStrip,
@@ -290,36 +298,29 @@ export function ServiceBrandView({
                 }
               />
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {projects.slice(0, 2).map((project) => (
-                  <Link
-                    key={project.id}
-                    href={`/projects/${project.slug}`}
-                    className="group lift flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white"
-                  >
-                    <MediaCardImage src={project.coverImageUrl} alt="">
-                      <span className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-                        {project.verified ? <Badge variant="verify" className="bg-white px-2 py-1 shadow-sm">Verified project</Badge> : null}
-                        {project.type ? <Badge className="bg-white px-2 py-1 text-foreground shadow-sm">{project.type}</Badge> : null}
-                      </span>
-                    </MediaCardImage>
-                    <div className="p-4">
-                      <h3 className="type-card break-words group-hover:text-brand sm:text-base">{project.name}</h3>
-                      <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                        {project.city ? (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="size-3.5" aria-hidden />
-                            {project.city}
-                          </span>
+              <DirectoryList>
+                {projects.slice(0, 4).map((project) => (
+                  <DirectoryListItem key={project.id}>
+                    <Link href={`/projects/${project.slug}`} className={DIRECTORY_ROW_LINKED}>
+                      <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
+                        <MediaCardImage src={project.coverImageUrl} alt="" ratio="aspect-square" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <h3 className={DIRECTORY_TITLE}>{project.name}</h3>
+                        <DirectoryMeta
+                          items={[project.type, project.city, project.valueLabel, project.durationLabel]}
+                        />
+                        {project.verified ? (
+                          <Badge variant="verify" className="mt-1.5">
+                            Verified project
+                          </Badge>
                         ) : null}
-                        {project.valueLabel || project.durationLabel ? (
-                          <span>{[project.valueLabel, project.durationLabel].filter(Boolean).join(" · ")}</span>
-                        ) : null}
-                      </p>
-                    </div>
-                  </Link>
+                      </div>
+                      <DirectoryTrailing />
+                    </Link>
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             )}
             {showreel && showreelHref ? (
               <a
@@ -365,11 +366,13 @@ export function ServiceBrandView({
 
           {people.length > 0 ? (
             <IdentitiSection boxed eyebrow="Named on delivered work" title="People you can meet on these projects">
-              <div className="grid gap-3 sm:grid-cols-2">
+              <DirectoryList>
                 {people.map((person) => (
-                  <PersonCard key={person.id} profile={person} />
+                  <DirectoryListItem key={person.id}>
+                    <PersonCard profile={person} />
+                  </DirectoryListItem>
                 ))}
-              </div>
+              </DirectoryList>
             </IdentitiSection>
           ) : null}
         </div>

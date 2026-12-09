@@ -61,12 +61,16 @@ export function SignInStage({ backLabel, children }: Readonly<{ backLabel: strin
         <div className="flex flex-1 flex-col justify-end pt-10 pb-10 sm:pb-14 lg:max-w-[27rem] lg:justify-center lg:pt-0 lg:pb-24">
           <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 motion-safe:ease-out">
             <p className="leading-none">
-              <span className="block text-[11px] font-semibold tracking-[0.32em] text-white/70 uppercase sm:text-xs">
+              <span className="block text-[11px] font-semibold tracking-[0.32em] text-white/65 uppercase sm:text-xs">
                 Tatva
               </span>
-              <span className="type-display mt-3 block text-[3.5rem] tracking-[0.02em] text-white sm:text-[4.25rem] lg:text-[4.5rem]">
+              <span className="type-display mt-2.5 block text-[3.5rem] tracking-[0.02em] text-white sm:text-[4.25rem] lg:text-[4.5rem]">
                 IDENTITI
               </span>
+              <span
+                className="mt-4 block h-1 w-14 rounded-full bg-[#2437d4]"
+                aria-hidden
+              />
             </p>
           </div>
           <div className="mt-8 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:delay-150 motion-safe:duration-700 motion-safe:ease-out motion-safe:fill-mode-both sm:mt-10">

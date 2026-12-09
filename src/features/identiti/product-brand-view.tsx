@@ -10,7 +10,16 @@ import { InitialsAvatar } from "@/components/identity/visuals";
 import { SaveButton } from "@/components/identity/save-button";
 import { VendorContactForm } from "@/features/company/vendor-contact-form";
 import { PersonCard } from "@/components/cards/entity-cards";
+import {
+  DirectoryList,
+  DirectoryListItem,
+  DirectoryMeta,
+  DirectoryTrailing,
+  DIRECTORY_ROW_LINKED,
+  DIRECTORY_TITLE,
+} from "@/components/cards/directory-list";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { cn } from "@/lib/utils";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import type { IdentitiBrand, IdentitiProject } from "@/lib/data/identiti";
 import type { BrandReviewPulse } from "@/lib/data/brand-evidence";
@@ -27,7 +36,6 @@ import {
   ReadableText,
   StarRating,
 } from "@/features/identiti/identiti-chrome";
-import { cn } from "@/lib/utils";
 import { motion, useReducedMotion } from "framer-motion";
 
 type Product = {
@@ -227,30 +235,33 @@ export function ProductBrandView({
                 </FilterPill>
               ))}
             </div>
-            <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <DirectoryList className="mt-4">
               {visible.map((product) => (
-                <Link
-                  key={product.id}
-                  href={`/product-brands/${brand.slug}/products/${product.slug}`}
-                  className="group lift flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white"
-                >
-                  <MediaCardImage src={product.photo_url} alt="" ratio="aspect-[4/3]" />
-                  <div className="flex flex-1 flex-col p-4">
-                    <p className="type-micro">{product.category ?? product.application_family}</p>
-                    <h3 className="type-card mt-1 break-words group-hover:text-brand sm:text-base">{product.name}</h3>
-                    {product.description ? (
-                      <p className="mt-1.5 line-clamp-3 text-sm leading-6 text-muted-foreground">{product.description}</p>
-                    ) : null}
-                    {product.indicative_price_label ? (
-                      <p className="mt-auto pt-3 text-sm font-medium text-foreground">
-                        <span className="text-muted-foreground">Indicative retail · </span>
-                        {product.indicative_price_label}
-                      </p>
-                    ) : null}
-                  </div>
-                </Link>
+                <DirectoryListItem key={product.id}>
+                  <Link
+                    href={`/product-brands/${brand.slug}/products/${product.slug}`}
+                    className={DIRECTORY_ROW_LINKED}
+                  >
+                    <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
+                      <MediaCardImage src={product.photo_url} alt="" ratio="aspect-square" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="type-micro">{product.category ?? product.application_family}</p>
+                      <h3 className={cn(DIRECTORY_TITLE, "mt-0.5")}>{product.name}</h3>
+                      <DirectoryMeta
+                        items={[
+                          product.description ? product.description.slice(0, 80) : null,
+                          product.indicative_price_label
+                            ? `Indicative retail · ${product.indicative_price_label}`
+                            : null,
+                        ]}
+                      />
+                    </div>
+                    <DirectoryTrailing />
+                  </Link>
+                </DirectoryListItem>
               ))}
-            </div>
+            </DirectoryList>
           </>
         )}
       </IdentitiSection>
@@ -262,43 +273,45 @@ export function ProductBrandView({
           title="See the material in real projects"
           description="Projects where this brand’s products were used, tagged by professionals and interior teams."
         >
-          <div className="grid gap-4 sm:grid-cols-2">
+          <DirectoryList>
             {proofRows.map((row) =>
               row.project ? (
-                <Link
-                  key={row.id}
-                  href={`/projects/${row.project.slug}`}
-                  className="group lift flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-white"
-                >
-                  <MediaCardImage src={row.project.coverImageUrl} alt="">
-                    {row.project.verified ? (
-                      <span className="absolute left-3 top-3">
-                        <Badge variant="verify" className="bg-white px-2 py-1 shadow-sm">Verified project</Badge>
-                      </span>
-                    ) : null}
-                  </MediaCardImage>
-                  <div className="p-4">
-                    <IdentitiChip>{row.product?.name ?? "Linked project"}</IdentitiChip>
-                    <h3 className="type-card mt-2.5 break-words group-hover:text-brand sm:text-base">{row.project.name}</h3>
-                    {row.application || row.location || row.project.city ? (
-                      <p className="mt-1 text-sm text-muted-foreground">{row.application || row.location || row.project.city}</p>
-                    ) : null}
-                    {row.endorsement ? <p className="mt-2 text-sm leading-6 text-text-secondary">“{row.endorsement}”</p> : null}
-                  </div>
-                </Link>
+                <DirectoryListItem key={row.id}>
+                  <Link href={`/projects/${row.project.slug}`} className={DIRECTORY_ROW_LINKED}>
+                    <div className="size-14 shrink-0 overflow-hidden rounded-md sm:size-16">
+                      <MediaCardImage src={row.project.coverImageUrl} alt="" ratio="aspect-square" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <IdentitiChip>{row.product?.name ?? "Linked project"}</IdentitiChip>
+                      <h3 className={cn(DIRECTORY_TITLE, "mt-1")}>{row.project.name}</h3>
+                      <DirectoryMeta items={[row.application, row.location, row.project.city]} />
+                      {row.endorsement ? (
+                        <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">“{row.endorsement}”</p>
+                      ) : null}
+                      {row.project.verified ? (
+                        <Badge variant="verify" className="mt-1.5">
+                          Verified project
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <DirectoryTrailing />
+                  </Link>
+                </DirectoryListItem>
               ) : null,
             )}
-          </div>
+          </DirectoryList>
         </IdentitiSection>
       ) : null}
 
       {people.length > 0 ? (
         <IdentitiSection boxed eyebrow="Used by verified professionals" title="People who specify or install this brand">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <DirectoryList>
             {people.map((person) => (
-              <PersonCard key={person.id} profile={person} />
+              <DirectoryListItem key={person.id}>
+                <PersonCard profile={person} />
+              </DirectoryListItem>
             ))}
-          </div>
+          </DirectoryList>
         </IdentitiSection>
       ) : null}
 

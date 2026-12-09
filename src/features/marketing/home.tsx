@@ -227,13 +227,14 @@ export function MarketingHome({
       <MarketingHeroSection
         copy={
           <>
-            <p className="font-display text-[13px] font-semibold tracking-[0.2em] text-white/80 sm:text-sm">
-              Tatva <span className="text-white">IDENTITI</span>
+            <p className="text-[11px] font-semibold tracking-[0.28em] text-white/65 uppercase sm:text-xs">Tatva</p>
+            <p className="type-display mt-2 text-[2.75rem] tracking-[0.02em] text-white sm:text-[3.25rem] lg:text-[3.75rem]">
+              IDENTITI
             </p>
-            <h1 className="type-display mt-5 max-w-[15ch] text-[2.35rem] text-white min-[400px]:text-[2.65rem] sm:text-5xl lg:text-[3.35rem]">
+            <h1 className="mt-5 max-w-[22ch] text-[1.35rem] font-semibold leading-snug tracking-tight text-white/92 sm:text-[1.5rem] sm:leading-snug">
               Proof-led professional identity for the built world.
             </h1>
-            <p className="mt-5 max-w-md text-base leading-7 text-white/72 sm:text-lg sm:leading-8">
+            <p className="mt-4 max-w-md text-[15px] leading-7 text-white/70 sm:text-base sm:leading-7">
               Passports, delivered work and labelled verification — construction, interiors, manufacturing and allied
               trades.
             </p>

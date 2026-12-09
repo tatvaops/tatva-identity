@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
+import { Button } from "@/components/ui/button";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
   ADMIN_PAGE_SIZE,
@@ -132,18 +133,23 @@ export default async function AdminOrganisationsPage({
               <td className="px-3 py-3">{row.admin_hidden ? <Badge variant="warning">Hidden</Badge> : "Visible"}</td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <AdminActionButton
-                  label={row.admin_hidden ? "Unhide" : "Hide"}
-                  variant={row.admin_hidden ? "outline" : "destructive"}
-                  action={adminHideOrganisation.bind(null, row.id, !row.admin_hidden)}
-                  confirm={row.admin_hidden ? `Return ${row.name} to public discovery?` : `Hide ${row.name} from public discovery?`}
-                  confirmBody={
-                    row.admin_hidden
-                      ? "The organisation page becomes discoverable again."
-                      : "The organisation page leaves public directories and search. Nothing is deleted."
-                  }
-                  successMessage={row.admin_hidden ? "Organisation visible again" : "Organisation hidden"}
-                />
+                <div className="flex flex-wrap items-center justify-end gap-1">
+                  <AdminActionButton
+                    label={row.admin_hidden ? "Unhide" : "Hide"}
+                    variant={row.admin_hidden ? "outline" : "destructive"}
+                    action={adminHideOrganisation.bind(null, row.id, !row.admin_hidden)}
+                    confirm={row.admin_hidden ? `Return ${row.name} to public discovery?` : `Hide ${row.name} from public discovery?`}
+                    confirmBody={
+                      row.admin_hidden
+                        ? "The organisation page becomes discoverable again."
+                        : "The organisation page leaves public directories and search. Nothing is deleted."
+                    }
+                    successMessage={row.admin_hidden ? "Organisation visible again" : "Organisation hidden"}
+                  />
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={`/admin/organisations/${row.id}`}>Manage</Link>
+                  </Button>
+                </div>
               </td>
             </tr>
           ))}
