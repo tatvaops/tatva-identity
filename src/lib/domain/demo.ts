@@ -15,6 +15,13 @@
 
 const DEMO_ID = /^[0-9a-f]{1,2}0{6,7}-0000-4000-8000-0{6}[0-9]{6}$/;
 
+/**
+ * PostgREST `LIKE` / `ILIKE` pattern for demo UUIDs. Every labelled seed id
+ * contains `-0000-4000-8000-`; live v4 ids almost never do. Operator list
+ * filters use this so Live vs Demo tabs stay accurate without scanning every row.
+ */
+export const DEMO_RECORD_ID_LIKE = "%-0000-4000-8000-%";
+
 export function isDemoRecordId(id: string | null | undefined): boolean {
   if (!id || id.length !== 36) return false;
   const [first] = id.split("-");

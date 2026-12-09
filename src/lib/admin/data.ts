@@ -1,5 +1,6 @@
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { adminSearchTerm } from "@/lib/admin/search";
+import { DEMO_RECORD_ID_LIKE } from "@/lib/domain/demo";
 import {
   ADMIN_AUDIT_PAGE_SIZE,
   ADMIN_PAGE_SIZE,
@@ -112,10 +113,20 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
   };
 }
 
+function applyAdminSourceFilter<T extends { like: (column: string, pattern: string) => T; not: (column: string, operator: string, value: string) => T }>(
+  q: T,
+  source: "all" | "live" | "demo",
+): T {
+  if (source === "demo") return q.like("id", DEMO_RECORD_ID_LIKE);
+  if (source === "live") return q.not("id", "like", DEMO_RECORD_ID_LIKE);
+  return q;
+}
+
 export async function listAdminPeople(
   query: string,
   page = 1,
   visibility: "all" | "hidden" | "visible" = "all",
+  source: "all" | "live" | "demo" = "all",
 ) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
@@ -130,6 +141,7 @@ export async function listAdminPeople(
     .range(from, to);
   if (visibility === "hidden") q = q.eq("admin_hidden", true);
   if (visibility === "visible") q = q.eq("admin_hidden", false);
+  q = applyAdminSourceFilter(q, source);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`full_name.ilike.%${term}%,handle.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;
@@ -164,6 +176,7 @@ export async function listAdminOrganisations(
   query: string,
   page = 1,
   visibility: "all" | "hidden" | "visible" = "all",
+  source: "all" | "live" | "demo" = "all",
 ) {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
@@ -175,6 +188,7 @@ export async function listAdminOrganisations(
     .range(from, to);
   if (visibility === "hidden") q = q.eq("admin_hidden", true);
   if (visibility === "visible") q = q.eq("admin_hidden", false);
+  q = applyAdminSourceFilter(q, source);
   const term = adminSearchTerm(query);
   if (term) q = q.or(`name.ilike.%${term}%,slug.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count } = await q;

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  adminFilterHref,
   adminOrganisationPublicHref,
   adminPageCount,
   adminPageHref,
@@ -9,6 +10,7 @@ import {
   parseAdminListingState,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminSource,
   parseAdminVerifiedFilter,
   parseAdminVisibility,
   verificationQueueAscending,
@@ -80,6 +82,22 @@ describe("parseAdminVerifiedFilter", () => {
     assert.equal(parseAdminVerifiedFilter("no"), "no");
     assert.equal(parseAdminVerifiedFilter("0"), "no");
     assert.equal(parseAdminVerifiedFilter("maybe"), "all");
+  });
+});
+
+describe("parseAdminSource", () => {
+  it("accepts live and demo, otherwise all", () => {
+    assert.equal(parseAdminSource(undefined), "all");
+    assert.equal(parseAdminSource("live"), "live");
+    assert.equal(parseAdminSource("DEMO"), "demo");
+    assert.equal(parseAdminSource("seed"), "all");
+  });
+});
+
+describe("adminFilterHref", () => {
+  it("keeps set filters and drops empties", () => {
+    assert.equal(adminFilterHref("/admin/people", { q: "ananya", source: "live" }), "/admin/people?q=ananya&source=live");
+    assert.equal(adminFilterHref("/admin/people", { q: "", visibility: undefined }), "/admin/people");
   });
 });
 

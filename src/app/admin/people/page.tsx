@@ -4,9 +4,11 @@ import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/f
 import { Button } from "@/components/ui/button";
 import {
   ADMIN_PAGE_SIZE,
+  adminFilterHref,
   parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminSource,
   parseAdminVisibility,
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
@@ -23,19 +25,23 @@ export const metadata: Metadata = { title: "People" };
 export default async function AdminPeoplePage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string; create?: string; visibility?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string; visibility?: string; source?: string }>;
 }>) {
   await requireOperatorPage("/admin/people");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
   const visibility = parseAdminVisibility(params.visibility);
+  const source = parseAdminSource(params.source);
   const [{ rows, total }, stats] = await Promise.all([
-    listAdminPeople(query, page, visibility),
+    listAdminPeople(query, page, visibility, source),
     loadAdminStats(),
   ]);
-  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && visibility === "all");
+  const openCreate =
+    parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && visibility === "all" && source === "all");
   const visibilityParam = visibility === "all" ? undefined : visibility;
+  const sourceParam = source === "all" ? undefined : source;
+  const keep = { q: query || undefined, visibility: visibilityParam, source: sourceParam };
   return (
     <div>
       <AdminHeader
@@ -46,22 +52,41 @@ export default async function AdminPeoplePage({
       <AdminStatusTabs
         items={[
           {
-            href: query ? `/admin/people?q=${encodeURIComponent(query)}` : "/admin/people",
+            href: adminFilterHref("/admin/people", { ...keep, visibility: undefined }),
             label: "All",
             active: visibility === "all",
-            count: stats?.people,
+            count: source === "all" ? stats?.people : undefined,
           },
           {
-            href: query ? `/admin/people?visibility=visible&q=${encodeURIComponent(query)}` : "/admin/people?visibility=visible",
+            href: adminFilterHref("/admin/people", { ...keep, visibility: "visible" }),
             label: "Visible",
             active: visibility === "visible",
-            count: stats ? Math.max(0, stats.people - stats.hiddenPeople) : undefined,
+            count: source === "all" && stats ? Math.max(0, stats.people - stats.hiddenPeople) : undefined,
           },
           {
-            href: query ? `/admin/people?visibility=hidden&q=${encodeURIComponent(query)}` : "/admin/people?visibility=hidden",
+            href: adminFilterHref("/admin/people", { ...keep, visibility: "hidden" }),
             label: "Hidden",
             active: visibility === "hidden",
-            count: stats?.hiddenPeople,
+            count: source === "all" ? stats?.hiddenPeople : undefined,
+          },
+        ]}
+      />
+      <AdminStatusTabs
+        items={[
+          {
+            href: adminFilterHref("/admin/people", { ...keep, source: undefined }),
+            label: "Any source",
+            active: source === "all",
+          },
+          {
+            href: adminFilterHref("/admin/people", { ...keep, source: "live" }),
+            label: "Live",
+            active: source === "live",
+          },
+          {
+            href: adminFilterHref("/admin/people", { ...keep, source: "demo" }),
+            label: "Demo",
+            active: source === "demo",
           },
         ]}
       />
@@ -70,10 +95,19 @@ export default async function AdminPeoplePage({
         defaultValue={query}
         placeholder="Name, handle or city"
         label="Search people"
-        hidden={{ visibility: visibilityParam }}
+        hidden={{ visibility: visibilityParam, source: sourceParam }}
       />
       {rows.length === 0 ? (
-        <EmptyState title="No people matched" body="Add a person above, or try a different handle or city." />
+        <EmptyState
+          title="No people matched"
+          body={
+            source === "live"
+              ? "No live passports matched. Clear the Live filter if you need demonstration rows."
+              : source === "demo"
+                ? "No demonstration people matched. Clear the Demo filter to see live passports."
+                : "Add a person above, or try a different handle or city."
+          }
+        />
       ) : (
         <AdminTable caption="People" headers={["Person", "Location", "Flags", "Hidden", "Joined", ""]}>
           {rows.map((row) => (
@@ -118,7 +152,7 @@ export default async function AdminPeoplePage({
         pageSize={ADMIN_PAGE_SIZE}
         href="/admin/people"
         query={query}
-        params={{ visibility: visibilityParam }}
+        params={{ visibility: visibilityParam, source: sourceParam }}
         label="People pages"
       />
     </div>

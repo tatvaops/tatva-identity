@@ -60,6 +60,27 @@ export function parseAdminVerifiedFilter(raw: SearchParamValue): "all" | "yes" |
   return "all";
 }
 
+/** `?source=` for directories: all (default), live records, or demonstration seed rows. */
+export function parseAdminSource(raw: SearchParamValue): "all" | "live" | "demo" {
+  const value = (firstValue(raw) ?? "").trim().toLowerCase();
+  if (value === "live" || value === "demo") return value;
+  return "all";
+}
+
+/** Build an admin list URL keeping optional filters; omits empty / default values. */
+export function adminFilterHref(
+  base: string,
+  params: Readonly<Record<string, string | undefined>>,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === "") continue;
+    search.set(key, value);
+  }
+  const query = search.toString();
+  return query ? `${base}?${query}` : base;
+}
+
 /** Inclusive PostgREST range for a 1-based page. */
 export function adminPageRange(page: number, pageSize: number): { from: number; to: number } {
   const safePage = Number.isFinite(page) && page >= 1 ? Math.min(Math.floor(page), MAX_PAGE) : 1;

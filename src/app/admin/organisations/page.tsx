@@ -4,10 +4,12 @@ import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/f
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
   ADMIN_PAGE_SIZE,
+  adminFilterHref,
   adminOrganisationPublicHref,
   parseAdminCreateIntent,
   parseAdminPage,
   parseAdminQuery,
+  parseAdminSource,
   parseAdminVisibility,
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
@@ -24,19 +26,23 @@ export const metadata: Metadata = { title: "Organisations" };
 export default async function AdminOrganisationsPage({
   searchParams,
 }: Readonly<{
-  searchParams: Promise<{ q?: string; page?: string; create?: string; visibility?: string }>;
+  searchParams: Promise<{ q?: string; page?: string; create?: string; visibility?: string; source?: string }>;
 }>) {
   await requireOperatorPage("/admin/organisations");
   const params = await searchParams;
   const page = parseAdminPage(params.page);
   const query = parseAdminQuery(params.q);
   const visibility = parseAdminVisibility(params.visibility);
+  const source = parseAdminSource(params.source);
   const [{ rows, total }, stats] = await Promise.all([
-    listAdminOrganisations(query, page, visibility),
+    listAdminOrganisations(query, page, visibility, source),
     loadAdminStats(),
   ]);
-  const openCreate = parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && visibility === "all");
+  const openCreate =
+    parseAdminCreateIntent(params.create) || (rows.length === 0 && !query && visibility === "all" && source === "all");
   const visibilityParam = visibility === "all" ? undefined : visibility;
+  const sourceParam = source === "all" ? undefined : source;
+  const keep = { q: query || undefined, visibility: visibilityParam, source: sourceParam };
   return (
     <div>
       <AdminHeader
@@ -47,26 +53,41 @@ export default async function AdminOrganisationsPage({
       <AdminStatusTabs
         items={[
           {
-            href: query ? `/admin/organisations?q=${encodeURIComponent(query)}` : "/admin/organisations",
+            href: adminFilterHref("/admin/organisations", { ...keep, visibility: undefined }),
             label: "All",
             active: visibility === "all",
-            count: stats?.organisations,
+            count: source === "all" ? stats?.organisations : undefined,
           },
           {
-            href: query
-              ? `/admin/organisations?visibility=visible&q=${encodeURIComponent(query)}`
-              : "/admin/organisations?visibility=visible",
+            href: adminFilterHref("/admin/organisations", { ...keep, visibility: "visible" }),
             label: "Visible",
             active: visibility === "visible",
-            count: stats ? Math.max(0, stats.organisations - stats.hiddenOrganisations) : undefined,
+            count: source === "all" && stats ? Math.max(0, stats.organisations - stats.hiddenOrganisations) : undefined,
           },
           {
-            href: query
-              ? `/admin/organisations?visibility=hidden&q=${encodeURIComponent(query)}`
-              : "/admin/organisations?visibility=hidden",
+            href: adminFilterHref("/admin/organisations", { ...keep, visibility: "hidden" }),
             label: "Hidden",
             active: visibility === "hidden",
-            count: stats?.hiddenOrganisations,
+            count: source === "all" ? stats?.hiddenOrganisations : undefined,
+          },
+        ]}
+      />
+      <AdminStatusTabs
+        items={[
+          {
+            href: adminFilterHref("/admin/organisations", { ...keep, source: undefined }),
+            label: "Any source",
+            active: source === "all",
+          },
+          {
+            href: adminFilterHref("/admin/organisations", { ...keep, source: "live" }),
+            label: "Live",
+            active: source === "live",
+          },
+          {
+            href: adminFilterHref("/admin/organisations", { ...keep, source: "demo" }),
+            label: "Demo",
+            active: source === "demo",
           },
         ]}
       />
@@ -75,10 +96,19 @@ export default async function AdminOrganisationsPage({
         defaultValue={query}
         placeholder="Name, slug or city"
         label="Search organisations"
-        hidden={{ visibility: visibilityParam }}
+        hidden={{ visibility: visibilityParam, source: sourceParam }}
       />
       {rows.length === 0 ? (
-        <EmptyState title="No organisations matched" body="Add an organisation above, or search a different name." />
+        <EmptyState
+          title="No organisations matched"
+          body={
+            source === "live"
+              ? "No live organisations matched. Clear the Live filter if you need demonstration brands."
+              : source === "demo"
+                ? "No demonstration organisations matched. Clear the Demo filter to see live brands."
+                : "Add an organisation above, or search a different name."
+          }
+        />
       ) : (
         <AdminTable caption="Organisations" headers={["Organisation", "Type", "Location", "Hidden", "Created", "Actions"]}>
           {rows.map((row) => (
@@ -125,7 +155,7 @@ export default async function AdminOrganisationsPage({
         pageSize={ADMIN_PAGE_SIZE}
         href="/admin/organisations"
         query={query}
-        params={{ visibility: visibilityParam }}
+        params={{ visibility: visibilityParam, source: sourceParam }}
         label="Organisation pages"
       />
     </div>
