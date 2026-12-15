@@ -82,8 +82,8 @@ export function AdminMediaField({
         </p>
       </div>
       {previewUrl ? (
-        <div className="relative h-20 w-32 overflow-hidden rounded-md border border-border bg-white">
-          <Image src={previewUrl} alt="" fill className="object-cover" sizes="128px" unoptimized />
+        <div className="relative h-36 w-full max-w-sm overflow-hidden rounded-xl border border-border bg-white shadow-[var(--shadow-xs)]">
+          <Image src={previewUrl} alt="" fill className="object-cover" sizes="384px" unoptimized />
         </div>
       ) : null}
       {error ? (

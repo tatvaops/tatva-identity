@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateOrganisationForm } from "@/features/admin/admin-create-forms";
+import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { adminHideOrganisation } from "@/lib/admin/actions";
 import { listAdminOrganisations, loadAdminStats } from "@/lib/admin/data";
@@ -139,7 +140,9 @@ export default async function AdminOrganisationsPage({
                   </Link>
                 </p>
               </td>
-              <td className="px-3 py-3">{row.organisation_type?.replaceAll("_", " ")}</td>
+              <td className="px-3 py-3">
+                {row.organisation_type ? organisationTypeLabel(row.organisation_type) : "—"}
+              </td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
               <td className="px-3 py-3">{row.admin_hidden ? <Badge variant="warning">Hidden</Badge> : "Visible"}</td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>

@@ -23,6 +23,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { adminOrganisationPublicHref } from "@/features/admin/admin-list";
+import { organisationTypeLabel } from "@/lib/domain/org-config";
 import {
   adminHideOrganisation,
   adminRemoveOperatorNote,
@@ -54,7 +55,8 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           Open public company
         </Link>
         <span className="text-muted-foreground">
-          {organisation.organisation_type?.replaceAll("_", " ")} · {organisation.city} · {organisation.industry}
+          {organisation.organisation_type ? organisationTypeLabel(organisation.organisation_type) : "Organisation"} ·{" "}
+          {organisation.city} · {organisation.industry}
         </span>
         <span className="text-muted-foreground">Created {adminDate(organisation.created_at)}</span>
       </div>
@@ -288,6 +290,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           organisationId={organisation.id}
           coverPath={organisation.cover_path}
           logoPath={organisation.logo_path}
+          website={organisation.website}
           categoryLabel={organisation.category_label}
           servingRegions={organisation.serving_regions}
         />

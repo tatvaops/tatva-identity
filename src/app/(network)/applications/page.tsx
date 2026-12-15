@@ -1,11 +1,11 @@
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/states/empty-state";
-import { MyApplicationsTable } from "@/features/jobs/applications-view";
+import { ApplicationsInbox } from "@/features/jobs/applications-inbox";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 import { getAuthContext } from "@/lib/data/query";
 import { getGig, getJob } from "@/lib/data/network";
 import { listMyGigApplications, listMyJobApplications } from "@/lib/data/workspace";
 import Link from "next/link";
-import { PageHeader } from "@/components/ui/section";
 import { Button } from "@/components/ui/button";
 
 export default async function ApplicationsPage() {
@@ -42,10 +42,10 @@ export default async function ApplicationsPage() {
   rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <div>
-      <PageHeader
-        eyebrow="IDENTITI"
-        title="Applications"
-        body="Jobs and gigs you have applied to. Status comes from the live application record."
+      <DirectoryMasthead
+        micro="Applications"
+        title="What you have sent"
+        body="Jobs and gigs you applied to. Status comes from the live application record. IDENTITI does not record hiring."
       />
       {rows.length === 0 ? (
         <EmptyState
@@ -58,7 +58,7 @@ export default async function ApplicationsPage() {
           }
         />
       ) : (
-        <MyApplicationsTable rows={rows} />
+        <ApplicationsInbox rows={rows} />
       )}
     </div>
   );

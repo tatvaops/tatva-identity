@@ -32,26 +32,34 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
   const session = await getAuthContext();
   const currentPage = Math.max(1, page);
   const posts = await listFeedPosts({ viewerId: session.userId, page: currentPage, pageSize: PAGE_SIZE });
-  const [reactions, people, companies, jobs, gigs] = await Promise.all([
-    listPostReactionState(
-      posts.data.map((post) => post.id),
-      session.userId,
-    ),
+  const postIds = posts.data.map((post) => post.id);
+  const authorIds = [...new Set(posts.data.map((post) => post.authorProfileId).filter((id): id is string => Boolean(id)))];
+  const orgIds = [...new Set(posts.data.map((post) => post.authorOrganisationId).filter((id): id is string => Boolean(id)))];
+  const [reactions, people, companies, jobs, gigs, authors, orgs, comments] = await Promise.all([
+    listPostReactionState(postIds, session.userId),
     listPublicProfiles({}, { pageSize: 6 }),
     listOrganisations(undefined, undefined, { pageSize: 2 }),
     listJobs({}, { pageSize: 2 }),
     listGigs({}, { pageSize: 2 }),
+    getProfilesByIds(authorIds),
+    getOrganisationsByIds(orgIds),
+    listCommentsForPosts(postIds),
   ]);
-
-  const authorIds = [...new Set(posts.data.map((post) => post.authorProfileId).filter((id): id is string => Boolean(id)))];
-  const orgIds = [...new Set(posts.data.map((post) => post.authorOrganisationId).filter((id): id is string => Boolean(id)))];
-  const authors = await getProfilesByIds(authorIds);
+  const [commentAuthors, railStates] = await Promise.all([
+    getProfilesByIds([...new Set(comments.data.map((comment) => comment.authorId))]),
+    getConnectionStates(
+      session.userId,
+      people.data.slice(0, 3).map((person) => person.id),
+    ),
+  ]);
   const authorById = new Map(authors.map((person) => [person.id, person]));
-  const orgs = await getOrganisationsByIds(orgIds);
   const orgById = new Map(orgs.map((org) => [org.id, org] as const));
-  const comments = await listCommentsForPosts(posts.data.map((post) => post.id));
-  const commentAuthors = await getProfilesByIds([...new Set(comments.data.map((comment) => comment.authorId))]);
-  const railStates = await getConnectionStates(session.userId, people.data.slice(0, 3).map((person) => person.id));
+  const commentsByPost = new Map<string, typeof comments.data>();
+  for (const comment of comments.data) {
+    const bucket = commentsByPost.get(comment.postId);
+    if (bucket) bucket.push(comment);
+    else commentsByPost.set(comment.postId, [comment]);
+  }
   const feedError = hardDirectoryError(posts.meta, posts.data.length);
 
   return (
@@ -125,7 +133,7 @@ export async function FeedView({ compose = false, page = 1 }: { compose?: boolea
               post={post}
               author={post.authorProfileId ? authorById.get(post.authorProfileId) ?? null : null}
               organisationName={post.authorOrganisationId ? orgById.get(post.authorOrganisationId)?.name ?? null : null}
-              comments={comments.data.filter((comment) => comment.postId === post.id)}
+              comments={commentsByPost.get(post.id) ?? []}
               commentAuthors={commentAuthors}
               liked={reactions.liked.has(post.id)}
               likeCount={reactions.counts.get(post.id) ?? 0}

@@ -4,7 +4,7 @@ import { DemoBadge } from "@/components/identity/demo-badge";
 import { useRouter } from "next/navigation";
 import { useTransition, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Briefcase, CalendarDays, Clock, MapPin, Wallet } from "lucide-react";
+import { Briefcase, Clock, MapPin, Wallet } from "lucide-react";
 import { CompanyCard, JobCard } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,11 @@ import { SaveButton } from "@/components/identity/save-button";
 import { applicationStatusLabel } from "@/lib/domain/application-lifecycle";
 import { ShareJobButton } from "@/features/jobs/share-job-button";
 import { OpeningFitNote } from "@/features/jobs/opening-fit-note";
+import { RememberOpening } from "@/features/jobs/recent-openings";
+import { ReportEntityButton } from "@/components/identity/safety-actions";
+import { brandPublicHref } from "@/lib/domain/identiti-routes";
+import { employmentTypeLabel } from "@/lib/domain/opening-filters";
+import { postedAgo } from "@/lib/domain/posted-ago";
 import { cn } from "@/lib/utils";
 import { sharedLabels, type OpeningComparison } from "@/lib/domain/opening-fit";
 import type { GigPost, JobPost, Organisation } from "@/lib/types/identity";
@@ -156,9 +161,9 @@ function Fact({ icon, label, value }: { icon: ReactNode; label: string; value: s
 
 function ProseSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="border-t border-border pt-3.5 sm:pt-5">
-      <h2 className="type-section">{title}</h2>
-      <div className="mt-1.5 text-[15px] leading-6 text-text-secondary sm:mt-2.5 sm:leading-7">{children}</div>
+    <section>
+      <h2 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{title}</h2>
+      <div className="mt-2 text-[15px] leading-7 text-foreground">{children}</div>
     </section>
   );
 }
@@ -205,6 +210,7 @@ export function JobDetail({
   comparison = EMPTY_COMPARISON,
   similarSharesSkills = false,
   passportSkills = [],
+  organisationNames = {},
 }: {
   job: JobPost;
   organisation: Organisation | null;
@@ -217,6 +223,7 @@ export function JobDetail({
   similarSharesSkills?: boolean;
   /** Skill names from the signed-in passport. Empty when signed out or unknown. */
   passportSkills?: string[];
+  organisationNames?: Record<string, string>;
 }) {
   const { userId } = useSession();
   const router = useRouter();
@@ -234,7 +241,7 @@ export function JobDetail({
 
   const factRows: ({ icon: ReactNode; label: string; value: string } | null)[] = [
     job.city ? { icon: <MapPin />, label: "Location", value: job.city } : null,
-    { icon: <Briefcase />, label: "Type", value: job.employmentType.replaceAll("_", " ").replace(/^\w/, (c) => c.toUpperCase()) },
+    { icon: <Briefcase />, label: "Type", value: employmentTypeLabel(job.employmentType) },
     job.experienceLabel ? { icon: <Clock />, label: "Experience", value: job.experienceLabel } : null,
     job.salaryLabel ? { icon: <Wallet />, label: "Compensation", value: job.salaryLabel } : null,
   ];
@@ -268,6 +275,7 @@ export function JobDetail({
         {userId ? <SaveButton kind="job" id={job.id} saved={saved} className={TAP} /> : null}
         <ShareJobButton jobId={job.id} className={TAP} />
       </div>
+      {userId ? <ReportEntityButton entityKind="job" entityId={job.id} label="Report this role" /> : null}
       {canManage ? (
         <ManageTools>
           <Button variant="outline" className={TAP} asChild>
@@ -313,46 +321,61 @@ export function JobDetail({
     </div>
   );
 
+  const posted = postedAgo(job.createdAt);
+  const employerHref = organisation ? brandPublicHref(organisation.passportKind, organisation.slug) : null;
+
   return (
     <div className={cn(state === "open" && "pb-24 lg:pb-0")}>
-      <div className="grid gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-8 lg:gap-y-5">
-        <header className="min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 lg:col-start-1 lg:row-start-1">
-          <p className="type-micro text-brand">{organisation?.name ?? "Job"}</p>
-          <h1 className="type-display mt-1.5 break-words text-[1.65rem] sm:mt-2.5 sm:text-[2.35rem]">{job.title}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-2.5">
+      <RememberOpening id={job.id} title={job.title} href={`/jobs/${job.id}`} kind="job" place={job.city} />
+      <section className="relative mb-5 overflow-hidden rounded-[20px] bg-[#0b1224] px-5 py-7 text-white shadow-[0_24px_60px_-36px_rgba(11,18,36,0.9)] sm:px-8 sm:py-8">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(36,55,212,0.5),transparent_58%)]"
+          aria-hidden
+        />
+        <div className="relative">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
+            {employerHref && organisation ? (
+              <Link href={employerHref} className="hover:text-white">
+                {organisation.name}
+              </Link>
+            ) : (
+              "Open role"
+            )}
+          </p>
+          <h1 className="mt-2 max-w-3xl break-words font-display text-[clamp(1.9rem,3.6vw,2.85rem)] font-medium leading-[1.02] tracking-[-0.035em]">
+            {job.title}
+          </h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-7 text-white/72">
+            {[posted, job.city, employmentTypeLabel(job.employmentType)].filter(Boolean).join(" · ")}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <DemoBadge id={job.id} />
             <StatusBadge state={state} closed={Boolean(job.closedAt)} />
             {state === "applied" && appliedStatus ? (
               <Badge variant="primary">{applicationStatusLabel(appliedStatus)}</Badge>
             ) : null}
+            {job.salaryLabel ? (
+              <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[#0b1224]">{job.salaryLabel}</span>
+            ) : null}
+            {job.experienceLabel ? (
+              <span className="rounded-full border border-white/30 px-2.5 py-1 text-xs text-white">{job.experienceLabel}</span>
+            ) : null}
+            {job.easyApply && !job.closedAt ? (
+              <span className="rounded-full border border-white/30 px-2.5 py-1 text-xs text-white">Easy apply</span>
+            ) : null}
           </div>
+        </div>
+      </section>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <article className="min-w-0 space-y-6 rounded-[20px] border border-border bg-white p-5 sm:p-6">
           {facts.length > 0 ? (
-            <dl className="mt-3.5 flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border sm:mt-4">
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
               {facts.map((fact) => (
                 <Fact key={fact.label} icon={fact.icon} label={fact.label} value={fact.value} />
               ))}
             </dl>
           ) : null}
           <OpeningFitNote comparison={comparison} noun="role" />
-        </header>
-
-        <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Apply">
-          <div className="space-y-3 sm:space-y-4 lg:sticky lg:top-24">
-            {panel}
-            {organisation ? (
-              <div className="hidden lg:block">
-                <p className="type-micro mb-2">Posted by</p>
-                <DirectoryList>
-                  <DirectoryListItem>
-                    <CompanyCard org={organisation} />
-                  </DirectoryListItem>
-                </DirectoryList>
-              </div>
-            ) : null}
-          </div>
-        </aside>
-
-        <article className="min-w-0 space-y-4 sm:space-y-5 lg:col-start-1 lg:row-start-2">
           <ProseSection title="Overview">
             {job.description ? (
               <p className="whitespace-pre-line break-words">{job.description}</p>
@@ -419,13 +442,32 @@ export function JobDetail({
               <DirectoryList className="mt-3">
                 {similar.map((j) => (
                   <DirectoryListItem key={j.id}>
-                    <JobCard job={j} sharedSkills={sharedLabels(passportSkills, j.skills)} />
+                    <JobCard
+                      job={j}
+                      organisationName={organisationNames[j.organisationId]}
+                      sharedSkills={sharedLabels(passportSkills, j.skills)}
+                    />
                   </DirectoryListItem>
                 ))}
               </DirectoryList>
             </section>
           ) : null}
         </article>
+        <aside className="min-w-0" aria-label="Apply">
+          <div className="space-y-3 lg:sticky lg:top-24">
+            {panel}
+            {organisation ? (
+              <div className="hidden lg:block">
+                <p className="type-micro mb-2">Posted by</p>
+                <DirectoryList>
+                  <DirectoryListItem>
+                    <CompanyCard org={organisation} />
+                  </DirectoryListItem>
+                </DirectoryList>
+              </div>
+            ) : null}
+          </div>
+        </aside>
       </div>
 
       {state === "open" ? (
@@ -525,6 +567,7 @@ export function GigDetail({
           <SaveButton kind="gig" id={gig.id} saved={saved} className={TAP} />
         </div>
       ) : null}
+      {userId ? <ReportEntityButton entityKind="gig" entityId={gig.id} label="Report this gig" /> : null}
       {canManage ? (
         <ManageTools>
           <Button variant="outline" className={TAP} asChild>
@@ -570,54 +613,63 @@ export function GigDetail({
     </div>
   );
 
+  const posted = postedAgo(gig.createdAt);
+  const employerHref = organisation ? brandPublicHref(organisation.passportKind, organisation.slug) : null;
+
   return (
     <div className={cn(state === "open" && "pb-24 lg:pb-0")}>
-      <div className="mx-auto grid max-w-5xl gap-x-6 gap-y-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-8 lg:gap-y-5">
-        <header className="min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 lg:col-start-1 lg:row-start-1">
-          <p className="type-micro text-brand">Gig{gig.trade ? ` · ${gig.trade}` : ""}</p>
-          <h1 className="type-display mt-1.5 break-words text-[1.65rem] sm:mt-2.5 sm:text-[2.35rem]">{gig.title}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 sm:mt-2.5">
+      <RememberOpening id={gig.id} title={gig.title} href={`/gigs/${gig.id}`} kind="gig" place={gig.siteName} />
+      <section className="relative mb-5 overflow-hidden rounded-[20px] bg-[#0b1224] px-5 py-7 text-white shadow-[0_24px_60px_-36px_rgba(11,18,36,0.9)] sm:px-8 sm:py-8">
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(36,55,212,0.5),transparent_58%)]"
+          aria-hidden
+        />
+        <div className="relative">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">
+            {employerHref && organisation ? (
+              <Link href={employerHref} className="hover:text-white">
+                {organisation.name}
+              </Link>
+            ) : (
+              "Open gig"
+            )}
+          </p>
+          <h1 className="mt-2 max-w-3xl break-words font-display text-[clamp(1.9rem,3.6vw,2.85rem)] font-medium leading-[1.02] tracking-[-0.035em]">
+            {gig.title}
+          </h1>
+          <p className="mt-3 max-w-xl text-[15px] leading-7 text-white/72">
+            {[posted, gig.trade, gig.siteName].filter(Boolean).join(" · ")}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <DemoBadge id={gig.id} />
             <StatusBadge state={state} closed={Boolean(gig.closedAt)} />
             {state === "applied" && appliedStatus ? (
               <Badge variant="primary">{applicationStatusLabel(appliedStatus)}</Badge>
             ) : null}
+            {gig.payLabel ? (
+              <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-[#0b1224]">{gig.payLabel}</span>
+            ) : null}
+            {headline.filter((item) => item !== gig.payLabel).map((item) => (
+              <span key={item} className="rounded-full border border-white/30 px-2.5 py-1 text-xs text-white">
+                {item}
+              </span>
+            ))}
           </div>
-          {organisation ? (
-            <Link
-              href={`/org/${organisation.slug}`}
-              className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:mt-2.5 sm:min-h-0"
-            >
-              {organisation.name}
-            </Link>
-          ) : null}
-          {headline.length > 0 ? (
-            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
-              <CalendarDays className="size-4 text-muted-foreground" aria-hidden />
-              {headline.join(" · ")}
-            </p>
+        </div>
+      </section>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <article className="min-w-0 space-y-6 rounded-[20px] border border-border bg-white p-5 sm:p-6">
+          {facts.length > 0 ? (
+            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-4">
+              {facts.map((fact) => (
+                <div key={fact.label} className="min-w-0 bg-white px-3 py-3">
+                  <dt className="type-micro">{fact.label}</dt>
+                  <dd className="mt-1 break-words text-sm font-semibold text-foreground">{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
           ) : null}
           <OpeningFitNote comparison={comparison} noun="gig" />
-        </header>
-
-        <aside className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1" aria-label="Apply">
-          <div className="lg:sticky lg:top-24">{panel}</div>
-        </aside>
-
-        <article className="min-w-0 space-y-4 sm:space-y-5 lg:col-start-1 lg:row-start-2">
-          {facts.length > 0 && (
-            <section>
-              <h2 className="sr-only">Gig details</h2>
-              <dl className="flex flex-wrap gap-px overflow-hidden rounded-lg border border-border bg-border">
-                {facts.map((fact) => (
-                  <div key={fact.label} className="min-w-0 flex-1 basis-36 bg-white px-4 py-3.5">
-                    <dt className="type-micro">{fact.label}</dt>
-                    <dd className="mt-1 break-words text-sm font-semibold text-foreground">{fact.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
           <ProseSection title="Details">
             {gig.description ? (
               <p className="whitespace-pre-line break-words">{gig.description}</p>
@@ -626,6 +678,9 @@ export function GigDetail({
             )}
           </ProseSection>
         </article>
+        <aside className="min-w-0" aria-label="Apply">
+          <div className="lg:sticky lg:top-24">{panel}</div>
+        </aside>
       </div>
 
       {state === "open" ? (

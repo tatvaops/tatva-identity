@@ -18,6 +18,15 @@ export function vantageApiConfigured() {
   return Boolean(vantageApiBaseUrl() && process.env.VANTAGE_FORUM_READ_TOKEN?.trim());
 }
 
+/**
+ * True when IDENTITI can mint a signed Discuss hand-off JWT.
+ * Does not require the planned Vantage hub API (`VANTAGE_API_BASE_URL`) — that stays
+ * empty until Vantage ships partner hubs. Write token is inbound webhook only.
+ */
+export function discussHandoffConfigured() {
+  return Boolean(process.env.IDENTITI_FORUM_PRIVATE_KEY?.trim());
+}
+
 export function allowedReturnOrigins() {
   const extras = (process.env.VANTAGE_ALLOWED_RETURN_ORIGINS ?? "")
     .split(",")

@@ -22,6 +22,19 @@ export function brandPublicHref(kind: "service_brand" | "product_brand" | "other
   return `/companies/${slug}`;
 }
 
+/**
+ * When a brand URL does not match the record's kind, the path of the page that
+ * should show it. Null when this URL is already the right one.
+ */
+export function canonicalBrandPath(
+  requested: "service_brand" | "product_brand",
+  actual: "service_brand" | "product_brand" | "other",
+  slug: string,
+) {
+  if (actual === requested) return null;
+  return brandPublicHref(actual, slug);
+}
+
 export function isForumEntityType(value: string): value is ForumEntityType {
   return value === "service_brand" || value === "product_brand" || value === "product";
 }

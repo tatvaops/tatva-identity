@@ -193,6 +193,35 @@ export function FilteredDirectorySkeleton() {
   );
 }
 
+/** Cover tiles used by the public project directory. */
+export function ProjectGallerySkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading projects">
+      <SkeletonPulse className="h-28 w-full rounded-2xl" />
+      <div className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="hidden space-y-3 rounded-2xl border border-border bg-white p-4 lg:block">
+          <SkeletonPulse className="h-3 w-16" />
+          <SkeletonPulse className="h-10 w-full" />
+          <SkeletonPulse className="h-10 w-full" />
+          <SkeletonPulse className="h-10 w-full" />
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="overflow-hidden rounded-2xl border border-border bg-white">
+              <SkeletonPulse className="aspect-[16/10] w-full rounded-none" />
+              <div className="space-y-2 p-4">
+                <SkeletonPulse className="h-3 w-24" />
+                <SkeletonPulse className="h-4 w-3/4" />
+                <SkeletonPulse className="h-3 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DirectoryPageSkeleton({ action }: Readonly<{ action?: boolean }>) {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Loading page">

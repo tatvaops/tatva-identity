@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { formatDistanceToNow, isToday } from "date-fns";
 import { Bell, Briefcase, Hammer, MessageCircle, ShieldCheck, Users } from "lucide-react";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { markNotificationRead } from "@/lib/actions/growth";
+import { notificationMatches, type NotificationFilter } from "@/lib/domain/notification-inbox";
 import { cn } from "@/lib/utils";
 import type { NotificationRow } from "@/lib/types/identity";
 
@@ -37,7 +38,9 @@ function relativeTime(value: string) {
 
 export function NotificationsView({ items }: Readonly<{ items: NotificationRow[] }>) {
   const [, start] = useTransition();
+  const [filter, setFilter] = useState<NotificationFilter>("all");
   const unread = items.filter((item) => !item.readAt).length;
+  const shown = useMemo(() => items.filter((item) => notificationMatches(item, filter)), [items, filter]);
   if (items.length === 0) {
     return (
       <EmptyState
@@ -55,11 +58,35 @@ export function NotificationsView({ items }: Readonly<{ items: NotificationRow[]
     );
   }
 
-  const today = items.filter((item) => isToday(new Date(item.createdAt)));
-  const earlier = items.filter((item) => !isToday(new Date(item.createdAt)));
+  const today = shown.filter((item) => isToday(new Date(item.createdAt)));
+  const earlier = shown.filter((item) => !isToday(new Date(item.createdAt)));
+  const filters: { id: NotificationFilter; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "unread", label: unread > 0 ? `Unread ${unread}` : "Unread" },
+    { id: "opportunity", label: "Applications" },
+    { id: "network", label: "Network" },
+    { id: "message", label: "Messages" },
+    { id: "verification", label: "Verification" },
+  ];
 
   return (
     <div className="mx-auto max-w-2xl">
+      <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter notifications">
+        {filters.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={filter === item.id}
+            onClick={() => setFilter(item.id)}
+            className={cn(
+              "inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-medium",
+              filter === item.id ? "border-brand bg-secondary text-brand" : "border-border bg-white text-foreground",
+            )}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
       <p className="mb-2.5 text-sm text-text-secondary sm:mb-3.5" role="status">
         {unread > 0 ? (
           <>
@@ -69,8 +96,14 @@ export function NotificationsView({ items }: Readonly<{ items: NotificationRow[]
           "All caught up · newest first"
         )}
       </p>
-      <Group title="Today" rows={today} start={start} />
-      <Group title="Earlier" rows={earlier} start={start} />
+      {shown.length === 0 ? (
+        <EmptyState title="Nothing in this filter" body="Other updates are still in the full list." />
+      ) : (
+        <>
+          <Group title="Today" rows={today} start={start} />
+          <Group title="Earlier" rows={earlier} start={start} />
+        </>
+      )}
     </div>
   );
 }

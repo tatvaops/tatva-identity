@@ -613,12 +613,14 @@ export function AdminOrganisationMediaForm({
   organisationId,
   coverPath,
   logoPath,
+  website,
   categoryLabel,
   servingRegions,
 }: {
   organisationId: string;
   coverPath?: string | null;
   logoPath?: string | null;
+  website?: string | null;
   categoryLabel?: string | null;
   servingRegions?: string | null;
 }) {
@@ -635,6 +637,7 @@ export function AdminOrganisationMediaForm({
           const result = await adminSetOrganisationMedia(organisationId, {
             coverPath: String(form.get("coverPath") ?? ""),
             logoPath: String(form.get("logoPath") ?? ""),
+            website: String(form.get("website") ?? ""),
             categoryLabel: String(form.get("categoryLabel") ?? ""),
             servingRegions: String(form.get("servingRegions") ?? ""),
           });
@@ -648,6 +651,7 @@ export function AdminOrganisationMediaForm({
     >
       <AdminMediaField name="coverPath" label="Cover photo" defaultValue={coverPath} placeholder="https://… cover photo" />
       <AdminMediaField name="logoPath" label="Logo" defaultValue={logoPath} placeholder="https://… logo" />
+      <Input name="website" defaultValue={website ?? ""} placeholder="https:// brand website" aria-label="Website" inputMode="url" />
       <Input name="categoryLabel" defaultValue={categoryLabel ?? ""} placeholder="Category label" aria-label="Category label" />
       <Input name="servingRegions" defaultValue={servingRegions ?? ""} placeholder="Serving regions" aria-label="Serving regions" />
       <Button type="submit" size="sm" disabled={pending}>
@@ -662,10 +666,12 @@ export function AdminProfileMediaForm({
   profileId,
   avatarPath,
   coverPath,
+  website,
 }: {
   profileId: string;
   avatarPath?: string | null;
   coverPath?: string | null;
+  website?: string | null;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
@@ -680,6 +686,7 @@ export function AdminProfileMediaForm({
           const result = await adminSetProfileMedia(profileId, {
             avatarPath: String(form.get("avatarPath") ?? ""),
             coverPath: String(form.get("coverPath") ?? ""),
+            website: String(form.get("website") ?? ""),
           });
           if (!result.ok) setError(result.error);
           else {
@@ -691,8 +698,9 @@ export function AdminProfileMediaForm({
     >
       <AdminMediaField name="avatarPath" label="Portrait" defaultValue={avatarPath} placeholder="https://… portrait" />
       <AdminMediaField name="coverPath" label="Cover photo" defaultValue={coverPath} placeholder="https://… cover" />
+      <Input name="website" defaultValue={website ?? ""} placeholder="https:// personal or studio site" aria-label="Website" inputMode="url" />
       <Button type="submit" size="sm" disabled={pending}>
-        Save profile photos
+        Save photos and website
       </Button>
       <AdminFormError error={error} />
     </form>
@@ -774,6 +782,7 @@ export function AdminProductForm({
     category: string | null;
     description: string | null;
     photo_url: string | null;
+    youtube_url?: string | null;
     indicative_price_label: string | null;
   };
 }) {
@@ -796,6 +805,7 @@ export function AdminProductForm({
             category: String(form.get("category") ?? ""),
             description: String(form.get("description") ?? ""),
             photoUrl: String(form.get("photoUrl") ?? ""),
+            youtubeUrl: String(form.get("youtubeUrl") ?? ""),
             priceLabel: String(form.get("priceLabel") ?? ""),
           });
           if (!result.ok) setError(result.error);
@@ -811,6 +821,7 @@ export function AdminProductForm({
       <Input name="applicationFamily" defaultValue={product?.application_family ?? ""} placeholder="Application family" aria-label="Application family" />
       <Input name="category" defaultValue={product?.category ?? ""} placeholder="Category" aria-label="Category" />
       <AdminMediaField name="photoUrl" label="Product photo" defaultValue={product?.photo_url} placeholder="https://… product photo" />
+      <AdminMediaField name="youtubeUrl" label="Product video or link" kind="video" defaultValue={product?.youtube_url} />
       <Input name="priceLabel" defaultValue={product?.indicative_price_label ?? ""} placeholder="Indicative price" aria-label="Indicative price" />
       <Textarea name="description" defaultValue={product?.description ?? ""} placeholder="Description" className="min-h-16" aria-label="Description" />
       <Button type="submit" size="sm" disabled={pending}>

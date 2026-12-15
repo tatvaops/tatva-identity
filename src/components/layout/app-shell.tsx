@@ -17,6 +17,7 @@ import { useSession } from "@/components/providers/session-provider";
 import { useDictionary } from "@/components/providers/locale-provider";
 import { Wordmark } from "@/components/brand/identiti-mark";
 import { SkipLink } from "@/components/layout/page-nav";
+import { CommandPalette } from "@/features/command/command-palette";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { signOut } from "@/lib/actions/network";
 import { cn } from "@/lib/utils";
@@ -51,7 +52,7 @@ function notificationsLabel(label: string, unread: number) {
 export function GlobalHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { profile, userId, isPlatformAdmin, unreadNotificationCount } = useSession();
+  const { profile, userId, isPlatformAdmin, unreadNotificationCount, unreadMessageCount } = useSession();
   const copy = useDictionary();
   const profileHref = profile
     ? profile.occupationMode === "blue_collar" || profile.occupationMode === "contractor"
@@ -79,9 +80,9 @@ export function GlobalHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 pt-[env(safe-area-inset-top)]">
-      <div className="page-wrap px-2 pt-2 sm:px-4 sm:pt-2.5">
-        <div className="chrome-float flex h-12 min-w-0 items-center gap-2 rounded-[20px] px-3 sm:h-[3.25rem] sm:gap-3.5 sm:px-4">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-white/92 pt-[env(safe-area-inset-top)] shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
+      <div className="page-wrap">
+        <div className="flex h-14 min-w-0 items-center gap-2.5 px-3 sm:gap-3.5 sm:px-4">
           <Wordmark />
           <nav className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex" aria-label="Primary">
             {primary.map((item) => {
@@ -120,17 +121,20 @@ export function GlobalHeader() {
           <Link
             href="/search"
             className="grid size-11 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground md:size-9"
-            aria-label={copy.search}
+            aria-label={`${copy.search}. Press slash to open search, or Control K to jump.`}
           >
             <Search className="size-4" aria-hidden />
           </Link>
           {userId ? (
             <Link
               href="/messages"
-              className="hidden size-9 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground md:grid"
-              aria-label="Messages"
+              className="relative hidden size-9 place-items-center text-muted-foreground transition-colors hover:bg-surface-muted hover:text-foreground md:grid"
+              aria-label={unreadMessageCount > 0 ? `Messages, ${unreadMessageCount} unread` : "Messages"}
             >
               <MessageCircle className="size-4" aria-hidden />
+              {unreadMessageCount > 0 ? (
+                <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-brand" aria-hidden />
+              ) : null}
             </Link>
           ) : null}
           <Link
@@ -216,6 +220,9 @@ export function GlobalHeader() {
                   <Link href="/applications">{copy.applications}</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
+                  <Link href="/reports">Reports you filed</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
                   <Link href="/saved">Saved</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
@@ -261,6 +268,7 @@ export function GlobalHeader() {
 
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const { unreadMessageCount } = useSession();
   const items = [
     { href: "/", label: "Discover", icon: Building2, match: (path: string) => path === "/" },
     {
@@ -298,11 +306,14 @@ export function MobileBottomNav() {
                 href={item.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  "relative flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   active && "text-foreground",
                 )}
               >
                 <item.icon className={cn("size-5", active && "text-brand")} aria-hidden />
+                {item.href === "/messages" && unreadMessageCount > 0 ? (
+                  <span className="absolute right-[30%] top-2 size-1.5 rounded-full bg-brand" aria-hidden />
+                ) : null}
                 <span className={cn(active && "font-semibold")}>{item.label}</span>
               </Link>
             </li>
@@ -361,22 +372,60 @@ export function DesktopSidebar({ children }: Readonly<{ children: React.ReactNod
   return <aside className="hidden space-y-3 lg:block">{children}</aside>;
 }
 
+const FOOTER_LINKS: [string, string][] = [
+  ["/professionals", "Professionals"],
+  ["/gig-workers", "Gig workers"],
+  ["/service-brands", "Service brands"],
+  ["/projects", "Projects"],
+  ["/journals", "Journals"],
+  ["/careers", "Careers"],
+  ["/forums", "Forum"],
+];
+
+function SiteFooter() {
+  return (
+    <footer className="mt-4 border-t border-border/80 bg-white/70">
+      <div className="page-wrap flex flex-col gap-4 px-4 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-7">
+        <div>
+          <p className="font-display text-lg tracking-[-0.03em] text-foreground">Tatva IDENTITI</p>
+          <p className="mt-1 max-w-sm text-sm leading-6 text-muted-foreground">
+            Professional identity and labelled proof for the built world.
+          </p>
+        </div>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-4 gap-y-2">
+          {FOOTER_LINKS.map(([href, label]) => (
+            <Link
+              key={href}
+              href={href}
+              className="inline-flex min-h-11 items-center text-sm font-medium text-foreground/75 hover:text-brand sm:min-h-0"
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </footer>
+  );
+}
+
 export function AppShell({ children, bleed = false }: Readonly<{ children: React.ReactNode; bleed?: boolean }>) {
   const copy = useDictionary();
   return (
     <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <SkipLink label={copy.skip} />
       <GlobalHeader />
+      <CommandPalette />
       <main
         id="main-content"
         tabIndex={-1}
         className={cn(
           "min-w-0 focus:outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300",
-          bleed ? "w-full" : "page-wrap px-3 py-3.5 sm:py-4 md:px-6 md:py-5",
+          bleed ? "w-full" : "page-wrap px-4 py-6 sm:py-7 md:px-6 md:py-8",
         )}
       >
         {children}
       </main>
+      {bleed ? null : <SiteFooter />}
       <MobileBottomNav />
     </div>
   );

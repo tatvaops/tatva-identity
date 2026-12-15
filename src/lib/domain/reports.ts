@@ -23,6 +23,12 @@ export function isReportEntityKind(value: unknown): value is ReportEntityKind {
   return typeof value === "string" && (REPORT_ENTITY_KINDS as readonly string[]).includes(value);
 }
 
+export function reportStatusLabel(status: string) {
+  if (status === "actioned") return "Actioned";
+  if (status === "dismissed") return "Dismissed";
+  return "Open";
+}
+
 export function isReportResolution(value: unknown): value is "actioned" | "dismissed" {
   return value === "actioned" || value === "dismissed";
 }

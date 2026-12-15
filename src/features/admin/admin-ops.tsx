@@ -26,12 +26,14 @@ export function AdminHealthStrip({ chips }: Readonly<{ chips: AdminHealthChip[] 
             key={chip.id}
             href={chip.href}
             className={cn(
-              "rounded-md border px-3 py-2.5 transition-colors hover:bg-surface-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              chip.ok ? "border-border bg-white" : "border-warning/35 bg-warning/5",
+              "rounded-2xl border px-4 py-3.5 shadow-[var(--shadow-xs)] transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-[var(--shadow-md)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              chip.ok ? "border-border bg-white" : "border-warning/35 bg-warning/10",
             )}
           >
-            <p className="type-micro">{chip.label}</p>
-            <p className={cn("mt-0.5 text-sm font-semibold tabular-nums", !chip.ok && "text-amber-950")}>{chip.value}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{chip.label}</p>
+            <p className={cn("mt-1.5 font-display text-xl font-medium tracking-[-0.03em] tabular-nums", !chip.ok && "text-amber-950")}>
+              {chip.value}
+            </p>
           </Link>
         ))}
       </div>

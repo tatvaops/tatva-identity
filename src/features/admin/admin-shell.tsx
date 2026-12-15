@@ -58,8 +58,8 @@ function AdminNavLinks({
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "block px-3 py-1.5 text-sm text-ops-rail-fg/70 hover:bg-white/10 hover:text-ops-rail-fg",
-                  active && "bg-white/10 text-ops-rail-fg",
+                  "block rounded-xl px-3 py-2 text-sm text-ops-rail-fg/70 hover:bg-white/10 hover:text-ops-rail-fg",
+                  active && "bg-white/10 text-ops-rail-fg shadow-[inset_3px_0_0_#ff8a5c]",
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
@@ -148,14 +148,16 @@ export function AdminShell({
   children: ReactNode;
 }>) {
   const pathname = usePathname();
+  const current = ADMIN_NAV.find((item) => isActive(pathname, item.href));
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-[#f4f0ea]">
       <SkipLink label="Skip to operations content" />
       <div className="flex min-h-screen">
-        <aside className="ops-rail hidden w-64 shrink-0 border-r border-ops-rail-border lg:flex lg:flex-col">
-          <div className="border-b border-ops-rail-border px-4 py-4">
-            <p className="type-micro text-ops-rail-muted">Control room</p>
-            <p className="mt-1 text-sm font-semibold tracking-[0.12em] text-ops-rail-fg">IDENTITI</p>
+        <aside className="ops-rail hidden w-72 shrink-0 border-r border-ops-rail-border lg:flex lg:flex-col">
+          <div className="border-b border-ops-rail-border px-5 py-5">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ops-rail-muted">Tatva</p>
+            <p className="mt-1 font-display text-2xl font-medium tracking-[-0.03em] text-ops-rail-fg">IDENTITI</p>
+            <p className="mt-1 text-xs text-ops-rail-faint">Operations</p>
           </div>
           <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
             <AdminNavLinks pathname={pathname} badges={badges} />
@@ -163,12 +165,15 @@ export function AdminShell({
           <div className="border-t border-ops-rail-border p-4 text-xs text-ops-rail-muted">{AUDIT_NOTE}</div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4">
+          <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/80 bg-white/90 px-4 backdrop-blur-md sm:px-6">
             <AdminMobileMenu pathname={pathname} badges={badges} />
             <div className="hidden sm:block lg:hidden">
               <Wordmark compact />
             </div>
-            <p className="hidden text-sm font-medium text-muted-foreground lg:block">Platform operations</p>
+            <div className="hidden min-w-0 lg:block">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Control room</p>
+              <p className="truncate text-sm font-semibold text-foreground">{current?.label ?? "Operations"}</p>
+            </div>
             <div className="ml-auto flex items-center gap-3">
               <AdminJumpPalette choices={choices} />
               <Link href="/feed" className="text-sm font-medium text-ops-link hover:underline">

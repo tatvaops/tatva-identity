@@ -1,17 +1,19 @@
 "use client";
 
 import { useId, useRef, useState, useTransition } from "react";
-import { Award, Briefcase, Flag, FolderKanban, ImageIcon, MessageSquare, ThumbsUp, Trash2, Video } from "lucide-react";
+import { Award, Briefcase, FolderKanban, ImageIcon, MessageSquare, ThumbsUp, Trash2, Video } from "lucide-react";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useSession } from "@/components/providers/session-provider";
-import { addComment, createPost, deleteOwnPost, reportPost, togglePostReaction } from "@/lib/actions/network";
+import { addComment, createPost, deleteOwnPost, togglePostReaction } from "@/lib/actions/network";
+import { ReportEntityButton } from "@/components/identity/safety-actions";
 import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
+import { classificationLabel } from "@/lib/domain/classification";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { Post, PostComment, PublicProfile } from "@/lib/types/identity";
@@ -336,7 +338,7 @@ export function PostCard({
   const [pending, start] = useTransition();
   const commentRef = useRef<HTMLTextAreaElement>(null);
   const when = relativeTime(post.createdAt);
-  const subtitle = [author?.headline, author?.classification].filter(Boolean).join(" · ");
+  const subtitle = [author?.headline, classificationLabel(author?.classification)].filter(Boolean).join(" · ");
   return (
     <article className="rounded-lg border border-border bg-white px-3 py-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-400 sm:px-4 sm:py-3.5">
       <header className="flex gap-2.5 sm:gap-3">
@@ -454,29 +456,8 @@ export function PostCard({
             Delete
           </Button>
         ) : null}
-        {userId ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className={ACTION}
-            disabled={pending}
-            onClick={() => {
-              if (!window.confirm("Report this post to platform operators?")) return;
-              start(async () => {
-                const result = await reportPost(post.id, "inappropriate");
-                if (!result.ok) {
-                  setError(result.error);
-                  return;
-                }
-                setError(null);
-                router.refresh();
-              });
-            }}
-          >
-            <Flag aria-hidden />
-            Report
-          </Button>
+        {userId && userId !== post.authorProfileId ? (
+          <ReportEntityButton entityKind="post" entityId={post.id} label="Report" />
         ) : null}
       </div>
 

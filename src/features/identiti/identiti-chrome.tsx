@@ -30,7 +30,7 @@ export function ProfileCover({ src, className }: { src?: string | null; classNam
   const image = publicMediaUrl(src);
   return (
     <div
-      className={cn("relative h-24 overflow-hidden border-b border-border bg-surface-muted sm:h-32 lg:h-40", className)}
+      className={cn("relative h-36 overflow-hidden border-b border-border bg-surface-muted sm:h-48 lg:h-60", className)}
       aria-hidden
     >
       <div className="absolute inset-0" style={COVER_FALLBACK} />
@@ -75,12 +75,12 @@ export function IdentityHeader({
     >
       <ProfileCover src={cover} />
       <div className="px-3.5 pb-3.5 sm:px-5 sm:pb-4 lg:px-6 lg:pb-5">
-        <div className="relative -mt-9 sm:-mt-11">{avatar}</div>
-        <div className="mt-2 flex flex-wrap items-center gap-2 sm:mt-3">
-          <p className="type-micro text-brand">{eyebrow}</p>
+        <div className="relative -mt-12 sm:-mt-14">{avatar}</div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow}</p>
           <DemoBadge id={demoId} />
         </div>
-        <h1 className="type-display mt-1.5 break-words text-[1.4rem] text-foreground sm:mt-1.5 sm:text-[1.75rem] lg:text-[1.95rem]">
+        <h1 className="mt-2 break-words font-display text-[clamp(1.85rem,3.5vw,2.75rem)] font-medium leading-[1.02] tracking-[-0.035em] text-foreground">
           {title}
         </h1>
         {headline ? (

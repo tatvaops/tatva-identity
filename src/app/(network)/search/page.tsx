@@ -1,5 +1,6 @@
 import { SearchView, type SearchEntity } from "@/features/search/search-view";
-import { PageHeader } from "@/components/ui/section";
+import { RecentSearches } from "@/features/search/recent-searches";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 
 export default async function SearchPage({
   searchParams,
@@ -21,11 +22,12 @@ export default async function SearchPage({
   const entity = allowed.includes(type as SearchEntity) ? (type as SearchEntity) : "all";
   return (
     <div>
-      <PageHeader
-        eyebrow="IDENTITI"
-        title="Search"
-        body="People, companies, service brands, product brands, projects, jobs, gigs and services."
+      <DirectoryMasthead
+        micro="Search"
+        title="Search the network"
+        body="People, companies, brands, projects, jobs, gigs, services and posts."
       />
+      <RecentSearches query={q ?? ""} />
       <SearchView initialQuery={q ?? ""} entity={entity} />
     </div>
   );

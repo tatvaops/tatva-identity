@@ -5,17 +5,18 @@ import {
   DirectoryList,
   DirectoryListItem,
   DirectoryMeta,
-  DirectoryTrailing,
   DIRECTORY_ABOVE,
-  DIRECTORY_ROW_LINKED,
   DIRECTORY_STRETCH,
   DIRECTORY_TITLE,
 } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { InitialsAvatar } from "@/components/identity/visuals";
+import { PhotoFrame } from "@/components/identity/media-photo";
 import { AvailabilityBadge } from "@/components/identity/verification";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 import { FilterDrawer } from "@/components/layout/filter-drawer";
 import { PageNav } from "@/components/layout/page-nav";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
@@ -89,13 +90,7 @@ export function PassportDirectoryHero({
   title,
   body,
 }: Readonly<{ micro: string; title: string; body: string }>) {
-  return (
-    <section className="passport-directory-hero relative mb-4 overflow-hidden rounded-lg px-4 py-4 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:mb-5 sm:px-5 sm:py-4">
-      <p className="type-micro text-white/55">{micro}</p>
-      <h1 className="type-display mt-1 max-w-2xl text-[1.35rem] text-white sm:text-[1.55rem]">{title}</h1>
-      <p className="mt-1.5 max-w-xl text-sm leading-6 text-white/70">{body}</p>
-    </section>
-  );
+  return <DirectoryMasthead micro={micro} title={title} body={body} />;
 }
 
 /** Title, intro, and a one-line summary of what is showing. Sits above the filter column so phones read it first. */
@@ -356,13 +351,16 @@ export function GigWorkerDirectory({
             }
           />
         ) : (
-          <DirectoryList>
+          <ul
+            aria-label="Gig workers"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5 xl:grid-cols-3"
+          >
             {workers.map((person) => (
-              <DirectoryListItem key={person.id}>
-                <GigWorkerCard person={person} photoCount={(portfolios[person.id] ?? []).length} />
-              </DirectoryListItem>
+              <li key={person.id} className="min-w-0">
+                <GigWorkerTile person={person} photos={portfolios[person.id] ?? []} />
+              </li>
             ))}
-          </DirectoryList>
+          </ul>
         )}
         <PageNav
           path={path}
@@ -377,41 +375,84 @@ export function GigWorkerDirectory({
   );
 }
 
-function GigWorkerCard({ person, photoCount }: Readonly<{ person: PublicProfile; photoCount: number }>) {
+function GigWorkerTile({
+  person,
+  photos,
+}: Readonly<{
+  person: PublicProfile;
+  photos: { image_url: string; caption: string | null }[];
+}>) {
   const facts = publicCardFacts(person);
+  const href = personPublicHref(person.handle, person.occupationMode);
+  const thumbs = photos.slice(0, 3);
+  const hue = hueFromId(person.id);
+  const mark = facts.trade || initialsFromName(person.fullName);
+
   return (
-    <article className={DIRECTORY_ROW_LINKED}>
-      <InitialsAvatar
-        initials={initialsFromName(person.fullName)}
-        hue={hueFromId(person.id)}
-        size={40}
-        src={person.avatarPath}
-      />
-      <div className="min-w-0 flex-1">
-        <h2 className="min-w-0">
-          <Link
-            href={personPublicHref(person.handle, person.occupationMode)}
-            className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}
-          >
-            {person.fullName}
-          </Link>
-        </h2>
-        {person.headline ? (
-          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{person.headline}</p>
-        ) : null}
-        <DirectoryMeta
-          items={[
-            facts.city,
-            facts.trade,
-            photoCount > 0 ? `${photoCount} site ${photoCount === 1 ? "photo" : "photos"}` : null,
-          ]}
+    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-200 hover:border-border-strong hover:shadow-[var(--shadow-md)] motion-reduce:transition-none active:scale-[0.997] motion-reduce:active:scale-100">
+      {thumbs.length > 0 ? (
+        <div
+          className={cn(
+            "grid gap-px border-b border-border bg-border",
+            thumbs.length === 1 && "grid-cols-1",
+            thumbs.length === 2 && "grid-cols-2",
+            thumbs.length >= 3 && "grid-cols-3",
+          )}
+        >
+          {thumbs.map((photo) => (
+            <PhotoFrame
+              key={photo.image_url}
+              src={photo.image_url}
+              alt={photo.caption || `${person.fullName} site photo`}
+              className="aspect-[4/3] w-full"
+              fallbackLabel={initialsFromName(person.fullName)}
+              fallbackHue={hue}
+              fallbackTone="workshop"
+            />
+          ))}
+        </div>
+      ) : (
+        <PhotoFrame
+          src={null}
+          alt={`${person.fullName} site work`}
+          className="aspect-[21/9] w-full border-b border-border"
+          fallbackLabel={mark}
+          fallbackHue={hue}
+          fallbackTone="workshop"
         />
-        <div className={cn("mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-2.5 p-3.5 sm:p-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <InitialsAvatar
+            initials={initialsFromName(person.fullName)}
+            hue={hue}
+            size={48}
+            src={person.avatarPath}
+            className="ring-2 ring-white"
+          />
+          <div className="min-w-0 flex-1">
+            <h2 className="min-w-0">
+              <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "text-[16px]")}>
+                {person.fullName}
+              </Link>
+            </h2>
+            {person.headline ? (
+              <p className="mt-0.5 line-clamp-2 text-sm leading-5 text-text-secondary">{person.headline}</p>
+            ) : null}
+            <DirectoryMeta items={[facts.city, facts.trade]} className="mt-1" />
+          </div>
+        </div>
+        <div className={cn("mt-auto flex flex-wrap items-center gap-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={person.id} />
+          {facts.trade ? <Badge variant="outline">{facts.trade}</Badge> : null}
           {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
+          {thumbs.length > 0 ? (
+            <span className="type-meta text-muted-foreground">
+              {thumbs.length} site {thumbs.length === 1 ? "photo" : "photos"}
+            </span>
+          ) : null}
         </div>
       </div>
-      <DirectoryTrailing />
     </article>
   );
 }

@@ -17,6 +17,7 @@ import {
   DirectoryTrailing,
 } from "@/components/cards/directory-list";
 import { flagsFromProfile, headerFlags } from "@/lib/domain/verification";
+import { classificationLabel } from "@/lib/domain/classification";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { audienceAllows, publicViewer } from "@/lib/domain/visibility";
@@ -79,7 +80,7 @@ export function publicCardFacts(profile: PublicProfile) {
     city: locationPublic ? profile.city : null,
     availability:
       availabilityPublic && profile.availabilityStatus !== "not_looking" ? profile.availabilityStatus : null,
-    trade: profile.classification ?? (availabilityPublic ? profile.preferredRoles[0] ?? null : null),
+    trade: classificationLabel(profile.classification) ?? (availabilityPublic ? profile.preferredRoles[0] ?? null : null),
   };
 }
 
@@ -106,6 +107,18 @@ export function CardMeta({
 
 function humanize(value: string) {
   return value.replaceAll("_", " ");
+}
+
+const EMPLOYMENT_LABEL: Record<string, string> = {
+  permanent: "Permanent",
+  contract: "Contract",
+  part_time: "Part time",
+  temporary: "Temporary",
+  internship: "Internship",
+};
+
+function employmentLabel(value: string) {
+  return EMPLOYMENT_LABEL[value] ?? humanize(value);
 }
 
 export function PersonCard({
@@ -160,15 +173,16 @@ export function CompanyCard({ org }: { org: Organisation; following?: boolean })
       <InitialsAvatar
         initials={initialsFromName(org.name)}
         hue={250}
-        size={40}
-        className="rounded-md"
+        size={52}
+        className="rounded-xl"
         src={org.logoPath}
       />
       <div className="min-w-0 flex-1">
-        <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
+        <p className="type-micro truncate text-brand">{organisationTypeLabel(org.type)}</p>
+        <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5")}>
           {org.name}
         </Link>
-        <DirectoryMeta items={[organisationTypeLabel(org.type), org.industry, org.city]} />
+        <DirectoryMeta items={[org.industry, org.city]} />
         {org.tagline ? <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{org.tagline}</p> : null}
         <div className={cn("mt-1.5 empty:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={org.id} />
@@ -191,7 +205,9 @@ export function CareerJobRow({
   hrefBase?: "/jobs" | "/careers";
   sharedSkills?: string[];
 }>) {
-  const meta = [job.city, humanize(job.employmentType), job.experienceLabel, job.salaryLabel].filter(Boolean);
+  const facts = [job.city, employmentLabel(job.employmentType), job.experienceLabel, job.salaryLabel].filter(
+    (item): item is string => Boolean(item),
+  );
   return (
     <Link
       href={`${hrefBase}/${job.id}`}
@@ -202,7 +218,15 @@ export function CareerJobRow({
         <p className="mt-1 break-words text-base font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-lg">
           {job.title}
         </p>
-        {meta.length > 0 ? <p className="mt-1 text-sm leading-6 text-muted-foreground sm:mt-1.5">{meta.join(" · ")}</p> : null}
+        {facts.length > 0 ? (
+          <ul className="mt-2 flex flex-wrap gap-1.5">
+            {facts.map((fact, index) => (
+              <li key={`${index}-${fact}`} className="rounded-full border border-border bg-white px-2 py-0.5 text-xs text-text-secondary">
+                {fact}
+              </li>
+            ))}
+          </ul>
+        ) : null}
         {job.skills.length > 0 ? (
           <p className="mt-1 line-clamp-1 text-sm text-text-secondary sm:mt-1.5">
             Skills: {job.skills.slice(0, 5).join(", ")}
@@ -249,17 +273,21 @@ export function JobCard({
         <Link href={`${hrefBase}/${job.id}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5")}>
           {job.title}
         </Link>
-        <DirectoryMeta
-          items={[
-            job.city,
-            humanize(job.employmentType),
-            job.experienceLabel,
-            job.salaryLabel,
-            job.skills.length > 0
-              ? `${job.skills.slice(0, 3).join(", ")}${job.skills.length > 3 ? ` +${job.skills.length - 3}` : ""}`
-              : null,
-          ]}
-        />
+        <ul className={cn("mt-2 flex flex-wrap gap-1.5", DIRECTORY_ABOVE)}>
+          {[job.city, employmentLabel(job.employmentType), job.experienceLabel, job.salaryLabel]
+            .filter((item): item is string => Boolean(item))
+            .map((fact, index) => (
+              <li key={`${index}-${fact}`} className="rounded-full border border-border bg-white px-2 py-0.5 text-xs text-text-secondary">
+                {fact}
+              </li>
+            ))}
+        </ul>
+        {job.skills.length > 0 ? (
+          <p className={cn("mt-1.5 line-clamp-1 text-xs text-text-secondary", DIRECTORY_ABOVE)}>
+            {job.skills.slice(0, 4).join(", ")}
+            {job.skills.length > 4 ? ` +${job.skills.length - 4}` : ""}
+          </p>
+        ) : null}
         {sharedSkills.length > 0 ? (
           <p className="mt-1 text-xs text-text-secondary">
             Overlaps your passport: {sharedSkills.slice(0, 3).join(", ")}
@@ -285,26 +313,32 @@ export function GigCard({
   organisationName?: string;
   sharedSkills?: string[];
 }) {
-  const when = [gig.startLabel, gig.duration].filter(Boolean).join(" · ");
   const where = [gig.siteName, gig.distanceKm != null ? `${gig.distanceKm} km` : null].filter(Boolean).join(" · ");
+  const facts = [
+    gig.trade,
+    gig.shiftLabel,
+    gig.seats != null ? `${gig.seats} ${gig.seats === 1 ? "seat" : "seats"}` : null,
+    gig.duration ? humanize(gig.duration) : null,
+    gig.startLabel,
+    where,
+  ].filter((item): item is string => Boolean(item));
   return (
     <article className={DIRECTORY_ROW_LINKED}>
       <div className="min-w-0 flex-1">
-        <p className="type-micro text-brand">Gig</p>
-        <Link href={`/gigs/${gig.id}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5")}>
+        <p className="type-micro truncate text-brand">{organisationName ?? "Organisation"}</p>
+        <Link href={`/gigs/${gig.id}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5 whitespace-normal")}>
           {gig.title}
         </Link>
-        {gig.payLabel ? <p className="mt-0.5 text-sm font-semibold text-foreground">{gig.payLabel}</p> : null}
-        <DirectoryMeta
-          items={[
-            gig.trade,
-            gig.shiftLabel,
-            gig.seats != null ? `${gig.seats} ${gig.seats === 1 ? "seat" : "seats"}` : null,
-            when,
-            where,
-            organisationName,
-          ]}
-        />
+        {facts.length > 0 ? (
+          <ul className={cn("mt-2 flex flex-wrap gap-1.5", DIRECTORY_ABOVE)}>
+            {facts.map((fact, index) => (
+              <li key={`${index}-${fact}`} className="rounded-full border border-border bg-white px-2 py-0.5 text-xs text-text-secondary">
+                {fact}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {gig.payLabel ? <p className={cn("mt-2 text-sm font-semibold text-foreground", DIRECTORY_ABOVE)}>{gig.payLabel}</p> : null}
         {sharedSkills.length > 0 ? (
           <p className="mt-1 text-xs text-text-secondary">
             Names a skill from your passport: {sharedSkills.join(", ")}
@@ -350,16 +384,17 @@ export function ServiceCard({ service }: { service: OrgService }) {
     : null;
   return (
     <article className={href ? DIRECTORY_ROW_LINKED : DIRECTORY_ROW}>
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface-muted text-brand">
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-brand">
         <Building2 className="size-5" aria-hidden />
       </div>
       <div className="min-w-0 flex-1">
+        {service.organisationName ? <p className="type-micro truncate text-brand">{service.organisationName}</p> : null}
         {href ? (
-          <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
+          <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "mt-0.5")}>
             {service.name}
           </Link>
         ) : (
-          <p className={DIRECTORY_TITLE}>{service.name}</p>
+          <p className={cn(DIRECTORY_TITLE, "mt-0.5")}>{service.name}</p>
         )}
         {service.description ? (
           <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{service.description}</p>
@@ -368,7 +403,6 @@ export function ServiceCard({ service }: { service: OrgService }) {
           items={[
             service.pricingModel,
             service.locations.length > 0 ? service.locations.slice(0, 3).join(" · ") : null,
-            service.organisationName,
           ]}
         />
       </div>

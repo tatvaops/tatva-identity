@@ -5,6 +5,7 @@ import { AdminHeader, AdminSectionNav, adminDate } from "@/features/admin/admin-
 import { AdminActionButton } from "@/features/admin/admin-action";
 import { AdminCreateCertificationForm, AdminCreateExperienceForm, AdminEditPersonForm } from "@/features/admin/admin-create-forms";
 import { AdminCertificationState, AdminPortfolioForm, AdminProfileMediaForm, AdminReviewForm, AdminSkillFactForm, AdminSupervisorReviewForm } from "@/features/admin/admin-forms";
+import { occupationLabel } from "@/lib/domain/classification";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { verificationApproval, verificationKindLabel } from "@/features/admin/admin-trust";
 import { Card } from "@/components/ui/card";
@@ -56,7 +57,8 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
           <p className="mt-4 text-sm text-muted-foreground">{profile.headline || profile.about || "No headline yet."}</p>
           <p className="mt-2 text-xs text-muted-foreground">
             {profile.city}
-            {profile.state ? `, ${profile.state}` : ""} · {profile.occupation_mode ?? "—"} · joined {adminDate(profile.created_at)}
+            {profile.state ? `, ${profile.state}` : ""} · {occupationLabel(profile.occupation_mode) ?? "—"} · joined{" "}
+            {adminDate(profile.created_at)}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <AdminActionButton
@@ -108,7 +110,12 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
           </div>
           <div className="mt-5 border-t border-border pt-4">
             <p className="mb-2 text-sm font-semibold">Public photos</p>
-            <AdminProfileMediaForm profileId={profile.id} avatarPath={profile.avatar_path} coverPath={profile.cover_path} />
+            <AdminProfileMediaForm
+              profileId={profile.id}
+              avatarPath={profile.avatar_path}
+              coverPath={profile.cover_path}
+              website={profile.website}
+            />
           </div>
         </Card>
         <Card id="verifications" className="scroll-mt-24 p-5">

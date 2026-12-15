@@ -10,6 +10,8 @@ import { getOrganisationsByIds, listGigs, listJobs } from "@/lib/data/network";
 import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
 import { hardDirectoryError } from "@/lib/data/query";
 import { pageSkillOverlapSummary } from "@/lib/domain/opening-fit";
+import { employmentTypeLabel } from "@/lib/domain/opening-filters";
+import { RecentOpenings } from "@/features/jobs/recent-openings";
 
 const PAGE_SIZE = 24;
 
@@ -63,33 +65,29 @@ function ActiveFilters({ items, clearHref }: Readonly<{ items: (string | undefin
   );
 }
 
-const EMPLOYMENT_LABEL: Record<string, string> = {
-  permanent: "Permanent",
-  contract: "Contract",
-  part_time: "Part time",
-  temporary: "Temporary",
-  internship: "Internship",
-};
-
 export async function JobsView({
   city,
   employmentType,
+  query,
+  easyApply = false,
   page = 1,
   basePath = "/jobs",
 }: Readonly<{
   city?: string;
   employmentType?: string;
+  query?: string;
+  easyApply?: boolean;
   page?: number;
   basePath?: "/jobs" | "/careers";
 }>) {
   const [jobs, viewer] = await Promise.all([
-    listJobs({ city, employmentType }, { page, pageSize: PAGE_SIZE }),
+    listJobs({ city, employmentType, query, easyApply }, { page, pageSize: PAGE_SIZE }),
     loadViewerOpening(),
   ]);
   const orgRows = await getOrganisationsByIds(jobs.data.map((j) => j.organisationId));
   const orgById = new Map(orgRows.map((org) => [org.id, org]));
   const isCareers = basePath === "/careers";
-  const filtered = Boolean(city?.trim() || employmentType);
+  const filtered = Boolean(city?.trim() || employmentType || query?.trim() || easyApply);
   const overlaps = jobs.data.map(
     (job) => comparisonForListing(viewer, { labels: job.skills, place: job.city }).sharedLabels,
   );
@@ -108,6 +106,9 @@ export async function JobsView({
             </p>
           }
         >
+          <FilterField id="job-query" label="Role">
+            <Input id="job-query" name="q" defaultValue={query} placeholder="Title or city" className="h-11 sm:h-10" />
+          </FilterField>
           <FilterField id="job-city" label="City">
             <Input id="job-city" name="city" defaultValue={city} placeholder="Any city" className="h-11 sm:h-10" />
           </FilterField>
@@ -121,6 +122,10 @@ export async function JobsView({
               <option value="internship">Internship</option>
             </select>
           </FilterField>
+          <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
+            <input type="checkbox" name="easy" value="1" defaultChecked={easyApply} className="size-4 accent-brand" />
+            Easy apply only
+          </label>
           <button type="submit" className={SUBMIT_CLASS}>
             Apply filters
           </button>
@@ -128,8 +133,14 @@ export async function JobsView({
       </FilterDrawer>
       <div className="min-w-0 space-y-3">
         <QueryNotice configured={jobs.meta.configured} error={hardDirectoryError(jobs.meta, jobs.data.length)} />
+        <RecentOpenings />
         <ActiveFilters
-          items={[city, employmentType ? EMPLOYMENT_LABEL[employmentType] ?? employmentType : undefined]}
+          items={[
+            query,
+            city,
+            employmentType ? employmentTypeLabel(employmentType) : undefined,
+            easyApply ? "Easy apply" : undefined,
+          ]}
           clearHref={basePath}
         />
         {showFit ? (
@@ -187,20 +198,35 @@ export async function JobsView({
             ))}
           </DirectoryList>
         )}
-        <PageNav path={basePath} page={page} hasMore={jobs.data.length === PAGE_SIZE} params={{ city, type: employmentType }} />
+        <PageNav
+          path={basePath}
+          page={page}
+          hasMore={jobs.data.length === PAGE_SIZE}
+          params={{ city, type: employmentType, q: query, easy: easyApply ? "1" : undefined }}
+        />
       </div>
     </div>
   );
 }
 
-export async function GigsView({ city, trade, page = 1 }: { city?: string; trade?: string; page?: number }) {
+export async function GigsView({
+  city,
+  trade,
+  query,
+  page = 1,
+}: {
+  city?: string;
+  trade?: string;
+  query?: string;
+  page?: number;
+}) {
   const [gigs, viewer] = await Promise.all([
-    listGigs({ city, trade }, { page, pageSize: PAGE_SIZE }),
+    listGigs({ city, trade, query }, { page, pageSize: PAGE_SIZE }),
     loadViewerOpening(),
   ]);
   const orgRows = await getOrganisationsByIds(gigs.data.map((g) => g.organisationId));
   const orgById = new Map(orgRows.map((org) => [org.id, org]));
-  const filtered = Boolean(city?.trim() || trade?.trim());
+  const filtered = Boolean(city?.trim() || trade?.trim() || query?.trim());
   const overlaps = gigs.data.map(
     (gig) => comparisonForListing(viewer, { labels: gig.trade ? [gig.trade] : [], place: gig.siteName }).sharedLabels,
   );
@@ -218,6 +244,9 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
             </>
           }
         >
+          <FilterField id="gig-query" label="Gig">
+            <Input id="gig-query" name="q" defaultValue={query} placeholder="Title or site" className="h-11 sm:h-10" />
+          </FilterField>
           <FilterField id="gig-city" label="Site or city">
             <Input id="gig-city" name="city" defaultValue={city} placeholder="Any site or city" className="h-11 sm:h-10" />
           </FilterField>
@@ -231,7 +260,8 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
       </FilterDrawer>
       <div className="min-w-0 space-y-3">
         <QueryNotice configured={gigs.meta.configured} error={hardDirectoryError(gigs.meta, gigs.data.length)} />
-        <ActiveFilters items={[city, trade]} clearHref="/gigs" />
+        <RecentOpenings />
+        <ActiveFilters items={[query, city, trade]} clearHref="/gigs" />
         {showFit ? (
           <p className="text-sm leading-6 text-text-secondary">{pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "gig")}</p>
         ) : null}
@@ -266,7 +296,7 @@ export async function GigsView({ city, trade, page = 1 }: { city?: string; trade
             ))}
           </DirectoryList>
         )}
-        <PageNav path="/gigs" page={page} hasMore={gigs.data.length === PAGE_SIZE} params={{ city, trade }} />
+        <PageNav path="/gigs" page={page} hasMore={gigs.data.length === PAGE_SIZE} params={{ city, trade, q: query }} />
       </div>
     </div>
   );

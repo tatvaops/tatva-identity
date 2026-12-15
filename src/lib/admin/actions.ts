@@ -55,6 +55,20 @@ function optionalMediaRef(value: string): { ok: true; value: string | null } | {
   return { ok: false, error: "Use an https URL or a storage path." };
 }
 
+/** Public website only. Empty clears it. Storage paths are not websites. */
+function optionalWebsite(value: string): { ok: true; value: string | null } | { ok: false; error: string } {
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (!trimmed.startsWith("https://")) return { ok: false, error: "Website must start with https://." };
+  try {
+    const url = new URL(trimmed);
+    if (url.protocol !== "https:") return { ok: false, error: "Website must start with https://." };
+    return { ok: true, value: url.toString() };
+  } catch {
+    return { ok: false, error: "Enter a valid https website." };
+  }
+}
+
 const AUDIT_FAILED = "Saved, but the audit entry could not be written. Tell the platform team before making more changes.";
 const NOT_AVAILABLE = "That record is no longer available.";
 
@@ -561,7 +575,7 @@ export async function adminRevokeCredential(id: string): Promise<ActionResult> {
 
 export async function adminSetOrganisationMedia(
   organisationId: string,
-  input: { coverPath: string; logoPath: string; categoryLabel: string; servingRegions: string },
+  input: { coverPath: string; logoPath: string; website: string; categoryLabel: string; servingRegions: string },
 ): Promise<ActionResult> {
   const gate = await gated();
   if (!gate.ok) return gate.result;
@@ -569,11 +583,14 @@ export async function adminSetOrganisationMedia(
   if (!cover.ok) return fail(cover.error);
   const logo = optionalMediaRef(input.logoPath);
   if (!logo.ok) return fail(logo.error);
+  const website = optionalWebsite(input.website);
+  if (!website.ok) return fail(website.error);
   const { error } = await gate.auth.admin
     .from("organisations")
     .update({
       cover_path: cover.value,
       logo_path: logo.value,
+      website: website.value,
       category_label: input.categoryLabel.trim() || null,
       serving_regions: input.servingRegions.trim() || null,
     })
@@ -586,7 +603,7 @@ export async function adminSetOrganisationMedia(
 
 export async function adminSetProfileMedia(
   profileId: string,
-  input: { avatarPath: string; coverPath: string },
+  input: { avatarPath: string; coverPath: string; website: string },
 ): Promise<ActionResult> {
   const gate = await gated();
   if (!gate.ok) return gate.result;
@@ -594,9 +611,11 @@ export async function adminSetProfileMedia(
   if (!avatar.ok) return fail(avatar.error);
   const cover = optionalMediaRef(input.coverPath);
   if (!cover.ok) return fail(cover.error);
+  const website = optionalWebsite(input.website);
+  if (!website.ok) return fail(website.error);
   const { error } = await gate.auth.admin
     .from("profiles")
-    .update({ avatar_path: avatar.value, cover_path: cover.value })
+    .update({ avatar_path: avatar.value, cover_path: cover.value, website: website.value })
     .eq("id", profileId);
   if (error) return fail(error.message);
   await operatorAudit(gate.auth.admin, gate.actorId, "set_profile_media", "profile", profileId);
@@ -663,6 +682,7 @@ export async function adminSaveBrandProduct(input: {
   category: string;
   description: string;
   photoUrl: string;
+  youtubeUrl?: string;
   priceLabel: string;
 }): Promise<ActionResult> {
   const gate = await gated();
@@ -671,6 +691,8 @@ export async function adminSaveBrandProduct(input: {
   if (!slug || !input.name.trim()) return fail("Product name and slug are required.");
   const photo = optionalMediaRef(input.photoUrl);
   if (!photo.ok) return fail(photo.error);
+  const youtube = optionalMediaRef(input.youtubeUrl ?? "");
+  if (!youtube.ok) return fail(youtube.error);
   const row = {
     organisation_id: input.organisationId,
     slug,
@@ -679,6 +701,7 @@ export async function adminSaveBrandProduct(input: {
     category: input.category.trim() || null,
     description: input.description.trim() || null,
     photo_url: photo.value,
+    youtube_url: youtube.value,
     indicative_price_label: input.priceLabel.trim() || null,
   };
   const { error } = input.id

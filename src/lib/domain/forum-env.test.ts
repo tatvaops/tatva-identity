@@ -1,6 +1,11 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { allowedReturnOrigins, forumEnvStatus, vantageApiConfigured } from "./forum-env";
+import {
+  allowedReturnOrigins,
+  discussHandoffConfigured,
+  forumEnvStatus,
+  vantageApiConfigured,
+} from "./forum-env";
 
 describe("forum env", () => {
   it("always allows localhost and the live IDENTITI origin, plus extras", () => {
@@ -19,5 +24,14 @@ describe("forum env", () => {
     const status = forumEnvStatus();
     assert.equal(status.webhookPath, "/api/forum/webhooks/discussion-created");
     assert.ok(!("IDENTITI_FORUM_PRIVATE_KEY" in status));
+  });
+
+  it("enables Discuss hand-off from the signing key alone", () => {
+    const previous = process.env.IDENTITI_FORUM_PRIVATE_KEY;
+    process.env.IDENTITI_FORUM_PRIVATE_KEY = "";
+    assert.equal(discussHandoffConfigured(), false);
+    process.env.IDENTITI_FORUM_PRIVATE_KEY = "test-signing-key";
+    assert.equal(discussHandoffConfigured(), true);
+    process.env.IDENTITI_FORUM_PRIVATE_KEY = previous;
   });
 });

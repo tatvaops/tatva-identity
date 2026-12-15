@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { NotificationsView } from "@/features/messaging/notifications-view";
 import { MarkAllReadButton } from "@/features/messaging/mark-all-read";
-import { PageHeader } from "@/components/ui/section";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 import { getAuthContext } from "@/lib/data/query";
 import { listNotifications } from "@/lib/data/network";
 
@@ -11,12 +11,13 @@ export default async function NotificationsPage() {
   const items = await listNotifications(session.userId);
   return (
     <div>
-      <PageHeader
-        eyebrow="IDENTITI"
-        title="Notifications"
+      <DirectoryMasthead
+        micro="Notifications"
+        title="What needs you"
         body="Follows, applications, messages and verification updates from the live network."
-        action={items.data.some((item) => !item.readAt) ? <MarkAllReadButton /> : undefined}
-      />
+      >
+        {items.data.some((item) => !item.readAt) ? <MarkAllReadButton /> : null}
+      </DirectoryMasthead>
       <NotificationsView items={items.data} />
     </div>
   );

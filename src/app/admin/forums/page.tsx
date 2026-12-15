@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { Card } from "@/components/ui/card";
 import { listAdminForumLinks } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
-import { forumEnvStatus, vantageApiConfigured } from "@/lib/domain/forum-env";
+import { discussHandoffConfigured, forumEnvStatus, vantageApiConfigured } from "@/lib/domain/forum-env";
 
 export const metadata: Metadata = { title: "Forums" };
 
@@ -15,7 +15,8 @@ export default async function AdminForumsPage() {
   await requireOperatorPage("/admin/forums");
   const links = await listAdminForumLinks();
   const forum = forumEnvStatus();
-  const live = vantageApiConfigured() && forum.signingKey && forum.writeToken;
+  const discussLive = discussHandoffConfigured();
+  const hubApiLive = vantageApiConfigured();
   return (
     <div>
       <AdminHeader
@@ -31,19 +32,25 @@ export default async function AdminForumsPage() {
       />
       <Card
         id="status"
-        className={`mb-6 scroll-mt-24 p-5 ${live ? "border-success/30 bg-success/5" : "border-warning/35 bg-warning/5"}`}
+        className={`mb-6 scroll-mt-24 p-5 ${discussLive ? "border-success/30 bg-success/5" : "border-warning/35 bg-warning/5"}`}
       >
-        <p className="text-sm font-semibold">{live ? "Vantage handoff is configured" : "Vantage handoff is not configured"}</p>
+        <p className="text-sm font-semibold">
+          {discussLive ? "Discuss handoff is configured" : "Discuss handoff is not configured"}
+        </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {live
-            ? "Public Discuss links can sign into Vantage when a mapping has a thread slug."
-            : "Public Discuss stays honestly disabled until the keys below are set. You can still store mappings here for later."}
+          {discussLive
+            ? "Public Start discussion can mint a signed Vantage context JWT. Hub API and write token are separate."
+            : "Public Discuss stays honestly disabled until IDENTITI_FORUM_PRIVATE_KEY is set. You can still store mappings here for later."}
         </p>
         <ul className="mt-4 divide-y divide-border rounded-lg border border-border bg-white px-4 py-2">
-          <AdminEnvRow label="Vantage API base" ok={Boolean(forum.apiBaseUrl)} detail={forum.apiBaseUrl ?? "unset"} />
-          <AdminEnvRow label="Forum read token" ok={forum.readToken} />
-          <AdminEnvRow label="Forum write token" ok={forum.writeToken} />
           <AdminEnvRow label="IDENTITI signing key" ok={forum.signingKey} />
+          <AdminEnvRow label="Forum write token" ok={forum.writeToken} />
+          <AdminEnvRow
+            label="Vantage hub API"
+            ok={hubApiLive}
+            detail={hubApiLive ? forum.apiBaseUrl ?? "set" : "leave empty until partner hubs ship"}
+          />
+          <AdminEnvRow label="Forum read token" ok={forum.readToken} />
           <AdminEnvRow label="Vantage origin" ok={Boolean(forum.vantageOrigin)} detail={forum.vantageOrigin} />
         </ul>
         <p className="mt-3 text-sm">

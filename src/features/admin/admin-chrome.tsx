@@ -27,14 +27,14 @@ export function AdminStat({
   const inner = (
     <div
       className={cn(
-        "rounded-md border border-border bg-surface px-3.5 py-3 transition-colors hover:bg-surface-muted/50",
-        tone === "warn" && "border-warning/30 bg-warning/5 hover:bg-warning/10",
+        "rounded-2xl border border-border bg-white px-4 py-4 shadow-[var(--shadow-xs)] transition-[transform,box-shadow,border-color] hover:-translate-y-px hover:border-border-strong hover:shadow-[var(--shadow-md)]",
+        tone === "warn" && "border-warning/30 bg-warning/5",
         tone === "ok" && "border-success/30",
       )}
     >
-      <p className="type-micro">{label}</p>
-      <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums text-ink">{value}</p>
-      {hint ? <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p> : null}
+      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{label}</p>
+      <p className="mt-2 font-display text-[1.85rem] font-medium leading-none tracking-[-0.04em] text-ink tabular-nums">{value}</p>
+      {hint ? <p className="mt-2 text-xs leading-5 text-muted-foreground">{hint}</p> : null}
     </div>
   );
   if (href) {
@@ -63,20 +63,30 @@ export function AdminHeader({
   back?: { href: string; label: string };
 }) {
   return (
-    <div className="mb-4">
-      {back ? (
-        <p className="mb-1.5">
-          <Link href={back.href} className="text-sm font-medium text-ops-link hover:underline">
-            ← {back.label}
-          </Link>
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="type-page text-[1.65rem] leading-tight">{title}</h1>
-        {badge}
+    <header className="relative mb-6 overflow-hidden rounded-[22px] bg-[#0b1224] px-5 py-6 text-white shadow-[0_24px_60px_-36px_rgba(11,18,36,0.9)] sm:px-7 sm:py-7">
+      <div
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(36,55,212,0.55),transparent_58%)]"
+        aria-hidden
+      />
+      <div className="relative">
+        {back ? (
+          <p className="mb-3">
+            <Link href={back.href} className="text-sm font-medium text-white/70 hover:text-white hover:underline">
+              ← {back.label}
+            </Link>
+          </p>
+        ) : (
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/50">Operations</p>
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <h1 className="font-display text-[clamp(1.7rem,3vw,2.45rem)] font-medium leading-[1.05] tracking-[-0.035em] text-white">
+            {title}
+          </h1>
+          {badge}
+        </div>
+        <p className="mt-3 max-w-2xl text-[15px] leading-7 text-white/72">{body}</p>
       </div>
-      <p className="mt-1 max-w-2xl text-sm leading-snug text-muted-foreground">{body}</p>
-    </div>
+    </header>
   );
 }
 
@@ -88,9 +98,13 @@ export function AdminSectionNav({
 }>) {
   if (items.length === 0) return null;
   return (
-    <nav aria-label="On this page" className="mb-6 flex flex-wrap gap-x-3 gap-y-1 text-sm">
+    <nav aria-label="On this page" className="mb-6 flex gap-2 overflow-x-auto pb-1">
       {items.map((item) => (
-        <Link key={item.href} href={item.href} className="font-medium text-ops-link hover:underline">
+        <Link
+          key={item.href}
+          href={item.href}
+          className="inline-flex h-9 shrink-0 items-center rounded-full border border-border bg-white px-3.5 text-sm font-medium text-foreground shadow-[var(--shadow-xs)] hover:border-border-strong hover:text-brand"
+        >
           {item.label}
         </Link>
       ))}

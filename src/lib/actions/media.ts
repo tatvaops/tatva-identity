@@ -132,6 +132,13 @@ export async function finishMediaUpload(input: {
     revalidatePath("/gig-workers");
     revalidatePath("/passport");
     revalidatePath("/companies");
+    revalidatePath("/service-brands");
+    revalidatePath("/product-brands");
+    if (input.organisationSlug) {
+      revalidatePath(`/companies/${input.organisationSlug}`);
+      revalidatePath(`/service-brands/${input.organisationSlug}`);
+      revalidatePath(`/product-brands/${input.organisationSlug}`);
+    }
   }
   return { ok: true, id: input.path };
 }

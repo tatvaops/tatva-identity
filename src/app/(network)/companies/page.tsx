@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CompanyDirectory } from "@/features/company/company-directory";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/section";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 import { parsePageParam } from "@/lib/data/query";
 
 export const revalidate = 60;
@@ -14,16 +14,15 @@ export default async function CompaniesPage({
   const { q, type, page } = await searchParams;
   return (
     <div className="space-y-4 sm:space-y-5">
-      <PageHeader
-        eyebrow="IDENTITI"
-        title="Companies"
-        body="Published business passports across employers, vendors, and brands."
-        action={
-          <Button asChild className="h-11 sm:h-9">
-            <Link href="/companies/new">Create organisation</Link>
-          </Button>
-        }
-      />
+      <DirectoryMasthead
+        micro="Companies"
+        title="Business passports"
+        body="Employers, contractors, service brands and product brands, each on the page that matches its public kind."
+      >
+        <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
+          <Link href="/companies/new">Create organisation</Link>
+        </Button>
+      </DirectoryMasthead>
       <CompanyDirectory query={q} type={type} page={parsePageParam(page)} />
     </div>
   );

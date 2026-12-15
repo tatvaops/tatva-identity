@@ -9,7 +9,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { requireOperatorPage } from "@/lib/admin/access";
-import { forumEnvStatus, vantageApiConfigured } from "@/lib/domain/forum-env";
+import { discussHandoffConfigured } from "@/lib/domain/forum-env";
 
 export const metadata: Metadata = { title: "Operations overview" };
 
@@ -25,10 +25,9 @@ export default async function AdminOverviewPage() {
       <EmptyState title="Operations data is unavailable" body="Sign in as a platform operator with service-role access configured." />
     );
   }
-  const forumEnv = forumEnvStatus();
   const forum = {
     mappings: stats.forumMappings,
-    configured: Boolean(vantageApiConfigured() && forumEnv.signingKey && forumEnv.writeToken),
+    configured: discussHandoffConfigured(),
   };
   const queues = buildAdminQueues(stats, forum);
   const health = buildAdminHealth(stats, forum);

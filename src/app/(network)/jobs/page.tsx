@@ -1,29 +1,35 @@
 import Link from "next/link";
 import { JobsView } from "@/features/jobs/jobs-gigs";
 import { Button } from "@/components/ui/button";
-import { PageHeader } from "@/components/ui/section";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
+import { parseEasyApply, parseEmploymentType } from "@/lib/domain/opening-filters";
 
 export const revalidate = 60;
 
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ city?: string; type?: string; page?: string }>;
+  searchParams: Promise<{ city?: string; type?: string; q?: string; easy?: string; page?: string }>;
 }) {
-  const { city, type, page } = await searchParams;
+  const { city, type, q, easy, page } = await searchParams;
   return (
     <div>
-      <PageHeader
-        eyebrow="IDENTITI"
-        title="Jobs"
-        body="Permanent and contract roles. Not the same as gigs."
-        action={
-          <Button asChild>
-            <Link href="/jobs/create">Post a job</Link>
-          </Button>
-        }
+      <DirectoryMasthead
+        micro="Jobs"
+        title="Permanent and contract roles"
+        body="Openings from real organisations. Gigs stay on their own board."
+      >
+        <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
+          <Link href="/jobs/create">Post a job</Link>
+        </Button>
+      </DirectoryMasthead>
+      <JobsView
+        city={city}
+        employmentType={parseEmploymentType(type)}
+        query={q}
+        easyApply={parseEasyApply(easy)}
+        page={Number.parseInt(page ?? "1", 10) || 1}
       />
-      <JobsView city={city} employmentType={type} page={Number.parseInt(page ?? "1", 10) || 1} />
     </div>
   );
 }

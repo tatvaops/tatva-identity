@@ -20,8 +20,24 @@ export const BUSINESS_CREDENTIAL_CATEGORIES: BusinessCredentialCategory[] = [
   { id: "professional", label: "Professional certifications", explanation: "Public certifications held by the organisation." },
 ];
 
-export function organisationTypeLabel(type: OrganisationType): string {
-  return type.replaceAll("_", " ");
+const ORGANISATION_TYPE_LABEL: Record<string, string> = {
+  employer: "Employer",
+  service_provider: "Service provider",
+  vendor: "Vendor",
+  subcontractor: "Subcontractor",
+  staffing_agency: "Staffing agency",
+  developer: "Developer",
+  general_contractor: "General contractor",
+  manufacturer: "Manufacturer",
+  brand: "Brand",
+  consultancy: "Consultancy",
+  institution: "Institution",
+  training_organisation: "Training organisation",
+  recruitment_agency: "Recruitment agency",
+};
+
+export function organisationTypeLabel(type: OrganisationType | string): string {
+  return ORGANISATION_TYPE_LABEL[type] ?? type.replaceAll("_", " ");
 }
 
 export function credentialStateLabel(state: VerificationState | "not_submitted"): string {

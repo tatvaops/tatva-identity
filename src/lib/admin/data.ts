@@ -232,7 +232,7 @@ export async function getAdminOrganisation(id: string) {
     admin.from("organisation_ai_review_settings").select("ai_review_source, ai_review_enabled, minimum_source_count").eq("organisation_id", id).maybeSingle(),
     // "*" so the page works before and after the origin column exists.
     admin.from("organisation_ai_reviews").select("*").eq("organisation_id", id).maybeSingle(),
-    admin.from("brand_products").select("id, slug, name, application_family, category, description, photo_url, indicative_price_label").eq("organisation_id", id).order("name"),
+    admin.from("brand_products").select("id, slug, name, application_family, category, description, photo_url, youtube_url, indicative_price_label").eq("organisation_id", id).order("name"),
     admin.from("organisation_performance").select("on_time_pct, quality_rating, completed_projects, ongoing_projects, verification_state").eq("organisation_id", id).maybeSingle(),
     admin.from("organisation_strengths").select("*").eq("organisation_id", id),
     admin.from("organisation_videos").select("id, title, youtube_url").eq("organisation_id", id),

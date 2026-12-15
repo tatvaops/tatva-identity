@@ -24,6 +24,7 @@ import {
   writeOrganisationReview,
 } from "@/lib/actions/organisation";
 import { uploadPublicMedia } from "@/lib/media/client-upload";
+import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import {
   invitableRoles,
@@ -126,7 +127,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
           <select name="type" defaultValue={org?.type ?? "employer"} className={selectClass}>
             {organisationTypes.map((type) => (
               <option key={type} value={type}>
-                {type.replaceAll("_", " ")}
+                {organisationTypeLabel(type)}
               </option>
             ))}
           </select>
@@ -175,7 +176,12 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
             <Input name="state" defaultValue={org?.state ?? ""} />
           </Field>
         </div>
-        {org ? <OrganisationLogoUpload slug={org.slug} /> : null}
+        {org ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <OrganisationLogoUpload slug={org.slug} />
+            <OrganisationCoverUpload slug={org.slug} />
+          </div>
+        ) : null}
         {error ? (
           <p className="text-sm text-destructive" role="alert">
             {error}
@@ -269,34 +275,76 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
   );
 }
 
-export function OrganisationLogoUpload({ slug }: { slug: string }) {
+function OrganisationImageUpload({
+  slug,
+  kind,
+  label,
+  hint,
+}: {
+  slug: string;
+  kind: "org-logo" | "org-cover";
+  label: string;
+  hint: string;
+}) {
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <Field label="Logo">
+    <Field label={label}>
       <Input
         type="file"
         accept="image/jpeg,image/png,image/webp,image/gif"
         disabled={pending}
+        aria-label={label}
         onChange={(event) => {
           const file = event.target.files?.[0];
           if (!file) return;
           const data = new FormData();
           data.set("file", file);
-          data.set("kind", "org-logo");
+          data.set("kind", kind);
           data.set("slug", slug);
+          setSaved(false);
           start(async () => {
             const result = await uploadPublicMedia(data);
-            if (!result.ok) setError(result.error);
+            if (!result.ok) {
+              setError(result.error);
+              return;
+            }
+            setError(null);
+            setSaved(true);
           });
         }}
       />
+      <p className="text-xs text-muted-foreground">{pending ? "Uploading…" : hint}</p>
+      {saved ? <p className="text-xs font-medium text-success">Saved on the public page.</p> : null}
       {error ? (
         <p className="text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
     </Field>
+  );
+}
+
+export function OrganisationLogoUpload({ slug }: { slug: string }) {
+  return (
+    <OrganisationImageUpload
+      slug={slug}
+      kind="org-logo"
+      label="Logo"
+      hint="JPEG, PNG, WebP or GIF under 5 MB. Shows on directories and the passport."
+    />
+  );
+}
+
+export function OrganisationCoverUpload({ slug }: { slug: string }) {
+  return (
+    <OrganisationImageUpload
+      slug={slug}
+      kind="org-cover"
+      label="Cover photo"
+      hint="Wide site or showroom photo. This is the banner on the public brand page."
+    />
   );
 }
 

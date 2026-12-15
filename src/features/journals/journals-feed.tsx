@@ -2,20 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MapPin, NotebookPen, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { DemoBadge } from "@/components/identity/demo-badge";
-import { InitialsAvatar } from "@/components/identity/visuals";
+import { PhotoFrame } from "@/components/identity/media-photo";
 import { EmptyState } from "@/components/states/empty-state";
 import { Button } from "@/components/ui/button";
-import {
-  DirectoryList,
-  DirectoryListItem,
-  DirectoryMeta,
-  DIRECTORY_ABOVE,
-  DIRECTORY_ROW_LINKED,
-  DIRECTORY_STRETCH,
-  DIRECTORY_TITLE,
-} from "@/components/cards/directory-list";
+import { DIRECTORY_STRETCH } from "@/components/cards/directory-list";
+import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 import { cn } from "@/lib/utils";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { SiteJournalProject } from "@/lib/domain/site-journal";
@@ -49,45 +42,40 @@ const CONTROL =
 
 function JournalRow({ journal }: Readonly<{ journal: SiteJournalProject }>) {
   const place = [journal.city, journal.region].filter(Boolean).join(", ");
+  const facts = [place || null, journal.projectType, `Week ${journal.timeline.week}`].filter(
+    (item): item is string => Boolean(item),
+  );
   return (
-    <article className={DIRECTORY_ROW_LINKED}>
-      <InitialsAvatar
-        initials={initialsFromName(journal.title)}
-        hue={hueFromId(journal.id)}
-        size={36}
+    <article className="group relative min-w-0 overflow-hidden rounded-2xl border border-border bg-[#0b1224] shadow-[var(--shadow-card)]">
+      <PhotoFrame
         src={journal.mediaCover}
-        className="rounded-md"
+        alt=""
+        className="aspect-[4/3] w-full"
+        fallbackLabel={initialsFromName(journal.title)}
+        fallbackHue={hueFromId(journal.id)}
+        fallbackTone="site"
       />
-      <div className="min-w-0 flex-1">
-        <div className={cn("flex flex-wrap items-center gap-1.5", DIRECTORY_ABOVE)}>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3.5 pb-3.5 pt-16">
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <HealthChip health={journal.health} />
           <DemoBadge id={journal.id} />
           {journal.featured ? (
-            <span className="rounded-sm bg-secondary px-1.5 py-0.5 text-[11px] font-medium text-brand">Featured</span>
+            <span className="rounded-sm bg-white/15 px-1.5 py-0.5 text-[11px] font-medium text-white">Featured</span>
           ) : null}
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
-            <NotebookPen className="size-3" aria-hidden />
-            Diary
-          </span>
         </div>
-        <h2 className="mt-1 min-w-0">
-          <Link href={siteJournalPath(journal.slug)} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
+        <h2 className="min-w-0">
+          <Link
+            href={siteJournalPath(journal.slug)}
+            className={cn(DIRECTORY_STRETCH, "pointer-events-auto line-clamp-2 font-display text-lg font-medium leading-tight text-white")}
+          >
             {journal.title}
           </Link>
         </h2>
-        <DirectoryMeta
-          items={[
-            place || "Location not set",
-            journal.projectType,
-            `Week ${journal.timeline.week}`,
-            journal.budgetRange,
-          ]}
-        />
-        <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">
+        <p className="mt-1 line-clamp-1 text-xs text-white/75">{facts.join(" · ")}</p>
+        <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/65">
           {journal.updatePreview || "No weekly entry yet."}
         </p>
       </div>
-      <MapPin className={cn("size-4 shrink-0 text-muted-foreground/70", DIRECTORY_ABOVE)} aria-hidden />
     </article>
   );
 }
@@ -114,26 +102,37 @@ export function JournalsFeedView({
   const filtered = Boolean(
     filters.q?.trim() || filters.city || filters.projectType || (filters.risk && filters.risk !== "all"),
   );
-  const startAction = signedIn ? (
-    <Button asChild className="h-11 sm:h-9">
-      <Link href={NEW_SITE_JOURNAL_PATH}>Start a journal</Link>
+  const startHref = signedIn
+    ? NEW_SITE_JOURNAL_PATH
+    : `/auth/sign-in?next=${encodeURIComponent(NEW_SITE_JOURNAL_PATH)}`;
+  const startLabel = signedIn ? "Start a journal" : "Sign in to start";
+  const mastheadAction = (
+    <Button
+      asChild
+      variant={signedIn ? "default" : "outline"}
+      className={
+        signedIn
+          ? "bg-white text-ink shadow-none hover:bg-white/90"
+          : "border-white/30 bg-transparent text-white hover:bg-white/10"
+      }
+    >
+      <Link href={startHref}>{startLabel}</Link>
     </Button>
-  ) : (
-    <Button asChild variant="outline" className="h-11 sm:h-9">
-      <Link href={`/auth/sign-in?next=${encodeURIComponent(NEW_SITE_JOURNAL_PATH)}`}>Sign in to start</Link>
+  );
+  const startAction = (
+    <Button asChild className="h-11 sm:h-9">
+      <Link href={startHref}>{startLabel}</Link>
     </Button>
   );
   return (
     <div className="min-w-0">
-      <section className="passport-directory-hero relative mb-4 overflow-hidden rounded-2xl px-4 py-4 text-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:mb-5 sm:px-5 sm:py-5">
-        <p className="type-micro text-white/55">Site journals</p>
-        <h1 className="type-display mt-1 max-w-2xl text-[1.45rem] text-white sm:text-[1.7rem]">Live execution diaries</h1>
-        <p className="mt-1.5 max-w-xl text-sm leading-6 text-white/70">
-          Weekly field notes for procurement, labour, milestones and risk — a site timeline, not a verified project
-          record. Does not hire, quote, or score sites.
-        </p>
-        <div className="mt-3">{startAction}</div>
-      </section>
+      <DirectoryMasthead
+        micro="Site journals"
+        title="Live execution diaries"
+        body="Weekly field notes for procurement, labour, milestones and risk. A site timeline, separate from a verified project."
+      >
+        {mastheadAction}
+      </DirectoryMasthead>
 
       {mine}
 
@@ -265,13 +264,13 @@ export function JournalsFeedView({
           />
         )
       ) : (
-        <DirectoryList aria-label="Published site journals">
+        <ul aria-label="Published site journals" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {journals.map((journal) => (
-            <DirectoryListItem key={journal.id}>
+            <li key={journal.id} className="min-w-0">
               <JournalRow journal={journal} />
-            </DirectoryListItem>
+            </li>
           ))}
-        </DirectoryList>
+        </ul>
       )}
     </div>
   );

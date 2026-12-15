@@ -1,5 +1,5 @@
 import { JsonLd, organizationJsonLd } from "@/lib/seo/json-ld";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { ServiceBrandView } from "@/features/identiti/service-brand-view";
 import { QueryNotice } from "@/components/states/empty-state";
@@ -15,6 +15,7 @@ import {
   recordIdentitiEvent,
 } from "@/lib/data/identiti";
 import { listSavedItems } from "@/lib/data/workspace";
+import { canonicalBrandPath } from "@/lib/domain/identiti-routes";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { organisationMetadata } from "@/lib/seo/metadata";
 
@@ -31,10 +32,12 @@ export default async function ServiceBrandPage({ params }: PageProps) {
   const { slug } = await params;
   const brand = await getIdentitiBrand(slug);
   if (brand.meta.error) return <QueryNotice configured={brand.meta.configured} error={brand.meta.error} />;
-  if (!brand.data || brand.data.passportKind !== "service_brand") {
+  if (!brand.data) {
     if (!brand.meta.configured) return <QueryNotice configured={false} error={null} />;
     notFound();
   }
+  const elsewhere = canonicalBrandPath("service_brand", brand.data.passportKind, brand.data.slug);
+  if (elsewhere) redirect(elsewhere);
   const current = brand.data;
   const session = await getAuthContext();
   const [projects, performance, strengths, videos, ai, saved, people] = await Promise.all([

@@ -32,7 +32,6 @@ import { PhotoFrame } from "@/components/identity/media-photo";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { Badge } from "@/components/ui/badge";
-import { IdentitiLockup } from "@/components/brand/identiti-mark";
 import { Button } from "@/components/ui/button";
 import { MarketingHeroSection } from "@/features/marketing/marketing-hero";
 import { SearchBox } from "@/features/search/search-box";
@@ -228,20 +227,26 @@ export function MarketingHome({
       <MarketingHeroSection
         copy={
           <>
-            <IdentitiLockup size="hero" tone="default" showMark showRule />
-            <p className="type-micro mt-5 text-brand">Begin</p>
-            <h1 className="type-display mt-2 max-w-[16ch] text-[clamp(2.1rem,7vw,3.1rem)] text-foreground">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-white/55">
+              Construction · Interiors · Manufacturing
+            </p>
+            <h1 className="mt-4 max-w-[14ch] font-display text-[clamp(2.5rem,5.6vw,4.5rem)] font-medium leading-[0.96] tracking-[-0.045em] text-white">
               Proof-led professional identity for the built world.
             </h1>
-            <p className="mt-3.5 max-w-md text-[15px] leading-7 text-text-secondary sm:text-base">
-              Passports, delivered work and labelled verification — construction, interiors, manufacturing and allied
-              trades.
+            <p className="mt-5 max-w-md text-[15px] leading-7 text-white/72 sm:text-base">
+              Passports, delivered work and labelled verification. Hire and quote stay in Vertex. Discussions stay on
+              Vantage.
             </p>
-            <div className="mt-6 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap sm:gap-3">
-              <Button size="lg" asChild>
+            <div className="mt-8 flex flex-col gap-2.5 min-[420px]:flex-row min-[420px]:flex-wrap">
+              <Button size="lg" asChild className="bg-white text-ink shadow-none hover:bg-white/92">
                 <Link href="/auth/sign-in">Create your passport</Link>
               </Button>
-              <Button size="lg" variant="outline" asChild>
+              <Button
+                size="lg"
+                variant="outline"
+                asChild
+                className="border-white/25 bg-transparent text-white hover:border-white/40 hover:bg-white/10"
+              >
                 <Link href="/professionals">
                   Explore the network
                   <ArrowRight aria-hidden />
@@ -264,26 +269,26 @@ export function MarketingHome({
           <div className="mt-5 max-w-2xl sm:mt-6">
             <SearchBox size="page" />
           </div>
-          <ul className="mt-6 overflow-hidden rounded-2xl border border-border bg-white/90 shadow-[var(--shadow-card)] sm:mt-7">
+          <ul className="mt-6 grid gap-3 sm:mt-7 sm:grid-cols-2 lg:grid-cols-4">
             {EXPLORE.map((item) => (
-              <li key={item.href} className="min-w-0 border-b border-border/70 last:border-b-0">
+              <li key={item.href} className="min-w-0">
                 <Link
                   href={item.href}
-                  className="group pressable flex min-h-11 items-center gap-3.5 px-3.5 py-3.5 sm:gap-4 sm:px-4 sm:py-4"
+                  className="group pressable flex h-full min-h-11 flex-col gap-3 rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:shadow-[var(--shadow-md)] motion-reduce:transition-none sm:p-4"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-brand ring-1 ring-border/80">
                     <item.icon className="size-4" aria-hidden />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground group-hover:text-brand sm:text-[15px]">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1 text-sm font-semibold text-foreground group-hover:text-brand sm:text-[15px]">
                       {item.label}
+                      <ChevronRight
+                        className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand"
+                        aria-hidden
+                      />
                     </span>
-                    <span className="mt-0.5 block text-xs leading-5 text-muted-foreground sm:text-sm">{item.detail}</span>
+                    <span className="mt-1 block text-xs leading-5 text-muted-foreground sm:text-sm">{item.detail}</span>
                   </span>
-                  <ChevronRight
-                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand"
-                    aria-hidden
-                  />
                 </Link>
               </li>
             ))}
@@ -795,30 +800,25 @@ function JournalsNote() {
   );
 }
 
-/** Dominant hero visual: floating proof card on the warm Drawn2-style stage. */
+/** Proof fills the hero cell. The caption sits on the photograph. */
 function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | null; person: PublicProfile | null }>) {
   if (project) {
     return (
-      <Link
-        href={`/projects/${project.slug}`}
-        className="group block max-w-lg min-w-0 overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-float)] lg:max-w-none"
-      >
+      <Link href={`/projects/${project.slug}`} className="group absolute inset-0 block focus-visible:outline-none">
         <PhotoFrame
           src={project.coverImageUrl}
-          alt={project.name}
-          className="aspect-[5/4] w-full sm:aspect-[4/3]"
+          alt=""
+          className="absolute inset-0 h-full w-full"
           fallbackLabel={project.name}
           fallbackHue={hueFromId(project.id)}
           fallbackTone="site"
         />
-        <div className="min-w-0 px-4 py-3.5 sm:px-5 sm:py-4">
-          <p className="type-micro text-brand">Delivered work on the record</p>
-          <p className="type-display mt-1 text-lg text-foreground underline-offset-4 group-hover:text-brand group-hover:underline sm:text-xl">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-5 pb-5 pt-16 sm:px-7 sm:pb-7">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70">Delivered work on the record</p>
+          <p className="mt-2 font-display text-2xl leading-tight text-white underline-offset-4 group-hover:underline sm:text-3xl">
             {project.name}
           </p>
-          <p className="mt-2 text-sm leading-6 text-text-secondary">
-            {[project.city, project.valueLabel].filter(Boolean).join(" · ")}
-          </p>
+          <p className="mt-2 text-sm text-white/75">{[project.city, project.valueLabel].filter(Boolean).join(" · ")}</p>
           <HeroTrustRow>
             <DemoBadge id={project.id} />
             {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
@@ -832,26 +832,24 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
     return (
       <Link
         href={personPublicHref(person.handle, person.occupationMode)}
-        className="group block max-w-lg min-w-0 overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-float)] lg:max-w-none"
+        className="group absolute inset-0 block focus-visible:outline-none"
       >
         <PhotoFrame
           src={person.coverPath || person.avatarPath}
-          alt={person.fullName}
-          className="aspect-[5/4] w-full sm:aspect-[4/3]"
+          alt=""
+          className="absolute inset-0 h-full w-full"
           fallbackLabel={initialsFromName(person.fullName)}
           fallbackHue={hueFromId(person.id)}
           fallbackTone="studio"
         />
-        <div className="min-w-0 px-4 py-3.5 sm:px-5 sm:py-4">
-          <p className="type-micro text-brand">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-5 pb-5 pt-16 sm:px-7 sm:pb-7">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/70">
             {isGigOccupation(person.occupationMode) ? "Gig worker passport" : "Professional passport"}
           </p>
-          <p className="type-display mt-1 text-lg text-foreground underline-offset-4 group-hover:text-brand group-hover:underline sm:text-xl">
+          <p className="mt-2 font-display text-2xl leading-tight text-white underline-offset-4 group-hover:underline sm:text-3xl">
             {person.fullName}
           </p>
-          {person.headline ? (
-            <p className="mt-2 line-clamp-2 text-sm leading-6 text-text-secondary">{person.headline}</p>
-          ) : null}
+          {person.headline ? <p className="mt-2 line-clamp-2 text-sm text-white/75">{person.headline}</p> : null}
           <HeroTrustRow>
             <DemoBadge id={person.id} />
             {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
@@ -861,19 +859,14 @@ function HeroProof({ project, person }: Readonly<{ project: IdentitiProject | nu
     );
   }
   return (
-    <div className="max-w-lg min-w-0 overflow-hidden rounded-2xl border border-border bg-white/95 p-4 shadow-[var(--shadow-float)] sm:p-5 lg:max-w-md">
-      <p className="type-micro text-brand">How a passport reads</p>
-      <p className="type-display mt-1 text-lg text-foreground sm:text-xl">Every claim carries its label.</p>
-      <ul className="mt-4 space-y-3">
+    <div className="absolute inset-0 flex flex-col justify-end bg-[radial-gradient(ellipse_at_top_left,color-mix(in_srgb,var(--brand)_45%,transparent),transparent_55%),#121a33] p-6 sm:p-8">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/60">How a passport reads</p>
+      <p className="mt-3 font-display text-3xl text-white">Every claim carries its label.</p>
+      <ul className="mt-6 max-w-md space-y-4">
         {EVIDENCE_LADDER.map((step) => (
-          <li key={step.label} className="border-t border-border pt-3 first:border-t-0 first:pt-0">
-            <div className="flex gap-3">
-              <step.icon className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-foreground">{step.label}</p>
-                <p className="mt-1 text-sm leading-6 text-text-secondary">{step.body}</p>
-              </div>
-            </div>
+          <li key={step.label} className="border-t border-white/15 pt-3">
+            <p className="text-sm font-semibold text-white">{step.label}</p>
+            <p className="mt-1 text-sm leading-6 text-white/70">{step.body}</p>
           </li>
         ))}
       </ul>

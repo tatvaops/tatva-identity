@@ -9,6 +9,7 @@ const SessionContext = createContext<AuthContext>({
   configured: false,
   isPlatformAdmin: false,
   unreadNotificationCount: 0,
+  unreadMessageCount: 0,
 });
 
 export function SessionProvider({ value, children }: { value: AuthContext; children: ReactNode }) {

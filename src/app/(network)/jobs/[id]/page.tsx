@@ -2,7 +2,7 @@ import { JsonLd, jobPostingJsonLd } from "@/lib/seo/json-ld";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { JobDetail } from "@/features/jobs/job-gig-detail";
-import { getJob, getOrganisationById, listJobs } from "@/lib/data/network";
+import { getJob, getOrganisationById, getOrganisationsByIds, listJobs } from "@/lib/data/network";
 import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
 import { orderBySharedLabels } from "@/lib/domain/opening-fit";
 import { getMyJobApplication, isSaved, userCanManageOrganisation } from "@/lib/data/workspace";
@@ -41,13 +41,16 @@ export default async function JobPage({ params }: PageProps) {
     job.data.skills,
     (row) => row.skills,
   );
+  const relatedJobs = related.items.slice(0, 3);
+  const relatedOrgs = await getOrganisationsByIds(relatedJobs.map((row) => row.organisationId));
   return (
     <>
       <JsonLd data={jobPostingJsonLd(job.data, org.data)} />
     <JobDetail
       job={job.data}
       organisation={org.data}
-      similar={related.items.slice(0, 3)}
+      similar={relatedJobs}
+      organisationNames={Object.fromEntries(relatedOrgs.map((row) => [row.id, row.name]))}
       similarSharesSkills={related.anyShared}
       comparison={comparisonForListing(viewer, { labels: job.data.skills, place: job.data.city })}
       passportSkills={viewer.hasProfile && viewer.skillsKnown ? viewer.skills : []}

@@ -37,6 +37,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         configured: true,
         isPlatformAdmin: true,
         unreadNotificationCount: auth.ctx.unreadNotificationCount,
+        unreadMessageCount: auth.ctx.unreadMessageCount,
       }}
     >
       <AdminShell profile={auth.ctx.profile} choices={choices} badges={badges}>

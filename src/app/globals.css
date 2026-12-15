@@ -230,18 +230,15 @@
   max-width: 1080px;
 }
 
-/** Compact directory hero — warm ink strip, not an empty navy void. */
+/** Directory masthead shared by people, journals, careers and projects. */
 @utility passport-directory-hero {
-  background-color: var(--ink);
+  background-color: #0b1224;
   background-image:
-    radial-gradient(ellipse 90% 140% at 0% 40%, color-mix(in srgb, var(--brand) 36%, transparent), transparent 58%),
-    radial-gradient(ellipse 50% 80% at 100% 0%, color-mix(in srgb, #ff8a5c 18%, transparent), transparent 50%),
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 28px 28px, 28px 28px;
-  border: 1px solid color-mix(in srgb, var(--brand) 28%, transparent);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-sm);
+    radial-gradient(ellipse 70% 140% at 0% 50%, color-mix(in srgb, var(--brand) 48%, transparent), transparent 62%),
+    radial-gradient(ellipse 42% 90% at 100% 100%, color-mix(in srgb, #ff8a5c 28%, transparent), transparent 58%);
+  border: 1px solid color-mix(in srgb, white 10%, transparent);
+  border-radius: 20px;
+  box-shadow: 0 22px 50px -32px rgba(11, 18, 36, 0.85);
 }
 
 @utility identiti-grid {

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,11 +16,24 @@ import { getAuthContext } from "@/lib/data/query";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { getBrandProduct, getIdentitiBrand, listProductProjectUses, recordIdentitiEvent } from "@/lib/data/identiti";
 import type { Metadata } from "next";
+import { canonicalBrandPath } from "@/lib/domain/identiti-routes";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { productMetadata } from "@/lib/seo/metadata";
 import { cn } from "@/lib/utils";
 
 type ProductSeoRow = { id: string; slug: string; name: string; description: string | null; photo_url: string | null };
+
+const PRODUCT_AVAILABILITY: Record<string, string> = {
+  in_stock: "In stock",
+  made_to_order: "Made to order",
+  out_of_stock: "Out of stock",
+  discontinued: "Discontinued",
+  on_request: "On request",
+};
+
+function productAvailabilityLabel(value: string) {
+  return PRODUCT_AVAILABILITY[value] ?? value.replaceAll("_", " ");
+}
 
 export async function generateMetadata({
   params,
@@ -43,10 +56,12 @@ export default async function ProductPage({
   const { slug, productId } = await params;
   const brand = await getIdentitiBrand(slug);
   if (brand.meta.error) return <QueryNotice configured={brand.meta.configured} error={brand.meta.error} />;
-  if (!brand.data || brand.data.passportKind !== "product_brand") {
+  if (!brand.data) {
     if (!brand.meta.configured) return <QueryNotice configured={false} error={null} />;
     notFound();
   }
+  const elsewhere = canonicalBrandPath("product_brand", brand.data.passportKind, brand.data.slug);
+  if (elsewhere) redirect(elsewhere);
   const product = await getBrandProduct(brand.data.id, productId);
   if (!product) notFound();
   const session = await getAuthContext();
@@ -71,6 +86,18 @@ export default async function ProductPage({
           ) : null}
           {product.indicative_price_label ? (
             <p className="mt-2 text-sm font-medium text-foreground sm:mt-2.5">{product.indicative_price_label}</p>
+          ) : null}
+          {typeof product.youtube_url === "string" && product.youtube_url.startsWith("https://") ? (
+            <p className="mt-2">
+              <a
+                href={product.youtube_url}
+                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open product video
+              </a>
+            </p>
           ) : null}
           <div className="mt-3.5 flex flex-wrap gap-2.5 sm:mt-4 sm:gap-3">
             <Button asChild className="h-11 sm:h-9">
@@ -110,7 +137,7 @@ export default async function ProductPage({
         <p className="mt-1.5 text-sm leading-6 text-text-secondary sm:mt-2">
           {product.warranty_label ? `Warranty: ${product.warranty_label}. ` : ""}
           {product.unit_label ? `Sold as ${product.unit_label}. ` : ""}
-          Availability is labelled as {product.availability.replaceAll("_", " ")}.
+          Availability is labelled as {productAvailabilityLabel(product.availability)}.
         </p>
         <Button className="mt-3 h-11 sm:mt-4 sm:h-9" variant="outline" asChild>
           <Link href={`/product-brands/${slug}`}>Back to brand</Link>

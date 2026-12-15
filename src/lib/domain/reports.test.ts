@@ -8,8 +8,18 @@ import {
   parseReportStatusFilter,
   reportRefusalMessage,
   reportResolutionRefusal,
+  reportStatusLabel,
   reportTarget,
 } from "./reports";
+
+describe("report status", () => {
+  it("labels the three outcomes a member can see", () => {
+    assert.equal(reportStatusLabel("open"), "Open");
+    assert.equal(reportStatusLabel("actioned"), "Actioned");
+    assert.equal(reportStatusLabel("dismissed"), "Dismissed");
+    assert.equal(reportStatusLabel("other"), "Open");
+  });
+});
 
 describe("report reason", () => {
   it("normalises whitespace and control characters", () => {

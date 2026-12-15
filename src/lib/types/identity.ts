@@ -427,6 +427,7 @@ export type AuthContext = {
   configured: boolean;
   isPlatformAdmin: boolean;
   unreadNotificationCount: number;
+  unreadMessageCount: number;
 };
 
 export type PendingConnection = {

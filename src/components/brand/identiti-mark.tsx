@@ -117,10 +117,10 @@ const SIZE: Record<
 > = {
   nav: {
     tatva: "text-[9px] font-semibold uppercase tracking-[0.28em]",
-    identiti: "mt-[3px] font-display text-[15px] font-medium leading-none tracking-[0.06em]",
-    gap: "gap-2.5",
+    identiti: "mt-[2px] font-display text-[15px] font-medium leading-none tracking-[0.06em]",
+    gap: "gap-3",
     rule: "hidden",
-    mark: "md",
+    mark: "sm",
     align: "items-center",
   },
   panel: {
@@ -142,9 +142,9 @@ const SIZE: Record<
   footer: {
     tatva: "text-[9px] font-semibold uppercase tracking-[0.26em]",
     identiti: "mt-1 font-display text-xl font-medium tracking-[-0.025em] sm:text-[1.35rem]",
-    gap: "gap-2.5",
+    gap: "gap-3",
     rule: "hidden",
-    mark: "md",
+    mark: "sm",
     align: "items-center",
   },
 };
@@ -166,8 +166,14 @@ export function IdentitiLockup({
   const scale = SIZE[size];
   return (
     <div className={cn("flex min-w-0", scale.align, scale.gap, className)}>
-      {showMark ? <BrandMark size={scale.mark} tone={tones.mark} className={size === "nav" || size === "footer" ? undefined : "mt-0.5"} /> : null}
-      <p className="min-w-0 leading-none">
+      {showMark ? (
+        <BrandMark
+          size={scale.mark}
+          tone={tones.mark}
+          className={size === "nav" || size === "footer" ? "shrink-0" : "mt-0.5 shrink-0"}
+        />
+      ) : null}
+      <p className="min-w-0 shrink leading-none">
         <span className={cn("block", scale.tatva, tones.tatva)}>Tatva</span>
         <span className={cn("block", scale.identiti, tones.identiti)}>IDENTITI</span>
         {showRule ? <span className={cn("block rounded-full", scale.rule, tones.rule)} aria-hidden /> : null}
@@ -185,18 +191,24 @@ export function Wordmark({
     <Link
       href="/"
       className={cn(
-        "flex min-h-11 shrink-0 items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "inline-flex min-h-11 max-w-full shrink-0 items-center overflow-visible rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         className,
       )}
     >
       {compact ? (
         <>
-          <BrandMark size="md" />
+          <BrandMark size="sm" />
           <span className="sr-only">Tatva IDENTITI home</span>
         </>
       ) : (
         <>
-          <IdentitiLockup size="nav" tone="default" showMark showRule={false} className="max-[359px]:[&>p]:sr-only" />
+          <IdentitiLockup
+            size="nav"
+            tone="default"
+            showMark
+            showRule={false}
+            className="max-[359px]:[&>p]:sr-only"
+          />
           <span className="sr-only"> home</span>
         </>
       )}

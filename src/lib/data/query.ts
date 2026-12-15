@@ -37,6 +37,7 @@ export const getAuthContext = cache(async function getAuthContext(): Promise<Aut
     configured,
     isPlatformAdmin: false,
     unreadNotificationCount: 0,
+    unreadMessageCount: 0,
   };
   const supabase = await createServerSupabase();
   if (!supabase) return signedOut;
@@ -47,7 +48,7 @@ export const getAuthContext = cache(async function getAuthContext(): Promise<Aut
   } = await supabase.auth.getUser();
   if (authError || !user) return signedOut;
 
-  const [profileResult, unread, adminRow] = await Promise.all([
+  const [profileResult, unread, adminRow, unreadMessages] = await Promise.all([
     supabase.from("public_profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase
       .from("notifications")
@@ -55,6 +56,7 @@ export const getAuthContext = cache(async function getAuthContext(): Promise<Aut
       .eq("profile_id", user.id)
       .is("read_at", null),
     supabase.from("platform_admins").select("profile_id").eq("profile_id", user.id).maybeSingle(),
+    supabase.rpc("unread_message_counts"),
   ]);
 
   // Drives the "Admin" navigation link only. The console itself re-checks with
@@ -74,8 +76,17 @@ export const getAuthContext = cache(async function getAuthContext(): Promise<Aut
     configured,
     isPlatformAdmin,
     unreadNotificationCount: unread.count ?? 0,
+    unreadMessageCount: sumUnreadMessages(unreadMessages.data),
   };
 });
+
+function sumUnreadMessages(data: unknown) {
+  if (!Array.isArray(data)) return 0;
+  return data.reduce((sum, row) => {
+    const unread = Number((row as { unread?: number | string }).unread);
+    return sum + (Number.isFinite(unread) ? unread : 0);
+  }, 0);
+}
 
 export type ListResult<T> = { data: T[]; meta: QueryMeta; total?: number };
 export type ItemResult<T> = { data: T | null; meta: QueryMeta };

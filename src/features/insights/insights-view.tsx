@@ -3,6 +3,7 @@ import { ArrowUpRight, Check, Circle, ShieldCheck } from "lucide-react";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { cn } from "@/lib/utils";
+import { passportNextSteps } from "@/lib/domain/passport-next";
 import type { PassportItemStatus, PassportStrength } from "@/lib/domain/passport-strength";
 import type { Organisation } from "@/lib/types/identity";
 
@@ -74,7 +75,7 @@ export function InsightsView({
       rows: group.rows.filter((row): row is { label: string; value: number } => row !== null),
     }))
     .filter((group) => group.rows.length > 0);
-  const missing = passport.components.filter((item) => !item.complete);
+  const missing = passportNextSteps(passport.components);
   const completeness = Math.max(0, Math.min(100, Math.round(passport.completeness)));
 
   return (
@@ -157,14 +158,21 @@ export function InsightsView({
           })}
         </ul>
         {missing.length > 0 ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-muted px-3 py-2.5">
-            <p className="text-sm text-text-secondary">
-              Still missing: {missing.map((item) => item.label.toLowerCase()).join(", ")}.
-            </p>
-            <Link className={LINK_CLASS} href="/passport">
-              Open passport
-              <ArrowUpRight className="size-3.5" aria-hidden />
-            </Link>
+          <div className="mt-4 rounded-xl bg-[#f6f3ee] p-3">
+            <p className="text-sm font-medium text-foreground">Finish these next</p>
+            <ul className="mt-2 space-y-1">
+              {missing.map((item) => (
+                <li key={item.id}>
+                  <Link href={item.href} className={cn(LINK_CLASS, "w-full justify-between")}>
+                    <span>
+                      {item.label}
+                      <span className="ml-2 font-normal text-text-secondary">{item.detail}</span>
+                    </span>
+                    <ArrowUpRight className="size-3.5" aria-hidden />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         ) : null}
       </section>
