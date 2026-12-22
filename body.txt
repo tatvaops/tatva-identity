@@ -1,1 +1,0 @@
-{"error":"Enter the 6-digit code from WhatsApp."}
