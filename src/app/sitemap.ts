@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { UNNAMED_PROFILE_FILTER } from "@/lib/domain/unnamed-profile";
 import { resilientClientOptions } from "@/lib/supabase/client-options";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import {
@@ -17,7 +18,9 @@ import {
   type PersonRow,
   type ProjectRow,
 } from "@/lib/seo/sitemap-entries";
-import { siteOrigin } from "@/lib/seo/site";
+import { absoluteUrl, siteOrigin } from "@/lib/seo/site";
+import { listHireSitemapPaths } from "@/lib/hire/data";
+import { isFeatureEnabled } from "@/lib/features/flags";
 
 export const revalidate = 3600;
 
@@ -48,14 +51,22 @@ async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>): P
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = siteOrigin();
-  const base = staticEntries(origin);
+  // With one roles board (posting-single-board) /jobs forwards to /careers, so only /careers is listed.
+  const redirected = (await isFeatureEnabled("posting-single-board")) ? ["/jobs"] : [];
+  // Static editorial pages outside the directory list in sitemap-entries.
+  const base = [...staticEntries(origin, redirected), { url: absoluteUrl("/trust", origin) }];
   const supabase = anonClient();
   if (!supabase) return base;
 
   const limit = SITEMAP_LIMIT_PER_TYPE;
-  const [people, organisations, projects, journals, jobs, gigs] = await Promise.all([
+  const [people, organisations, projects, journals, jobs, gigs, hirePaths] = await Promise.all([
     rows<PersonRow>(
-      supabase.from("public_profiles").select("id, handle, occupation_mode, updated_at").order("updated_at", { ascending: false }).limit(limit),
+      supabase
+        .from("public_profiles")
+        .select("id, handle, occupation_mode, updated_at")
+        .not("full_name", "in", UNNAMED_PROFILE_FILTER)
+        .order("updated_at", { ascending: false })
+        .limit(limit),
     ),
     rows<OrganisationRow>(
       supabase
@@ -88,6 +99,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     rows<OpeningRow>(
       supabase.from("gig_posts").select("id, closed_at, created_at").is("closed_at", null).order("created_at", { ascending: false }).limit(limit),
     ),
+    // Trade-and-city pages: only curated trades with enough live members, and none after a failed read.
+    listHireSitemapPaths(),
   ]);
 
   return uniqueEntries([
@@ -98,5 +111,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...journalEntries(origin, journals),
     ...openingEntries(origin, "job", jobs),
     ...openingEntries(origin, "gig", gigs),
+    ...hirePaths.map((path) => ({ url: absoluteUrl(path, origin), changeFrequency: "daily" as const, priority: path === "/hire" ? 0.6 : 0.5 })),
   ]);
 }

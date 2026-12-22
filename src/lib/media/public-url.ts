@@ -29,3 +29,20 @@ export function publicMediaUrl(path: string | null | undefined): string | null {
         })();
   return resolved ? remapBrokenMediaUrl(resolved) : null;
 }
+
+/** An uploaded video as stored before uploads were saved as full links: "folder/.../file.mp4". */
+const STORED_VIDEO_PATH = /^[\w.-]+(?:\/[\w.-]+)+\.(?:mp4|webm)$/i;
+
+/**
+ * The link for a saved video reference, or null when it must not be linked. An https link is
+ * used as saved. An older upload saved as a storage path resolves to its public storage URL.
+ * Anything else (another scheme, a bare word, free text) is never turned into a link.
+ */
+export function publicVideoHref(value: string | null | undefined): string | null {
+  const trimmed = typeof value === "string" ? value.trim() : "";
+  if (!trimmed) return null;
+  if (trimmed.startsWith("https://")) return trimmed;
+  if (!STORED_VIDEO_PATH.test(trimmed) || trimmed.includes("..")) return null;
+  const url = publicMediaUrl(trimmed);
+  return url?.startsWith("https://") ? url : null;
+}

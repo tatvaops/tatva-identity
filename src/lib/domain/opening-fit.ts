@@ -1,6 +1,10 @@
 /**
  * Compares a signed-in passport with a job or gig using names the records
  * already store. Overlap is a shared label, never a score or a ranking claim.
+ *
+ * The word rules here (trade stems, broad words, place names) are shared by
+ * the "For you" ranking and by job alerts, so a Carpenter passport and a
+ * Carpenter alert agree on which openings name their work.
  */
 
 const STOP = new Set(["and", "the", "for", "with", "from", "job", "role", "open", "any"]);
@@ -25,7 +29,98 @@ const GENERIC = new Set([
   "worker",
   "staff",
   "supervision",
+  "contractor",
+  "helper",
+  "labour",
 ]);
+
+/* ----------------------------------------------------------------- stems */
+
+/**
+ * Endings that turn one trade word into another: a Carpenter does Carpentry,
+ * an Electrician does Electrical work, a Plumber does Plumbing. The first
+ * ending that leaves at least four letters is cut. Nothing else is guessed.
+ */
+export const STEM_SUFFIXES: readonly string[] = [
+  "ians",
+  "ian",
+  "ions",
+  "ion",
+  "ings",
+  "ing",
+  "eries",
+  "ery",
+  "ries",
+  "ry",
+  "ers",
+  "er",
+  "ors",
+  "or",
+  "ists",
+  "ist",
+  "als",
+  "al",
+  "s",
+];
+
+const MIN_STEM = 4;
+
+/**
+ * Trade words the endings cannot reach ("tiling" and "tiler" are both tile
+ * work), and words whose ending is not a trade ending ("plaster" is not
+ * "plast" + er). Keys are whole words; a plural with a final "s" is read
+ * through its singular. A Map, so "constructor" is never a key.
+ */
+export const STEM_ALIASES: ReadonlyMap<string, string> = new Map([
+  ["tiling", "tile"],
+  ["tiler", "tile"],
+  ["piping", "pipe"],
+  ["wiring", "wire"],
+  ["wireman", "wire"],
+  ["wiremen", "wire"],
+  ["glazing", "glaze"],
+  ["glazier", "glaze"],
+  ["framing", "frame"],
+  ["fencing", "fence"],
+  ["paving", "pave"],
+  ["paver", "pave"],
+  ["fixer", "fix"],
+  ["fixing", "fix"],
+  ["plaster", "plaster"],
+  ["master", "master"],
+  ["shutter", "shutter"],
+  ["interior", "interior"],
+  ["exterior", "exterior"],
+]);
+
+/** The alias for a word or for its plural, if it has one. */
+export function stemAliasOf(word: string): string | undefined {
+  const direct = STEM_ALIASES.get(word);
+  if (direct !== undefined) return direct;
+  if (word.length > 1 && word.endsWith("s") && !word.endsWith("ss")) return STEM_ALIASES.get(word.slice(0, -1));
+  return undefined;
+}
+
+/**
+ * The trade stem of one word: "carpenter" and "carpentry" give "carpent",
+ * "electrician" and "electrical" give "electric", "plumber" and "plumbing"
+ * give "plumb", "tiler" and "tiling" give "tile". Short words, and words
+ * ending in "ss" ("glass"), keep every letter.
+ */
+export function stemWord(word: string): string {
+  const lower = word.toLowerCase();
+  const alias = stemAliasOf(lower);
+  if (alias !== undefined) return alias;
+  for (const suffix of STEM_SUFFIXES) {
+    if (lower.length - suffix.length < MIN_STEM || !lower.endsWith(suffix)) continue;
+    if (suffix === "s" && lower.endsWith("ss")) break;
+    const stem = lower.slice(0, -suffix.length);
+    return STEM_ALIASES.get(stem) ?? stem;
+  }
+  return lower;
+}
+
+/* ---------------------------------------------------------------- labels */
 
 export type OpeningComparison = {
   signedIn: boolean;
@@ -46,19 +141,35 @@ export function normalizeLabel(value: string): string {
     .replace(/\s+/g, " ");
 }
 
-function tokensOf(value: string): string[] {
-  return normalizeLabel(value)
-    .split(" ")
-    .filter((token) => token.length >= 3 && !STOP.has(token));
+/** Words of a normalised label that carry meaning: three letters or more, and not a filler word. */
+export function labelTokens(normalized: string): string[] {
+  return normalized.split(" ").filter((token) => token.length >= 3 && !STOP.has(token));
 }
 
-function tokenMatches(left: string, right: string): boolean {
+function tokensOf(value: string): string[] {
+  return labelTokens(normalizeLabel(value));
+}
+
+/** Stems of the broad words, so "engineers", "helpers" and "labourer" are broad too. */
+const GENERIC_STEMS: ReadonlySet<string> = new Set([...GENERIC].map(stemWord));
+
+/** A word too broad to count as a shared skill on its own ("engineer", "supervisors", "helpers"). */
+export function isGenericToken(token: string): boolean {
+  if (GENERIC.has(token)) return true;
+  if (token.endsWith("s") && GENERIC.has(token.slice(0, -1))) return true;
+  return GENERIC_STEMS.has(stemWord(token));
+}
+
+/** Two words name the same thing: equal, the same trade stem, or a short form of five letters or more. */
+export function tokenMatches(left: string, right: string): boolean {
   if (left === right) return true;
+  if (stemWord(left) === stemWord(right)) return true;
   const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
   return shorter.length >= 5 && longer.startsWith(shorter);
 }
 
-function tokensCovered(need: string[], have: string[]): boolean {
+/** Every needed word is matched by one of the words on offer. */
+export function tokensCovered(need: readonly string[], have: readonly string[]): boolean {
   return need.every((token) => have.some((other) => tokenMatches(token, other)));
 }
 
@@ -71,7 +182,7 @@ export function labelsOverlap(left: string, right: string): boolean {
   const leftTokens = tokensOf(left);
   const rightTokens = tokensOf(right);
   if (leftTokens.length === 0 || rightTokens.length === 0) return false;
-  const distinctive = (tokens: string[]) => tokens.filter((token) => !GENERIC.has(token));
+  const distinctive = (tokens: string[]) => tokens.filter((token) => !isGenericToken(token));
   const sharedDistinctive = distinctive(leftTokens).some((token) =>
     distinctive(rightTokens).some((other) => tokenMatches(token, other)),
   );
@@ -97,14 +208,69 @@ export function sharedLabels(viewerLabels: string[], listingLabels: string[]): s
   return matched;
 }
 
-export function samePlace(left: string | null | undefined, right: string | null | undefined): boolean {
-  const a = normalizeLabel(left ?? "");
-  const b = normalizeLabel(right ?? "");
-  if (!a || !b) return false;
-  if (a === b) return true;
-  const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
-  return longer.startsWith(`${shorter} `) || longer.endsWith(` ${shorter}`);
+/* ---------------------------------------------------------------- places */
+
+/** Renamed cities: the old name is the same place. A Map, so "constructor" is never an alias. */
+export const CITY_ALIASES: ReadonlyMap<string, string> = new Map([
+  ["bangalore", "bengaluru"],
+  ["bombay", "mumbai"],
+  ["madras", "chennai"],
+  ["calcutta", "kolkata"],
+  ["gurgaon", "gurugram"],
+  ["poona", "pune"],
+  ["baroda", "vadodara"],
+  ["mysore", "mysuru"],
+  ["mangalore", "mangaluru"],
+  ["trivandrum", "thiruvananthapuram"],
+  ["cochin", "kochi"],
+  ["pondicherry", "puducherry"],
+  ["vizag", "visakhapatnam"],
+  ["belgaum", "belagavi"],
+  ["hubli", "hubballi"],
+  ["calicut", "kozhikode"],
+  ["benares", "varanasi"],
+  ["banaras", "varanasi"],
+  ["allahabad", "prayagraj"],
+  ["gauhati", "guwahati"],
+  ["simla", "shimla"],
+]);
+
+/** A word that makes a different city of the name after it: Navi Mumbai is not Mumbai. */
+export const CITY_PREFIX_WORDS: ReadonlySet<string> = new Set(["navi", "greater"]);
+
+/** The words of a place name, with a renamed city read as its current name. */
+export function placeTokens(value: string | null | undefined): string[] {
+  return normalizeLabel(value ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map((token) => CITY_ALIASES.get(token) ?? token);
 }
+
+/** `inner` appears as whole consecutive words in `outer`, and not as the tail of a different city. */
+export function containsPlaceRun(outer: readonly string[], inner: readonly string[]): boolean {
+  if (inner.length === 0) return false;
+  for (let start = 0; start + inner.length <= outer.length; start += 1) {
+    if (!inner.every((token, offset) => outer[start + offset] === token)) continue;
+    if (start > 0 && CITY_PREFIX_WORDS.has(outer[start - 1])) continue;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Two places name the same city or area. "Pune" and "Skyline Towers, Pune,
+ * Maharashtra" do, and so do "Bangalore" and "Bengaluru". "Mumbai" and
+ * "Navi Mumbai" do not, and neither do "Pune" and "Punesomething".
+ */
+export function samePlace(left: string | null | undefined, right: string | null | undefined): boolean {
+  const a = placeTokens(left);
+  const b = placeTokens(right);
+  if (a.length === 0 || b.length === 0) return false;
+  if (a.join(" ") === b.join(" ")) return true;
+  return containsPlaceRun(a, b) || containsPlaceRun(b, a);
+}
+
+/* ------------------------------------------------------------ comparison */
 
 export function compareOpening(input: {
   signedIn: boolean;

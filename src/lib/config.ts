@@ -1,5 +1,5 @@
 export const product = {
-  name: process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Tatva Identity",
+  name: process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Tatva IDENTITI",
   tagline:
     process.env.NEXT_PUBLIC_PRODUCT_TAGLINE ??
     "Verified professional identity for every kind of work",

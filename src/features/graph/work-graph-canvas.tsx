@@ -3,19 +3,33 @@
 import { useMemo } from "react";
 import { Background, Controls, ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useFeature } from "@/components/providers/feature-flags-provider";
+import { WorkGraphExplorer } from "@/features/graph/work-graph-explorer";
+import { PROJECT_FLAGS } from "@/lib/features/registry/projects";
 import type { NetworkProject, Organisation, PublicProfile } from "@/lib/types/identity";
 
-export function WorkGraphCanvas({
-  self,
-  workedWith,
-  organisations,
-  projects,
-}: {
+type CanvasProps = {
   self: PublicProfile;
   workedWith: PublicProfile[];
+  colleagues: PublicProfile[];
   organisations: Organisation[];
   projects: NetworkProject[];
-}) {
+};
+
+/** The explorer while projects-graph-explorer is on; the basic map otherwise. */
+export function WorkGraphCanvas(props: CanvasProps) {
+  const explorer = useFeature(PROJECT_FLAGS.graphExplorer);
+  return explorer ? <WorkGraphExplorer {...props} /> : <BasicWorkGraphCanvas {...props} />;
+}
+
+function BasicWorkGraphCanvas({ self, workedWith: direct, colleagues, organisations, projects }: CanvasProps) {
+  const workedWith = useMemo(() => {
+    const people = [...direct];
+    for (const person of colleagues) {
+      if (!people.some((row) => row.id === person.id)) people.push(person);
+    }
+    return people;
+  }, [direct, colleagues]);
   const { nodes, edges } = useMemo(() => {
     const nextNodes: Node[] = [
       {

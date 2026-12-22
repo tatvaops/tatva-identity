@@ -16,6 +16,7 @@ import type {
   VerificationState,
   VisibilityAudience,
 } from "@/lib/types/identity";
+import { completedCheck, credentialState, isDemoRecordId } from "@/lib/domain/demo";
 
 export const ORGANISATION_SAFE_COLUMNS =
   "id, slug, name, tagline, about, organisation_type, industry, city, state, country, locality, founded_year, team_size_label, website, logo_path, cover_path, public_phone, public_email, office_locality, service_areas, created_at, updated_at" as const;
@@ -124,9 +125,9 @@ export function mapPublicProfile(row: ProfileRow): PublicProfile {
     specialisation: row.specialisation ?? null,
     industriesServed: row.industries_served ?? [],
     professionalInterests: row.professional_interests ?? [],
-    identityVerified: row.identity_verified,
-    employmentVerified: row.employment_verified,
-    tradeVerified: row.trade_verified,
+    identityVerified: completedCheck(row.id, row.identity_verified),
+    employmentVerified: completedCheck(row.id, row.employment_verified),
+    tradeVerified: completedCheck(row.id, row.trade_verified),
   };
 }
 
@@ -215,7 +216,7 @@ export function mapProject(row: {
     status: row.status as NetworkProject["status"],
     city: row.city,
     locality: row.locality,
-    verified: row.verified,
+    verified: completedCheck(row.id, row.verified),
     clientOrganisationId: row.client_organisation_id,
     mainContractorId: row.main_contractor_id,
     coverImageUrl: row.cover_image_url ?? null,
@@ -340,7 +341,11 @@ export function mapExperience(row: {
   is_current?: boolean | null;
   source: string;
   responsibilities: string[] | null;
+  /** Present once the crew migration (20261222170000) adds the column. */
+  confirmed_at?: string | null;
 }): Experience {
+  // No organisation confirmed a role on a demonstration record (see lib/domain/demo.ts).
+  const source: Experience["source"] = isDemoRecordId(row.profile_id) ? "self_declared" : (row.source as Experience["source"]);
   return {
     id: row.id,
     profileId: row.profile_id,
@@ -351,13 +356,15 @@ export function mapExperience(row: {
     startDate: row.start_date,
     endDate: row.end_date,
     isCurrent: Boolean(row.is_current) || (!row.end_date && Boolean(row.start_date)),
-    source: row.source as Experience["source"],
+    source,
     responsibilities: row.responsibilities ?? [],
+    confirmedAt: source === "organisation_verified" ? (row.confirmed_at ?? null) : null,
   };
 }
 
 export function mapSkill(row: {
   id: string;
+  profile_id?: string | null;
   verification_level: string;
   rating: number | null;
   years_experience?: number | null;
@@ -368,7 +375,7 @@ export function mapSkill(row: {
   return {
     id: row.id,
     skillName: skill?.name ?? "Skill",
-    verificationLevel: row.verification_level as SkillVerificationLevel,
+    verificationLevel: isDemoRecordId(row.profile_id) ? "self_declared" : (row.verification_level as SkillVerificationLevel),
     rating: row.rating,
     yearsExperience: row.years_experience ?? null,
     category: row.category ?? null,
@@ -377,6 +384,7 @@ export function mapSkill(row: {
 
 export function mapCert(row: {
   id: string;
+  profile_id?: string | null;
   name: string;
   issuer: string | null;
   issue_date: string | null;
@@ -392,7 +400,7 @@ export function mapCert(row: {
     issueDate: row.issue_date,
     expiryDate: row.expiry_date,
     credentialIdPublic: row.credential_id_public,
-    verificationState: row.verification_state as VerificationState,
+    verificationState: credentialState(row.profile_id, row.verification_state as VerificationState),
     category: (row.category as ProfileCertification["category"]) || "certification",
   };
 }

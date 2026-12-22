@@ -37,6 +37,11 @@ const PRIVATE = [
   "/gigs/g1/applications",
   "/jobs/create",
   "/gigs/create",
+  "/jobs/alerts",
+  "/join",
+  "/join/Ab3_x-9QrT2mZk7LwP0vYc1NdE5fGh8J",
+  "/confirm/Zq8_k-3TrW5mYb7NcP1vXd2LfG6hJ9sA",
+  "/offline",
 ];
 
 const PUBLIC = [
@@ -67,6 +72,9 @@ const PUBLIC = [
   "/services",
   "/skills",
   "/settingsx",
+  "/joinery",
+  "/confirmations",
+  "/offlineness",
 ];
 
 /** Google's robots.txt matching: "*" is any run of characters, a trailing "$" anchors the end. */

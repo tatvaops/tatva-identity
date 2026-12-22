@@ -1,62 +1,124 @@
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { ProjectProfileView } from "@/features/projects/project-profile";
+import { ProjectProfileScroll } from "@/features/projects/project-profile-scroll";
+import { PROJECT_PENDING_MENTIONS_KEY, PROJECT_SINGLE_SCROLL_KEY } from "@/features/projects/project-flags";
 import { RecordProjectView } from "@/features/projects/record-project-view";
 import { getProjectBySlug } from "@/lib/data/network";
 import { getSiteJournalBySlug } from "@/lib/data/site-journals";
 import { listProductUsesForProject } from "@/lib/data/identiti";
-import { isSaved, listProjectCompanies, listProjectMedia, listProjectPeople } from "@/lib/data/workspace";
+import { isSaved, listProjectCompanies, listProjectMedia, listProjectMilestones, listProjectPeople } from "@/lib/data/workspace";
 import { listFeedPosts } from "@/lib/data/discovery";
+import { loadPostCardContexts } from "@/lib/data/post-cards";
 import { getAuthContext } from "@/lib/data/query";
+import { listPendingProjectMentions } from "@/lib/data/project-mentions";
+import { isFeatureEnabled } from "@/lib/features/flags";
+import { ProjectMentionCard } from "@/features/projects/project-mentions";
 import { QueryNotice } from "@/components/states/empty-state";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { projectMetadata } from "@/lib/seo/metadata";
+import { readProjectCreditFacts } from "./project-credits";
 
 type PageProps = { params: Promise<{ id: string }> };
+
+/** A list read that did not complete: an error, or no data source to read from. */
+function readFailed(meta: { configured: boolean; error: string | null }): boolean {
+  return Boolean(meta.error) || !meta.configured;
+}
+
+/** Posts that tag the project, with their authors, likes and comments. */
+async function readUpdates(projectId: string, viewerId: string | null) {
+  const posts = await listFeedPosts({ projectId, viewerId });
+  return { posts, contexts: await loadPostCardContexts(posts.data, viewerId) };
+}
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { id } = await params;
   const project = await getProjectBySlug(id);
-  if (project.data) return projectMetadata(project.data);
+  // A failed read is not a page to index.
+  if (project.data && !project.meta.error) return projectMetadata(project.data);
   return missingRecordMetadata("Project");
 }
 
 export default async function ProjectPage({ params }: PageProps) {
   const { id } = await params;
   const project = await getProjectBySlug(id);
-  if (project.meta.error) return <QueryNotice configured={project.meta.configured} error={project.meta.error} />;
+  if (project.meta.error) return <QueryNotice configured={project.meta.configured} error={project.meta.error} variant="page" />;
   if (project.data) {
-    const session = await getAuthContext();
-    const [contributors, companies, updates, gallery, products, saved] = await Promise.all([
-      listProjectPeople(project.data.id),
-      listProjectCompanies(project.data),
-      listFeedPosts({ projectId: project.data.id, viewerId: session.userId }),
-      listProjectMedia(project.data.id),
-      listProductUsesForProject(project.data.id),
-      session.userId ? isSaved(session.userId, "project", project.data.id) : Promise.resolve(false),
+    const current = project.data;
+    const [session, singleScroll, mentionsOn] = await Promise.all([
+      getAuthContext(),
+      isFeatureEnabled(PROJECT_SINGLE_SCROLL_KEY),
+      isFeatureEnabled(PROJECT_PENDING_MENTIONS_KEY),
     ]);
-    const client = companies.data.find((org) => org.id === project.data!.clientOrganisationId) ?? null;
-    const main = companies.data.find((org) => org.id === project.data!.mainContractorId) ?? null;
+    const [contributors, companies, updates, gallery, products, saved, mentions, milestones, credits] = await Promise.all([
+      listProjectPeople(current.id),
+      listProjectCompanies(current),
+      readUpdates(current.id, session.userId),
+      listProjectMedia(current.id),
+      listProductUsesForProject(current.id),
+      session.userId ? isSaved(session.userId, "project", current.id) : Promise.resolve(false),
+      // Feature: projects-pending-mentions. Off: the member's answer card is neither read nor shown.
+      session.userId && mentionsOn ? listPendingProjectMentions(session.userId) : Promise.resolve([]),
+      // Only the single-scroll page shows milestones and the role of each organisation and person.
+      singleScroll ? listProjectMilestones(current.id) : Promise.resolve(null),
+      singleScroll ? readProjectCreditFacts(current.id) : Promise.resolve(null),
+    ]);
+    const mention = mentions.find((row) => row.project.id === current.id) ?? null;
+    // A failed sub-read comes back as an empty list. Carry which ones failed so the
+    // view says the section could not be loaded instead of claiming it is empty.
+    const unavailable = {
+      contributors: readFailed(contributors.meta),
+      companies: readFailed(companies.meta),
+      updates: readFailed(updates.posts.meta),
+      gallery: readFailed(gallery.meta),
+      products: readFailed(products.meta),
+    };
     return (
       <>
-        <RecordProjectView projectId={project.data.id} />
-        <ProjectProfileView
-          project={project.data}
-          client={client}
-          main={main}
-          contributors={contributors.data}
-          companies={companies.data}
-          updates={updates.data}
-          gallery={gallery.data}
-          products={products}
-          saved={saved}
-          signedIn={Boolean(session.userId)}
-        />
+        <RecordProjectView projectId={current.id} />
+        {mention ? (
+          <div className="content-wrap pb-4 sm:pb-5">
+            <ProjectMentionCard mention={mention} />
+          </div>
+        ) : null}
+        {singleScroll ? (
+          <ProjectProfileScroll
+            project={current}
+            contributors={contributors.data}
+            companies={companies.data}
+            updates={updates.posts.data}
+            updateContexts={updates.contexts}
+            gallery={gallery.data}
+            products={products.data}
+            milestones={milestones?.data ?? []}
+            organisationLinks={credits?.links ?? null}
+            contributorFacts={credits?.contributors ?? null}
+            saved={saved}
+            signedIn={Boolean(session.userId)}
+            unavailable={{ ...unavailable, milestones: milestones ? readFailed(milestones.meta) : false }}
+          />
+        ) : (
+          <ProjectProfileView
+            project={current}
+            client={companies.data.find((org) => org.id === current.clientOrganisationId) ?? null}
+            main={companies.data.find((org) => org.id === current.mainContractorId) ?? null}
+            contributors={contributors.data}
+            companies={companies.data}
+            updates={updates.posts.data}
+            updateContexts={updates.contexts}
+            gallery={gallery.data}
+            products={products.data}
+            saved={saved}
+            signedIn={Boolean(session.userId)}
+            unavailable={unavailable}
+          />
+        )}
       </>
     );
   }
   const journal = await getSiteJournalBySlug(id, true);
   if (journal.data) redirect(`/journals/${journal.data.slug}`);
-  if (!project.meta.configured) return <QueryNotice configured={false} error={null} />;
+  if (!project.meta.configured) return <QueryNotice configured={false} error={null} variant="page" />;
   notFound();
 }

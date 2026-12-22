@@ -25,13 +25,13 @@ export default async function SiteJournalPage({ params }: PageProps) {
   if (journal.meta.error) {
     return (
       <main id="main-content" tabIndex={-1} className="outline-none">
-        <ErrorState message={journal.meta.error} />
+        <ErrorState message={journal.meta.error} variant="page" />
       </main>
     );
   }
   const session = await getAuthContext();
   if (!journal.data) {
-    if (!journal.meta.configured) return <QueryNotice configured={false} error={null} />;
+    if (!journal.meta.configured) return <QueryNotice configured={false} error={null} variant="page" />;
     // A draft or private journal stays closed to an invitee until they accept;
     // show their invitation instead of a dead end.
     if (session.userId) {
@@ -41,7 +41,7 @@ export default async function SiteJournalPage({ params }: PageProps) {
         return (
           <div className="mx-auto max-w-3xl">
             <PageHeader
-              eyebrow="IDENTITI · invitation"
+              eyebrow="Site journal invitation"
               title={invitation[0].title}
               body="This journal opens for you once you accept the invitation."
             />
@@ -52,8 +52,14 @@ export default async function SiteJournalPage({ params }: PageProps) {
     }
     notFound();
   }
-  const notes = await listFieldNotesByEntries(journal.data.timelineEntries.map((entry) => entry.id));
+  const { notes, failed } = await listFieldNotesByEntries(journal.data.timelineEntries.map((entry) => entry.id));
   return (
-    <SiteJournalView journal={journal.data} notes={notes} signedIn={Boolean(session.userId)} viewerId={session.userId} />
+    <SiteJournalView
+      journal={journal.data}
+      notes={notes}
+      notesFailed={failed}
+      signedIn={Boolean(session.userId)}
+      viewerId={session.userId}
+    />
   );
 }

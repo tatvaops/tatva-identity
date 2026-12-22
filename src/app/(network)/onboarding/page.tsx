@@ -9,7 +9,7 @@ import { safeNextPath } from "@/lib/auth/next-path";
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string }>;
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
   const session = await getAuthContext();
   if (!session.userId) redirect("/auth/sign-in?next=/onboarding");
@@ -20,5 +20,7 @@ export default async function OnboardingPage({
     redirect(next);
   }
   const savedStep = clampOnboardingStep(progress.step);
-  return <OnboardingWizard profile={session.profile} initialStep={savedStep} nextPath={next} />;
+  // Came from a team invite link (/join/<token>): the wizard says so and "Finish later" returns there.
+  const joinInvite = next.startsWith("/join/");
+  return <OnboardingWizard profile={session.profile} initialStep={savedStep} nextPath={next} joinInvite={joinInvite} />;
 }

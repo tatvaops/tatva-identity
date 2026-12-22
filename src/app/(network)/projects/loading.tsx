@@ -1,5 +1,5 @@
-import { ProjectGallerySkeleton } from "@/components/states/skeletons";
+import { DirectoryGridSkeleton } from "@/features/identiti/directory-skeleton";
 
 export default function Loading() {
-  return <ProjectGallerySkeleton />;
+  return <DirectoryGridSkeleton label="Loading projects" variant="photos" />;
 }

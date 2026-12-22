@@ -134,7 +134,7 @@ export default async function AdminProjectsPage({
                 </td>
                 <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
                 <td className="px-3 py-3">{row.status}</td>
-                <td className="px-3 py-3">{row.verified ? <Badge variant="success">Verified</Badge> : "—"}</td>
+                <td className="px-3 py-3">{row.verified ? <Badge variant="verified">Verified</Badge> : "—"}</td>
                 <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
                 <td className="px-3 py-3">
                   <AdminActionButton

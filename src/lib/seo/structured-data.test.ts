@@ -21,7 +21,7 @@ const org: JsonLdOrganisation = {
   about: "Long about text",
   passportKind: "service_brand",
   logoPath: "https://images.unsplash.com/photo-1?w=200",
-  website: "https://acme.example",
+  website: "acme.in/studio",
 };
 
 const job = {
@@ -90,8 +90,15 @@ describe("organizationJsonLd", () => {
       name: "Acme Build",
       url: `${ORIGIN}/product-brands/acme-build`,
       description: "Turnkey interiors",
-      sameAs: ["https://acme.example"],
+      sameAs: ["https://acme.in/studio"],
     });
+  });
+  it("leaves sameAs out for a missing, unsafe or placeholder website", () => {
+    for (const website of [null, "", "   ", "not a url", "javascript:alert(1)", "ftp://acme.in", "https://example.invalid", "https://acme.example", "www.example.com", "http://localhost:3000"]) {
+      const data = organizationJsonLd({ ...org, website }, ORIGIN);
+      assert.ok(data);
+      assert.equal("sameAs" in data, false, String(website));
+    }
   });
   it("returns null for demo organisations", () => {
     assert.equal(organizationJsonLd({ ...org, id: DEMO }, ORIGIN), null);

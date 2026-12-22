@@ -5,7 +5,18 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import { slugify } from "@/lib/domain/slug";
-import { organisationSchema, orgCredentialSchema, orgMemberSchema, orgServiceSchema } from "@/lib/domain/workspace-schemas";
+import {
+  organisationIssueMessage,
+  organisationSchema,
+  orgCredentialSchema,
+  orgMemberSchema,
+  orgServiceSchema,
+  WEBSITE_FIELD_MESSAGE,
+} from "@/lib/domain/workspace-schemas";
+import { ORGANISATION_FIELD_LIMITS, organisationFieldMessage } from "@/lib/domain/company-ui-profile";
+import { isFutureMonth } from "@/lib/domain/crew-invites";
+import { personPublicHref } from "@/lib/domain/identiti-routes";
+import { ACTION_LIMITS } from "@/lib/actions/action-guards";
 import {
   asOrgRole,
   canEditOrganisation,
@@ -18,7 +29,7 @@ import {
   roleChangeRefusal,
   type OrgRole,
 } from "@/lib/domain/org-permissions";
-import { notify } from "@/lib/actions/notify";
+import { limitAction, notify } from "@/lib/actions/notify";
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>;
 
@@ -43,6 +54,7 @@ async function callerRole(supabase: Supabase, organisationId: string): Promise<O
 function revalidateOrganisation() {
   revalidatePath("/companies");
   revalidatePath("/companies/[slug]", "layout");
+  revalidatePath("/companies/[slug]/team", "page");
   revalidatePath("/org/[slug]", "layout");
   revalidatePath("/service-brands");
   revalidatePath("/product-brands");
@@ -50,9 +62,25 @@ function revalidateOrganisation() {
 
 const uuid = z.string().uuid();
 
+/**
+ * The organisation form's schema, with room for two numbers in the public
+ * phone (the contact card dials the first of "a / b"). Every other limit is
+ * the shared one; the form's inputs carry the same limits (maxLength).
+ */
+const organisationSaveSchema = organisationSchema.extend({
+  publicPhone: z.string().trim().max(ORGANISATION_FIELD_LIMITS.publicPhone).optional(),
+});
+
+/** Names the first field the save refused; falls back to the general message. */
+function organisationSaveMessage(error: z.ZodError, fallback: string): string {
+  const first = error.issues[0];
+  if (first?.path[0] === "website" && first.code !== "too_big") return WEBSITE_FIELD_MESSAGE;
+  return organisationFieldMessage(first) ?? organisationIssueMessage(error, fallback);
+}
+
 export async function createOrganisation(input: unknown): Promise<ActionResult> {
-  const parsed = organisationSchema.safeParse(input);
-  if (!parsed.success) return fail("Add an organisation name before saving.");
+  const parsed = organisationSaveSchema.safeParse(input);
+  if (!parsed.success) return fail(organisationSaveMessage(parsed.error, "Add an organisation name before saving."));
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const slug = slugify(parsed.data.name, "org");
@@ -74,6 +102,8 @@ export async function createOrganisation(input: unknown): Promise<ActionResult> 
     service_areas: splitList(parsed.data.serviceAreas ?? ""),
     team_size_label: parsed.data.teamSizeLabel || null,
     state: parsed.data.state || null,
+    // The "Public identity" choice: a service or product brand gets its brand page from the start.
+    passport_kind: parsed.data.passportKind ?? "other",
     created_by: auth.ctx.userId,
   });
   if (created.error) return fail(created.error.message);
@@ -97,8 +127,8 @@ export async function createOrganisation(input: unknown): Promise<ActionResult> 
 }
 
 export async function updateOrganisation(slug: string, input: unknown): Promise<ActionResult> {
-  const parsed = organisationSchema.safeParse(input);
-  if (!parsed.success) return fail("Check the organisation details, then try again.");
+  const parsed = organisationSaveSchema.safeParse(input);
+  if (!parsed.success) return fail(organisationSaveMessage(parsed.error, "Check the organisation details, then try again."));
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const foundedYear = parsed.data.foundedYear ? Number.parseInt(parsed.data.foundedYear, 10) : null;
@@ -343,6 +373,105 @@ export async function leaveOrganisation(input: unknown): Promise<ActionResult> {
     .maybeSingle();
   if (!row.data) return fail("You are not a member of this organisation.");
   return removeOrganisationMember({ membershipId: row.data.id });
+}
+
+// ---------------------------------------------------------------------------
+// Where you work (Settings). A member's own choices about their own
+// membership: whether they show on the organisation's page, and adding their
+// role there to their passport. Both act only on the caller's own rows.
+// ---------------------------------------------------------------------------
+const NOT_ON_TEAM = "You are not on this organisation's team.";
+
+function revalidateOwnPassport(handle: string | null | undefined, occupationMode?: string | null) {
+  revalidatePath("/passport");
+  revalidatePath("/settings");
+  if (!handle) return;
+  revalidatePath(`/passport/${handle}`);
+  revalidatePath(personPublicHref(handle, occupationMode));
+}
+
+/** Show or hide yourself on an organisation's public page. */
+export async function setMembershipVisibility(input: unknown): Promise<ActionResult> {
+  const parsed = z.object({ organisationId: uuid, visibility: z.enum(["public", "private"]) }).safeParse(input);
+  if (!parsed.success) return fail("Choose whether to show you on the organisation's page.");
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
+  const { data, error } = await auth.supabase
+    .from("organisation_members")
+    .update({ visibility: parsed.data.visibility })
+    .eq("organisation_id", parsed.data.organisationId)
+    .eq("profile_id", auth.ctx.userId)
+    .eq("invite_status", "active")
+    .select("visibility");
+  if (error) return fail(error.message);
+  if (!data?.length) return fail(NOT_ON_TEAM);
+  if (data[0]?.visibility !== parsed.data.visibility) return fail("That change did not save. Try again.");
+  revalidateOrganisation();
+  revalidatePath("/settings");
+  return { ok: true };
+}
+
+const workplaceRoleSchema = z.object({
+  organisationId: uuid,
+  title: z.string().trim().min(2, "Add your role, for example Site supervisor.").max(120, "Keep the role to 120 characters."),
+  startMonth: z
+    .string()
+    .trim()
+    .optional()
+    .refine((value) => !value || /^\d{4}-(0[1-9]|1[0-2])$/.test(value), "Choose the month and year you started.")
+    .refine((value) => !value || !isFutureMonth(value), "The start month cannot be in the future."),
+});
+
+/**
+ * Add your role at an organisation you are on the team of (for example after a
+ * handle invitation) to your passport. It is self declared: only the
+ * organisation can confirm it.
+ */
+export async function addRoleAtOrganisation(input: unknown): Promise<ActionResult> {
+  const parsed = workplaceRoleSchema.safeParse(input);
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Add your role before saving.");
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
+  const { organisationId, title, startMonth } = parsed.data;
+  const [membership, organisation, open] = await Promise.all([
+    auth.supabase
+      .from("organisation_members")
+      .select("id")
+      .eq("organisation_id", organisationId)
+      .eq("profile_id", auth.ctx.userId)
+      .eq("invite_status", "active")
+      .maybeSingle(),
+    auth.supabase.from("organisations").select("name").eq("id", organisationId).maybeSingle(),
+    auth.supabase
+      .from("professional_experiences")
+      .select("id")
+      .eq("profile_id", auth.ctx.userId)
+      .eq("organisation_id", organisationId)
+      .is("end_date", null)
+      .limit(1),
+  ]);
+  if (membership.error || organisation.error || open.error) return fail("Couldn't check your team right now. Try again.");
+  if (!membership.data) return fail(NOT_ON_TEAM);
+  if (!organisation.data) return fail("That organisation is no longer available.");
+  if (open.data?.length) return fail(`Your role at ${organisation.data.name} is already on your passport.`);
+  const { error } = await auth.supabase.from("professional_experiences").insert({
+    profile_id: auth.ctx.userId,
+    title,
+    organisation_id: organisationId,
+    organisation_name_text: organisation.data.name,
+    start_date: startMonth ? `${startMonth}-01` : null,
+    end_date: null,
+    is_current: true,
+    source: "self_declared",
+  });
+  if (error) return fail(error.message);
+  revalidateOwnPassport(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
+  revalidatePath("/companies/[slug]/team", "page");
+  return { ok: true };
 }
 
 export async function respondToOrganisationInvite(input: unknown): Promise<ActionResult> {

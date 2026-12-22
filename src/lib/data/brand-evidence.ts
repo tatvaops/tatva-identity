@@ -63,7 +63,8 @@ export type AiReviewRow = {
 export type BrandReviewPulse =
   | { state: "ai"; sourceLabel: string; summary: string; sourceCount: number; sourceHref: string | null; sentimentPct: number | null; confidenceLabel: string | null; generatedAt: string | null }
   | { state: "operator_note"; sourceLabel: string; summary: string; writtenOn: string | null }
-  | { state: "disabled" | "low_evidence"; sourceLabel: string };
+  /** "unavailable" means the read failed, which is not the same as too few sources. */
+  | { state: "disabled" | "low_evidence" | "unavailable"; sourceLabel: string };
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

@@ -10,7 +10,7 @@ type SitemapEntry = MetadataRoute.Sitemap[number];
 /** Rows per record type. PostgREST returns at most 1000 rows per request by default. */
 export const SITEMAP_LIMIT_PER_TYPE = 1000;
 
-/** Public directories and landing pages, always listed. */
+/** Public directories and landing pages, listed whatever the database holds (see staticEntries). */
 export const STATIC_PUBLIC_ROUTES = [
   "/",
   "/professionals",
@@ -62,8 +62,9 @@ function capped<T>(rows: readonly T[] | null | undefined): T[] {
   return (rows ?? []).slice(0, SITEMAP_LIMIT_PER_TYPE);
 }
 
-export function staticEntries(origin: string): MetadataRoute.Sitemap {
-  return STATIC_PUBLIC_ROUTES.map((path) => ({ url: absoluteUrl(path, origin) }));
+/** The static routes, less `skip`: routes that only redirect for now, since a sitemap must not list a redirect. */
+export function staticEntries(origin: string, skip: readonly string[] = []): MetadataRoute.Sitemap {
+  return STATIC_PUBLIC_ROUTES.filter((path) => !skip.includes(path)).map((path) => ({ url: absoluteUrl(path, origin) }));
 }
 
 export function personEntries(origin: string, rows: readonly PersonRow[] | null | undefined): MetadataRoute.Sitemap {

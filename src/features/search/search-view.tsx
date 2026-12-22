@@ -1,15 +1,25 @@
 import Link from "next/link";
-import { CompanyCard, GigCard, JobCard, PersonCard, ProjectCard, ServiceCard } from "@/components/cards/entity-cards";
+import type { ReactNode } from "react";
+import { ArrowRight, BookOpen, Building2, Briefcase, ChevronRight, HardHat, Hammer, Layers, MessagesSquare, Package, UserRound, Wrench } from "lucide-react";
+import { PersonCard } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
-import { EmptyState, QueryNotice } from "@/components/states/empty-state";
+import { EmptyState, ErrorState, QueryNotice } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
+import { GigResult, JobResult, OrgResult, ProjectResult } from "@/features/search/result-rows";
+import { SEARCH_PREVIEW, browsePageSizes, type SearchGroup } from "@/features/search/browse-sizes";
+import { searchReadState } from "@/features/search/read-failures";
+import { RecentSearches } from "@/features/search/recent-searches";
 import { SearchBox } from "@/features/search/search-box";
+import { ServiceRow } from "@/features/search/service-row";
+import { FOCUS_RING, PillNav, SURFACE, SectionHead, plural } from "@/features/search/utility-kit";
 import { searchNetwork } from "@/lib/data/discovery";
-import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
+import { getAuthContext } from "@/lib/data/query";
 import { getConnectionStates } from "@/lib/data/network";
+import { loadPostCardContexts } from "@/lib/data/post-cards";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { searchAppearanceProfileIds } from "@/lib/domain/search-appearances";
 import { firstPartyAnalyticsEnabled } from "@/lib/config";
+import { cn } from "@/lib/utils";
 
 const ENTITY_FILTERS = [
   ["all", "All"],
@@ -24,27 +34,74 @@ const ENTITY_FILTERS = [
 ] as const;
 
 export type SearchEntity = (typeof ENTITY_FILTERS)[number][0];
+type Group = SearchGroup;
 
-function SearchResultGroup({
-  title,
-  children,
-  count,
-}: {
-  title: string;
-  count: number;
-  children: React.ReactNode;
-}) {
-  if (count === 0) return null;
+/** Where each kind of result has a full directory of its own. */
+const DIRECTORY: Record<Group, { href: string; label: string } | null> = {
+  people: { href: "/professionals", label: "All professionals" },
+  organisations: { href: "/companies", label: "All organisations" },
+  projects: { href: "/projects", label: "All projects" },
+  jobs: { href: "/jobs", label: "All jobs" },
+  gigs: { href: "/gigs", label: "All gigs" },
+  skills: { href: "/skills", label: "All skills" },
+  services: { href: "/services", label: "All services" },
+  posts: null,
+};
+
+/** Rows shown per group on the combined view; the group's own view shows every match. */
+const PREVIEW = SEARCH_PREVIEW;
+
+const TEXT_LINK = cn("inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0", FOCUS_RING);
+
+function searchHref(query: string, entity: SearchEntity) {
+  const params = new URLSearchParams();
+  if (query) params.set("q", query);
+  if (entity !== "all") params.set("type", entity);
+  const text = params.toString();
+  return text ? `/search?${text}` : "/search";
+}
+
+/** Public directories, shown beside results on wide screens. Links only: no counts are claimed. */
+const BROWSE = [
+  { href: "/professionals", label: "Professionals", icon: UserRound },
+  { href: "/gig-workers", label: "Gig workers", icon: HardHat },
+  { href: "/service-brands", label: "Service brands", icon: Building2 },
+  { href: "/product-brands", label: "Product brands", icon: Package },
+  { href: "/projects", label: "Projects", icon: Layers },
+  { href: "/jobs", label: "Jobs", icon: Briefcase },
+  { href: "/gigs", label: "Gigs", icon: Hammer },
+  { href: "/services", label: "Services", icon: Wrench },
+  { href: "/journals", label: "Site journals", icon: BookOpen },
+  { href: "/forums", label: "Brand forum", icon: MessagesSquare },
+] as const;
+
+function BrowseRail() {
   return (
-    <section className="min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-400">
-      <div className="mb-2 flex items-baseline justify-between gap-3 border-b border-border pb-1.5 sm:mb-3 sm:pb-2">
-        <h2 className="type-section text-foreground">{title}</h2>
-        <p className="type-meta tabular-nums">
-          {count} {count === 1 ? "result" : "results"}
-        </p>
+    <aside className="hidden min-w-0 xl:sticky xl:top-20 xl:block xl:self-start" aria-labelledby="search-browse-title">
+      <div className={cn(SURFACE, "overflow-hidden")}>
+        <h2 id="search-browse-title" className="px-4 pb-1 pt-3.5 text-sm font-semibold tracking-[-0.01em] text-foreground">
+          Browse directories
+        </h2>
+        <p className="px-4 pb-2 text-[13px] leading-5 text-muted-foreground">Every public list on the network, with its own filters.</p>
+        <ul className="border-t border-border/70 p-1.5">
+          {BROWSE.map((item) => (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className={cn(
+                  "group flex min-h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm text-text-secondary transition-colors duration-150 ease-out hover:bg-[color-mix(in_srgb,var(--brand)_5%,white)] hover:text-foreground motion-reduce:transition-none",
+                  FOCUS_RING,
+                )}
+              >
+                <item.icon className="size-4 shrink-0 text-muted-foreground group-hover:text-brand" strokeWidth={1.75} aria-hidden />
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/50 group-hover:text-brand" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
       </div>
-      {children}
-    </section>
+    </aside>
   );
 }
 
@@ -55,13 +112,23 @@ export async function SearchView({
   initialQuery?: string;
   entity?: SearchEntity;
 }) {
-  const results = await searchNetwork(initialQuery);
+  // Shared with the layout within one request, so reading it first costs nothing extra.
   const session = await getAuthContext();
-  const peopleStates = await getConnectionStates(
-    session.userId,
-    results.people.map((person) => person.id),
-  );
-  if (firstPartyAnalyticsEnabled() && initialQuery.trim() && results.people.length > 0) {
+  // Without a query the page is a preview of each kind, so only that much is loaded.
+  const results = await searchNetwork(initialQuery, browsePageSizes(entity), session.userId);
+  // Text with nothing to search for ("%") lists the same preview as no text, so it must not be called a match.
+  const query = results.query ? initialQuery.trim() : "";
+  // Only the posts this view will print: a preview on the combined view, none on another kind's view.
+  const shownPosts =
+    entity === "all" ? results.posts.slice(0, PREVIEW.posts) : entity === "posts" ? results.posts : [];
+  const [peopleStates, postContexts] = await Promise.all([
+    getConnectionStates(
+      session.userId,
+      results.people.map((person) => person.id),
+    ),
+    loadPostCardContexts(shownPosts, session.userId),
+  ]);
+  if (firstPartyAnalyticsEnabled() && query && results.people.length > 0) {
     const supabase = await createServerSupabase();
     const ids = searchAppearanceProfileIds(
       results.people.map((person) => person.id),
@@ -71,169 +138,245 @@ export async function SearchView({
     if (supabase && ids.length > 0) {
       await supabase.rpc("record_search_appearances", {
         profile_ids: ids,
-        search_query: initialQuery.trim(),
+        search_query: query,
       });
     }
   }
-  const show = (kind: SearchEntity) => entity === "all" || entity === kind;
-  const empty =
-    (show("people") ? results.people.length : 0) +
-      (show("organisations") ? results.companies.length : 0) +
-      (show("jobs") ? results.jobs.length : 0) +
-      (show("gigs") ? results.gigs.length : 0) +
-      (show("projects") ? results.projects.length : 0) +
-      (show("posts") ? results.posts.length : 0) +
-      (show("skills") ? results.skills.length : 0) +
-      (show("services") ? results.services.length : 0) ===
-    0;
 
-  const totalShown =
-    (show("people") ? results.people.length : 0) +
-    (show("organisations") ? results.companies.length : 0) +
-    (show("jobs") ? results.jobs.length : 0) +
-    (show("gigs") ? results.gigs.length : 0) +
-    (show("projects") ? results.projects.length : 0) +
-    (show("posts") ? results.posts.length : 0) +
-    (show("skills") ? results.skills.length : 0) +
-    (show("services") ? results.services.length : 0);
+  const counts: Record<Group, number> = {
+    people: results.people.length,
+    organisations: results.companies.length,
+    projects: results.projects.length,
+    jobs: results.jobs.length,
+    gigs: results.gigs.length,
+    skills: results.skills.length,
+    services: results.services.length,
+    posts: results.posts.length,
+  };
+  const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const totalShown = entity === "all" ? total : counts[entity];
+  const entityLabel = ENTITY_FILTERS.find(([value]) => value === entity)?.[1] ?? "All";
+  // A kind whose read failed has an empty list: with nothing else to show that is an
+  // error, and beside other rows the missing kinds are named instead of passing as "no matches".
+  const { hardError, missingTitle } = searchReadState({
+    entity,
+    failedKinds: results.failedKinds,
+    partialKinds: results.partialKinds,
+    totalShown,
+    configured: results.meta.configured,
+    error: results.meta.error,
+  });
+
+  const show = (kind: Group) => (entity === "all" || entity === kind) && counts[kind] > 0;
+  /** On the combined view each group is a preview; its own view lists every match. */
+  const take = <T,>(kind: Group, rows: readonly T[]) => (entity === "all" ? rows.slice(0, PREVIEW[kind]) : [...rows]);
+
+  function group(kind: Group, title: string, children: ReactNode) {
+    if (!show(kind)) return null;
+    const count = counts[kind];
+    const clipped = entity === "all" && count > PREVIEW[kind];
+    const directory = DIRECTORY[kind];
+    // With a query: "Show all N" opens the group. Without one the lists are a first
+    // page of the network, so the link goes to the full directory and no total is claimed.
+    const link = query
+      ? clipped
+        ? { href: searchHref(query, kind), label: `Show all ${count}` }
+        : null
+      : (directory ?? (clipped ? { href: searchHref(query, kind), label: "See more" } : null));
+    return (
+      <section key={kind} className="min-w-0" aria-labelledby={`search-group-${kind}`}>
+        <SectionHead
+          id={`search-group-${kind}`}
+          title={title}
+          count={query ? count : null}
+          href={link?.href}
+          hrefLabel={link?.label}
+        />
+        {children}
+      </section>
+    );
+  }
+
+  const pills = ENTITY_FILTERS.filter(([value]) => value === "all" || value === entity || counts[value] > 0).map(
+    ([value, label]) => ({
+      href: searchHref(query, value),
+      label,
+      // Counts are shown for a query only; each kind is capped at one page of matches.
+      count: query ? (value === "all" ? total : counts[value]) : null,
+      active: entity === value,
+    }),
+  );
 
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <div className="space-y-2.5 sm:space-y-3.5">
-        <SearchBox key={`${initialQuery}-${entity}`} initialQuery={initialQuery} size="page" entity={entity} />
-        {/* Links to filtered result pages — nav + aria-current, not tabs. */}
-        <nav aria-label="Search category" className="-mx-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <ul className="flex min-w-min gap-1 sm:gap-1.5 sm:flex-wrap">
-            {ENTITY_FILTERS.map(([value, label]) => {
-              const active = entity === value;
-              return (
-                <li key={value}>
-                  <Link
-                    href={`/search?q=${encodeURIComponent(initialQuery)}&type=${value}`}
-                    aria-current={active ? "page" : undefined}
-                    className={
-                      active
-                        ? "inline-flex min-h-9 items-center rounded-md bg-brand px-2.5 text-sm font-medium text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-3"
-                        : "inline-flex min-h-9 items-center rounded-md border border-border bg-white px-2.5 text-sm text-text-secondary hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:px-3"
-                    }
-                  >
-                    {label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-        {!empty && initialQuery.trim() ? (
-          <p className="type-meta">
-            {totalShown} {totalShown === 1 ? "match" : "matches"} for “{initialQuery.trim()}”
-            {entity !== "all" ? ` in ${ENTITY_FILTERS.find(([value]) => value === entity)?.[1] ?? entity}` : ""}
+    <div className="min-w-0">
+      <SearchBox key={`${initialQuery}-${entity}`} initialQuery={initialQuery} size="page" entity={entity} />
+      <RecentSearches query={query} />
+
+      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[13rem_minmax(0,1fr)_16rem]">
+        <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
+          <p className="mb-1.5 hidden px-2.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground lg:block">
+            {query ? "Results" : "Browse"}
           </p>
-        ) : null}
-      </div>
-      <QueryNotice
-        configured={results.meta.configured}
-        error={hardDirectoryError(results.meta, totalShown)}
-      />
-      {hardDirectoryError(results.meta, totalShown) ? null : empty ? (
-        <EmptyState
-          title={initialQuery ? "Nothing matches that search yet" : "Search the live network"}
-          body={
-            initialQuery
-              ? "Only public people, organisations, projects, jobs, and gigs in the database are searched."
-              : "Find professionals, gig workers, organisations, projects, jobs, and gigs — nothing decorative."
-          }
-        />
-      ) : (
-        <div className="space-y-4 sm:space-y-5">
-          {show("people") && (
-            <SearchResultGroup title="People" count={results.people.length}>
-              <DirectoryList>
-                {results.people.map((p) => (
-                  <DirectoryListItem key={p.id}>
-                    <PersonCard profile={p} connectionState={peopleStates.get(p.id) ?? "connect"} />
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </SearchResultGroup>
-          )}
-          {show("organisations") && (
-            <SearchResultGroup title="Organisations" count={results.companies.length}>
-              <DirectoryList>
-                {results.companies.map((o) => (
-                  <DirectoryListItem key={o.id}>
-                    <CompanyCard org={o} />
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </SearchResultGroup>
-          )}
-          {show("jobs") && (
-            <SearchResultGroup title="Jobs" count={results.jobs.length}>
-              <DirectoryList>
-                {results.jobs.map((j) => (
-                  <DirectoryListItem key={j.id}>
-                    <JobCard job={j} />
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </SearchResultGroup>
-          )}
-          {show("gigs") && (
-            <SearchResultGroup title="Gigs" count={results.gigs.length}>
-              <DirectoryList>
-                {results.gigs.map((g) => (
-                  <DirectoryListItem key={g.id}>
-                    <GigCard gig={g} />
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </SearchResultGroup>
-          )}
-          {show("projects") && (
-            <SearchResultGroup title="Projects" count={results.projects.length}>
-              <DirectoryList>
-                {results.projects.map((p) => (
-                  <DirectoryListItem key={p.id}>
-                    <ProjectCard project={p} />
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </SearchResultGroup>
-          )}
-          {show("skills") && (
-            <SearchResultGroup title="Skills" count={results.skills.length}>
-              <div className="flex flex-wrap gap-2">
-                {results.skills.map((s) => (
-                  <Link key={s.id} href={`/search?q=${encodeURIComponent(s.name)}`} className="rounded-md border border-border px-3 py-1 text-sm">
-                    {s.name}
+          {/* Links to filtered result pages: nav + aria-current, not tabs. */}
+          <PillNav items={pills} label="Search category" rail />
+        </aside>
+
+        <div className="min-w-0 space-y-6">
+          {query && !hardError && totalShown > 0 ? (
+            <p className="text-[13px] tabular-nums text-muted-foreground" role="status">
+              <span className="font-semibold text-foreground">{totalShown}</span> {plural(totalShown, "match", "matches")} for
+              “{query}”{entity !== "all" ? ` in ${entityLabel}` : ""}
+            </p>
+          ) : null}
+          {!query && !hardError && totalShown > 0 ? (
+            <p className="text-[13px] leading-5 text-muted-foreground">
+              Type a name, trade, city or company above. Until then, this is what is on the network now.
+            </p>
+          ) : null}
+          <QueryNotice configured={results.meta.configured} error={hardError} variant="inline" />
+          {missingTitle ? (
+            <ErrorState title={missingTitle} variant="inline" homeHref={null} />
+          ) : null}
+          {hardError ? null : totalShown === 0 ? (
+            <EmptyState
+              title={
+                query
+                  ? entity === "all"
+                    ? `Nothing matches “${query}”`
+                    : `No ${entityLabel.toLowerCase()} match “${query}”`
+                  : "Nothing is published here yet"
+              }
+              body={
+                query
+                  ? "Search covers public people, organisations, projects, jobs, gigs, skills, services and posts. Try a shorter word, a trade or a city."
+                  : "People, organisations, projects and openings appear here once they are published."
+              }
+              action={
+                <>
+                  {query && entity !== "all" && total > 0 ? (
+                    <Link href={searchHref(query, "all")} className={TEXT_LINK}>
+                      See all {total} {plural(total, "match", "matches")}
+                    </Link>
+                  ) : null}
+                  <Link href="/professionals" className={TEXT_LINK}>
+                    Browse professionals
                   </Link>
-                ))}
-              </div>
-            </SearchResultGroup>
-          )}
-          {show("services") && (
-            <SearchResultGroup title="Services" count={results.services.length}>
-              <DirectoryList>
-                {results.services.map((s) => (
-                  <DirectoryListItem key={s.id}>
-                    <ServiceCard service={s} />
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </SearchResultGroup>
-          )}
-          {show("posts") && (
-            <SearchResultGroup title="Posts" count={results.posts.length}>
-              <div className="space-y-3">
-                {results.posts.map((p) => (
-                  <PostCard key={p.id} post={p} />
-                ))}
-              </div>
-            </SearchResultGroup>
+                  <Link href="/companies" className={TEXT_LINK}>
+                    Browse organisations
+                  </Link>
+                </>
+              }
+            />
+          ) : (
+            <>
+              {group(
+                "people",
+                "People",
+                <DirectoryList>
+                  {take("people", results.people).map((p) => (
+                    <DirectoryListItem key={p.id}>
+                      <PersonCard profile={p} connectionState={peopleStates.get(p.id) ?? "connect"} />
+                    </DirectoryListItem>
+                  ))}
+                </DirectoryList>,
+              )}
+              {group(
+                "organisations",
+                "Organisations",
+                <DirectoryList>
+                  {take("organisations", results.companies).map((o) => (
+                    <DirectoryListItem key={o.id}>
+                      <OrgResult org={o} />
+                    </DirectoryListItem>
+                  ))}
+                </DirectoryList>,
+              )}
+              {group(
+                "projects",
+                "Projects",
+                <DirectoryList>
+                  {take("projects", results.projects).map((p) => (
+                    <DirectoryListItem key={p.id}>
+                      <ProjectResult project={p} />
+                    </DirectoryListItem>
+                  ))}
+                </DirectoryList>,
+              )}
+              {group(
+                "jobs",
+                "Jobs",
+                <DirectoryList>
+                  {take("jobs", results.jobs).map((j) => (
+                    <DirectoryListItem key={j.id}>
+                      <JobResult job={j} />
+                    </DirectoryListItem>
+                  ))}
+                </DirectoryList>,
+              )}
+              {group(
+                "gigs",
+                "Gigs",
+                <DirectoryList>
+                  {take("gigs", results.gigs).map((g) => (
+                    <DirectoryListItem key={g.id}>
+                      <GigResult gig={g} />
+                    </DirectoryListItem>
+                  ))}
+                </DirectoryList>,
+              )}
+              {group(
+                "services",
+                "Services",
+                <ul className="grid min-w-0 gap-2.5 sm:grid-cols-2">
+                  {take("services", results.services).map((s) => (
+                    <li key={s.id} className="min-w-0">
+                      <ServiceRow service={s} />
+                    </li>
+                  ))}
+                </ul>,
+              )}
+              {group(
+                "skills",
+                "Skills",
+                <ul className="flex flex-wrap gap-2">
+                  {take("skills", results.skills).map((s) => (
+                    <li key={s.id}>
+                      <Link
+                        href={`/search?q=${encodeURIComponent(s.name)}`}
+                        className={cn(
+                          "inline-flex min-h-11 items-center rounded-full border border-border bg-white px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:border-border-strong hover:text-brand motion-reduce:transition-none sm:min-h-9",
+                          FOCUS_RING,
+                        )}
+                      >
+                        {s.name}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>,
+              )}
+              {group(
+                "posts",
+                "Posts",
+                <div className="space-y-3">
+                  {shownPosts.map((p) => (
+                    <PostCard key={p.id} post={p} {...postContexts[p.id]} />
+                  ))}
+                </div>,
+              )}
+              {entity !== "all" && DIRECTORY[entity] ? (
+                <Link
+                  href={DIRECTORY[entity].href}
+                  className={cn("inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-medium text-brand hover:underline", FOCUS_RING)}
+                >
+                  {DIRECTORY[entity].label}
+                  <ArrowRight className="size-4" aria-hidden />
+                </Link>
+              ) : null}
+            </>
           )}
         </div>
-      )}
+        <BrowseRail />
+      </div>
     </div>
   );
 }

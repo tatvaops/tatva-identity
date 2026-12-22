@@ -1,6 +1,7 @@
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { adminSearchTerm } from "@/lib/admin/search";
-import { DEMO_RECORD_ID_LIKE } from "@/lib/domain/demo";
+import { OPEN_GIG_SEATS_FILTER } from "@/lib/data/network";
+import { seedIdExclusionFilters, seedIdOnlyFilter } from "@/lib/domain/sample-records";
 import {
   ADMIN_AUDIT_PAGE_SIZE,
   ADMIN_PAGE_SIZE,
@@ -14,6 +15,9 @@ import {
   type SiteJournalRow,
 } from "@/lib/domain/site-journal";
 import { reportTarget, type ReportTargetRow } from "@/lib/domain/reports";
+import { ENQUIRY_MESSAGE_PREFIXES, isEnquiryStatus, maskPhones, type EnquiryStatus } from "@/lib/domain/enquiry";
+import { itemLabel, parseSnapshot, WORK_CONFIRMATIONS_KEY, type ConfirmationStatus } from "@/lib/domain/work-confirmation";
+import { isFeatureEnabled } from "@/lib/features/flags";
 
 export type AdminStats = {
   people: number;
@@ -38,6 +42,8 @@ export type AdminStats = {
   forumMappings: number;
   /** Visible people without avatar + visible brands without logo/cover + projects without cover. */
   missingMedia: number;
+  /** Counts whose query failed on this load. They read 0 above, so pages must not present them as real zeros. */
+  unavailable?: string[];
 };
 
 async function adminClient() {
@@ -49,6 +55,17 @@ async function adminClient() {
 export async function loadAdminStats(): Promise<AdminStats | null> {
   const admin = await adminClient();
   if (!admin) return null;
+  // Open as on the public board: not closed, not taken down, and for a gig with seats left.
+  const countOpen = async (table: "job_posts" | "gig_posts") => {
+    const run = (withHidden: boolean) => {
+      let open = admin.from(table).select("id", { count: "exact", head: true }).is("closed_at", null);
+      if (table === "gig_posts") open = open.or(OPEN_GIG_SEATS_FILTER);
+      return withHidden ? open.eq("admin_hidden", false) : open;
+    };
+    const first = await run(true);
+    // admin_hidden arrives with the listing takedown migration; until then nothing is taken down.
+    return first.error ? run(false) : first;
+  };
   const [
     people,
     professionals,
@@ -79,8 +96,8 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
     admin.from("profiles").select("id", { count: "exact", head: true }).in("occupation_mode", ["blue_collar", "contractor"]),
     admin.from("organisations").select("id", { count: "exact", head: true }),
     admin.from("network_projects").select("id", { count: "exact", head: true }),
-    admin.from("job_posts").select("id", { count: "exact", head: true }).is("closed_at", null),
-    admin.from("gig_posts").select("id", { count: "exact", head: true }).is("closed_at", null),
+    countOpen("job_posts"),
+    countOpen("gig_posts"),
     admin.from("posts").select("id", { count: "exact", head: true }).is("hidden_at", null),
     admin.from("conversations").select("id", { count: "exact", head: true }),
     admin.from("verification_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -110,7 +127,34 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
       .is("cover_path", null),
     admin.from("network_projects").select("id", { count: "exact", head: true }).is("cover_image_url", null),
   ]);
+  // Keyed like AdminStats, so a page can tell a failed count from a real zero.
+  const results: Record<string, { error: unknown }> = {
+    people,
+    professionals,
+    gigWorkers,
+    organisations,
+    projects,
+    openJobs: jobs,
+    openGigs: gigs,
+    posts,
+    conversations,
+    pendingVerifications: verifications,
+    openReports: reports,
+    operators,
+    hiddenPeople,
+    hiddenOrganisations: hiddenOrgs,
+    vendorContacts,
+    jobApplications,
+    gigApplications,
+    pendingSiteJournals: pendingJournals,
+    forumMappings,
+    missingMedia: { error: peopleMissingAvatar.error ?? orgsMissingMedia.error ?? projectsMissingCover.error },
+  };
+  const unavailable = Object.entries(results)
+    .filter(([, result]) => Boolean(result.error))
+    .map(([key]) => key);
   return {
+    unavailable,
     people: people.count ?? 0,
     professionals: professionals.count ?? 0,
     gigWorkers: gigWorkers.count ?? 0,
@@ -135,12 +179,15 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
   };
 }
 
-function applyAdminSourceFilter<T extends { like: (column: string, pattern: string) => T; not: (column: string, operator: string, value: string) => T }>(
-  q: T,
-  source: "all" | "live" | "demo",
-): T {
-  if (source === "demo") return q.like("id", DEMO_RECORD_ID_LIKE);
-  if (source === "live") return q.not("id", "like", DEMO_RECORD_ID_LIKE);
+/**
+ * Live / Demo tabs. `id` is a uuid column and Postgres has no LIKE for uuid
+ * (error 42883), so seeded ids are matched by uuid range instead. Each
+ * exclusion group is its own `.or()`, which PostgREST ANDs with the rest,
+ * including a search term's `.or()`.
+ */
+function applyAdminSourceFilter<T extends { or: (filters: string) => T }>(q: T, source: "all" | "live" | "demo"): T {
+  if (source === "demo") return q.or(seedIdOnlyFilter());
+  if (source === "live") return seedIdExclusionFilters().reduce((query, group) => query.or(group), q);
   return q;
 }
 
@@ -175,6 +222,7 @@ export async function getAdminPerson(id: string) {
   if (!admin) return null;
   const profile = await admin.from("profiles").select("id, handle, full_name, headline, about, city, state, occupation_mode, professional_title, identity_verified, employment_verified, trade_verified, admin_hidden, created_at, website, avatar_path, cover_path, availability_status").eq("id", id).maybeSingle();
   if (!profile.data) return null;
+  const workConfirmationsRead = loadAdminWorkConfirmations(admin, String(profile.data.id));
   const [requests, certs, projects, jobApps, gigApps, posts] = await Promise.all([
     admin.from("verification_requests").select("id, kind, status, created_at, reviewer_note, profile_id").eq("profile_id", id).order("created_at", { ascending: false }),
     admin.from("profile_certifications").select("id, name, issuer, category, verification_state, public_visible").eq("profile_id", id).order("created_at", { ascending: false }),
@@ -191,6 +239,110 @@ export async function getAdminPerson(id: string) {
     jobApplications: jobApps.data ?? [],
     gigApplications: gigApps.data ?? [],
     posts: posts.data ?? [],
+    workConfirmations: await workConfirmationsRead,
+  };
+}
+
+/** One work confirmation by link, as operators see it on a person's record. */
+export type AdminWorkConfirmation = {
+  id: string;
+  /** received: this person asked; given: this person answered. */
+  direction: "received" | "given";
+  status: ConfirmationStatus;
+  itemKind: "experience" | "photo";
+  itemLabel: string;
+  /** The other person; null while a link is unanswered. */
+  other: { id: string; name: string; handle: string | null } | null;
+  sentToLabel: string | null;
+  relationship: string | null;
+  role: string | null;
+  note: string | null;
+  shown: boolean;
+  createdAt: string;
+  answeredAt: string | null;
+  expiresAt: string;
+};
+
+/**
+ * "off" while the passport-work-confirmations switch is off or the table is
+ * missing (supabase/migrations/20261222200000_work_confirmations.sql not
+ * applied): the console then shows nothing new.
+ */
+export type AdminWorkConfirmations =
+  | { state: "off" }
+  | { state: "unavailable" }
+  | { state: "ready"; rows: AdminWorkConfirmation[] };
+
+type WorkConfirmationAdminRow = {
+  id: string;
+  requester_id: string;
+  confirmer_id: string | null;
+  experience_id: string | null;
+  item_snapshot: unknown;
+  sent_to_label: string | null;
+  status: string;
+  relationship: string | null;
+  confirmer_role: string | null;
+  note: string | null;
+  shown: boolean;
+  created_at: string;
+  answered_at: string | null;
+  expires_at: string;
+};
+
+const WORK_CONFIRMATION_STATUSES: readonly ConfirmationStatus[] = ["pending", "confirmed", "declined", "lapsed"];
+
+async function loadAdminWorkConfirmations(
+  admin: NonNullable<Awaited<ReturnType<typeof adminClient>>>,
+  profileId: string,
+): Promise<AdminWorkConfirmations> {
+  if (!(await isFeatureEnabled(WORK_CONFIRMATIONS_KEY))) return { state: "off" };
+  const { data, error } = await admin
+    .from("work_confirmations")
+    .select("id, requester_id, confirmer_id, experience_id, item_snapshot, sent_to_label, status, relationship, confirmer_role, note, shown, created_at, answered_at, expires_at")
+    .or(`requester_id.eq.${profileId},confirmer_id.eq.${profileId}`)
+    .order("created_at", { ascending: false })
+    .limit(40);
+  if (error) return error.code === "42P01" || error.code === "PGRST205" ? { state: "off" } : { state: "unavailable" };
+  const rows = (data ?? []) as WorkConfirmationAdminRow[];
+  const otherIds = [
+    ...new Set(
+      rows
+        .map((row) => (row.requester_id === profileId ? row.confirmer_id : row.requester_id))
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ];
+  const people = otherIds.length ? await admin.from("profiles").select("id, full_name, handle").in("id", otherIds) : { data: [] };
+  const byId = new Map(
+    ((people.data ?? []) as { id: string; full_name: string | null; handle: string | null }[]).map((row) => [row.id, row]),
+  );
+  return {
+    state: "ready",
+    rows: rows.map((row) => {
+      const direction = row.requester_id === profileId ? ("received" as const) : ("given" as const);
+      const otherId = direction === "received" ? row.confirmer_id : row.requester_id;
+      const person = otherId ? byId.get(otherId) : undefined;
+      const itemKind = row.experience_id ? ("experience" as const) : ("photo" as const);
+      const item = parseSnapshot(itemKind, row.item_snapshot);
+      const status = WORK_CONFIRMATION_STATUSES.find((value) => value === row.status) ?? "lapsed";
+      const fallbackLabel = itemKind === "experience" ? "A role" : "A work photo";
+      return {
+        id: row.id,
+        direction,
+        status,
+        itemKind,
+        itemLabel: item ? itemLabel(item) : fallbackLabel,
+        other: otherId ? { id: otherId, name: person?.full_name?.trim() || "Unknown person", handle: person?.handle ?? null } : null,
+        sentToLabel: row.sent_to_label,
+        relationship: row.relationship,
+        role: row.confirmer_role,
+        note: row.note,
+        shown: row.shown,
+        createdAt: row.created_at,
+        answeredAt: row.answered_at,
+        expiresAt: row.expires_at,
+      };
+    }),
   };
 }
 
@@ -481,7 +633,7 @@ export async function listAdminPosts(query = "", page = 1) {
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
   let q = admin
     .from("posts")
-    .select("id, body, post_type, created_at, hidden_at, author_profile_id", { count: "exact" })
+    .select("id, body, post_type, created_at, hidden_at, author_profile_id, author_organisation_id", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
   const term = adminSearchTerm(query);
@@ -489,10 +641,19 @@ export async function listAdminPosts(query = "", page = 1) {
   const { data, count } = await q;
   const rows = data ?? [];
   const ids = [...new Set(rows.map((row) => row.author_profile_id).filter(Boolean))] as string[];
-  const people = ids.length ? await admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] };
+  const orgIds = [...new Set(rows.map((row) => row.author_organisation_id).filter(Boolean))] as string[];
+  const [people, orgs] = await Promise.all([
+    ids.length ? admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] },
+    orgIds.length ? admin.from("organisations").select("id, name").in("id", orgIds) : { data: [] },
+  ]);
   const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
+  const orgById = new Map((orgs.data ?? []).map((row) => [row.id, row]));
   return {
-    rows: rows.map((row) => ({ ...row, author: row.author_profile_id ? byId.get(row.author_profile_id) ?? null : null })),
+    rows: rows.map((row) => ({
+      ...row,
+      author: row.author_profile_id ? byId.get(row.author_profile_id) ?? null : null,
+      organisation: row.author_organisation_id ? orgById.get(row.author_organisation_id) ?? null : null,
+    })),
     total: count ?? 0,
   };
 }
@@ -611,23 +772,33 @@ export async function listAdminVendorContacts() {
   const rows = data ?? [];
   const ids = rows.map((row) => row.id);
   const orgIds = [...new Set(rows.map((row) => row.organisation_id).filter(Boolean))] as string[];
-  const [members, messages, orgs] = await Promise.all([
+  const [members, messages, orgs, requests] = await Promise.all([
     ids.length
       ? admin.from("conversation_members").select("conversation_id, profile_id").in("conversation_id", ids)
       : Promise.resolve({ data: [] as { conversation_id: string; profile_id: string }[] }),
-    // Only the vendor notes people send through "Contact this brand" / "Request
-    // this vendor" (submitVendorContact prefixes them). The rest of the thread is
+    // Only the request notes people send from a company, brand or service page
+    // (sendEnquiry and submitVendorContact prefix them; the earlier "Vendor
+    // request:" and "Contact:" notes included). The rest of the thread is
     // private between the member and the organisation.
     ids.length
       ? admin
           .from("messages")
           .select("conversation_id, body, created_at, sender_id")
           .in("conversation_id", ids)
-          .or("body.like.Vendor request: %,body.like.Contact: %")
+          .or(ENQUIRY_MESSAGE_PREFIXES.map((prefix) => `body.like.${prefix}%`).join(","))
           .order("created_at", { ascending: false })
           .limit(400)
       : Promise.resolve({ data: [] as { conversation_id: string; body: string; created_at: string; sender_id: string }[] }),
     orgIds.length ? admin.from("organisations").select("id, name, slug").in("id", orgIds) : Promise.resolve({ data: [] as { id: string; name: string; slug: string }[] }),
+    // Where each structured request stands. Fails (and is left out) until the enquiries migration is applied.
+    ids.length
+      ? admin
+          .from("enquiries")
+          .select("conversation_id, status, first_reply_at, created_at")
+          .in("conversation_id", ids)
+          .order("created_at", { ascending: false })
+          .limit(400)
+      : Promise.resolve({ data: [] as { conversation_id: string; status: string; first_reply_at: string | null; created_at: string }[], error: null }),
   ]);
   const profileIds = [...new Set((members.data ?? []).map((row) => row.profile_id))];
   const people = profileIds.length
@@ -645,16 +816,29 @@ export async function listAdminVendorContacts() {
     list.push(member.profile_id);
     membersByConvo.set(member.conversation_id, list);
   }
+  // Null when the requests could not be read (or the table is not there yet): the page then leaves the column out.
+  const requestsKnown = !requests.error;
+  const requestByConvo = new Map<string, { status: EnquiryStatus; firstReplyAt: string | null; createdAt: string }>();
+  for (const request of requests.data ?? []) {
+    if (requestByConvo.has(request.conversation_id) || !isEnquiryStatus(request.status)) continue;
+    requestByConvo.set(request.conversation_id, {
+      status: request.status,
+      firstReplyAt: request.first_reply_at,
+      createdAt: request.created_at,
+    });
+  }
   return rows.map((row) => {
     const latest = latestByConvo.get(row.id) ?? null;
     const memberIds = membersByConvo.get(row.id) ?? [];
     return {
       ...row,
       organisation: row.organisation_id ? orgById.get(row.organisation_id) ?? null : null,
-      latestBody: latest?.body ?? null,
+      // Operators see the request, never the number left for a call or WhatsApp.
+      latestBody: latest?.body ? maskPhones(latest.body) : null,
       latestAt: latest?.created_at ?? row.created_at,
       sender: latest?.sender_id ? personById.get(latest.sender_id) ?? null : null,
       people: memberIds.map((id) => personById.get(id)).filter(Boolean),
+      request: requestsKnown ? requestByConvo.get(row.id) ?? null : undefined,
     };
   });
 }

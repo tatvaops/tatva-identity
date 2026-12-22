@@ -1,29 +1,34 @@
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
+import type { Metadata } from "next";
+import { AppShell } from "@/components/layout/app-shell";
+import { FeatureFlagsProvider } from "@/components/providers/feature-flags-provider";
+import { SessionProvider } from "@/components/providers/session-provider";
+import { ViewerConnectionsProvider } from "@/components/providers/viewer-connections-provider";
+import { getViewerConnections } from "@/lib/data/network";
+import { getAuthContext } from "@/lib/data/query";
+import { getFeatureFlags } from "@/lib/features/flags";
+import { NotFoundBody } from "./(network)/not-found-body";
 
-export default function NotFound() {
+/** Without this the tab keeps the site name, as if the address had loaded. */
+export const metadata: Metadata = { title: "Page not found" };
+
+/**
+ * A missing page keeps the site around it: the same header, phone tab bar and
+ * footer as every network page (this file sits outside the (network) layout,
+ * so it builds the shell itself, as the home page does).
+ */
+export default async function NotFound() {
+  const [session, flags, connections] = await Promise.all([getAuthContext(), getFeatureFlags(), getViewerConnections()]);
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="flex min-h-[52vh] flex-col items-center justify-center gap-2 px-4 text-center focus:outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:min-h-[56vh] sm:gap-2.5"
-    >
-      <p className="type-micro text-brand">Tatva</p>
-      <p className="type-display text-[2.25rem] tracking-[0.02em] text-foreground sm:text-[2.75rem]">IDENTITI</p>
-      <h1 className="mt-1.5 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-        Couldn&apos;t find that page
-      </h1>
-      <p className="max-w-md text-sm leading-6 text-text-secondary">
-        The address may have changed, or the record is no longer public.
-      </p>
-      <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-        <Button asChild>
-          <Link href="/search">Search the network</Link>
-        </Button>
-        <Button variant="outline" asChild>
-          <Link href="/">Discover</Link>
-        </Button>
-      </div>
-    </main>
+    <SessionProvider value={session}>
+      <FeatureFlagsProvider value={flags}>
+        <ViewerConnectionsProvider value={connections}>
+          <AppShell>
+            <div className="flex items-center justify-center py-8 sm:py-14">
+              <NotFoundBody />
+            </div>
+          </AppShell>
+        </ViewerConnectionsProvider>
+      </FeatureFlagsProvider>
+    </SessionProvider>
   );
 }

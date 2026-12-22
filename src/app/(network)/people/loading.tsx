@@ -1,5 +1,5 @@
-import { DirectoryPageSkeleton } from "@/components/states/skeletons";
+import { PeopleDirectorySkeleton } from "@/features/identiti/people-directory-skeleton";
 
 export default function Loading() {
-  return <DirectoryPageSkeleton />;
+  return <PeopleDirectorySkeleton />;
 }

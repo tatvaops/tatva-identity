@@ -21,7 +21,7 @@ export function formatCurrencyINR(value: number): string {
 }
 
 export function productName(): string {
-  return process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Tatva Identity";
+  return process.env.NEXT_PUBLIC_PRODUCT_NAME ?? "Tatva IDENTITI";
 }
 
 export function ecosystemName(): string {

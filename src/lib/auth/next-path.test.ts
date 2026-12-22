@@ -34,6 +34,12 @@ describe("post-auth redirects", () => {
     }
   });
 
+  it("falls back when the parameter is repeated, which arrives as an array", () => {
+    assert.equal(safeNextPath(["/passport", "/jobs"]), "/feed");
+    assert.equal(safeNextPath(["/passport"]), "/feed");
+    assert.equal(safeNextPath([]), "/feed");
+  });
+
   it("normalises harmless dot segments", () => {
     assert.equal(safeNextPath("/jobs/../passport"), "/passport");
   });

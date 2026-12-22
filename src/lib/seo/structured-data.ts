@@ -1,4 +1,5 @@
 import type { EmploymentType, JobPost, Organisation, PublicProfile } from "@/lib/types/identity";
+import { publicWebsiteHref } from "@/features/company/public-website";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import { openingIsIndexable, recordIsIndexable } from "@/lib/seo/indexing";
@@ -59,7 +60,8 @@ export type JsonLdOrganisation = Pick<
 
 export function organizationJsonLd(org: JsonLdOrganisation, origin: string = siteOrigin()): JsonLdObject | null {
   if (!recordIsIndexable(org.id)) return null;
-  const website = text(org.website);
+  // Same rule as the visible contact link: http(s) only, never a reserved placeholder host.
+  const website = publicWebsiteHref(org.website);
   return compact({
     "@context": "https://schema.org",
     "@type": "Organization",

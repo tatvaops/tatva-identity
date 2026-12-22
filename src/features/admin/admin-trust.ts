@@ -39,6 +39,30 @@ export function parseOptionalText(raw: unknown, max: number, label: string): Par
 }
 
 /**
+ * Optional public website typed into an operator form. Empty clears it. A bare
+ * domain ("www.acme.in") gets https:// in front, the way members' free-text
+ * websites are linked on public pages; any other scheme (http, mailto,
+ * javascript) and anything that is not a host name is refused.
+ */
+export function parseOptionalWebsite(raw: unknown): Parsed<string | null> {
+  const value = typeof raw === "string" ? raw.trim() : "";
+  if (!value) return { ok: true, value: null };
+  const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(value);
+  if (hasScheme && !/^https:\/\//i.test(value)) return { ok: false, error: "Website must start with https://." };
+  if (/\s/.test(value)) return { ok: false, error: "Enter a valid https website." };
+  try {
+    const url = new URL(hasScheme ? value : `https://${value}`);
+    const validHost = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(url.hostname);
+    if (url.protocol !== "https:" || url.username || url.password || !validHost) {
+      return { ok: false, error: "Enter a valid https website." };
+    }
+    return { ok: true, value: url.toString() };
+  } catch {
+    return { ok: false, error: "Enter a valid https website." };
+  }
+}
+
+/**
  * Parse an optional number typed into an operator form. Empty is null; anything
  * else must be a finite number inside the bounds (and whole when `integer`).
  */

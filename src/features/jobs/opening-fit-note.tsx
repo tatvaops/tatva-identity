@@ -14,7 +14,7 @@ export function OpeningFitNote({
   return (
     <section
       aria-label="Compared with your passport"
-      className="mt-3 rounded-lg border border-border bg-white px-3 py-2.5 sm:mt-4 sm:px-4 sm:py-3"
+      className="rounded-xl border border-border bg-white px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] sm:px-6 sm:py-4"
     >
       <h2 className="type-micro text-brand">Compared with your passport</h2>
       {copy.sentences.map((sentence) => (

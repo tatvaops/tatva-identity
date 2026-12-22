@@ -260,7 +260,8 @@ export async function updateGigPost(input: unknown): Promise<ActionResult> {
       seats: Number.isFinite(seats) ? seats : null,
       duration: parsed.data.duration,
       description: parsed.data.description || null,
-      project_id: parsed.data.projectId || null,
+      // A caller that leaves the project out keeps the link; only an explicit "" (None) unlinks it.
+      ...(parsed.data.projectId === undefined ? {} : { project_id: parsed.data.projectId || null }),
       distance_km: parsed.data.distanceKm ? Number.parseFloat(parsed.data.distanceKm) : null,
     })
     .eq("id", parsed.data.gigId)

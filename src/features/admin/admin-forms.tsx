@@ -31,25 +31,18 @@ import {
   adminSetProjectMedia,
 } from "@/lib/admin/actions";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
+import { AdminInput, AdminSelect, AdminTextarea, adminCheckRow, adminFormGrid, adminSpan, adminSubmit } from "@/features/admin/admin-field";
 import { AdminConfirmDialog } from "@/features/admin/admin-confirm";
 import { EVIDENCE_NOTE_MAX, EVIDENCE_NOTE_MIN, type OrganisationCheck } from "@/features/admin/admin-trust";
 
 const EVIDENCE_HINT = `What you checked and against which record (at least ${EVIDENCE_NOTE_MIN} characters). Kept in the operator audit log, never shown publicly. No Aadhaar, bank or medical details.`;
 
+/** 44px with 16px text on phones (a tap target, and no zoom on focus), compact from sm. */
+const phoneControl = "h-11 text-base sm:h-9 sm:text-sm";
+
 /** Evidence note field for operator forms that create or change trust evidence. */
 function EvidenceField({ name = "evidenceNote", label = "Evidence note", hint = EVIDENCE_HINT }: { name?: string; label?: string; hint?: string }) {
-  const id = useId();
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="text-xs font-medium">
-        {label}
-      </label>
-      <Textarea id={id} name={name} maxLength={EVIDENCE_NOTE_MAX} className="min-h-16" aria-describedby={`${id}-hint`} />
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {hint}
-      </p>
-    </div>
-  );
+  return <AdminTextarea name={name} label={label} hint={hint} maxLength={EVIDENCE_NOTE_MAX} className="min-h-16" wrapClassName={adminSpan} />;
 }
 
 export function AdminGrantForm() {
@@ -93,8 +86,9 @@ export function AdminGrantForm() {
           onChange={(event) => setHandle(event.target.value)}
           placeholder="profile handle"
           aria-label="Profile handle"
+          className={phoneControl}
         />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className="h-11 shrink-0 sm:h-9">
           {pending ? "Granting…" : "Grant access"}
         </Button>
       </div>
@@ -145,7 +139,7 @@ export function AdminReviewForm({
   const noteReady = note.trim().length >= EVIDENCE_NOTE_MIN;
   return (
     <div className="space-y-2">
-      <label htmlFor={noteId} className="sr-only">
+      <label htmlFor={noteId} className="block text-xs font-medium text-foreground">
         Reviewer note
       </label>
       <Textarea
@@ -166,6 +160,7 @@ export function AdminReviewForm({
           <Button
             type="button"
             size="sm"
+            className="h-11 sm:h-8"
             disabled={pending || !noteReady}
             aria-haspopup="dialog"
             onClick={() => {
@@ -179,6 +174,7 @@ export function AdminReviewForm({
         <Button
           type="button"
           size="sm"
+          className="h-11 sm:h-8"
           variant="outline"
           disabled={pending}
           aria-haspopup="dialog"
@@ -258,6 +254,7 @@ export function AdminOrganisationCheckControl({
         type="button"
         size="sm"
         variant={recording ? "outline" : "destructive"}
+        className="h-11 sm:h-8"
         disabled={pending}
         aria-haspopup="dialog"
         onClick={() => {
@@ -311,6 +308,7 @@ export function AdminOrganisationCheckControl({
               maxLength={20}
               autoComplete="off"
               aria-describedby={`${gstinId}-hint`}
+              className={phoneControl}
             />
             <p id={`${gstinId}-hint`} className="text-xs text-muted-foreground">
               Stored only in the operator verification history. It never appears on a public page.
@@ -380,7 +378,7 @@ function AdminStateSelect({
   return (
     <div className="space-y-1">
       <select
-        className="h-8 rounded-lg border border-input bg-white px-2 text-xs"
+        className="h-11 rounded-lg border border-input bg-white px-2 text-base sm:h-8 sm:text-xs"
         value={proposed ?? value}
         disabled={pending}
         aria-label="Credential state"
@@ -462,7 +460,7 @@ export function AdminAiSourceForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="space-y-2"
+      className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -475,28 +473,24 @@ export function AdminAiSourceForm({
           if (!result.ok) setError(result.error);
           else {
             setError(null);
+            toast.success("Review source saved");
             router.refresh();
           }
         });
       }}
     >
-      <select
-        name="source"
-        defaultValue={source || "vantage_forum"}
-        className="h-9 w-full rounded-lg border border-input px-2 text-sm"
-        aria-label="AI review source"
-      >
+      <AdminSelect name="source" defaultValue={source || "vantage_forum"} label="Review source" wrapClassName="sm:max-w-sm">
         <option value="vantage_forum">Vantage Forum discussions</option>
         <option value="google_reviews">Google Reviews</option>
-      </select>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="enabled" defaultChecked={enabled} />
+      </AdminSelect>
+      <label className={adminCheckRow}>
+        <input type="checkbox" name="enabled" defaultChecked={enabled} className="size-4 shrink-0" />
         Show the AI review pulse when enough linked sources exist
       </label>
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={adminSubmit}>
         Save source
       </Button>
-      {error ? <p className="text-xs text-rose-700">{error}</p> : null}
+      <AdminFormError error={error} />
     </form>
   );
 }
@@ -524,7 +518,8 @@ export function AdminForumLinkForm({
       className="grid gap-2 md:grid-cols-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const target = event.currentTarget;
+        const form = new FormData(target);
         const nextStatus = form.get("status");
         start(async () => {
           const result = await adminSaveForumLink({
@@ -538,21 +533,24 @@ export function AdminForumLinkForm({
           if (!result.ok) setError(result.error);
           else {
             setError(null);
+            toast.success(id ? "Mapping updated" : "Mapping added");
+            // The blank "Add mapping" form is cleared so a second press cannot add the same mapping again.
+            if (!id) target.reset();
             router.refresh();
           }
         });
       }}
     >
-      <Input name="entityType" defaultValue={entityType} placeholder="service_brand | product_brand | product" aria-label="Entity type" />
-      <Input name="entityId" defaultValue={entityId} placeholder="Entity UUID" aria-label="Entity id" />
-      <Input name="threadSlug" defaultValue={threadSlug} placeholder="Vantage thread slug" aria-label="Thread slug" />
-      <Input name="canonicalUrl" defaultValue={canonicalUrl} placeholder="https://vantage.withtatva.ai/forums/…" aria-label="Canonical URL" />
-      <select name="status" defaultValue={status ?? "pending"} className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Status">
+      <Input name="entityType" defaultValue={entityType} placeholder="service_brand | product_brand | product" aria-label="Entity type" className={phoneControl} />
+      <Input name="entityId" defaultValue={entityId} placeholder="Entity UUID" aria-label="Entity id" className={phoneControl} />
+      <Input name="threadSlug" defaultValue={threadSlug} placeholder="Vantage thread slug" aria-label="Thread slug" className={phoneControl} />
+      <Input name="canonicalUrl" defaultValue={canonicalUrl} placeholder="https://vantage.withtatva.ai/forums/…" aria-label="Canonical URL" className={phoneControl} />
+      <select name="status" defaultValue={status ?? "pending"} className={`rounded-lg border border-input px-2 ${phoneControl}`} aria-label="Status">
         <option value="pending">pending</option>
         <option value="active">active</option>
         <option value="failed">failed</option>
       </select>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className="h-11 sm:h-9">
         {id ? "Update mapping" : "Add mapping"}
       </Button>
       {error ? <p className="text-xs text-rose-700 md:col-span-2">{error}</p> : null}
@@ -570,24 +568,28 @@ export function AdminMintCredentialForm() {
       className="space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const target = event.currentTarget;
+        const form = new FormData(target);
         start(async () => {
           const result = await adminMintCredential(String(form.get("name") ?? ""), form.get("kind") === "read" ? "read" : "write");
           if (!result.ok) setError(result.error);
           else {
             setError(null);
             setToken("token" in result ? result.token ?? null : null);
+            toast.success("Credential minted", { description: "Copy the token now. It is not shown again." });
+            // Cleared so a second press cannot mint a duplicate by accident. The token stays on screen.
+            target.reset();
             router.refresh();
           }
         });
       }}
     >
-      <Input name="name" placeholder="Credential name" aria-label="Credential name" />
-      <select name="kind" className="h-10 w-full rounded-lg border border-input px-2 text-sm" aria-label="Scope">
+      <Input name="name" placeholder="Credential name" aria-label="Credential name" className={phoneControl} />
+      <select name="kind" className={`w-full rounded-lg border border-input px-2 ${phoneControl}`} aria-label="Scope">
         <option value="write">Write (hubs, drafts, links)</option>
         <option value="read">Read (hubs, threads, summaries)</option>
       </select>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" disabled={pending} className={adminSubmit}>
         Mint credential
       </Button>
       {token ? (
@@ -603,7 +605,7 @@ export function AdminMintCredentialForm() {
 function AdminFormError({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p className="text-xs text-rose-700" role="alert">
+    <p className="text-xs text-rose-700 sm:col-span-2" role="alert">
       {error}
     </p>
   );
@@ -629,7 +631,7 @@ export function AdminOrganisationMediaForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -644,6 +646,7 @@ export function AdminOrganisationMediaForm({
           if (!result.ok) setError(result.error);
           else {
             setError(null);
+            toast.success("Brand media saved");
             router.refresh();
           }
         });
@@ -651,10 +654,10 @@ export function AdminOrganisationMediaForm({
     >
       <AdminMediaField name="coverPath" label="Cover photo" defaultValue={coverPath} placeholder="https://… cover photo" />
       <AdminMediaField name="logoPath" label="Logo" defaultValue={logoPath} placeholder="https://… logo" />
-      <Input name="website" defaultValue={website ?? ""} placeholder="https:// brand website" aria-label="Website" inputMode="url" />
-      <Input name="categoryLabel" defaultValue={categoryLabel ?? ""} placeholder="Category label" aria-label="Category label" />
-      <Input name="servingRegions" defaultValue={servingRegions ?? ""} placeholder="Serving regions" aria-label="Serving regions" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="website" label="Website" optional defaultValue={website ?? ""} placeholder="https://" inputMode="url" wrapClassName={adminSpan} />
+      <AdminInput name="categoryLabel" label="Category label" optional defaultValue={categoryLabel ?? ""} />
+      <AdminInput name="servingRegions" label="Serving regions" optional defaultValue={servingRegions ?? ""} />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Save brand media
       </Button>
       <AdminFormError error={error} />
@@ -678,7 +681,7 @@ export function AdminProfileMediaForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -691,6 +694,7 @@ export function AdminProfileMediaForm({
           if (!result.ok) setError(result.error);
           else {
             setError(null);
+            toast.success("Photos and website saved");
             router.refresh();
           }
         });
@@ -698,8 +702,8 @@ export function AdminProfileMediaForm({
     >
       <AdminMediaField name="avatarPath" label="Portrait" defaultValue={avatarPath} placeholder="https://… portrait" />
       <AdminMediaField name="coverPath" label="Cover photo" defaultValue={coverPath} placeholder="https://… cover" />
-      <Input name="website" defaultValue={website ?? ""} placeholder="https:// personal or studio site" aria-label="Website" inputMode="url" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="website" label="Website" optional defaultValue={website ?? ""} placeholder="https://" inputMode="url" />
+      <Button type="submit" disabled={pending} className={adminSubmit}>
         Save photos and website
       </Button>
       <AdminFormError error={error} />
@@ -727,7 +731,7 @@ export function AdminProjectMediaForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -743,25 +747,32 @@ export function AdminProjectMediaForm({
           if (!result.ok) setError(result.error);
           else {
             setError(null);
+            toast.success("Project media saved");
             router.refresh();
           }
         });
       }}
     >
-      <AdminMediaField name="coverImageUrl" label="Project cover" defaultValue={coverImageUrl} placeholder="https://… project cover" />
-      <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" defaultValue={youtubeUrl} />
-      <Input name="valueLabel" defaultValue={valueLabel ?? ""} placeholder="Value label" aria-label="Value label" />
-      <Textarea name="qcNotes" defaultValue={qcNotes ?? ""} placeholder="QC notes" className="min-h-16" aria-label="QC notes" maxLength={2000} />
-      <Textarea
+      <div className={adminSpan}>
+        <AdminMediaField name="coverImageUrl" label="Project cover" defaultValue={coverImageUrl} placeholder="https://… project cover" />
+      </div>
+      <div className={adminSpan}>
+        <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" defaultValue={youtubeUrl} />
+      </div>
+      <AdminInput name="valueLabel" label="Value label" optional defaultValue={valueLabel ?? ""} wrapClassName={adminSpan} />
+      <AdminTextarea name="qcNotes" label="QC notes" optional defaultValue={qcNotes ?? ""} className="min-h-16" maxLength={2000} wrapClassName={adminSpan} />
+      <AdminTextarea
         name="testimonial"
+        label="Client note"
+        optional
+        hint="Shown as recorded by TatvaOps operations, not as a customer quote."
         defaultValue={testimonial ?? ""}
-        placeholder="Client note (shown as recorded by TatvaOps operations, not as a customer quote)"
         className="min-h-16"
-        aria-label="Client note"
         maxLength={1000}
+        wrapClassName={adminSpan}
       />
       <EvidenceField label="Evidence note (required when the client note or QC notes change)" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Save project media
       </Button>
       <AdminFormError error={error} />
@@ -791,10 +802,11 @@ export function AdminProductForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const target = event.currentTarget;
+        const form = new FormData(target);
         start(async () => {
           const result = await adminSaveBrandProduct({
             id: product?.id,
@@ -811,20 +823,38 @@ export function AdminProductForm({
           if (!result.ok) setError(result.error);
           else {
             setError(null);
+            if (product) {
+              toast.success("Product updated");
+            } else {
+              // The new product appears in the list above. The blank form is cleared, photo and video
+              // included, so pressing "Add product" again cannot try to add the same product twice.
+              toast.success("Product added");
+              target.reset();
+            }
             router.refresh();
           }
         });
       }}
     >
-      <Input name="name" defaultValue={product?.name ?? ""} placeholder="Product name" aria-label="Product name" />
-      <Input name="slug" defaultValue={product?.slug ?? ""} placeholder="slug" aria-label="Product slug" />
-      <Input name="applicationFamily" defaultValue={product?.application_family ?? ""} placeholder="Application family" aria-label="Application family" />
-      <Input name="category" defaultValue={product?.category ?? ""} placeholder="Category" aria-label="Category" />
-      <AdminMediaField name="photoUrl" label="Product photo" defaultValue={product?.photo_url} placeholder="https://… product photo" />
-      <AdminMediaField name="youtubeUrl" label="Product video or link" kind="video" defaultValue={product?.youtube_url} />
-      <Input name="priceLabel" defaultValue={product?.indicative_price_label ?? ""} placeholder="Indicative price" aria-label="Indicative price" />
-      <Textarea name="description" defaultValue={product?.description ?? ""} placeholder="Description" className="min-h-16" aria-label="Description" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="name" label="Product name" defaultValue={product?.name ?? ""} />
+      <AdminInput name="slug" label="Slug" hint="Lowercase letters, numbers and hyphens." defaultValue={product?.slug ?? ""} />
+      <AdminInput
+        name="applicationFamily"
+        label="Application family"
+        optional
+        hint="Saved as General when empty."
+        defaultValue={product?.application_family ?? ""}
+      />
+      <AdminInput name="category" label="Category" optional defaultValue={product?.category ?? ""} />
+      <div className={adminSpan}>
+        <AdminMediaField name="photoUrl" label="Product photo" defaultValue={product?.photo_url} placeholder="https://… product photo" />
+      </div>
+      <div className={adminSpan}>
+        <AdminMediaField name="youtubeUrl" label="Product video or link" kind="video" defaultValue={product?.youtube_url} />
+      </div>
+      <AdminInput name="priceLabel" label="Indicative price" optional defaultValue={product?.indicative_price_label ?? ""} wrapClassName={adminSpan} />
+      <AdminTextarea name="description" label="Description" optional defaultValue={product?.description ?? ""} className="min-h-16" wrapClassName={adminSpan} />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         {product ? "Update product" : "Add product"}
       </Button>
       <AdminFormError error={error} />
@@ -843,25 +873,30 @@ export function AdminOperatorNoteForm({ organisationId, summary }: { organisatio
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSaveOperatorNote(organisationId, String(form.get("summary") ?? ""), String(form.get("evidenceNote") ?? "")),
+        runForm(
+          start,
+          setError,
+          router,
+          () => adminSaveOperatorNote(organisationId, String(form.get("summary") ?? ""), String(form.get("evidenceNote") ?? "")),
+          { successToast: "Operator note saved" },
         );
       }}
     >
-      <Textarea
+      <AdminTextarea
         name="summary"
+        label="Operator note"
+        hint="What TatvaOps operations wants buyers to know, in at least 20 characters. Do not paraphrase reviews as if a model summarised them."
         defaultValue={summary ?? ""}
         maxLength={1200}
-        placeholder="What TatvaOps operations wants buyers to know. Do not paraphrase reviews as if a model summarised them."
         className="min-h-24"
-        aria-label="Operator note"
+        wrapClassName={adminSpan}
       />
       <EvidenceField />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Save operator note
       </Button>
       <AdminFormError error={error} />
@@ -884,49 +919,50 @@ export function AdminProductUseForm({
   }
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        start(async () => {
-          const result = await adminLinkProductProject({
-            productId: String(form.get("productId") ?? ""),
-            projectId: String(form.get("projectId") ?? ""),
-            application: String(form.get("application") ?? ""),
-            location: String(form.get("location") ?? ""),
-            useConfirmed: form.get("useConfirmed") === "on",
-            evidenceNote: String(form.get("evidenceNote") ?? ""),
-          });
-          if (!result.ok) setError(result.error);
-          else {
-            setError(null);
-            router.refresh();
-          }
-        });
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminLinkProductProject({
+              productId: String(form.get("productId") ?? ""),
+              projectId: String(form.get("projectId") ?? ""),
+              application: String(form.get("application") ?? ""),
+              location: String(form.get("location") ?? ""),
+              useConfirmed: form.get("useConfirmed") === "on",
+              evidenceNote: String(form.get("evidenceNote") ?? ""),
+            }),
+          { successToast: "Product linked to the project", resetForm: target },
+        );
       }}
     >
-      <select name="productId" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Product">
+      <AdminSelect name="productId" label="Product">
         {products.map((product) => (
           <option key={product.id} value={product.id}>
             {product.name}
           </option>
         ))}
-      </select>
-      <select name="projectId" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Project">
+      </AdminSelect>
+      <AdminSelect name="projectId" label="Project">
         {projects.map((project) => (
           <option key={project.id} value={project.id}>
             {project.name}
           </option>
         ))}
-      </select>
-      <Input name="application" placeholder="Application" aria-label="Application" />
-      <Input name="location" placeholder="Location on project" aria-label="Location" />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="useConfirmed" />
+      </AdminSelect>
+      <AdminInput name="application" label="Application" optional />
+      <AdminInput name="location" label="Location on project" optional />
+      <label className={`${adminCheckRow} ${adminSpan}`}>
+        <input type="checkbox" name="useConfirmed" className="size-4 shrink-0" />
         Use confirmed by TatvaOps (shows as verified)
       </label>
       <EvidenceField />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Link product to project
       </Button>
       <AdminFormError error={error} />
@@ -939,12 +975,23 @@ function runForm(
   setError: (value: string | null) => void,
   router: ReturnType<typeof useRouter>,
   action: () => Promise<{ ok: true } | { ok: false; error: string }>,
+  options?: {
+    /** Shown after a successful save, so the operator knows it went through. */
+    successToast?: string;
+    /**
+     * "Add" forms only: cleared after success, so pressing the button again cannot add the same
+     * row twice. Never an edit form: reset() puts a <select> back on its first-loaded option.
+     */
+    resetForm?: HTMLFormElement;
+  },
 ) {
   start(async () => {
     const result = await action();
     if (!result.ok) setError(result.error);
     else {
       setError(null);
+      if (options?.successToast) toast.success(options.successToast);
+      options?.resetForm?.reset();
       router.refresh();
     }
   });
@@ -956,21 +1003,25 @@ export function AdminPassportKindForm({ organisationId, current }: { organisatio
   const [pending, start] = useTransition();
   return (
     <form
-      className="flex flex-wrap gap-2"
+      className="flex flex-wrap items-end gap-2"
       onSubmit={(event) => {
         event.preventDefault();
         const kind = String(new FormData(event.currentTarget).get("kind"));
-        runForm(start, setError, router, () =>
-          adminSetPassportKind(organisationId, kind === "product_brand" || kind === "other" ? kind : "service_brand"),
+        runForm(
+          start,
+          setError,
+          router,
+          () => adminSetPassportKind(organisationId, kind === "product_brand" || kind === "other" ? kind : "service_brand"),
+          { successToast: "Public kind saved" },
         );
       }}
     >
-      <select name="kind" defaultValue={current ?? "other"} className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Passport kind">
+      <AdminSelect name="kind" defaultValue={current ?? "other"} label="Public kind" wrapClassName="w-full sm:w-56">
         <option value="service_brand">Service brand</option>
         <option value="product_brand">Product brand</option>
         <option value="other">Other company</option>
-      </select>
-      <Button type="submit" size="sm" disabled={pending}>
+      </AdminSelect>
+      <Button type="submit" disabled={pending} className="h-11 w-full sm:h-9 sm:w-auto">
         Save kind
       </Button>
       <AdminFormError error={error} />
@@ -996,29 +1047,32 @@ export function AdminPerformanceForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2 sm:grid-cols-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSavePerformance(organisationId, {
-            onTimePct: String(form.get("onTimePct") ?? ""),
-            qualityRating: String(form.get("qualityRating") ?? ""),
-            completedProjects: String(form.get("completedProjects") ?? ""),
-            ongoingProjects: String(form.get("ongoingProjects") ?? ""),
-            evidenceNote: String(form.get("evidenceNote") ?? ""),
-          }),
+        runForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminSavePerformance(organisationId, {
+              onTimePct: String(form.get("onTimePct") ?? ""),
+              qualityRating: String(form.get("qualityRating") ?? ""),
+              completedProjects: String(form.get("completedProjects") ?? ""),
+              ongoingProjects: String(form.get("ongoingProjects") ?? ""),
+              evidenceNote: String(form.get("evidenceNote") ?? ""),
+            }),
+          { successToast: "Performance saved" },
         );
       }}
     >
-      <Input name="onTimePct" type="number" min={0} max={100} step="0.1" defaultValue={onTimePct ?? ""} placeholder="On-time %" aria-label="On-time percent" />
-      <Input name="qualityRating" type="number" min={0} max={5} step="0.1" defaultValue={qualityRating ?? ""} placeholder="Quality / 5" aria-label="Quality rating" />
-      <Input name="completedProjects" type="number" min={0} step={1} defaultValue={completedProjects ?? ""} placeholder="Completed projects" aria-label="Completed projects" />
-      <Input name="ongoingProjects" type="number" min={0} step={1} defaultValue={ongoingProjects ?? ""} placeholder="Ongoing projects" aria-label="Ongoing projects" />
-      <div className="sm:col-span-2">
-        <EvidenceField hint={`Where the figures come from (for example handover certificates seen). Public pages label them "Recorded by TatvaOps operations, not independently verified". ${EVIDENCE_HINT}`} />
-      </div>
-      <Button type="submit" size="sm" disabled={pending} className="sm:col-span-2">
+      <AdminInput name="onTimePct" type="number" min={0} max={100} step="0.1" label="On-time delivery (%)" optional defaultValue={onTimePct ?? ""} />
+      <AdminInput name="qualityRating" type="number" min={0} max={5} step="0.1" label="Quality rating out of 5" optional defaultValue={qualityRating ?? ""} />
+      <AdminInput name="completedProjects" type="number" min={0} step={1} label="Completed projects" optional defaultValue={completedProjects ?? ""} />
+      <AdminInput name="ongoingProjects" type="number" min={0} step={1} label="Ongoing projects" optional defaultValue={ongoingProjects ?? ""} />
+      <EvidenceField hint={`Where the figures come from (for example handover certificates seen). Public pages label them "Recorded by TatvaOps operations, not independently verified". ${EVIDENCE_HINT}`} />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Save performance
       </Button>
       <AdminFormError error={error} />
@@ -1032,26 +1086,32 @@ export function AdminStrengthForm({ organisationId }: { organisationId: string }
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSaveStrength(
-            organisationId,
-            String(form.get("title") ?? ""),
-            String(form.get("metric") ?? ""),
-            String(form.get("body") ?? ""),
-            String(form.get("evidenceNote") ?? ""),
-          ),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminSaveStrength(
+              organisationId,
+              String(form.get("title") ?? ""),
+              String(form.get("metric") ?? ""),
+              String(form.get("body") ?? ""),
+              String(form.get("evidenceNote") ?? ""),
+            ),
+          { successToast: "Strength added", resetForm: target },
         );
       }}
     >
-      <Input name="title" placeholder="Strength title" aria-label="Strength title" />
-      <Input name="metric" placeholder="Metric label" aria-label="Metric label" />
-      <Textarea name="body" placeholder="Why this is public evidence" className="min-h-16" aria-label="Strength body" maxLength={600} />
+      <AdminInput name="title" label="Strength title" />
+      <AdminInput name="metric" label="Metric label" optional />
+      <AdminTextarea name="body" label="Why this is public evidence" optional className="min-h-16" maxLength={600} wrapClassName={adminSpan} />
       <EvidenceField />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Add strength
       </Button>
       <AdminFormError error={error} />
@@ -1065,19 +1125,26 @@ export function AdminVideoForm({ organisationId }: { organisationId: string }) {
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSaveVideo(organisationId, String(form.get("title") ?? ""), String(form.get("youtubeUrl") ?? ""), String(form.get("duration") ?? "")),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () => adminSaveVideo(organisationId, String(form.get("title") ?? ""), String(form.get("youtubeUrl") ?? ""), String(form.get("duration") ?? "")),
+          { successToast: "Video added", resetForm: target },
         );
       }}
     >
-      <Input name="title" placeholder="Showreel title" aria-label="Video title" />
-      <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" />
-      <Input name="duration" placeholder="Duration" aria-label="Duration" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="title" label="Video title" />
+      <AdminInput name="duration" label="Duration" optional placeholder="3 min" />
+      <div className={adminSpan}>
+        <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" />
+      </div>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Add video
       </Button>
       <AdminFormError error={error} />
@@ -1097,34 +1164,42 @@ export function AdminPortfolioForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSavePortfolioItem(profileId, {
-            imageUrl: String(form.get("imageUrl") ?? ""),
-            caption: String(form.get("caption") ?? ""),
-            workCategory: String(form.get("workCategory") ?? ""),
-            location: String(form.get("location") ?? ""),
-            projectId: String(form.get("projectId") ?? ""),
-          }),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminSavePortfolioItem(profileId, {
+              imageUrl: String(form.get("imageUrl") ?? ""),
+              caption: String(form.get("caption") ?? ""),
+              workCategory: String(form.get("workCategory") ?? ""),
+              location: String(form.get("location") ?? ""),
+              projectId: String(form.get("projectId") ?? ""),
+            }),
+          { successToast: "Work photo added", resetForm: target },
         );
       }}
     >
-      <AdminMediaField name="imageUrl" label="Work photo" placeholder="https://… work photo" />
-      <Input name="caption" placeholder="Caption" aria-label="Caption" />
-      <Input name="workCategory" placeholder="Category" aria-label="Work category" />
-      <Input name="location" placeholder="Location" aria-label="Location" />
-      <select name="projectId" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Linked project">
+      <div className={adminSpan}>
+        <AdminMediaField name="imageUrl" label="Work photo" placeholder="https://… work photo" />
+      </div>
+      <AdminInput name="caption" label="Caption" optional wrapClassName={adminSpan} />
+      <AdminInput name="workCategory" label="Category" optional />
+      <AdminInput name="location" label="Location" optional />
+      <AdminSelect name="projectId" label="Linked project" wrapClassName={adminSpan}>
         <option value="">No linked project</option>
         {projects.map((project) => (
           <option key={project.id} value={project.id}>
             {project.name}
           </option>
         ))}
-      </select>
-      <Button type="submit" size="sm" disabled={pending}>
+      </AdminSelect>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Add work photo
       </Button>
       <AdminFormError error={error} />
@@ -1138,34 +1213,47 @@ export function AdminSupervisorReviewForm({ profileId }: { profileId: string }) 
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSaveSupervisorReview(profileId, {
-            reviewerName: String(form.get("reviewerName") ?? ""),
-            designation: String(form.get("designation") ?? ""),
-            companyName: String(form.get("companyName") ?? ""),
-            body: String(form.get("body") ?? ""),
-            rating: String(form.get("rating") ?? ""),
-            relationshipConfirmed: form.get("relationshipConfirmed") === "on",
-            evidenceNote: String(form.get("evidenceNote") ?? ""),
-          }),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminSaveSupervisorReview(profileId, {
+              reviewerName: String(form.get("reviewerName") ?? ""),
+              designation: String(form.get("designation") ?? ""),
+              companyName: String(form.get("companyName") ?? ""),
+              body: String(form.get("body") ?? ""),
+              rating: String(form.get("rating") ?? ""),
+              relationshipConfirmed: form.get("relationshipConfirmed") === "on",
+              evidenceNote: String(form.get("evidenceNote") ?? ""),
+            }),
+          { successToast: "Supervisor review added", resetForm: target },
         );
       }}
     >
-      <Input name="reviewerName" placeholder="Reviewer name" aria-label="Reviewer name" />
-      <Input name="designation" placeholder="Designation" aria-label="Designation" />
-      <Input name="companyName" placeholder="Company" aria-label="Company" />
-      <Input name="rating" type="number" min={0} max={5} step="0.1" placeholder="Rating / 5" aria-label="Rating" />
-      <Textarea name="body" placeholder="What the supervisor said (shown as recorded by TatvaOps operations)" className="min-h-16" aria-label="Review body" maxLength={1000} />
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="relationshipConfirmed" />
+      <AdminInput name="reviewerName" label="Reviewer name" />
+      <AdminInput name="designation" label="Designation" optional />
+      <AdminInput name="companyName" label="Company" optional />
+      <AdminInput name="rating" type="number" min={0} max={5} step="0.1" label="Rating out of 5" optional />
+      <AdminTextarea
+        name="body"
+        label="What the supervisor said"
+        hint="Shown as recorded by TatvaOps operations."
+        className="min-h-16"
+        maxLength={1000}
+        wrapClassName={adminSpan}
+      />
+      <label className={`${adminCheckRow} ${adminSpan}`}>
+        <input type="checkbox" name="relationshipConfirmed" className="size-4 shrink-0" />
         Working relationship confirmed by TatvaOps (shows as verified relationship)
       </label>
       <EvidenceField hint={`How you heard this from the supervisor and how the relationship was confirmed. ${EVIDENCE_HINT}`} />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Add supervisor review
       </Button>
       <AdminFormError error={error} />
@@ -1179,27 +1267,33 @@ export function AdminSkillFactForm({ profileId }: { profileId: string }) {
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminSaveSkillFact(profileId, {
-            skillName: String(form.get("skillName") ?? ""),
-            years: String(form.get("years") ?? ""),
-            verifiedProjects: String(form.get("verifiedProjects") ?? ""),
-            tools: String(form.get("tools") ?? ""),
-            evidenceNote: String(form.get("evidenceNote") ?? ""),
-          }),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () =>
+            adminSaveSkillFact(profileId, {
+              skillName: String(form.get("skillName") ?? ""),
+              years: String(form.get("years") ?? ""),
+              verifiedProjects: String(form.get("verifiedProjects") ?? ""),
+              tools: String(form.get("tools") ?? ""),
+              evidenceNote: String(form.get("evidenceNote") ?? ""),
+            }),
+          { successToast: "Skill fact added", resetForm: target },
         );
       }}
     >
-      <Input name="skillName" placeholder="Skill name" aria-label="Skill name" />
-      <Input name="years" type="number" min={0} max={80} step="0.5" placeholder="Years" aria-label="Years" />
-      <Input name="verifiedProjects" type="number" min={0} step={1} placeholder="Verified projects" aria-label="Verified projects" />
-      <Input name="tools" placeholder="Tools, comma separated" aria-label="Tools" />
+      <AdminInput name="skillName" label="Skill name" wrapClassName={adminSpan} />
+      <AdminInput name="years" type="number" min={0} max={80} step="0.5" label="Years" optional />
+      <AdminInput name="verifiedProjects" type="number" min={0} step={1} label="Verified projects" optional />
+      <AdminInput name="tools" label="Tools" optional hint="Separate with commas." wrapClassName={adminSpan} />
       <EvidenceField hint={`Which projects were checked and how. ${EVIDENCE_HINT}`} />
-      <Button type="submit" size="sm" disabled={pending}>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Add skill fact
       </Button>
       <AdminFormError error={error} />
@@ -1222,34 +1316,43 @@ export function AdminContributorForm({
   }
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        runForm(start, setError, router, () =>
-          adminAddProjectContributor(String(form.get("projectId") ?? ""), String(form.get("profileId") ?? ""), String(form.get("role") ?? "")),
+        const target = event.currentTarget;
+        const form = new FormData(target);
+        runForm(
+          start,
+          setError,
+          router,
+          () => adminAddProjectContributor(String(form.get("projectId") ?? ""), String(form.get("profileId") ?? ""), String(form.get("role") ?? "")),
+          { successToast: "Request sent. They appear on the project once they accept.", resetForm: target },
         );
       }}
     >
-      <select name="projectId" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Project">
+      <AdminSelect name="projectId" label="Project">
         {projects.map((project) => (
           <option key={project.id} value={project.id}>
             {project.name}
           </option>
         ))}
-      </select>
-      <select name="profileId" className="h-10 rounded-lg border border-input px-2 text-sm" aria-label="Person">
+      </AdminSelect>
+      <AdminSelect name="profileId" label="Person">
         {people.map((person) => (
           <option key={person.id} value={person.id}>
             {person.full_name}
           </option>
         ))}
-      </select>
-      <Input name="role" placeholder="Role on this project" aria-label="Role" maxLength={80} />
-      <p className="text-xs text-muted-foreground">
-        The person is notified and stays off the project and brand pages until they accept.
-      </p>
-      <Button type="submit" size="sm" disabled={pending}>
+      </AdminSelect>
+      <AdminInput
+        name="role"
+        label="Role on this project"
+        optional
+        hint="The person is notified and stays off the project and brand pages until they accept."
+        maxLength={80}
+        wrapClassName={adminSpan}
+      />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Name on project
       </Button>
       <AdminFormError error={error} />

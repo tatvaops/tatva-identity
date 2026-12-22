@@ -8,6 +8,8 @@ import {
   pageSkillOverlapSummary,
   samePlace,
   sharedLabels,
+  stemWord,
+  tokenMatches,
 } from "@/lib/domain/opening-fit";
 
 describe("opening fit", () => {
@@ -38,6 +40,17 @@ describe("opening fit", () => {
     assert.equal(samePlace("Pune", "Punesomething"), false);
     assert.equal(samePlace("Mumbai", "Pune"), false);
     assert.equal(samePlace(null, "Pune"), false);
+  });
+
+  it("finds a city inside a site address, by its current name, and keeps Navi Mumbai apart", () => {
+    assert.equal(samePlace("Pune", "Skyline Towers, Pune, Maharashtra"), true);
+    assert.equal(samePlace("Hinjewadi, Pune", "Pune"), true);
+    assert.equal(samePlace("Bangalore", "Whitefield, Bengaluru"), true);
+    assert.equal(samePlace("Mumbai", "Vashi, Navi Mumbai"), false);
+    assert.equal(samePlace("Navi Mumbai", "Mumbai"), false);
+    assert.equal(samePlace("Navi Mumbai", "Sector 15, Navi Mumbai"), true);
+    assert.equal(samePlace("Pune", "Pune Station Road"), true);
+    assert.equal(samePlace("Puneri", "Pune"), false);
   });
 
   it("describes overlap without a score", () => {
@@ -125,5 +138,69 @@ describe("opening fit", () => {
       ["b", "c", "a"],
     );
     assert.equal(ordered.anyShared, true);
+  });
+});
+
+describe("trade stems", () => {
+  it("gives a trade and its work the same stem", () => {
+    assert.equal(stemWord("Carpenter"), stemWord("carpentry"));
+    assert.equal(stemWord("electrician"), stemWord("electrical"));
+    assert.equal(stemWord("plumber"), stemWord("plumbing"));
+    assert.equal(stemWord("tiler"), stemWord("tiling"));
+    assert.equal(stemWord("tilers"), "tile");
+    assert.equal(stemWord("tiles"), "tile");
+    assert.equal(stemWord("welder"), stemWord("welding"));
+    assert.equal(stemWord("mason"), stemWord("masonry"));
+    assert.equal(stemWord("fabricator"), stemWord("fabrication"));
+    assert.equal(stemWord("bender"), stemWord("bending"));
+    assert.equal(stemWord("fitter"), stemWord("fittings"));
+    assert.equal(stemWord("fixer"), stemWord("fixing"));
+  });
+
+  it("keeps words whose ending is not a trade ending", () => {
+    assert.equal(stemWord("plaster"), "plaster");
+    assert.equal(stemWord("plasterer"), "plaster");
+    assert.equal(stemWord("plastering"), "plaster");
+    assert.equal(stemWord("plasters"), "plaster");
+    assert.notEqual(stemWord("plaster"), stemWord("plastic"));
+    assert.equal(stemWord("glass"), "glass");
+    assert.equal(stemWord("floor"), "floor");
+    assert.equal(stemWord("iron"), "iron");
+    assert.equal(stemWord("mep"), "mep");
+  });
+
+  it("matches labels across a trade and its work", () => {
+    assert.equal(labelsOverlap("Carpenter", "Carpentry"), true);
+    assert.equal(labelsOverlap("Electrician", "Electrical works"), true);
+    assert.equal(labelsOverlap("Plumber", "Plumbing & sanitary"), true);
+    assert.equal(labelsOverlap("Tiler", "Floor tiling"), true);
+    assert.equal(labelsOverlap("Bar bender", "Bar bending"), true);
+    assert.equal(labelsOverlap("Site supervisor", "Site supervision"), true);
+  });
+
+  it("does not stretch a stem to a different trade", () => {
+    assert.equal(labelsOverlap("Electrician", "Electronics"), false);
+    assert.equal(labelsOverlap("Plaster", "Plastic moulding"), false);
+    assert.equal(labelsOverlap("Carpenter", "Car painter"), false);
+    assert.equal(labelsOverlap("Painter", "Plumber"), false);
+    assert.equal(labelsOverlap("Engineers", "Site engineer"), false);
+  });
+
+  it("never counts a broad word alone", () => {
+    assert.equal(labelsOverlap("Contractor", "Contract site engineer"), false);
+    assert.equal(labelsOverlap("Helper", "Electrical helper"), false);
+    assert.equal(labelsOverlap("Labour contractor", "Labour supply"), false);
+    assert.equal(labelsOverlap("Site engineer", "Site supervisor"), false);
+    assert.equal(labelsOverlap("Manager", "Project manager"), false);
+    assert.equal(labelsOverlap("Civil engineer", "Structural engineer"), false);
+    assert.equal(labelsOverlap("Painter", "Painting"), true);
+  });
+
+  it("matches the same trade word for word", () => {
+    assert.equal(tokenMatches("carpenter", "carpentry"), true);
+    assert.equal(tokenMatches("autocad", "autocad"), true);
+    assert.equal(tokenMatches("supervisor", "supervision"), true);
+    assert.equal(tokenMatches("tile", "tiling"), true);
+    assert.equal(tokenMatches("weld", "wood"), false);
   });
 });

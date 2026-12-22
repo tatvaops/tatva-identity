@@ -1,13 +1,25 @@
+import type { Metadata } from "next";
 import { SearchView, type SearchEntity } from "@/features/search/search-view";
-import { RecentSearches } from "@/features/search/recent-searches";
-import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
+import { UtilityHead } from "@/features/search/utility-kit";
+import { firstParam } from "@/lib/data/list-guards";
+
+type SearchParams = Promise<{ q?: string | string[]; type?: string | string[] }>;
+
+/** "Search", or the words searched for: the root title template adds the product name. */
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
+  const query = firstParam((await searchParams).q, 60);
+  return { title: query ? `\u201c${query}\u201d \u00b7 Search` : "Search" };
+}
 
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; type?: string }>;
+  searchParams: SearchParams;
 }) {
-  const { q, type } = await searchParams;
+  const params = await searchParams;
+  // A repeated parameter (?q=a&q=b) arrives as an array: the first value is used.
+  const q = firstParam(params.q, 200);
+  const type = firstParam(params.type);
   const allowed: SearchEntity[] = [
     "all",
     "people",
@@ -21,13 +33,12 @@ export default async function SearchPage({
   ];
   const entity = allowed.includes(type as SearchEntity) ? (type as SearchEntity) : "all";
   return (
-    <div>
-      <DirectoryMasthead
-        micro="Search"
+    <div className="min-w-0">
+      <UtilityHead
+        eyebrow="Search"
         title="Search the network"
-        body="People, companies, brands, projects, jobs, gigs, services and posts."
+        body="One search across public people, organisations, projects, jobs, gigs, skills, services and posts."
       />
-      <RecentSearches query={q ?? ""} />
       <SearchView initialQuery={q ?? ""} entity={entity} />
     </div>
   );

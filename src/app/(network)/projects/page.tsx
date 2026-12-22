@@ -1,17 +1,24 @@
 import { ProjectDirectory } from "@/features/projects/project-directory";
 import { QueryNotice } from "@/components/states/empty-state";
 import { getIdentitiBrand } from "@/lib/data/identiti";
-import { getCachedProjects } from "@/lib/data/network";
+import { getCachedProjects, getOrganisationsByIds } from "@/lib/data/network";
 import { hardDirectoryError, listOk, parsePageParam } from "@/lib/data/query";
 import { parseProjectStatus } from "@/lib/domain/project-directory";
 import type { NetworkProject } from "@/lib/types/identity";
+import type { Metadata } from "next";
 
 const PAGE_SIZE = 12;
 
 export const revalidate = 60;
 
+export const metadata: Metadata = {
+  title: "Projects",
+  description:
+    "Delivered work published by organisations in construction, interiors and manufacturing, with city, type and verification status.",
+};
+
 function clip(value: string | undefined) {
-  const trimmed = value?.trim();
+  const trimmed = typeof value === "string" ? value.trim() : "";
   if (!trimmed) return undefined;
   return trimmed.slice(0, 80);
 }
@@ -39,25 +46,35 @@ export default async function ProjectsPage({
           status,
           organisationId: brandResult?.data?.id,
         });
+  // Name and logo of the organisation on each card. Decorative: a failed lookup only drops the line.
+  const organisationIds = listed.data
+    .flatMap((project) => [project.mainContractorId, project.clientOrganisationId])
+    .filter((id): id is string => Boolean(id));
+  const organisations = Object.fromEntries(
+    (await getOrganisationsByIds(organisationIds).catch(() => [])).map((org) => [org.id, { name: org.name, logoPath: org.logoPath }]),
+  );
   const noticeError = brandResult?.meta.error ?? hardDirectoryError(listed.meta, listed.data.length);
+  // A failed read replaces the list only: the heading and the filters stay, as on the other directories.
   return (
-    <>
-      <QueryNotice configured={listed.meta.configured && (brandResult?.meta.configured ?? true)} error={noticeError} />
-      {noticeError ? (
-        <h1 className="sr-only">Projects</h1>
-      ) : (
-        <ProjectDirectory
-          projects={listed.data}
-          query={clip(filters.q)}
-          city={clip(filters.city)}
-          projectType={clip(filters.type)}
-          status={status}
-          brandSlug={brandResult?.data ? brandSlug : undefined}
-          brandName={brandResult?.data?.name}
-          brandMissing={brandMissing}
-          paging={{ page, pageSize: PAGE_SIZE, total: listed.total }}
+    <ProjectDirectory
+      projects={listed.data}
+      query={clip(filters.q)}
+      city={clip(filters.city)}
+      projectType={clip(filters.type)}
+      status={status}
+      brandSlug={brandResult?.data ? brandSlug : undefined}
+      brandName={brandResult?.data?.name}
+      brandMissing={brandMissing}
+      paging={{ page, pageSize: PAGE_SIZE, total: listed.total }}
+      organisations={organisations}
+      unavailable={Boolean(noticeError)}
+      notice={
+        <QueryNotice
+          configured={listed.meta.configured && (brandResult?.meta.configured ?? true)}
+          error={noticeError}
+          variant="inline"
         />
-      )}
-    </>
+      }
+    />
   );
 }

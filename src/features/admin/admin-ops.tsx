@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DirectoryList, DirectoryListItem, DirectoryTrailing } from "@/components/cards/directory-list";
@@ -53,7 +55,7 @@ export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }
         </div>
         <div className="flex flex-wrap gap-1.5">
           {QUICK_PUBLISH.map((item) => (
-            <Button key={item.href} asChild size="sm" variant="outline" className="h-8 border-ops-accent/25 px-2.5 text-xs text-ops-link hover:bg-ops-accent/5">
+            <Button key={item.href} asChild size="sm" variant="outline" className="h-11 border-ops-accent/25 px-2.5 text-xs text-ops-link hover:bg-ops-accent/5 sm:h-8">
               <Link href={item.href}>
                 <Plus className="mr-1 size-3" aria-hidden />
                 {item.label}
@@ -115,11 +117,23 @@ export function AdminCreatePanel({
   children: ReactNode;
 }>) {
   const [open, setOpen] = useState(defaultOpen);
+  // Each time the panel is asked to open: by the page itself, or by a "create" link. The effect
+  // below removes ?create once it is handled, so following such a link again counts as a new request.
+  const [openRequests, setOpenRequests] = useState(defaultOpen ? 1 : 0);
+  // A page with two panels (jobs and gigs) says which one is meant through `defaultOpen`.
+  const requested = useSearchParams().has("create") && defaultOpen;
+  const [lastRequested, setLastRequested] = useState(requested);
+  if (lastRequested !== requested) {
+    setLastRequested(requested);
+    if (requested) {
+      setOpen(true);
+      setOpenRequests((count) => count + 1);
+    }
+  }
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!defaultOpen) return;
-    setOpen(true);
+    if (openRequests === 0) return;
     const panel = panelRef.current;
     if (panel) {
       panel.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -132,7 +146,7 @@ export function AdminCreatePanel({
     url.searchParams.delete("create");
     const next = `${url.pathname}${url.search}${url.hash}`;
     window.history.replaceState({}, "", next);
-  }, [defaultOpen]);
+  }, [openRequests]);
 
   return (
     <div
@@ -157,22 +171,46 @@ export function AdminCreatePanel({
   );
 }
 
+/**
+ * Optional fields of a create form, collapsed by default. Collapsing only hides them: they stay
+ * mounted, so what was typed there is kept and still submitted. A hidden field that fails the
+ * browser's own checks (a handle pattern, a minimum) could not be focused or explained, so the
+ * panel opens itself before the browser reports it.
+ */
 export function AdminMoreFields({
   label = "More fields (optional)",
   children,
 }: Readonly<{ label?: string; children: ReactNode }>) {
   const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    // "invalid" does not bubble, so listen in the capture phase. flushSync un-hides the panel
+    // before the browser looks for a focusable field to show its message on.
+    const reveal = () => {
+      if (panel.hidden) flushSync(() => setOpen(true));
+    };
+    panel.addEventListener("invalid", reveal, true);
+    return () => panel.removeEventListener("invalid", reveal, true);
+  }, []);
+
   return (
     <div className="md:col-span-2">
       <button
         type="button"
-        className="text-sm font-medium text-ops-link hover:underline"
+        className="inline-flex min-h-11 items-center text-sm font-medium text-ops-link hover:underline sm:min-h-0"
         aria-expanded={open}
+        aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
       >
         {open ? "Hide optional fields" : label}
       </button>
-      {open ? <div className="mt-3 grid gap-2 md:grid-cols-2">{children}</div> : null}
+      <div ref={panelRef} id={panelId} hidden={!open} className="mt-3 grid gap-2 md:grid-cols-2">
+        {children}
+      </div>
     </div>
   );
 }
@@ -190,7 +228,7 @@ export function AdminStatusTabs({
           href={item.href}
           aria-current={item.active ? "page" : undefined}
           className={cn(
-            "rounded-md border px-2.5 py-1 text-xs transition-colors sm:text-sm",
+            "inline-flex min-h-11 items-center rounded-md border px-2.5 py-1 text-xs transition-colors sm:min-h-0 sm:text-sm",
             item.active
               ? "border-ops-accent bg-ops-accent font-medium text-ops-rail-fg"
               : "border-border bg-surface text-muted-foreground hover:border-brand/30 hover:text-foreground",
@@ -212,21 +250,40 @@ export function AdminEnvRow({
   label,
   ok,
   detail,
-}: Readonly<{ label: string; ok: boolean; detail?: string }>) {
+  statusLabel,
+  href,
+  linkLabel = "Change",
+}: Readonly<{
+  label: string;
+  ok: boolean;
+  detail?: string;
+  /** Replaces the "Ready" / "Needs setup" pill text, e.g. "On" / "Paused" for a switch. The colour still follows `ok`. */
+  statusLabel?: string;
+  /** Where this is changed, linked under the row. */
+  href?: string;
+  linkLabel?: string;
+}>) {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-1">
       <span className="text-sm">{label}</span>
-      <span className="flex items-center gap-2 text-sm">
-        {detail ? <span className="text-muted-foreground">{detail}</span> : null}
+      <span className="flex min-w-0 items-center gap-2 text-sm">
+        {detail ? <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{detail}</span> : null}
         <span
           className={cn(
-            "rounded-full px-2 py-0.5 text-xs font-medium",
+            "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium",
             ok ? "bg-success/15 text-success" : "bg-warning/15 text-amber-900",
           )}
         >
-          {ok ? "Ready" : "Needs setup"}
+          {statusLabel ?? (ok ? "Ready" : "Needs setup")}
         </span>
       </span>
+      {href ? (
+        <span className="basis-full">
+          <Link href={href} className="inline-flex min-h-11 items-center text-sm font-medium text-ops-link hover:underline sm:min-h-0">
+            {linkLabel}
+          </Link>
+        </span>
+      ) : null}
     </li>
   );
 }
@@ -237,14 +294,20 @@ export function AdminVolumeToggle({ children }: Readonly<{ children: ReactNode }
     <section className="mt-6" aria-labelledby="admin-volume">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-2 rounded-md border border-border bg-white px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-surface-muted/50"
+        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-border bg-white px-3.5 py-2.5 text-left text-sm font-semibold hover:bg-surface-muted/50"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
         <span id="admin-volume">Platform volume</span>
         <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
-      {open ? <div className="mt-2.5">{children}</div> : null}
+      {open ? (
+        // The tile grids come from the page. On phones they sit two to a row instead of one, so ten
+        // counts are not a long scroll; an odd last tile takes the whole row, and tiles in a row share one height.
+        <div className="mt-2.5 max-sm:[&>.grid]:grid-cols-2 max-sm:[&>.grid>*:last-child:nth-child(odd)]:col-span-2 [&>.grid>a>div]:h-full">
+          {children}
+        </div>
+      ) : null}
     </section>
   );
 }

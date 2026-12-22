@@ -65,6 +65,9 @@ export async function PersonProfileView({
     publicCredentialCount: certifications.length,
     projectCount: projects.length,
     recommendationCount: recommendations.length,
+    // The employer-confirmed count only counts against listed roles, so both are passed.
+    experienceCount: experiences.length,
+    employerConfirmedCount: experiences.filter((e) => e.source === "organisation_verified").length,
   });
   const flags = flagsFromEvidence({ profile, skills, certifications, projects });
   const metrics = profileMetrics({
@@ -129,7 +132,7 @@ export async function PersonProfileView({
         <ProfileSidebar profile={profile} org={org} canEdit={isOwner} />
       </div>
 
-      <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-white/95 px-3 py-2.5 backdrop-blur-md md:hidden [&_a]:h-11 [&_button]:h-11">
+      <div className="fixed inset-x-0 bottom-[var(--shell-bottom-bar,calc(3.5rem+env(safe-area-inset-bottom)))] z-30 border-t border-border bg-white/95 px-3 py-2.5 pb-[calc(0.625rem+var(--shell-bottom-safe,0px))] backdrop-blur-md md:hidden [&_a]:h-11 [&_button]:h-11">
         <ProfileActionBar
           profile={profile}
           connectionState={connectionState}

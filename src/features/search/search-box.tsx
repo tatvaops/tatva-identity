@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BookOpen, Building2, Briefcase, Hammer, Search, UserRound } from "lucide-react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import { Input } from "@/components/ui/input";
 import { searchPlaceholder } from "@/lib/config";
 import { cn } from "@/lib/utils";
@@ -14,6 +14,28 @@ import {
   type DiscoveryGroupSpec,
   type SearchOption,
 } from "@/features/search/combobox-options";
+
+/** Fits a phone-width field; the full hint is 330px wide and was cut mid-word in a 252px box. */
+const SHORT_PLACEHOLDER = "Search the network";
+const WIDE_QUERY = "(min-width: 640px)";
+
+function subscribeWide(onChange: () => void) {
+  const media = window.matchMedia(WIDE_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+/**
+ * True from the `sm` breakpoint up. False on the server and during hydration,
+ * so the first paint carries the short hint, which fits every width.
+ */
+function useWideField() {
+  return useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => false,
+  );
+}
 
 const STORAGE_KEY = "tatva-recent-searches";
 const MAX_RECENT = 6;
@@ -76,6 +98,7 @@ export function SearchBox({
   const optionId = (index: number) => `${baseId}-option-${index}`;
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const longHint = useWideField();
 
   const groups = buildSearchOptionGroups(q, recent, discovery, DISCOVERY_GROUPS);
   const options: SearchOption[] = groups.flatMap((group) => group.options);
@@ -197,7 +220,7 @@ export function SearchBox({
           go(q);
         }}
       >
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Search className={cn("pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground", size === "page" ? "left-3.5" : "left-3")} aria-hidden />
         <Input
           ref={inputRef}
           value={q}
@@ -208,7 +231,7 @@ export function SearchBox({
           }}
           onFocus={openPanel}
           onKeyDown={onInputKeyDown}
-          placeholder={searchPlaceholder}
+          placeholder={longHint ? searchPlaceholder : SHORT_PLACEHOLDER}
           enterKeyHint="search"
           autoComplete="off"
           role="combobox"
@@ -217,7 +240,7 @@ export function SearchBox({
           aria-expanded={listboxVisible}
           aria-controls={listId}
           aria-activedescendant={activeOption ? optionId(activeIndex) : undefined}
-          className={cn("bg-surface-muted pl-9", size === "page" ? "h-11" : "h-9")}
+          className={cn("pl-9", size === "page" ? "h-12 rounded-xl bg-white pl-10 text-[15px]" : "h-9 bg-surface-muted")}
         />
       </form>
       {open ? (

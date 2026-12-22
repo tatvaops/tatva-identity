@@ -4,6 +4,14 @@ export const TATVA_OPS_TIMEOUT_MS = 12_000;
 
 type Env = Record<string, string | undefined>;
 
+/*
+ * TatvaOps takes three different credentials, and none ever stands in for another:
+ * - a signed-in person's access token, as Bearer: their own profile, projects and address;
+ * - the service token, as Bearer: the vendor list and vendor detail;
+ * - API keys, as x-api-key and never as Bearer: the vendor-service key (vendor address) and the
+ *   users key (the signed-in person's own address).
+ */
+
 export function tatvaBearerHeaders(accessToken: string): Record<string, string> {
   return {
     Accept: "application/json",
@@ -12,11 +20,22 @@ export function tatvaBearerHeaders(accessToken: string): Record<string, string> 
 }
 
 /**
- * Vendor-service key as `x-api-key` (vendor address refuses Bearer for this key).
- * Prefer TATVA_VENDOR_API_KEY; fall back to TATVA_SERVICE_TOKEN.
+ * The service token, read from TATVA_SERVICE_TOKEN only. Generic names such as SERVICE_TOKEN could belong to
+ * another service, and the API keys are never sent as Bearer.
  */
+export function tatvaServiceToken(env: Env = process.env): string {
+  return (env.TATVA_SERVICE_TOKEN ?? "").trim();
+}
+
+/** The service token as Bearer, for the vendor list and vendor detail. Null when it is not set. */
+export function tatvaServiceHeaders(env: Env = process.env): Record<string, string> | null {
+  const token = tatvaServiceToken(env);
+  return token ? tatvaBearerHeaders(token) : null;
+}
+
+/** Vendor-service key, sent only as `x-api-key` (vendor address). No fallback to any other credential. */
 export function tatvaVendorApiKey(env: Env = process.env): string {
-  return (env.TATVA_VENDOR_API_KEY || env.TATVA_SERVICE_TOKEN || "").trim();
+  return (env.TATVA_VENDOR_API_KEY ?? "").trim();
 }
 
 export function tatvaApiKeyHeaders(env: Env = process.env): Record<string, string> {

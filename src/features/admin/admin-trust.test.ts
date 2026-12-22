@@ -10,6 +10,7 @@ import {
   isUuid,
   parseBoundedNumber,
   parseEvidenceNote,
+  parseOptionalWebsite,
   parseGstin,
   parseOptionalText,
   profileFlagForKind,
@@ -136,5 +137,24 @@ describe("creating a person from the console", () => {
     assert.deepEqual(accountCreationOutcome({ error: null, userId: "abc" }), { status: "created", id: "abc" });
     assert.deepEqual(accountCreationOutcome({ error: { message: "Phone provider disabled" }, userId: null }), { status: "retry" });
     assert.deepEqual(accountCreationOutcome({ error: null, userId: null }), { status: "retry" });
+  });
+});
+
+describe("parseOptionalWebsite", () => {
+  it("clears on empty input", () => {
+    assert.deepEqual(parseOptionalWebsite("  "), { ok: true, value: null });
+    assert.deepEqual(parseOptionalWebsite(undefined), { ok: true, value: null });
+  });
+
+  it("keeps https websites and puts https:// in front of a bare domain", () => {
+    assert.deepEqual(parseOptionalWebsite("https://acme.in/about"), { ok: true, value: "https://acme.in/about" });
+    assert.deepEqual(parseOptionalWebsite("www.acme.in"), { ok: true, value: "https://www.acme.in/" });
+    assert.deepEqual(parseOptionalWebsite(" acme.co.in/studio "), { ok: true, value: "https://acme.co.in/studio" });
+  });
+
+  it("refuses other schemes and things that are not websites", () => {
+    for (const bad of ["http://acme.in", "ftp://acme.in", "javascript:alert(1)", "mailto:a@acme.in", "orgs/1/logo.png", "acme", "acme in", "https://", "https://user:pw@acme.in"]) {
+      assert.equal(parseOptionalWebsite(bad).ok, false, bad);
+    }
   });
 });

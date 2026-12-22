@@ -4,12 +4,16 @@
  * rules are plain functions with unit tests.
  */
 
+import { CREW_LIMITS } from "@/lib/domain/crew-invites";
+import { ENQUIRY_LIMITS } from "@/lib/domain/enquiry";
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 /**
  * Per-person limits for actions that write content or notify someone else.
- * Keys are prefixed with the action and the person's id by the caller.
+ * Keys are prefixed with the action and the person's id by the caller (the
+ * person's IP for the two crew limits marked per IP).
  */
 export const ACTION_LIMITS = {
   follow: { max: 60, windowMs: MINUTE },
@@ -23,6 +27,27 @@ export const ACTION_LIMITS = {
   conversationStart: { max: 20, windowMs: MINUTE },
   profileWrite: { max: 30, windowMs: MINUTE },
   view: { max: 60, windowMs: MINUTE },
+  // Work confirmations by link: making, renewing or withdrawing a link, and answering one.
+  confirmAsk: { max: 20, windowMs: HOUR },
+  confirmAnswer: { max: 30, windowMs: HOUR },
+  // Crew invites (join links). The numbers live with the crew rules in src/lib/domain/crew-invites.ts
+  // (client-safe, and pinned by its tests); they are listed here so every action limit reads in one place.
+  crewInvite: CREW_LIMITS.invite,
+  crewRevoke: CREW_LIMITS.revoke,
+  crewJoin: CREW_LIMITS.join,
+  /** Per IP. */
+  crewJoinIp: CREW_LIMITS.joinIp,
+  crewConfirm: CREW_LIMITS.confirm,
+  /** Per IP: opening a join link signed out. */
+  crewPreview: CREW_LIMITS.preview,
+  // Job and gig alerts: saves, pauses and deletes together.
+  openingAlert: { max: 20, windowMs: HOUR },
+  // Requests from a page (sendEnquiry, closeEnquiry). The numbers live in src/lib/domain/enquiry.ts.
+  enquirySend: ENQUIRY_LIMITS.send,
+  enquiryDaily: ENQUIRY_LIMITS.daily,
+  /** Per person and target. */
+  enquiryPerTarget: ENQUIRY_LIMITS.perTarget,
+  enquiryClose: ENQUIRY_LIMITS.close,
 } as const satisfies Record<string, { max: number; windowMs: number }>;
 
 export type ActionLimitName = keyof typeof ACTION_LIMITS;

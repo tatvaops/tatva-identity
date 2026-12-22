@@ -18,17 +18,35 @@ import { SaveButton } from "@/components/identity/save-button";
 import { ReportEntityButton } from "@/components/identity/safety-actions";
 import { VerificationBadge } from "@/components/identity/verification";
 import { Badge } from "@/components/ui/badge";
+import { Feature } from "@/components/feature-gate";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EmptyState } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
+import { ProjectMediaLightbox } from "@/features/projects/project-media-lightbox";
+import { ProjectShareActions } from "@/features/projects/project-share-actions";
+import { ProjectWalkthrough } from "@/features/projects/project-walkthrough";
+import { SectionUnavailable } from "@/features/company/section-unavailable";
 import { EvidenceStrip, ProfileCover, ReadableText } from "@/features/identiti/identiti-chrome";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
+import { projectStatusLabel } from "@/lib/domain/project-directory";
+import { buildProjectGallery } from "@/lib/domain/project-ui-gallery";
+import { publicMediaUrl } from "@/lib/media/public-url";
+import { isUploadedVideoRef, youtubeEmbedUrl } from "@/lib/media/youtube";
+import { isDemoRecordId } from "@/lib/domain/demo";
+import { projectValueStatLabel } from "@/lib/domain/project-labels";
+import { projectTypeLabel } from "@/features/projects/project-card";
+import { PROJECT_FLAGS } from "@/lib/features/registry/projects";
 import type { IdentitiBrand } from "@/lib/data/identiti";
+import type { PostCardContexts } from "@/lib/domain/post-card-context";
 import type { NetworkProject, Organisation, Post, ProjectMedia, PublicProfile } from "@/lib/types/identity";
 
 function orgHref(org: Organisation) {
   return brandPublicHref(org.passportKind ?? "other", org.slug);
 }
+
+/** Sub-reads of the project page that can fail on their own. */
+export type ProjectSectionKey = "contributors" | "companies" | "updates" | "gallery" | "products" | "milestones";
+export type ProjectSectionFailures = Partial<Record<ProjectSectionKey, boolean>>;
 
 function EvidenceNote({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
   return (
@@ -49,10 +67,12 @@ export function ProjectProfileView({
   contributors,
   companies,
   updates,
+  updateContexts = {},
   gallery,
   products,
   saved = false,
   signedIn = false,
+  unavailable = {},
 }: {
   project: NetworkProject;
   client: Organisation | null;
@@ -60,6 +80,8 @@ export function ProjectProfileView({
   contributors: PublicProfile[];
   companies: Organisation[];
   updates: Post[];
+  /** Who wrote each update, with its likes and comments, keyed by post id. */
+  updateContexts?: PostCardContexts;
   gallery: ProjectMedia[];
   products: {
     id: string;
@@ -70,10 +92,20 @@ export function ProjectProfileView({
   }[];
   saved?: boolean;
   signedIn?: boolean;
+  /** Sections whose read failed. A failed read returns no rows: say so, never "none yet". */
+  unavailable?: ProjectSectionFailures;
 }) {
   const photos = gallery.filter((item) => Boolean(item.storagePath));
   const cover = project.coverImageUrl ?? photos[0]?.storagePath ?? null;
   const place = [project.locality, project.city].filter(Boolean).join(", ");
+  const galleryItems = buildProjectGallery(cover, photos);
+  // Same tests the players use, so the "Walkthrough" heading never shows above nothing.
+  // Demonstration records carry no video: a seeded link is a placeholder, not footage of the project.
+  const isDemo = isDemoRecordId(project.id);
+  const youtubeVideo = !isDemo && Boolean(youtubeEmbedUrl(project.youtubeUrl));
+  const uploadedVideo =
+    !isDemo && !youtubeVideo && Boolean(isUploadedVideoRef(project.youtubeUrl) && publicMediaUrl(project.youtubeUrl));
+  const hasVideo = youtubeVideo || uploadedVideo;
   const tabs = [
     { value: "overview", label: "Overview" },
     { value: "updates", label: "Updates" },
@@ -109,8 +141,11 @@ export function ProjectProfileView({
                 }}
               />
             )}
-            <Badge variant="outline" className="capitalize">{project.status.replace("_", " ")}</Badge>
-            {project.type && <Badge variant="outline">{project.type}</Badge>}
+            {/* Same wording and emphasis as the /projects listing card. */}
+            {project.status ? (
+              <Badge variant={project.status === "in_progress" ? "primary" : "muted"}>{projectStatusLabel(project.status)}</Badge>
+            ) : null}
+            {project.type ? <Badge variant="outline">{projectTypeLabel(project.type)}</Badge> : null}
             <DemoBadge id={project.id} />
           </div>
           <p className="type-micro mt-2.5 text-brand sm:mt-3">Project</p>
@@ -129,49 +164,60 @@ export function ProjectProfileView({
 
           {client || main ? (
             <dl className="mt-5 grid gap-3 border-t border-border pt-4 text-sm sm:grid-cols-2">
-              {client ? (
+              {/* One organisation holding both roles is named once. */}
+              {client && main && client.id === main.id ? (
                 <div className="min-w-0">
-                  <dt className="type-micro">Client</dt>
+                  <dt className="type-micro">Client and main contractor</dt>
                   <dd className="mt-1">
                     <Link className="inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0" href={orgHref(client)}>
                       {client.name}
                     </Link>
                   </dd>
                 </div>
-              ) : null}
-              {main ? (
-                <div className="min-w-0">
-                  <dt className="type-micro">Main contractor</dt>
-                  <dd className="mt-1">
-                    <Link className="inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0" href={orgHref(main)}>
-                      {main.name}
-                    </Link>
-                  </dd>
-                </div>
-              ) : null}
+              ) : (
+                <>
+                  {client ? (
+                    <div className="min-w-0">
+                      <dt className="type-micro">Client</dt>
+                      <dd className="mt-1">
+                        <Link className="inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0" href={orgHref(client)}>
+                          {client.name}
+                        </Link>
+                      </dd>
+                    </div>
+                  ) : null}
+                  {main ? (
+                    <div className="min-w-0">
+                      <dt className="type-micro">Main contractor</dt>
+                      <dd className="mt-1">
+                        <Link className="inline-flex min-h-11 items-center font-medium text-brand hover:underline sm:min-h-0" href={orgHref(main)}>
+                          {main.name}
+                        </Link>
+                      </dd>
+                    </div>
+                  ) : null}
+                </>
+              )}
             </dl>
           ) : null}
 
-          {signedIn ? (
-            <div className="mt-5 flex flex-wrap items-center gap-2 [&_button]:h-11 sm:[&_button]:h-9">
-              <SaveButton kind="project" id={project.id} saved={saved} />
-              <ReportEntityButton entityKind="project" entityId={project.id} />
-            </div>
-          ) : null}
-          {project.youtubeUrl ? (
-            <div className="mt-6 overflow-hidden rounded-lg">
-              <YoutubeEmbed url={project.youtubeUrl} title={`${project.name} walkthrough`} />
-            </div>
-          ) : null}
+          <div className="mt-5 flex flex-wrap items-center gap-2 empty:hidden [&_button]:h-11 sm:[&_button]:h-9">
+            {signedIn ? <SaveButton kind="project" id={project.id} saved={saved} /> : null}
+            <Feature flag={PROJECT_FLAGS.shareLink}>
+              <ProjectShareActions name={project.name} path={`/projects/${project.slug}`} />
+            </Feature>
+            {signedIn ? <ReportEntityButton entityKind="project" entityId={project.id} /> : null}
+          </div>
         </div>
         <EvidenceStrip
           label="Project record"
           items={[
-            { label: "Project value", value: project.valueLabel },
+            { label: projectValueStatLabel(project.valueLabel), value: project.valueLabel },
             { label: "Duration", value: project.durationLabel },
-            { label: "People on record", value: contributors.length ? String(contributors.length) : null },
-            { label: "Companies", value: companies.length ? String(companies.length) : null },
-            { label: "Photos", value: photos.length ? String(photos.length) : null },
+            // A count from a failed read is not a count: the figure is left out.
+            { label: "People on record", value: !unavailable.contributors && contributors.length ? String(contributors.length) : null },
+            { label: "Companies", value: !unavailable.companies && companies.length ? String(companies.length) : null },
+            { label: "Photos", value: !unavailable.gallery && galleryItems.length ? String(galleryItems.length) : null },
           ]}
         />
       </section>
@@ -208,16 +254,37 @@ export function ProjectProfileView({
               {project.testimonial}
             </EvidenceNote>
           ) : null}
+          {hasVideo ? (
+            // Below the project facts, never above them. A YouTube video loads only when
+            // the visitor asks for it, so an unavailable one cannot paint a dead frame.
+            <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-labelledby="project-walkthrough-heading">
+              <p className="type-micro text-brand">Video</p>
+              <h2 id="project-walkthrough-heading" className="type-section mt-1 sm:text-xl">
+                Walkthrough
+              </h2>
+              <div className="mt-3 max-w-3xl">
+                {youtubeVideo ? (
+                  <ProjectWalkthrough url={project.youtubeUrl} title={`${project.name} walkthrough`} />
+                ) : (
+                  <YoutubeEmbed url={project.youtubeUrl} title={`${project.name} walkthrough`} />
+                )}
+              </div>
+            </section>
+          ) : null}
         </TabsContent>
         <TabsContent value="updates" className="space-y-3">
-          {updates.length === 0 ? (
+          {unavailable.updates ? (
+            <SectionUnavailable what="updates" />
+          ) : updates.length === 0 ? (
             <EmptyState title="No updates yet" body="Posts that tag this project appear here, newest first." />
           ) : (
-            updates.map((p) => <PostCard key={p.id} post={p} />)
+            updates.map((p) => <PostCard key={p.id} post={p} {...updateContexts[p.id]} />)
           )}
         </TabsContent>
         <TabsContent value="team">
-          {contributors.length === 0 ? (
+          {unavailable.contributors ? (
+            <SectionUnavailable what="contributors" />
+          ) : contributors.length === 0 ? (
             <EmptyState
               title="No public contributors yet"
               body="People who worked on this project appear here once they add it to their passport and opt in to being shown."
@@ -233,7 +300,9 @@ export function ProjectProfileView({
           )}
         </TabsContent>
         <TabsContent value="companies">
-          {companies.length === 0 ? (
+          {unavailable.companies ? (
+            <SectionUnavailable what="companies" />
+          ) : companies.length === 0 ? (
             <EmptyState title="No companies linked yet" body="Clients, contractors and vendors linked to this project will list here." />
           ) : (
             <DirectoryList>
@@ -246,7 +315,9 @@ export function ProjectProfileView({
           )}
         </TabsContent>
         <TabsContent value="products">
-          {products.length === 0 ? (
+          {unavailable.products ? (
+            <SectionUnavailable what="products" />
+          ) : products.length === 0 ? (
             <EmptyState
               title="No products recorded"
               body="When a product brand's material is tagged on this project, it appears here with where it was used."
@@ -284,40 +355,13 @@ export function ProjectProfileView({
             </DirectoryList>
           )}
         </TabsContent>
-        <TabsContent value="gallery">
-          {photos.length === 0 && !cover ? (
+        <TabsContent value="gallery" className="space-y-3">
+          {/* The cover is read with the project, so it still shows when the photo read failed. */}
+          {unavailable.gallery ? <SectionUnavailable what="project photos" /> : null}
+          {galleryItems.length > 0 ? (
+            <ProjectMediaLightbox items={galleryItems} projectName={project.name} />
+          ) : unavailable.gallery ? null : (
             <EmptyState title="No gallery yet" body="Project photos appear here when contributors opt them in. Sensitive site data stays private." />
-          ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-              {cover ? (
-                <figure className="overflow-hidden rounded-lg border border-border bg-white">
-                  <div className="relative aspect-[4/3]">
-                    <PhotoFrame src={cover} alt={project.name} className="absolute inset-0 h-full w-full" />
-                  </div>
-                </figure>
-              ) : null}
-              {photos
-                .filter((item) => item.storagePath !== cover)
-                .map((item) => (
-                  <figure key={item.id} className="flex flex-col overflow-hidden rounded-lg border border-border bg-white">
-                    <div className="relative aspect-[4/3]">
-                      <PhotoFrame src={item.storagePath} alt={item.caption ?? ""} className="absolute inset-0 h-full w-full" />
-                      {item.kind !== "photo" ? (
-                        <span className="absolute left-2 top-2">
-                          <Badge variant="muted" className="bg-white/95 capitalize shadow-sm">
-                            {item.kind}
-                          </Badge>
-                        </span>
-                      ) : null}
-                    </div>
-                    {item.caption ? (
-                      <figcaption className="line-clamp-2 px-2.5 py-2 text-xs text-muted-foreground sm:text-sm">
-                        {item.caption}
-                      </figcaption>
-                    ) : null}
-                  </figure>
-                ))}
-            </div>
           )}
         </TabsContent>
         <TabsContent value="milestones">

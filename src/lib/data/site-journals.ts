@@ -6,19 +6,24 @@ import {
   emptyMeta,
   getAuthContext,
   itemOk,
+  listFail,
   listOk,
   unconfiguredItem,
   unconfiguredList,
   type ItemResult,
   type ListResult,
 } from "@/lib/data/query";
+import { recoverFailedRead, throwOnFailedRead } from "@/lib/data/list-guards";
 import { publicErrorMessage } from "@/lib/public-error";
 import { isUuid } from "@/lib/domain/messaging-rules";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import {
+  JOURNAL_DIRECTORY_LIMIT,
   mapHealthToUi,
   sanitizeJournalSearchTerm,
   toSiteJournalProject,
+  fieldNoteThreads,
+  type FieldNoteRow,
   type FieldNoteView,
   type JournalContributorRow,
   type JournalPerson,
@@ -53,16 +58,6 @@ function asEntry(row: Record<string, unknown>): SiteJournalEntryRow {
   return row as unknown as SiteJournalEntryRow;
 }
 
-type FieldNoteRow = {
-  id: string;
-  entry_id: string;
-  parent_id: string | null;
-  author_id: string;
-  content: string;
-  deleted_at: string | null;
-  created_at: string;
-};
-
 function rpcRows(data: unknown): Record<string, unknown>[] {
   return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
 }
@@ -83,26 +78,6 @@ async function fieldNoteRows(entryIds: string[]): Promise<{ rows: FieldNoteRow[]
   return { rows: rpcRows(data) as unknown as FieldNoteRow[], error: null };
 }
 
-function withoutParentId(note: {
-  id: string;
-  author_name: string;
-  content: string;
-  identity_key: string;
-  created_at: string;
-  deleted: boolean;
-  parent_id: string | null;
-}) {
-  return {
-    id: note.id,
-    author_name: note.author_name,
-    content: note.content,
-    identity_key: note.identity_key,
-    created_at: note.created_at,
-    deleted: note.deleted,
-    replies: [] as FieldNoteView[],
-  };
-}
-
 async function peopleByIds(
   ids: string[],
   supabaseClient?: SupabaseClient | null,
@@ -111,12 +86,16 @@ async function peopleByIds(
   if (unique.length === 0) return {};
   const supabase = supabaseClient ?? (await createServerSupabase());
   if (!supabase) return {};
-  const { data } = await supabase.from("public_profiles").select("id, full_name, handle, occupation_mode").in("id", unique);
+  const { data } = await supabase
+    .from("public_profiles")
+    .select("id, full_name, handle, occupation_mode, avatar_path")
+    .in("id", unique);
   const map: Record<string, JournalPerson> = {};
   for (const row of data ?? []) {
     map[row.id] = {
       name: row.full_name,
       href: row.handle ? personPublicHref(row.handle, row.occupation_mode) : null,
+      avatarPath: row.avatar_path,
     };
   }
   return map;
@@ -227,7 +206,7 @@ export async function listSiteJournals(
   try {
     // Anon / cached public lists never need session; skip auth round-trip.
     const session = supabaseClient ? { userId: null as string | null } : await getAuthContext();
-    let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(80);
+    let query = supabase.from("site_journals").select(SITE_JOURNAL_COLUMNS).order("updated_at", { ascending: false }).limit(JOURNAL_DIRECTORY_LIMIT);
     // Only your own journals (owned, or contributed to after accepting an
     // invitation) include drafts and unlisted ones. Listing someone else's by
     // ownerId used to reveal their unlisted (link-only) journals.
@@ -322,7 +301,7 @@ export async function getSiteJournalBySlug(slug: string, includeUnpublished = fa
       noteCounts: notes,
       people,
       viewerId: session.userId,
-      similarSlugs: similar.map((row) => row.slug),
+      similar: similar.map((row) => ({ slug: row.slug, title: row.title })),
       contributorRows: contributors.rows,
     }),
   );
@@ -463,15 +442,20 @@ export async function getSiteJournalDirectory(filters: JournalListFilters = {}) 
 
 /** Cookie-less cached public journals list. */
 export function getCachedSiteJournals(): Promise<ListResult<SiteJournalProject>> {
-  return unstable_cache(
-    async () => {
-      const supabase = createAnonSupabase();
-      if (!supabase) return unconfiguredList<SiteJournalProject>();
-      return listSiteJournals({}, supabase);
-    },
-    ["site-journals-public"],
-    { revalidate: PUBLIC_JOURNAL_CACHE_REVALIDATE, tags: ["site-journals-public"] },
-  )();
+  // A failed read is thrown inside the cache and recovered outside it, so it is never stored:
+  // the next request retries instead of replaying "Couldn't load" for the whole window.
+  return recoverFailedRead(
+    unstable_cache(
+      throwOnFailedRead(async () => {
+        const supabase = createAnonSupabase();
+        if (!supabase) return unconfiguredList<SiteJournalProject>();
+        return listSiteJournals({}, supabase);
+      }),
+      ["site-journals-public"],
+      { revalidate: PUBLIC_JOURNAL_CACHE_REVALIDATE, tags: ["site-journals-public"] },
+    )(),
+    () => listFail<SiteJournalProject>(),
+  );
 }
 
 export async function listFieldNotes(entryId: string): Promise<ListResult<FieldNoteView>> {
@@ -481,60 +465,27 @@ export async function listFieldNotes(entryId: string): Promise<ListResult<FieldN
   const { rows, error } = await fieldNoteRows([entryId]);
   if (error) return { data: [], meta: emptyMeta(error) };
   const people = await peopleByIds(rows.map((row) => row.author_id));
-  const notes = rows.map((row) => ({
-    id: row.id,
-    author_name: row.deleted_at ? "Removed" : people[row.author_id]?.name ?? "Member",
-    content: row.deleted_at ? "This field note was removed." : row.content,
-    identity_key: row.author_id,
-    created_at: row.created_at,
-    deleted: Boolean(row.deleted_at),
-    parent_id: row.parent_id,
-  }));
-  const roots = notes.filter((note) => !note.parent_id).map((note) => ({
-    ...withoutParentId(note),
-    replies: notes.filter((child) => child.parent_id === note.id).map(withoutParentId),
-  }));
-  return listOk(roots);
+  return listOk(fieldNoteThreads(rows, people));
 }
 
-export async function listFieldNotesByEntries(entryIds: string[]) {
-  const grouped: Record<string, FieldNoteView[]> = {};
-  for (const id of entryIds) grouped[id] = [];
+/**
+ * Field notes grouped by weekly entry. `failed` says they could not be read, so that an empty
+ * group is not shown as "no notes yet".
+ */
+export async function listFieldNotesByEntries(
+  entryIds: string[],
+): Promise<{ notes: Record<string, FieldNoteView[]>; failed: boolean }> {
+  const notes: Record<string, FieldNoteView[]> = {};
+  for (const id of entryIds) notes[id] = [];
   const validIds = entryIds.filter(isUuid);
-  if (validIds.length === 0) return grouped;
-  const { rows } = await fieldNoteRows(validIds);
+  if (validIds.length === 0) return { notes, failed: false };
+  const { rows, error } = await fieldNoteRows(validIds);
   const people = await peopleByIds(rows.map((row) => row.author_id));
-  const notes = rows.map((row) => ({
-    id: row.id,
-    entryId: row.entry_id,
-    author_name: row.deleted_at ? "Removed" : people[row.author_id]?.name ?? "Member",
-    content: row.deleted_at ? "This field note was removed." : row.content,
-    identity_key: row.author_id,
-    created_at: row.created_at,
-    deleted: Boolean(row.deleted_at),
-    parent_id: row.parent_id,
-  }));
-  for (const note of notes.filter((row) => !row.parent_id)) {
-    grouped[note.entryId] = grouped[note.entryId] ?? [];
-    grouped[note.entryId].push({
-      id: note.id,
-      author_name: note.author_name,
-      content: note.content,
-      identity_key: note.identity_key,
-      created_at: note.created_at,
-      deleted: note.deleted,
-      replies: notes
-        .filter((child) => child.parent_id === note.id)
-        .map((child) => ({
-          id: child.id,
-          author_name: child.author_name,
-          content: child.content,
-          identity_key: child.identity_key,
-          created_at: child.created_at,
-          deleted: child.deleted,
-          replies: [],
-        })),
-    });
+  for (const id of new Set(rows.map((row) => row.entry_id))) {
+    notes[id] = fieldNoteThreads(
+      rows.filter((row) => row.entry_id === id),
+      people,
+    );
   }
-  return grouped;
+  return { notes, failed: Boolean(error) };
 }

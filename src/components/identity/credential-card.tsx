@@ -6,6 +6,7 @@ import {
   publicCredentialState,
 } from "@/lib/domain/credentials";
 import { cn } from "@/lib/utils";
+import { formatDateKey } from "@/lib/verify-gate/credential-status";
 import type { ProfileCertification } from "@/lib/types/identity";
 
 export function CredentialCard({ credential }: { credential: ProfileCertification }) {
@@ -25,8 +26,8 @@ export function CredentialCard({ credential }: { credential: ProfileCertificatio
         {credential.issuer ? <p className="mt-0.5 text-sm text-muted-foreground">{credential.issuer}</p> : null}
         <p className="type-meta mt-0.5 text-muted-foreground">
           {[
-            credential.issueDate ? `Issued ${credential.issueDate}` : null,
-            credential.expiryDate ? `Expires ${credential.expiryDate}` : null,
+            credential.issueDate ? `Issued ${formatDateKey(credential.issueDate)}` : null,
+            credential.expiryDate ? `Expires ${formatDateKey(credential.expiryDate)}` : null,
             credential.credentialIdPublic,
           ]
             .filter(Boolean)

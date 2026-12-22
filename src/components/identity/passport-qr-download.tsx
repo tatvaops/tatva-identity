@@ -1,8 +1,25 @@
 "use client";
 
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
-export function PassportQrDownload({ svg }: { svg: string }) {
+export function PassportQrDownload({
+  svg,
+  fileName = "passport-qr.png",
+  label = "Download PNG",
+  className,
+  withIcon = false,
+}: {
+  svg: string;
+  /** Optional: defaults to passport-qr.png. */
+  fileName?: string;
+  /** Optional visible label. */
+  label?: string;
+  className?: string;
+  /** Optional leading download icon. */
+  withIcon?: boolean;
+}) {
   function download() {
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -19,15 +36,16 @@ export function PassportQrDownload({ svg }: { svg: string }) {
       const png = canvas.toDataURL("image/png");
       const link = document.createElement("a");
       link.href = png;
-      link.download = "passport-qr.png";
+      link.download = fileName;
       link.click();
       URL.revokeObjectURL(url);
     };
     image.src = url;
   }
   return (
-    <Button type="button" variant="outline" size="sm" className="mt-3 w-full" onClick={download}>
-      Download PNG
+    <Button type="button" variant="outline" size="sm" className={cn("mt-3 h-11 w-full sm:h-8", className)} onClick={download}>
+      {withIcon ? <Download aria-hidden /> : null}
+      {label}
     </Button>
   );
 }

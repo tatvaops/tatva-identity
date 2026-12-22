@@ -1,5 +1,5 @@
-import { DirectoryPageSkeleton } from "@/components/states/skeletons";
+import { DirectoryGridSkeleton } from "@/features/identiti/directory-skeleton";
 
 export default function Loading() {
-  return <DirectoryPageSkeleton action />;
+  return <DirectoryGridSkeleton label="Loading organisations" tabs />;
 }

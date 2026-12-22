@@ -1,10 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useFeature } from "@/components/providers/feature-flags-provider";
 import { rememberRecent } from "@/lib/domain/recents";
+import { cn } from "@/lib/utils";
 
 const KEY = "identiti.recent-openings";
+
+/** Switch in /admin/features. Off: nothing is recorded and the strip and rail are not shown. */
+export const RECENT_OPENINGS_FEATURE = "posting-recently-viewed";
 
 export type RecentOpening = {
   id: string;
@@ -14,9 +19,21 @@ export type RecentOpening = {
   place: string | null;
 };
 
-function read(): RecentOpening[] {
+function readRaw(): string {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    return window.localStorage.getItem(KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function subscribe(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+function parse(raw: string): RecentOpening[] {
+  try {
     if (!raw) return [];
     const parsed = JSON.parse(raw) as RecentOpening[];
     if (!Array.isArray(parsed)) return [];
@@ -24,6 +41,10 @@ function read(): RecentOpening[] {
   } catch {
     return [];
   }
+}
+
+function read(): RecentOpening[] {
+  return parse(readRaw());
 }
 
 function write(items: RecentOpening[]) {
@@ -36,33 +57,65 @@ function write(items: RecentOpening[]) {
 
 /** Records the opening the member is looking at, on this browser only. */
 export function RememberOpening({ id, title, href, kind, place }: RecentOpening) {
+  const enabled = useFeature(RECENT_OPENINGS_FEATURE);
   useEffect(() => {
+    if (!enabled) return;
     write(rememberRecent(read(), { id, title, href, kind, place }, 6));
-  }, [id, title, href, kind, place]);
+  }, [enabled, id, title, href, kind, place]);
   return null;
 }
 
-export function RecentOpenings({ currentId }: Readonly<{ currentId?: string }>) {
-  const [items, setItems] = useState<RecentOpening[]>([]);
-  useEffect(() => {
-    setItems(read().filter((item) => item.id !== currentId));
-  }, [currentId]);
-  if (items.length === 0) return null;
+export function RecentOpenings({
+  currentId,
+  className,
+  variant = "strip",
+}: Readonly<{ currentId?: string; className?: string; variant?: "strip" | "rail" }>) {
+  // Read after hydration so the server and first client render agree (both empty).
+  const raw = useSyncExternalStore(subscribe, readRaw, () => "");
+  const enabled = useFeature(RECENT_OPENINGS_FEATURE);
+  const items = useMemo(() => parse(raw).filter((item) => item.id !== currentId), [raw, currentId]);
+  if (!enabled || items.length === 0) return null;
+  if (variant === "rail") {
+    return (
+      <section
+        className={cn("rounded-xl border border-border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)]", className)}
+        aria-label="Recently viewed"
+      >
+        <h2 className="type-micro">Recently viewed</h2>
+        <ul className="mt-1 divide-y divide-border">
+          {items.map((item) => (
+            <li key={`${item.kind}-${item.id}`}>
+              <Link
+                href={item.href}
+                className="group block rounded-md py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="block truncate text-sm font-medium text-foreground group-hover:text-brand">{item.title}</span>
+                <span className="mt-0.5 block truncate text-[13px] leading-5 text-muted-foreground">
+                  {item.kind === "gig" ? "Gig" : "Job"}
+                  {item.place ? ` · ${item.place}` : ""}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+  }
   return (
-    <section className="mb-4" aria-label="Recently viewed">
+    <section className={className} aria-label="Recently viewed">
       <h2 className="type-micro mb-2">Recently viewed</h2>
-      <ul className="flex gap-2 overflow-x-auto pb-1">
+      <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
         {items.map((item) => (
           <li key={`${item.kind}-${item.id}`} className="shrink-0">
             <Link
               href={item.href}
-              className="block max-w-[16rem] rounded-lg border border-border bg-white px-3 py-2 hover:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex min-h-11 max-w-[16rem] flex-col justify-center rounded-lg border border-border bg-white px-3 py-2 transition-colors duration-150 ease-out hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
-              <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              <span className="block truncate text-sm font-medium text-foreground">{item.title}</span>
+              <span className="block truncate text-xs text-muted-foreground">
                 {item.kind === "gig" ? "Gig" : "Job"}
                 {item.place ? ` · ${item.place}` : ""}
               </span>
-              <span className="mt-0.5 block truncate text-sm font-semibold text-foreground">{item.title}</span>
             </Link>
           </li>
         ))}

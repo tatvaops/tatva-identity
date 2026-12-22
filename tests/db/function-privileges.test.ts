@@ -17,6 +17,10 @@ const OPERATOR_ONLY = [
   "seed_identiti_media_connect",
   "unseed_platform",
   "mark_seed",
+  "crew_org_is_demo",
+  "opening_alert_text",
+  "opening_alert_place",
+  "opening_alert_words_match",
 ];
 
 /** Trigger bodies: never meant to be called as RPCs. */
@@ -26,6 +30,18 @@ const TRIGGER_FUNCTIONS = [
   "enrich_verified_project",
   "set_updated_at",
   "sync_profile_handle",
+  "work_confirmation_guard",
+  "work_confirmation_lapse",
+  "work_confirmation_hide_on_block",
+  "crew_experience_guard",
+  "crew_close_role_on_leave",
+  "crew_org_unverified_withdraw",
+  "opening_alerts_guard",
+  "opening_alerts_fan_out",
+  "opening_alerts_takedown",
+  "enquiry_guard",
+  "enquiry_note_reply",
+  "enquiry_close_on_block",
 ];
 
 /** RPCs that only make sense for a signed-in person. */
@@ -33,12 +49,19 @@ const SIGNED_IN_ONLY = [
   "notify_profile",
   "ensure_own_profile",
   "start_direct_conversation",
+  "create_enquiry",
   "apply_community_endorsement",
   "record_search_appearances",
   "conversation_previews",
   "existing_person_conversation",
   "unread_message_counts",
   "write_audit",
+  "answer_work_confirmation",
+  "crew_invite_create",
+  "crew_invite_revoke",
+  "crew_invite_accept",
+  "crew_team_roles",
+  "crew_confirm_role",
 ];
 
 let available = false;

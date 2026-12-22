@@ -28,7 +28,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
       { href: "/admin/verifications", label: "Verifications", description: "File or review passport checks", keywords: ["passport", "identity", "approve"] },
       { href: "/admin/site-journals", label: "Site journals", description: "Review weekly execution diaries", keywords: ["journals", "diary", "publish"] },
       { href: "/admin/moderation", label: "Moderation", description: "Publish posts, hide rows, reports", keywords: ["reports", "posts", "feed"] },
-      { href: "/admin/contacts", label: "Contacts / inbox", description: "Vendor requests, messages and applications", keywords: ["inbox", "messages", "applications", "vendors"] },
+      { href: "/admin/contacts", label: "Contacts / inbox", description: "Enquiries, messages and applications", keywords: ["inbox", "messages", "applications", "enquiries", "vendors"] },
     ],
   },
   {
@@ -44,6 +44,12 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
       },
       { href: "/admin/projects", label: "Projects", description: "Covers, video and verification", keywords: ["sites", "builds"] },
       {
+        href: "/admin/media-coverage",
+        label: "Media coverage",
+        description: "Missing or broken photos, logos and covers",
+        keywords: ["images", "photos", "logos", "covers", "broken", "media"],
+      },
+      {
         href: "/admin/opportunities",
         label: "Careers / jobs",
         description: "Publish or close jobs and gigs",
@@ -57,6 +63,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     items: [
       { href: "/admin/forums", label: "Forums", description: "Vantage thread mappings and AI source", keywords: ["vantage", "discuss", "threads", "mapping"] },
       { href: "/admin/activity", label: "Activity", description: "First-party events from the last 7 days", keywords: ["analytics", "events"] },
+      { href: "/admin/growth", label: "Growth", description: "Weekly growth and totals since launch", keywords: ["metrics", "kpi", "signups", "trends", "weekly"] },
       { href: "/admin/audit", label: "Audit", description: "What operators changed", keywords: ["log", "history"] },
     ],
   },
@@ -64,6 +71,12 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     id: "system",
     label: "System",
     items: [
+      {
+        href: "/admin/features",
+        label: "Features",
+        description: "Switch platform features on or off",
+        keywords: ["flags", "toggles", "switches", "rollout", "kill switch"],
+      },
       {
         href: "/admin/settings",
         label: "Settings",

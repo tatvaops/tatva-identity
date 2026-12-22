@@ -7,6 +7,8 @@ import { Pencil, Trash2, UserMinus, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { InitialsAvatar } from "@/components/identity/visuals";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { Textarea } from "@/components/ui/textarea";
 import { uploadPublicMedia } from "@/lib/media/client-upload";
 import {
@@ -461,22 +463,31 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
   const confirmCopy = peopleConfirmCopy(target);
 
   return (
-    <section aria-labelledby="journal-people" className="rounded-lg border border-border bg-white p-4 sm:p-4">
-      <h2 id="journal-people" className="type-section">
+    <section aria-labelledby="journal-people" className="rounded-xl border border-border bg-white px-4 py-3 sm:px-5 sm:py-3.5">
+      <h2 id="journal-people" className="type-micro">
         People on this journal
       </h2>
-      <ul className="mt-3 divide-y divide-border">
+      <ul className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
         {journal.contributors.map((person) => (
-          <li key={person.identityKey} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <li key={person.identityKey} className="flex min-h-11 min-w-0 items-center gap-2.5">
+            <InitialsAvatar
+              initials={initialsFromName(person.name)}
+              hue={hueFromId(person.identityKey)}
+              size={32}
+              src={person.avatarPath}
+            />
             <div className="min-w-0">
               {person.href ? (
-                <Link href={person.href} className="text-sm font-medium text-foreground underline-offset-4 hover:underline">
+                <Link
+                  href={person.href}
+                  className="block break-words rounded-sm text-sm font-medium leading-5 text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   {person.name}
                 </Link>
               ) : (
-                <span className="text-sm font-medium text-foreground">{person.name}</span>
+                <span className="block break-words text-sm font-medium leading-5 text-foreground">{person.name}</span>
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs leading-4 text-muted-foreground">
                 {person.badge}
                 {person.role ? ` · ${person.role}` : ""}
               </p>
@@ -604,9 +615,11 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
         </div>
       ) : null}
 
-      <div className="mt-3">
-        <ErrorLine error={error} />
-      </div>
+      {error ? (
+        <div className="mt-3">
+          <ErrorLine error={error} />
+        </div>
+      ) : null}
 
       <JournalConfirmDialog
         open={target !== null}

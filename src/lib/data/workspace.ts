@@ -1,5 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
-import { mapGig, mapJob, mapOrganisation, mapPublicProfile, ORGANISATION_SAFE_COLUMNS } from "@/lib/data/mappers";
+import { firstPartyAnalyticsEnabled } from "@/lib/config";
+import { mapExperience, mapGig, mapJob, mapOrganisation, mapPublicProfile, ORGANISATION_SAFE_COLUMNS } from "@/lib/data/mappers";
 import {
   isUuidSyntax,
   itemFail,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/data/query";
 import { UNAVAILABLE_VISIBILITY_STATS, visibilityStatsFrom, type VisibilityStats } from "@/features/insights/insights-stats";
 import type {
+  Experience,
   GigPost,
   JobPost,
   NetworkProject,
@@ -172,6 +174,86 @@ export async function listStaffOrganisations(profileId: string): Promise<ListRes
   return listOk([...byId.values()].sort((a, b) => a.name.localeCompare(b.name)));
 }
 
+/** One organisation the person is on the team of, with their own roles there. */
+export type Workplace = {
+  membershipId: string;
+  organisation: Organisation;
+  orgRole: string;
+  memberKind: string | null;
+  roleTitle: string | null;
+  visibility: "public" | "private";
+  joinedAt: string;
+  /** Their own passport roles naming this organisation: open ones first, then newest. */
+  roles: Experience[];
+};
+
+type WorkplaceRow = {
+  id: string;
+  org_role: string;
+  member_kind: string | null;
+  role_title: string | null;
+  visibility: string;
+  created_at: string;
+  organisations: unknown;
+};
+
+/**
+ * Settings, "Where you work": every organisation the signed-in person is an
+ * active member of, and their own roles there. Read with their own client:
+ * row level security returns only their memberships and their experiences.
+ */
+export async function listMyWorkplaces(profileId: string): Promise<ListResult<Workplace>> {
+  if (!isUuidSyntax(profileId)) return listOk([]);
+  const supabase = await createServerSupabase();
+  if (!supabase) return unconfiguredList();
+  const { data, error } = await supabase
+    .from("organisation_members")
+    .select(`id, org_role, member_kind, role_title, visibility, created_at, organisations(${ORGANISATION_SAFE_COLUMNS})`)
+    .eq("profile_id", profileId)
+    .eq("invite_status", "active")
+    .order("created_at", { ascending: false });
+  if (error) return listFail(error.message);
+
+  const memberships = ((data ?? []) as unknown as WorkplaceRow[]).flatMap((row) => {
+    const org = row.organisations;
+    if (!org || typeof org !== "object") return [];
+    return [{ row, organisation: mapOrganisation(org as Parameters<typeof mapOrganisation>[0]) }];
+  });
+  if (memberships.length === 0) return listOk([]);
+
+  const roles = await supabase
+    .from("professional_experiences")
+    .select("*")
+    .eq("profile_id", profileId)
+    .in(
+      "organisation_id",
+      memberships.map((item) => item.organisation.id),
+    )
+    .order("start_date", { ascending: false, nullsFirst: true })
+    .limit(200);
+  if (roles.error) return listFail(roles.error.message);
+  const byOrganisation = new Map<string, Experience[]>();
+  for (const role of (roles.data ?? []).map((row) => mapExperience(row as Parameters<typeof mapExperience>[0]))) {
+    if (!role.organisationId) continue;
+    const list = byOrganisation.get(role.organisationId) ?? [];
+    list.push(role);
+    byOrganisation.set(role.organisationId, list);
+  }
+
+  return listOk(
+    memberships.map(({ row, organisation }) => ({
+      membershipId: row.id,
+      organisation,
+      orgRole: row.org_role,
+      memberKind: row.member_kind,
+      roleTitle: row.role_title,
+      visibility: row.visibility === "private" ? "private" : "public",
+      joinedAt: row.created_at,
+      roles: (byOrganisation.get(organisation.id) ?? []).sort((a, b) => Number(a.endDate !== null) - Number(b.endDate !== null)),
+    })),
+  );
+}
+
 export async function listProjectPeople(projectId: string): Promise<ListResult<PublicProfile>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
@@ -225,6 +307,8 @@ export async function listJobApplications(jobId: string): Promise<ListResult<Opp
     .order("created_at", { ascending: false });
   if (error) return listFail(error.message);
   const people = await profilesByIds((data ?? []).map((row) => row.profile_id));
+  // A failed profile read is a failed list, never every applicant shown as "Profile not available".
+  if (people.meta.error) return listFail(people.meta.error);
   const byId = new Map(people.data.map((profile) => [profile.id, profile]));
   return listOk(
     (data ?? []).map((row) => ({
@@ -248,6 +332,8 @@ export async function listGigApplications(gigId: string): Promise<ListResult<Opp
     .order("created_at", { ascending: false });
   if (error) return listFail(error.message);
   const people = await profilesByIds((data ?? []).map((row) => row.profile_id));
+  // A failed profile read is a failed list, never every applicant shown as "Profile not available".
+  if (people.meta.error) return listFail(people.meta.error);
   const byId = new Map(people.data.map((profile) => [profile.id, profile]));
   return listOk(
     (data ?? []).map((row) => ({
@@ -399,6 +485,23 @@ export async function listOrgFollowers(organisationId: string): Promise<ListResu
   return profilesByIds((data ?? []).map((row) => row.follower_id), { withoutBlocked: true });
 }
 
+export type OwnCheckRequest = { id: string; kind: string; status: string; createdAt: string; note: string | null };
+
+/** Checks this person asked for, newest first, with the note the operator wrote for them. */
+export async function listOwnCheckRequests(profileId: string): Promise<OwnCheckRequest[]> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("verification_requests")
+    .select("id, kind, status, created_at, reviewer_note")
+    .eq("profile_id", profileId)
+    .is("organisation_id", null)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (error) return [];
+  return (data ?? []).map((row) => ({ id: row.id, kind: row.kind, status: row.status, createdAt: row.created_at, note: row.reviewer_note ?? null }));
+}
+
 export async function listProfileServices(profileId: string): Promise<ListResult<ProfileService>> {
   const supabase = await createServerSupabase();
   if (!supabase) return unconfiguredList();
@@ -503,15 +606,16 @@ export async function listProfileDocuments(profileId: string): Promise<ListResul
   );
 }
 
+/** Counts one view of a person's page. Best effort: a view that could not be counted is never an error for the visitor. */
 export async function recordProfileView(viewedProfileId: string, viewerProfileId: string | null) {
+  if (!firstPartyAnalyticsEnabled()) return;
   if (viewerProfileId && viewerProfileId === viewedProfileId) return;
   const supabase = await createServerSupabase();
   if (!supabase) return;
-  const { error } = await supabase.from("profile_views").insert({
+  await supabase.from("profile_views").insert({
     viewed_profile_id: viewedProfileId,
     viewer_profile_id: viewerProfileId,
   });
-  if (error && error.code !== "23505") return;
 }
 
 export async function isSaved(profileId: string, entityKind: string, entityId: string) {

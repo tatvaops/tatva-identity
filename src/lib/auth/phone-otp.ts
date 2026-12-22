@@ -9,8 +9,15 @@ import {
   visionVerifyOtp,
 } from "@/lib/auth/tatva-vision";
 
-export async function sendPhoneOtp(digits: string) {
-  if (!visionOtpEnabled()) {
+export type PhoneOtpProvider = "tatva-vision" | "local";
+
+function defaultProvider(): PhoneOtpProvider {
+  return visionOtpEnabled() ? "tatva-vision" : "local";
+}
+
+/** `provider` comes from the sign-in channel (lib/auth/whatsapp-switch.ts); the default keeps the env-only behaviour. */
+export async function sendPhoneOtp(digits: string, provider: PhoneOtpProvider = defaultProvider()) {
+  if (provider === "local") {
     if (process.env.NODE_ENV === "production" && !process.env.OTP_HMAC_SECRET?.trim()) {
       return {
         ok: false as const,
@@ -33,8 +40,12 @@ export async function sendPhoneOtp(digits: string) {
   return { ok: true as const, provider: "tatva-vision" as const };
 }
 
-export async function verifyPhoneOtp(digits: string, otp: string): Promise<VerifiedPhone | VerifyFailure> {
-  if (!visionOtpEnabled()) {
+export async function verifyPhoneOtp(
+  digits: string,
+  otp: string,
+  provider: PhoneOtpProvider = defaultProvider(),
+): Promise<VerifiedPhone | VerifyFailure> {
+  if (provider === "local") {
     const local = await consumeLocalOtp(digits, otp);
     if (!local.ok) return { ok: false, error: local.error, status: 401 };
     return { ok: true, provider: "local", digits, profile: emptyVisionProfile() };

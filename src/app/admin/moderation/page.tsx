@@ -207,6 +207,10 @@ export default async function AdminModerationPage({
                     <Link href={`/admin/people/${row.author_profile_id}`} className="font-medium hover:text-primary">
                       {row.author.full_name}
                     </Link>
+                  ) : row.organisation ? (
+                    <Link href={`/admin/organisations/${row.author_organisation_id}`} className="font-medium hover:text-primary">
+                      {row.organisation.name}
+                    </Link>
                   ) : (
                     "—"
                   )}

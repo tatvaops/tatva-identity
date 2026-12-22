@@ -57,11 +57,12 @@ export function AdminConfirmDialog({
           </p>
         ) : null}
         <div className="mt-5 flex flex-wrap justify-end gap-2">
-          <Button type="button" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
+          <Button type="button" size="touch" variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
             type="button"
+            size="touch"
             variant={destructive ? "destructive" : "default"}
             disabled={pending || confirmDisabled}
             aria-busy={pending}

@@ -1,16 +1,6 @@
+import { passportEditHref, passportItemHref } from "@/lib/domain/passport-links";
+import { isNamedProfile } from "@/lib/domain/unnamed-profile";
 import type { PublicProfile } from "@/lib/types/identity";
-
-const SECTION_HREF: Record<string, string> = {
-  identity: "/passport?section=identity",
-  headline: "/passport?section=identity",
-  location: "/passport?section=identity",
-  employment: "/passport?section=employment",
-  skills: "/passport?section=skills",
-  projects: "/passport?section=projects",
-  credentials: "/passport?section=credentials",
-  education: "/passport?section=education",
-  references: "/passport?section=references",
-};
 
 export type PassportNextStep = {
   id: string;
@@ -19,7 +9,7 @@ export type PassportNextStep = {
   href: string;
 };
 
-/** Incomplete passport parts, each linked to the editor section that can fill it. */
+/** Incomplete passport parts, each linked to the editor that can fill it. */
 export function passportNextSteps(
   components: readonly { id: string; label: string; complete: boolean; detail: string }[],
 ): PassportNextStep[] {
@@ -29,7 +19,7 @@ export function passportNextSteps(
       id: item.id,
       label: item.label,
       detail: item.detail,
-      href: SECTION_HREF[item.id] ?? "/passport",
+      href: passportItemHref(item),
     }));
 }
 
@@ -49,13 +39,13 @@ export function passportNextActions(input: {
   credentialCount: number;
   educationCount: number;
 }): PassportNextAction[] {
-  const named = Boolean(input.profile.fullName.trim() && input.profile.fullName !== "New professional");
+  const named = isNamedProfile(input.profile.fullName);
   const actions: PassportNextAction[] = [];
   if (!named || !input.profile.avatarPath) {
     actions.push({
       id: "identity",
-      title: "Add your name and photograph",
-      href: "/passport?section=identity",
+      title: named ? "Add a photograph" : input.profile.avatarPath ? "Add your name" : "Add your name and photograph",
+      href: passportEditHref(named ? "photo" : "about"),
       why: "People recognise a passport by the name and photo on it.",
     });
   }
@@ -63,7 +53,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "headline",
       title: "Say what you do",
-      href: "/passport?section=identity",
+      href: passportEditHref("about"),
       why: "The headline is the first line under your name.",
     });
   }
@@ -71,7 +61,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "location",
       title: "Add a work city",
-      href: "/passport?section=identity",
+      href: passportEditHref("availability"),
       why: "Roles and gigs can be filtered by where you work.",
     });
   }
@@ -79,7 +69,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "employment",
       title: "Add a role",
-      href: "/passport?section=employment",
+      href: passportEditHref("experience"),
       why: "Experience is what an organisation reads before a conversation.",
     });
   }
@@ -87,7 +77,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "skills",
       title: "List a skill",
-      href: "/passport?section=skills",
+      href: passportEditHref("skill"),
       why: "Open roles can show skills you also list. That overlap is not a score.",
     });
   }
@@ -95,7 +85,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "projects",
       title: "Opt in to a project",
-      href: "/passport?section=projects",
+      href: passportEditHref("project"),
       why: "Projects you opt into are the public proof on your passport.",
     });
   }
@@ -103,7 +93,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "credentials",
       title: "Add a public credential",
-      href: "/passport?section=credentials",
+      href: passportEditHref("certification"),
       why: "A licence or certificate stays labelled as what you submitted.",
     });
   }
@@ -111,7 +101,7 @@ export function passportNextActions(input: {
     actions.push({
       id: "education",
       title: "Add training",
-      href: "/passport?section=education",
+      href: passportEditHref("education"),
       why: "Education is optional. Add it when you want it on the passport.",
     });
   }

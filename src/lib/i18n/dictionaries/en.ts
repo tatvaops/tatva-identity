@@ -107,7 +107,24 @@ export const en = {
     codeResent: "A new code is on its way on WhatsApp.",
     useDifferentNumber: "Use a different number",
     back: "Back",
+    /** Why sign-in is needed, shown when a private page sent the visitor here. */
+    reasons: {
+      notifications: "Sign in to see your notifications.",
+      applications: "Sign in to see your applications.",
+      messages: "Sign in to read your messages.",
+      saved: "Sign in to see what you saved.",
+    },
     devCode: "Dev code: {code}",
+    proof: {
+      title: "One page for your trade, with a label on every claim",
+      body: "An IDENTITI passport holds your roles, skills, credentials and projects. Everything you add starts as self declared and is shown that way. Verification follows evidence. You cannot give yourself a label.",
+      levelsIntro: "Each skill carries one of {count} levels. Three of them:",
+    },
+    paused: {
+      title: "Mobile sign-in is paused",
+      body: "Sign-in codes are not being sent on this site right now. Public passports, companies, projects and jobs stay open to browse without an account.",
+      browse: "Browse public passports",
+    },
     errors: {
       invalidPhone: "Enter a 10-digit Indian mobile number.",
       invalidCode: "Enter the 6-digit code from WhatsApp.",
@@ -116,6 +133,7 @@ export const en = {
       tooManyAttempts: "Too many attempts. Wait a few minutes and try again.",
       network: "Could not reach IDENTITI. Check your internet connection and try again.",
       providerUnavailable: "WhatsApp codes are not available right now. Try again in a few minutes.",
+      paused: "Mobile sign-in was just paused on this site. Public pages stay open to browse.",
       verifyFailed: "Could not check the code. Try again in a moment.",
       linkExpired: "That sign-in link is invalid or expired. Request a WhatsApp code instead.",
     },

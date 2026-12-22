@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { listAdminGigApplications, listAdminJobApplications, listAdminVendorContacts } from "@/lib/admin/data";
+import { replyDelayLabel, STATUS_LABELS } from "@/lib/domain/enquiry";
 import { requireOperatorPage } from "@/lib/admin/access";
 import { listTatvaVendors, tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
 import { resolveTatvaApiBaseUrl, resolveTatvaStack } from "@/lib/tatva-ops/stack";
@@ -35,7 +36,7 @@ export default async function AdminContactsPage({
     listAdminVendorContacts(),
     listAdminJobApplications(),
     listAdminGigApplications(),
-    vendorEnv.vendorKeyConfigured ? listTatvaVendors(1, 100) : Promise.resolve(null),
+    vendorEnv.serviceTokenConfigured ? listTatvaVendors(1, 100) : Promise.resolve(null),
   ]);
   const contacts = needle
     ? contactsAll.filter((row) =>
@@ -59,11 +60,13 @@ export default async function AdminContactsPage({
   const showGigs = section === "all" || section === "gigs";
   const sectionParam = section === "all" ? undefined : section;
   const keep = { q: query || undefined, section: sectionParam };
+  // Where each request stands, once the enquiries table exists; left out while it cannot be read.
+  const showRequest = contactsAll.some((row) => row.request !== undefined);
   return (
     <div>
       <AdminHeader
         title="Contacts & requests"
-        body="When someone messages or requests a vendor on IDENTITI, it lands here. Job and gig applications are listed separately. This is not Vertex hire or quote fulfilment."
+        body="When someone sends a request to a company, brand or service on IDENTITI, it lands here. Job and gig applications are listed separately. Requests are not quotes or bookings; hiring and quotes run in Tatva Vertex."
       />
       <AdminSearch
         action="/admin/contacts"
@@ -82,7 +85,7 @@ export default async function AdminContactsPage({
           },
           {
             href: adminFilterHref("/admin/contacts", { ...keep, section: "vendors" }),
-            label: "Vendor contacts",
+            label: "Enquiries",
             active: section === "vendors",
             count: contacts.length,
           },
@@ -105,28 +108,30 @@ export default async function AdminContactsPage({
           <Card className="mb-4 p-4">
             <p className="text-sm font-semibold">TatvaOps vendor catalog</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Read-only lookup from {resolveTatvaApiBaseUrl()} ({resolveTatvaStack()}). Addresses use{" "}
-              <code className="text-xs">x-api-key</code>, not the WhatsApp user token. This is not Vertex quote.
+              Read-only lookup from {resolveTatvaApiBaseUrl()} ({resolveTatvaStack()}). The catalog uses the service token;
+              vendor addresses use the vendor-service key as <code className="text-xs">x-api-key</code>, never a
+              member&apos;s sign-in token. This is not a Vertex quote.
             </p>
-            {!vendorEnv.vendorKeyConfigured ? (
-              <p className="mt-2 text-sm text-amber-800">Set TATVA_VENDOR_API_KEY to load the catalog.</p>
+            {!vendorEnv.serviceTokenConfigured ? (
+              <p className="mt-2 text-sm text-amber-800">Set TATVA_SERVICE_TOKEN to load the catalog.</p>
             ) : tatvaVendors && tatvaVendors.ok ? (
               <p className="mt-2 text-sm">
-                {tatvaVendors.items.filter((v) => !v.archived).length} active vendors on page 1
+                {tatvaVendors.total !== null ? `${tatvaVendors.total.toLocaleString("en-IN")} vendors in the catalog · ` : ""}
+                {tatvaVendors.items.filter((v) => !v.archived).length} active on page 1
                 {tatvaVendors.items[0]?.name ? ` · e.g. ${tatvaVendors.items[0].name}` : ""}.
               </p>
             ) : (
               <p className="mt-2 text-sm text-rose-700">Could not load vendors from TatvaOps right now.</p>
             )}
           </Card>
-          <h2 className="mb-3 text-lg font-semibold">Vendor contacts</h2>
+          <h2 className="mb-3 text-lg font-semibold">Enquiries</h2>
           {contacts.length === 0 ? (
             <EmptyState
-              title={query ? "No vendor contacts matched" : "No vendor contacts yet"}
+              title={query ? "No enquiries matched" : "No enquiries yet"}
               body={
                 query
                   ? "Try another name, brand or note fragment."
-                  : "Use Contact this vendor or Request this vendor on a brand page. Operators see the note here."
+                  : "Requests sent from a company, brand or service page appear here, with phone numbers hidden."
               }
               action={
                 query ? (
@@ -144,7 +149,10 @@ export default async function AdminContactsPage({
               }
             />
           ) : (
-            <AdminTable caption="Vendor contacts" headers={["When", "From", "Vendor", "Kind", "Latest note"]}>
+            <AdminTable
+              caption="Enquiries"
+              headers={["When", "From", "To", "Kind", ...(showRequest ? ["Request"] : []), "Latest note"]}
+            >
               {contacts.map((row) => (
                 <tr key={row.id}>
                   <td className="px-3 py-3 text-muted-foreground">{adminDate(row.latestAt)}</td>
@@ -170,6 +178,21 @@ export default async function AdminContactsPage({
                   <td className="px-3 py-3">
                     <Badge variant="outline">{row.kind}</Badge>
                   </td>
+                  {showRequest ? (
+                    <td className="px-3 py-3">
+                      {row.request ? (
+                        <>
+                          <Badge variant="outline">{STATUS_LABELS[row.request.status]}</Badge>
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {replyDelayLabel(row.request.createdAt, row.request.firstReplyAt) ??
+                              (row.request.status === "new" ? "No reply yet" : "No reply recorded")}
+                          </p>
+                        </>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Earlier note</span>
+                      )}
+                    </td>
+                  ) : null}
                   <td className="max-w-sm px-3 py-3 text-muted-foreground">
                     {row.latestBody ? row.latestBody.slice(0, 160) : "No message yet"}
                   </td>

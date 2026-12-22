@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { InitialsAvatar } from "@/components/identity/visuals";
+import { InitialsAvatar, orgInitials } from "@/components/identity/visuals";
 import { getAuthContext } from "@/lib/data/query";
 import { resolveForumTarget } from "@/lib/data/identiti";
 import { isForumEntityType } from "@/lib/domain/identiti-routes";
-import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { hueFromId } from "@/lib/domain/passport-strength";
 import { outboundDiscussionUrl, resolveForumLink } from "@/lib/integrations/vantage-forums";
 
 export default async function ForumGoPage({
@@ -25,7 +25,7 @@ export default async function ForumGoPage({
     <div className="mx-auto max-w-xl overflow-hidden rounded-lg border border-border bg-white">
       <div className="flex items-center gap-3 border-b border-border px-3.5 py-3.5 sm:px-5 sm:py-4">
         <InitialsAvatar
-          initials={initialsFromName(target.brand.name)}
+          initials={orgInitials(target.brand.name)}
           hue={hueFromId(target.brand.id)}
           size={40}
           src={target.brand.logoPath}

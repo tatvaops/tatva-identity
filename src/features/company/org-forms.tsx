@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { CircleCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { fieldBase, Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,6 +27,8 @@ import {
 import { uploadPublicMedia } from "@/lib/media/client-upload";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
+import { ORGANISATION_FIELD_LIMITS as LIMITS } from "@/lib/domain/company-ui-profile";
+import { brandPublicHref } from "@/lib/domain/identiti-routes";
 import {
   invitableRoles,
   ORG_ROLES,
@@ -39,8 +42,8 @@ import {
 import type { ActionResult } from "@/lib/actions/shared";
 import type { Organisation } from "@/lib/types/identity";
 
-const selectClass =
-  "h-11 w-full rounded-md border border-input bg-white px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10";
+const selectClass = `${fieldBase} h-11 px-3 sm:h-9`;
+const submitClass = "h-11 w-full sm:h-9 sm:w-auto";
 
 /** Runs a server action, shows its error, and refreshes server data on success. */
 function useActionRunner() {
@@ -71,22 +74,83 @@ function ErrorLine({ error }: { error: string | null }) {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  hint,
+  optional = false,
+  className,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  optional?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <label className="block space-y-1 text-sm">
-      <span className="font-medium">{label}</span>
+    <div className={className}>
+      <label className="block text-sm">
+        <span className="mb-1.5 block font-medium text-foreground">
+          {label}
+          {optional ? <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span> : null}
+        </span>
+        {children}
+      </label>
+      {hint ? <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{hint}</p> : null}
+    </div>
+  );
+}
+
+function FormSection({
+  step,
+  title,
+  description,
+  children,
+}: {
+  step: number;
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <fieldset className="min-w-0 space-y-4 border-t border-border pt-5 first:border-t-0 first:pt-0 sm:pt-6">
+      <legend className="sr-only">{title}</legend>
+      <div aria-hidden className="flex items-start gap-3">
+        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-surface-muted text-xs font-semibold tabular-nums text-text-secondary">
+          {step}
+        </span>
+        <div className="min-w-0">
+          <p className="type-card text-foreground">{title}</p>
+          <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{description}</p>
+        </div>
+      </div>
       {children}
-    </label>
+    </fieldset>
+  );
+}
+
+function CardHeading({ title, description }: { title: string; description?: string }) {
+  return (
+    <div>
+      <p className="type-card text-foreground">{title}</p>
+      {description ? <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{description}</p> : null}
+    </div>
   );
 }
 
 export function OrganisationForm({ org }: { org?: Organisation }) {
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  /** After a successful save of an existing organisation: its public page, for the confirmation line. */
+  const [savedHref, setSavedHref] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="mx-auto max-w-xl space-y-3 rounded-lg border border-border bg-white p-3.5 sm:space-y-3.5 sm:p-4">
+    <div className="mx-auto max-w-2xl rounded-xl border border-border bg-white p-4 sm:p-6">
       <form
-        className="space-y-3"
+        className="space-y-5 sm:space-y-6"
+        onChange={() => {
+          if (savedHref) setSavedHref(null);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -108,88 +172,134 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
             state: String(form.get("state") ?? ""),
             passportKind: String(form.get("passportKind") ?? "other"),
           };
+          setError(null);
+          setSavedHref(null);
           start(async () => {
             const result = org ? await updateOrganisation(org.slug, input) : await createOrganisation(input);
-            if (!result.ok) setError(result.error);
+            if (!result.ok) {
+              setError(result.error);
+              return;
+            }
+            if (org) {
+              const kind = input.passportKind === "service_brand" || input.passportKind === "product_brand" ? input.passportKind : "other";
+              setSavedHref(brandPublicHref(kind, org.slug));
+              router.refresh();
+            }
           });
         }}
       >
-        <Field label="Organisation name">
-          <Input name="name" required defaultValue={org?.name} />
-        </Field>
-        <Field label="Tagline">
-          <Input name="tagline" defaultValue={org?.tagline ?? ""} />
-        </Field>
-        <Field label="About">
-          <Textarea name="about" rows={4} defaultValue={org?.about ?? ""} />
-        </Field>
-        <Field label="Type">
-          <select name="type" defaultValue={org?.type ?? "employer"} className={selectClass}>
-            {organisationTypes.map((type) => (
-              <option key={type} value={type}>
-                {organisationTypeLabel(type)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Public identity">
-          <select name="passportKind" defaultValue={org?.passportKind ?? "other"} className={selectClass}>
-            <option value="other">Company</option>
-            <option value="service_brand">Service brand</option>
-            <option value="product_brand">Product brand</option>
-          </select>
-        </Field>
-        <Field label="Industry">
-          <Input name="industry" defaultValue={org?.industry ?? ""} />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="City">
-            <Input name="city" defaultValue={org?.city ?? ""} />
+        <FormSection step={1} title="The business" description="The name and summary people see first on your page.">
+          <Field label="Organisation name">
+            <Input name="name" required maxLength={LIMITS.name} defaultValue={org?.name} autoComplete="organization" />
           </Field>
-          <Field label="Locality">
-            <Input name="locality" defaultValue={org?.locality ?? ""} />
+          <Field label="Tagline" optional hint="One line under the name, for example what you build or supply.">
+            <Input name="tagline" maxLength={LIMITS.tagline} defaultValue={org?.tagline ?? ""} />
           </Field>
-        </div>
-        <Field label="Founded year">
-          <Input name="foundedYear" inputMode="numeric" defaultValue={org?.foundedYear ? String(org.foundedYear) : ""} />
-        </Field>
-        <Field label="Website">
-          <Input name="website" defaultValue={org?.website ?? ""} />
-        </Field>
-        <Field label="Public phone">
-          <Input name="publicPhone" defaultValue={org?.publicPhone ?? ""} />
-        </Field>
-        <Field label="Public email">
-          <Input name="publicEmail" type="email" defaultValue={org?.publicEmail ?? ""} />
-        </Field>
-        <Field label="Workplace locality (never home)">
-          <Input name="officeLocality" defaultValue={org?.officeLocality ?? ""} />
-        </Field>
-        <Field label="Service areas">
-          <Input name="serviceAreas" defaultValue={org?.serviceAreas.join(", ") ?? ""} placeholder="Comma separated" />
-        </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Team size">
-            <Input name="teamSizeLabel" defaultValue={org?.teamSizeLabel ?? ""} />
+          <Field label="About" optional>
+            <Textarea name="about" rows={4} maxLength={LIMITS.about} defaultValue={org?.about ?? ""} />
           </Field>
-          <Field label="State">
-            <Input name="state" defaultValue={org?.state ?? ""} />
-          </Field>
-        </div>
-        {org ? (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <OrganisationLogoUpload slug={org.slug} />
-            <OrganisationCoverUpload slug={org.slug} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Type" hint="How you take part in the trade. Shown as a label on your page and in search results.">
+              <select name="type" defaultValue={org?.type ?? "employer"} className={selectClass}>
+                {organisationTypes.map((type) => (
+                  <option key={type} value={type}>
+                    {organisationTypeLabel(type)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="Public identity"
+              hint="Which public page you get. Service and product brands get a brand page. Company keeps the standard company page."
+            >
+              <select name="passportKind" defaultValue={org?.passportKind ?? "other"} className={selectClass}>
+                <option value="other">Company</option>
+                <option value="service_brand">Service brand</option>
+                <option value="product_brand">Product brand</option>
+              </select>
+            </Field>
           </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Field label="Industry" optional>
+              <Input name="industry" maxLength={LIMITS.industry} defaultValue={org?.industry ?? ""} />
+            </Field>
+            <Field label="Founded year" optional>
+              <Input
+                name="foundedYear"
+                inputMode="numeric"
+                maxLength={LIMITS.foundedYear}
+                defaultValue={org?.foundedYear ? String(org.foundedYear) : ""}
+              />
+            </Field>
+            <Field label="Team size" optional>
+              <Input name="teamSizeLabel" maxLength={LIMITS.teamSizeLabel} defaultValue={org?.teamSizeLabel ?? ""} />
+            </Field>
+          </div>
+        </FormSection>
+
+        <FormSection step={2} title="Where you work" description="Your base and the places you take work in.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="City" optional>
+              <Input name="city" maxLength={LIMITS.city} defaultValue={org?.city ?? ""} />
+            </Field>
+            <Field label="State" optional>
+              <Input name="state" maxLength={LIMITS.state} defaultValue={org?.state ?? ""} />
+            </Field>
+            <Field label="Locality" optional hint="Shown with the city on your page.">
+              <Input name="locality" maxLength={LIMITS.locality} defaultValue={org?.locality ?? ""} />
+            </Field>
+            <Field label="Workplace locality" optional hint="The area of your office, yard or showroom. Never a home address.">
+              <Input name="officeLocality" maxLength={LIMITS.officeLocality} defaultValue={org?.officeLocality ?? ""} />
+            </Field>
+          </div>
+          <Field label="Service areas" optional hint="Cities or regions, comma separated.">
+            <Input name="serviceAreas" maxLength={LIMITS.serviceAreas} defaultValue={org?.serviceAreas.join(", ") ?? ""} />
+          </Field>
+        </FormSection>
+
+        <FormSection step={3} title="Contact" description="Shown on your public page. Leave blank anything you do not want published.">
+          <Field label="Website" optional>
+            <Input name="website" inputMode="url" autoComplete="url" maxLength={LIMITS.website} defaultValue={org?.website ?? ""} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Public phone" optional>
+              <Input name="publicPhone" type="tel" maxLength={LIMITS.publicPhone} defaultValue={org?.publicPhone ?? ""} />
+            </Field>
+            <Field label="Public email" optional>
+              <Input name="publicEmail" type="email" maxLength={LIMITS.publicEmail} defaultValue={org?.publicEmail ?? ""} />
+            </Field>
+          </div>
+        </FormSection>
+
+        {org ? (
+          <FormSection step={4} title="Photos" description="Each photo is saved as soon as you choose it.">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <OrganisationLogoUpload slug={org.slug} />
+              <OrganisationCoverUpload slug={org.slug} />
+            </div>
+          </FormSection>
         ) : null}
-        {error ? (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        ) : null}
-        <Button type="submit" disabled={pending}>
-          {org ? "Save organisation" : "Create organisation"}
-        </Button>
+
+        <div className="space-y-3 border-t border-border pt-5 sm:pt-6">
+          <ErrorLine error={error} />
+          {savedHref ? (
+            <p
+              role="status"
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-success/25 bg-success/5 px-3 py-2.5 text-sm leading-6 text-foreground"
+            >
+              <CircleCheck aria-hidden className="size-4 shrink-0 text-success" />
+              <span>Saved. Your public page shows the changes.</span>
+              <Link href={savedHref} className="inline-flex min-h-11 items-center font-medium text-brand underline-offset-4 hover:underline sm:min-h-0">
+                View public page
+              </Link>
+            </p>
+          ) : null}
+          <div className="flex sm:justify-end">
+            <Button type="submit" disabled={pending} aria-busy={pending} className="h-11 w-full sm:h-10 sm:w-auto sm:px-5">
+              {pending ? "Saving…" : org ? "Save organisation" : "Create organisation"}
+            </Button>
+          </div>
+        </div>
       </form>
     </div>
   );
@@ -199,10 +309,10 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
   const { error, pending, run } = useActionRunner();
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-        <p className="text-sm font-semibold">Add a service</p>
+      <div className="space-y-4 rounded-xl border border-border bg-white p-4 sm:p-5">
+        <CardHeading title="Add a service" description="Listed on your public page." />
         <form
-          className="space-y-3"
+          className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             const formElement = event.currentTarget;
@@ -220,28 +330,29 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
             );
           }}
         >
-          <Field label="Service name">
-            <Input name="name" required />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Service name">
+              <Input name="name" required />
+            </Field>
+            <Field label="Pricing model" optional>
+              <Input name="pricingModel" />
+            </Field>
+          </div>
+          <Field label="Locations" optional hint="Cities or regions, comma separated.">
+            <Input name="locations" />
           </Field>
-          <Field label="Locations">
-            <Input name="locations" placeholder="Comma separated" />
-          </Field>
-          <Field label="Pricing model">
-            <Input name="pricingModel" />
-          </Field>
-          <Field label="What you provide">
+          <Field label="What you provide" optional>
             <Textarea name="description" rows={3} />
           </Field>
-          <Button type="submit" disabled={pending} size="sm">
+          <Button type="submit" disabled={pending} className={submitClass}>
             Add service
           </Button>
         </form>
       </div>
-      <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-        <p className="text-sm font-semibold">Add a credential</p>
-        <p className="text-xs text-muted-foreground">Shown as not verified until the Tatva team checks it.</p>
+      <div className="space-y-4 rounded-xl border border-border bg-white p-4 sm:p-5">
+        <CardHeading title="Add a credential" description="Shown as not verified until the Tatva team checks it." />
         <form
-          className="space-y-3"
+          className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
             const formElement = event.currentTarget;
@@ -257,13 +368,15 @@ export function OrganisationCatalogueForms({ organisationId }: { organisationId:
             );
           }}
         >
-          <Field label="Credential name">
-            <Input name="name" required />
-          </Field>
-          <Field label="Category">
-            <Input name="category" placeholder="For example ISO 9001" required />
-          </Field>
-          <Button type="submit" disabled={pending} size="sm">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Credential name">
+              <Input name="name" required />
+            </Field>
+            <Field label="Category" hint="For example GST, ISO 9001 or trade licence.">
+              <Input name="category" required />
+            </Field>
+          </div>
+          <Button type="submit" disabled={pending} className={submitClass}>
             Add credential
           </Button>
         </form>
@@ -290,9 +403,11 @@ function OrganisationImageUpload({
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <Field label={label}>
+    <div>
+      <Field label={label} optional hint={pending ? "Uploading…" : hint}>
       <Input
         type="file"
+        className="h-11 py-2 sm:h-10"
         accept="image/jpeg,image/png,image/webp,image/gif"
         disabled={pending}
         aria-label={label}
@@ -315,14 +430,18 @@ function OrganisationImageUpload({
           });
         }}
       />
-      <p className="text-xs text-muted-foreground">{pending ? "Uploading…" : hint}</p>
-      {saved ? <p className="text-xs font-medium text-success">Saved on the public page.</p> : null}
+      </Field>
+      {saved ? (
+        <p className="mt-1 text-xs font-medium text-success" role="status">
+          Saved on the public page.
+        </p>
+      ) : null}
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="mt-1 text-sm text-destructive" role="alert">
           {error}
         </p>
       ) : null}
-    </Field>
+    </div>
   );
 }
 
@@ -353,13 +472,13 @@ export function OrganisationInviteForm({ organisationId, viewerRole = "admin" }:
   const roles = invitableRoles(viewerRole);
   if (roles.length === 0) return null;
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-      <p className="text-sm font-semibold">Invite a member</p>
-      <p className="text-xs text-muted-foreground">
-        Admins edit the organisation and manage members. Recruiters post and manage jobs and gigs only. Owners are made by promoting a member.
-      </p>
+    <div className="space-y-4 rounded-xl border border-border bg-white p-4 sm:p-5">
+      <CardHeading
+        title="Invite a member"
+        description="Admins edit the organisation and manage members. Recruiters post and manage jobs and gigs only. Owners are made by promoting a member."
+      />
       <form
-        className="space-y-3"
+        className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           const formElement = event.currentTarget;
@@ -378,32 +497,34 @@ export function OrganisationInviteForm({ organisationId, viewerRole = "admin" }:
           );
         }}
       >
-        <Field label="Profile handle">
-          <Input name="handle" required />
-        </Field>
-        <Field label="Role title">
-          <Input name="roleTitle" />
-        </Field>
-        <Field label="Department">
-          <Input name="department" />
-        </Field>
-        <Field label="Access">
-          <select name="orgRole" defaultValue="member" className={selectClass}>
-            {[...roles].reverse().map((role) => (
-              <option key={role} value={role}>
-                {orgRoleLabel(role)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Shown on the organisation page">
-          <select name="visibility" className={selectClass}>
-            <option value="public">Public</option>
-            <option value="private">Private</option>
-          </select>
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field label="Profile handle" hint="The handle on their IDENTITI profile.">
+            <Input name="handle" required autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          </Field>
+          <Field label="Role title" optional>
+            <Input name="roleTitle" />
+          </Field>
+          <Field label="Department" optional>
+            <Input name="department" />
+          </Field>
+          <Field label="Access">
+            <select name="orgRole" defaultValue="member" className={selectClass}>
+              {[...roles].reverse().map((role) => (
+                <option key={role} value={role}>
+                  {orgRoleLabel(role)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Shown on the organisation page">
+            <select name="visibility" className={selectClass}>
+              <option value="public">Public</option>
+              <option value="private">Private</option>
+            </select>
+          </Field>
+        </div>
         <ErrorLine error={error} />
-        <Button type="submit" disabled={pending} size="sm">
+        <Button type="submit" disabled={pending} className={submitClass}>
           Send invite
         </Button>
       </form>
@@ -435,8 +556,8 @@ export function OrganisationMembersManager({
   const { error, pending, run } = useActionRunner();
   const activeOwners = members.filter((member) => member.role === "owner" && member.status === "active").length;
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-      <p className="text-sm font-semibold">Members</p>
+    <div className="space-y-3 rounded-xl border border-border bg-white p-4 sm:p-5">
+      <p className="type-card text-foreground">Members</p>
       <ul className="divide-y divide-border">
         {members.map((member) => {
           const target = {
@@ -448,13 +569,13 @@ export function OrganisationMembersManager({
           const removeBlocked = removalRefusal(viewerRole, target);
           const roleOptions = ORG_ROLES.filter((role) => role === member.role || roleChangeRefusal(viewerRole, target, role) === null);
           return (
-            <li key={member.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
-              <div className="min-w-0 flex-1">
+            <li key={member.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 text-sm sm:py-2">
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <p className="font-medium">
                   {member.name}
                   {target.isSelf ? <span className="text-muted-foreground"> (you)</span> : null}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {member.handle ? `@${member.handle} · ` : ""}
                   {member.status === "invited" ? "Invitation pending" : member.roleTitle || orgRoleLabel(member.role)}
                   {member.visibility === "private" ? " · Not shown publicly" : ""}
@@ -464,7 +585,7 @@ export function OrganisationMembersManager({
                 <label className="text-xs">
                   <span className="sr-only">Access for {member.name}</span>
                   <select
-                    className="h-8 rounded-md border border-input bg-white px-2 text-xs"
+                    className="h-11 rounded-md border border-input bg-white px-2 text-xs sm:h-8"
                     defaultValue={member.role}
                     disabled={pending}
                     onChange={(event) => {
@@ -485,7 +606,7 @@ export function OrganisationMembersManager({
               {removeBlocked === null && !target.isSelf ? (
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm" className="h-11 sm:h-8"
                   variant="outline"
                   disabled={pending}
                   onClick={() => run(() => removeOrganisationMember({ membershipId: member.id }))}
@@ -513,7 +634,7 @@ export function OrganisationLeaveButton({ organisationId, organisationName }: { 
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size="sm" className="h-11 sm:h-8"
         disabled={pending}
         onClick={() => {
           if (!window.confirm(`Leave ${organisationName}? You will lose access to its tools.`)) return;
@@ -541,15 +662,15 @@ export function OrganisationCatalogueList({
   const { error, pending, run } = useActionRunner();
   if (services.length === 0 && credentials.length === 0) return null;
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-      <p className="text-sm font-semibold">Services and credentials</p>
+    <div className="space-y-3 rounded-xl border border-border bg-white p-4 sm:p-5">
+      <p className="type-card text-foreground">Services and credentials</p>
       <ul className="divide-y divide-border text-sm">
         {services.map((service) => (
           <li key={service.id} className="flex items-center justify-between gap-3 py-2">
             <span>
               {service.name} <span className="text-xs text-muted-foreground">Service</span>
             </span>
-            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={() => run(() => removeOrganisationService({ serviceId: service.id }))}>
+            <Button type="button" size="sm" className="h-11 sm:h-8" variant="outline" disabled={pending} onClick={() => run(() => removeOrganisationService({ serviceId: service.id }))}>
               Remove
             </Button>
           </li>
@@ -565,7 +686,7 @@ export function OrganisationCatalogueList({
             </span>
             <Button
               type="button"
-              size="sm"
+              size="sm" className="h-11 sm:h-8"
               variant="outline"
               disabled={pending}
               onClick={() => run(() => removeOrganisationCredential({ credentialId: credential.id }))}
@@ -595,14 +716,11 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
   const ourRequests = links.filter((link) => link.status === "pending" && link.initiatedBy === "organisation");
   const confirmed = links.filter((link) => link.status === "confirmed");
   return (
-    <div className="space-y-4 rounded-lg border border-border bg-white p-4">
-      <div className="space-y-1">
-        <p className="text-sm font-semibold">Projects</p>
-        <p className="text-xs text-muted-foreground">
-          A project shows this organisation only after both sides agree: the person who added the project confirms your request, and you confirm theirs.
-          Projects verified by the Tatva team change only through the team.
-        </p>
-      </div>
+    <div className="space-y-4 rounded-xl border border-border bg-white p-4 sm:p-5">
+      <CardHeading
+        title="Projects"
+        description="A project shows this organisation only after both sides agree: the person who added the project confirms your request, and you confirm theirs. Projects verified by the Tatva team change only through the team."
+      />
       {waitingForUs.length ? (
         <section className="space-y-2" aria-label="Requests waiting for you">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Waiting for you</p>
@@ -619,13 +737,13 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
                   {link.project.verified ? (
                     <span className="text-xs text-muted-foreground">Awaiting the Tatva team</span>
                   ) : (
-                    <Button type="button" size="sm" disabled={pending} onClick={() => run(() => respondToProjectOrganisationLink({ linkId: link.id, accept: true }))}>
+                    <Button type="button" size="sm" className="h-11 sm:h-8" disabled={pending} onClick={() => run(() => respondToProjectOrganisationLink({ linkId: link.id, accept: true }))}>
                       Confirm
                     </Button>
                   )}
                   <Button
                     type="button"
-                    size="sm"
+                    size="sm" className="h-11 sm:h-8"
                     variant="outline"
                     disabled={pending}
                     onClick={() => run(() => respondToProjectOrganisationLink({ linkId: link.id, accept: false }))}
@@ -654,7 +772,7 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
               {link.status === "pending" || !link.project.verified ? (
                 <Button
                   type="button"
-                  size="sm"
+                  size="sm" className="h-11 sm:h-8"
                   variant="outline"
                   disabled={pending}
                   onClick={() => run(() => respondToProjectOrganisationLink({ linkId: link.id, accept: false }))}
@@ -667,7 +785,7 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
         </ul>
       ) : null}
       <form
-        className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+        className="grid gap-4 border-t border-border pt-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto] sm:items-end"
         onSubmit={(event) => {
           event.preventDefault();
           const formElement = event.currentTarget;
@@ -685,7 +803,7 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
         }}
       >
         <Field label="Project link">
-          <Input name="project" placeholder="https://…/projects/…" required />
+          <Input name="project" placeholder="Paste the address of the project page" required />
         </Field>
         <Field label="Your role on it">
           <select name="role" defaultValue="subcontractor" className={selectClass}>
@@ -696,7 +814,7 @@ export function OrganisationProjectLinks({ organisationId, links }: { organisati
             ))}
           </select>
         </Field>
-        <Button type="submit" size="sm" disabled={pending}>
+        <Button type="submit" disabled={pending} className={submitClass}>
           Ask to be added
         </Button>
       </form>
@@ -710,8 +828,8 @@ export function OrganisationNameOnProjectForm({ organisationId, projects }: { or
   const { error, pending, run } = useActionRunner();
   if (projects.length === 0) return null;
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-      <p className="text-sm font-semibold">Name a team member on a project</p>
+    <div className="space-y-3 rounded-xl border border-border bg-white p-4 sm:p-5">
+      <p className="type-card text-foreground">Name a team member on a project</p>
       <p className="text-xs text-muted-foreground">
         They are asked first and appear on the project only if they accept. Projects verified by the Tatva team are updated by the team.
       </p>
@@ -733,23 +851,25 @@ export function OrganisationNameOnProjectForm({ organisationId, projects }: { or
           );
         }}
       >
-        <Field label="Project">
-          <select name="projectId" className={selectClass} required>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Member's profile handle">
-          <Input name="handle" required />
-        </Field>
-        <Field label="Their role on the project">
-          <Input name="roleTitle" />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Project">
+            <select name="projectId" className={selectClass} required>
+              {projects.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Member's profile handle">
+            <Input name="handle" required autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          </Field>
+          <Field label="Their role on the project" optional>
+            <Input name="roleTitle" />
+          </Field>
+        </div>
         <ErrorLine error={error} />
-        <Button type="submit" size="sm" disabled={pending}>
+        <Button type="submit" disabled={pending} className={submitClass}>
           Ask them to confirm
         </Button>
       </form>
@@ -767,8 +887,8 @@ export function OrganisationReviewForm({ organisationId }: { organisationId: str
   const { error, pending, run } = useActionRunner();
   const [saved, setSaved] = useState<string | null>(null);
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-white p-4">
-      <p className="text-sm font-semibold">Review this organisation</p>
+    <div className="space-y-3 rounded-xl border border-border bg-white p-4 sm:p-5">
+      <p className="type-card text-foreground">Review this organisation</p>
       <p className="text-xs text-muted-foreground">
         Open to people who worked with this organisation on a project verified by the Tatva team, and never to its own people. The label on your review
         comes from that project, not from you. Writing again replaces your earlier review.
@@ -813,13 +933,13 @@ export function OrganisationReviewForm({ organisationId }: { organisationId: str
           </p>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={pending} size="sm">
+          <Button type="submit" disabled={pending} size="sm" className="h-11 sm:h-8">
             Publish review
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="sm" className="h-11 sm:h-8"
             disabled={pending}
             onClick={() => {
               setSaved(null);

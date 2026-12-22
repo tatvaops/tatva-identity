@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { ConnectionButton, FollowButton } from "@/components/identity/network-buttons";
 import { removeConnection, toggleBlock, toggleMute } from "@/lib/actions/network";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -44,6 +45,8 @@ export function ProfileActionBar({
 }) {
   const router = useRouter();
   const [overflowError, setOverflowError] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const publicHref = personPublicHref(profile.handle, profile.occupationMode);
   const messageHref = personMessageHref(profile.id, signedIn, publicHref);
@@ -111,7 +114,8 @@ export function ProfileActionBar({
         </Link>
       </Button>
       {showHire ? <HireBoundary label={hireLabel} /> : null}
-      <DropdownMenu>
+      {/* Not modal, so the confirmation dialog it opens can take focus cleanly. */}
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon" aria-label="More profile actions">
             <MoreHorizontal />
@@ -124,13 +128,10 @@ export function ProfileActionBar({
           {connectionState === "connected" ? (
             <DropdownMenuItem
               disabled={pending}
-              onSelect={() =>
-                start(async () => {
-                  const result = await removeConnection(profile.id);
-                  if (!result.ok) setOverflowError(result.error);
-                  else router.refresh();
-                })
-              }
+              onSelect={() => {
+                setRemoveError(null);
+                setConfirmRemove(true);
+              }}
             >
               Remove connection
             </DropdownMenuItem>
@@ -169,6 +170,29 @@ export function ProfileActionBar({
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+      {connectionState === "connected" ? (
+        <ConfirmDialog
+          open={confirmRemove}
+          onOpenChange={setConfirmRemove}
+          title={`Remove ${profile.fullName} from your connections?`}
+          body="They won't be notified. Details either of you shares only with connections stop being visible to the other."
+          confirmLabel="Remove connection"
+          destructive
+          pending={pending}
+          error={removeError}
+          onConfirm={() =>
+            start(async () => {
+              const result = await removeConnection(profile.id);
+              if (!result.ok) {
+                setRemoveError(result.error);
+                return;
+              }
+              setConfirmRemove(false);
+              router.refresh();
+            })
+          }
+        />
+      ) : null}
       <ProfileShareButton handle={profile.handle} occupationMode={profile.occupationMode} className="h-9" />
       {overflowError ? (
         <p className="basis-full text-sm text-destructive" role="alert">

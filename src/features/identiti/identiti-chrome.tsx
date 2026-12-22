@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
-import { BadgeCheck, ShieldQuestion, Star } from "lucide-react";
+import Link from "next/link";
+import { BadgeCheck, ChevronRight, ShieldQuestion, Star } from "lucide-react";
 import { PhotoFrame, SafeMediaImg } from "@/components/identity/media-photo";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Badge } from "@/components/ui/badge";
@@ -14,12 +15,14 @@ import { cn } from "@/lib/utils";
 
 /** Light drafting-paper fallback used when a cover image is missing or fails to load. */
 const COVER_FALLBACK: CSSProperties = {
+  backgroundColor: "color-mix(in srgb, var(--brand) 7%, #f6f7f9)",
   backgroundImage: [
-    "radial-gradient(ellipse 70% 120% at 0% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 70%)",
-    "linear-gradient(to right, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
-    "linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px)",
+    "linear-gradient(180deg, transparent 40%, rgb(255 255 255 / 0.55))",
+    "linear-gradient(to right, color-mix(in srgb, var(--brand) 9%, transparent) 1px, transparent 1px)",
+    "linear-gradient(to bottom, color-mix(in srgb, var(--brand) 9%, transparent) 1px, transparent 1px)",
   ].join(", "),
-  backgroundSize: "100% 100%, 28px 28px, 28px 28px",
+  backgroundSize: "100% 100%, 24px 24px, 24px 24px",
+  backgroundPosition: "0 0, -1px -1px, -1px -1px",
 };
 
 /**
@@ -70,14 +73,14 @@ export function IdentityHeader({
 }) {
   return (
     <section
-      className="overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
+      className="overflow-hidden rounded-xl border border-border bg-white shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
       aria-label={`${title} identity`}
     >
       <ProfileCover src={cover} />
       <div className="px-3.5 pb-3.5 sm:px-5 sm:pb-4 lg:px-6 lg:pb-5">
         <div className="relative -mt-12 sm:-mt-14">{avatar}</div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brand">{eyebrow}</p>
+          <p className="type-micro text-brand">{eyebrow}</p>
           <DemoBadge id={demoId} />
         </div>
         <h1 className="mt-2 break-words font-display text-[clamp(1.85rem,3.5vw,2.75rem)] font-medium leading-[1.02] tracking-[-0.035em] text-foreground">
@@ -150,11 +153,18 @@ export function EvidenceChips({
   );
 }
 
-export type EvidenceStat = { label: string; value: string | null | undefined; hint?: string | null };
+export type EvidenceStat = {
+  label: string;
+  value: string | null | undefined;
+  hint?: string | null;
+  /** Where the evidence is, such as the in-page anchor "#products". The value then links there. */
+  href?: string;
+};
 
 /**
  * Proof strip built from real values only: items without a value are omitted, and the
- * whole strip disappears when nothing is evidenced yet.
+ * whole strip disappears when nothing is evidenced yet. A stat with an `href` links to its
+ * evidence, and the whole cell is the target (over 44px tall on phones).
  */
 export function EvidenceStrip({ items, label = "Evidence summary" }: { items: EvidenceStat[]; label?: string }) {
   const visible = items.filter((item) => item.value != null && item.value !== "" && item.value !== "0");
@@ -165,10 +175,24 @@ export function EvidenceStrip({ items, label = "Evidence summary" }: { items: Ev
       className="grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-border px-3.5 py-3 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-3 sm:px-5 sm:py-3.5 lg:flex lg:flex-wrap lg:gap-x-8 lg:px-6 lg:py-4"
     >
       {visible.map((item) => (
-        <div key={item.label} className="min-w-0">
+        <div key={item.label} className={cn("min-w-0", item.href && "relative")}>
           <dt className="type-micro">{item.label}</dt>
           <dd className="mt-1 break-words text-sm font-semibold tracking-tight text-foreground tabular-nums sm:text-base">
-            {item.value}
+            {item.href ? (
+              <Link
+                href={item.href}
+                className="group/stat inline-flex items-center gap-0.5 rounded-sm underline-offset-4 outline-none after:absolute after:-inset-1 after:rounded-md hover:text-brand hover:underline focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              >
+                {item.value}
+                <ChevronRight
+                  className="size-3.5 text-muted-foreground transition-transform duration-150 group-hover/stat:translate-x-0.5 group-hover/stat:text-brand motion-reduce:transition-none"
+                  aria-hidden
+                />
+                {item.href.startsWith("#") ? <span className="sr-only"> (see the evidence below)</span> : null}
+              </Link>
+            ) : (
+              item.value
+            )}
           </dd>
           {item.hint ? <dd className="mt-0.5 text-xs leading-5 text-muted-foreground">{item.hint}</dd> : null}
         </div>
@@ -196,8 +220,14 @@ export function ActionRow({ children, className }: { children: ReactNode; classN
   );
 }
 
+/**
+ * A titled section inside a profile, brand or project page. The title is a plain h2
+ * in the display face (type-title); uppercase eyebrows belong to page mastheads and
+ * marketing sections only, so `eyebrow` is still accepted for compatibility but no
+ * longer printed (it doubled labels such as "Choose by application" over "Product
+ * families"). Boxed sections sit in a card and use the compact end of the scale.
+ */
 export function IdentitiSection({
-  eyebrow,
   title,
   action,
   children,
@@ -206,6 +236,7 @@ export function IdentitiSection({
   description,
   id,
 }: {
+  /** Accepted for compatibility; not rendered. */
   eyebrow?: string;
   title: string;
   action?: ReactNode;
@@ -220,14 +251,13 @@ export function IdentitiSection({
       id={id}
       className={cn(
         "min-w-0 scroll-mt-24",
-        boxed ? "rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:p-4" : "space-y-3 sm:space-y-3.5",
+        boxed ? "rounded-xl border border-border bg-white p-3.5 shadow-[var(--shadow-xs)] sm:p-4" : "space-y-3 sm:space-y-3.5",
         className,
       )}
     >
       <div className={cn("flex flex-wrap items-end justify-between gap-x-3 gap-y-2", boxed && "mb-2.5 sm:mb-3")}>
         <div className="min-w-0">
-          {eyebrow ? <p className="type-micro mb-1 text-brand">{eyebrow}</p> : null}
-          <h2 className="type-section sm:text-xl">{title}</h2>
+          <h2 className={cn("type-title break-words text-foreground", boxed && "sm:text-[1.5rem]")}>{title}</h2>
           {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
@@ -332,7 +362,7 @@ export function visibleAbout(about?: string | null) {
 
 export function IdentitiChip({ children, active = false }: { children: ReactNode; active?: boolean }) {
   return (
-    <Badge variant={active ? "primary" : "outline"} className="rounded-sm bg-white px-2 py-1 text-xs font-medium">
+    <Badge variant={active ? "brand" : "outline"} size="md">
       {children}
     </Badge>
   );

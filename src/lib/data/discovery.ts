@@ -9,7 +9,9 @@ import {
   listPublicProfiles,
   searchNetwork,
 } from "@/lib/data/network";
+import { meaningfulSummary } from "@/features/identiti/directory-shared";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
+import { gigFacts } from "@/lib/domain/opening-facts";
 import { getAuthContext } from "@/lib/data/query";
 
 export { listFeedPosts, listPostsByAuthor, searchNetwork };
@@ -65,13 +67,13 @@ export async function getSearchDiscovery(): Promise<SearchDiscovery> {
       id: brand.id,
       href: brandPublicHref(brand.passportKind, brand.slug),
       title: brand.name,
-      subtitle: brand.tagline || brand.city,
+      subtitle: meaningfulSummary(brand.tagline) || brand.city,
     })),
     productBrands: productBrands.data.slice(0, 4).map((brand) => ({
       id: brand.id,
       href: brandPublicHref(brand.passportKind, brand.slug),
       title: brand.name,
-      subtitle: brand.tagline || brand.city,
+      subtitle: meaningfulSummary(brand.tagline) || brand.city,
     })),
     projects: projects.slice(0, 4).map((project) => ({
       id: project.id,
@@ -85,12 +87,15 @@ export async function getSearchDiscovery(): Promise<SearchDiscovery> {
       title: job.title,
       subtitle: [job.city, job.employmentType.replaceAll("_", " ")].filter(Boolean).join(" · ") || null,
     })),
-    gigs: gigs.data.slice(0, 3).map((gig) => ({
-      id: gig.id,
-      href: `/gigs/${gig.id}`,
-      title: gig.title,
-      subtitle: [gig.trade, gig.siteName, gig.payLabel].filter(Boolean).join(" · ") || null,
-    })),
+    gigs: gigs.data.slice(0, 3).map((gig) => {
+      const facts = gigFacts(gig);
+      return {
+        id: gig.id,
+        href: `/gigs/${gig.id}`,
+        title: gig.title,
+        subtitle: [facts.trade, facts.site, facts.pay].filter(Boolean).join(" · ") || null,
+      };
+    }),
     services: services.data.slice(0, 3).map((service) => ({
       id: service.id,
       href: service.organisationSlug

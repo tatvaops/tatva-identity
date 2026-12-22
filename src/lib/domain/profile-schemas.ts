@@ -7,6 +7,7 @@ export const aboutSchema = z.object({
   website: z.string().trim().max(200).optional(),
   languages: z.string().trim().max(240).optional(),
   preferredWorkLocations: z.string().trim().max(240).optional(),
+  city: z.string().trim().max(80).optional(),
   locality: z.string().trim().max(80).optional(),
   state: z.string().trim().max(80).optional(),
   willingToRelocate: z.boolean().optional(),
@@ -30,6 +31,8 @@ export const aboutSchema = z.object({
       "designer",
       "service_professional",
     ])
+    // "Not specified" in the form. Without it the form could not be saved by anyone with no title.
+    .or(z.literal(""))
     .optional(),
 });
 
@@ -213,3 +216,20 @@ export const skillFactSchema = z.object({
 export const recordIdSchema = z.object({
   id: z.string().uuid(),
 });
+
+/**
+ * Editing a passport entry reuses the add rules, plus the id of the entry being
+ * changed. No edit schema carries a verification field.
+ */
+const entryId = { id: z.string().uuid() };
+
+export const experienceEditSchema = experienceSchema.extend(entryId);
+export const skillEditSchema = skillSchema.extend(entryId);
+export const profileServiceEditSchema = profileServiceSchema.extend(entryId);
+export const certificationEditSchema = certificationSchema.extend(entryId);
+export const educationEditSchema = educationSchema.extend(entryId);
+export const skillFactEditSchema = skillFactSchema.extend(entryId);
+
+/** The words around a work photo. Editing changes these; the photo itself stays. */
+export const workPhotoDetailsSchema = portfolioItemSchema.omit({ imageUrl: true });
+export const portfolioItemEditSchema = workPhotoDetailsSchema.extend(entryId);

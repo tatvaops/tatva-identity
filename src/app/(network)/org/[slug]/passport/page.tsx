@@ -10,6 +10,7 @@ import {
   listOrgServices,
 } from "@/lib/data/organisation";
 import { QueryNotice } from "@/components/states/empty-state";
+import { sectionFailures } from "@/features/company/company-record";
 import type { Metadata } from "next";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { organisationMetadata } from "@/lib/seo/metadata";
@@ -17,7 +18,8 @@ import { organisationMetadata } from "@/lib/seo/metadata";
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const org = await getOrganisationBySlug(slug);
-  if (!org.data) return missingRecordMetadata("Business passport");
+  // A failed read is not a page to index.
+  if (org.meta.error || !org.data) return missingRecordMetadata("Business passport");
   // Service and product brands redirect to their brand page, which is canonical.
   if (org.data.passportKind !== "other") return organisationMetadata(org.data);
   return organisationMetadata(org.data, {
@@ -29,8 +31,12 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 export default async function OrgPassportPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const org = await getOrganisationBySlug(slug);
-  if (org.meta.error) return <QueryNotice configured={org.meta.configured} error={org.meta.error} />;
-  if (!org.data) notFound();
+  if (org.meta.error) return <QueryNotice configured={org.meta.configured} error={org.meta.error} variant="page" />;
+  if (!org.data) {
+    // No data source is not "no such organisation".
+    if (!org.meta.configured) return <QueryNotice configured={false} error={null} variant="page" />;
+    notFound();
+  }
   if (org.data.passportKind === "service_brand" || org.data.passportKind === "product_brand") {
     redirect(brandPublicHref(org.data.passportKind, org.data.slug));
   }
@@ -50,6 +56,8 @@ export default async function OrgPassportPage({ params }: { params: Promise<{ sl
       projects={projects.data}
       people={people.data}
       origin={origin}
+      // A failed read comes back as an empty list: the view says so instead of "nothing on record".
+      unavailable={sectionFailures({ services, credentials, projects, people })}
     />
   );
 }

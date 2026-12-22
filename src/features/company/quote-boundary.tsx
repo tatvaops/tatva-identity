@@ -19,7 +19,7 @@ export function QuoteBoundary({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button className={cn(fullWidth && "w-full")} variant={variant} onClick={() => setOpen(true)}>
+      <Button className={cn("h-11 sm:h-9", fullWidth && "w-full")} variant={variant} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

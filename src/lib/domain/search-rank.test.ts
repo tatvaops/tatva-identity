@@ -1,8 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { rankPeople, rankJobs } from "./search-rank";
+import { rankPeople, rankJobs, rankProjects } from "./search-rank";
 import { calculatePassportStrength } from "./passport-strength";
-import type { JobPost, PublicProfile } from "../types/identity";
+import type { JobPost, NetworkProject, PublicProfile } from "../types/identity";
 
 const person = (over: Partial<PublicProfile> = {}): PublicProfile => ({
   id: "1",
@@ -102,5 +102,27 @@ describe("passport strength", () => {
     assert.equal(result.completeness, 86);
     assert.ok(result.components.some((item) => item.id === "education"));
     assert.ok(result.completeness >= 0 && result.completeness <= 100);
+  });
+});
+
+describe("rankProjects", () => {
+  const project = (over: Partial<NetworkProject>): NetworkProject =>
+    ({ id: "p", slug: "p", name: "Project", summary: null, city: null, locality: null, type: null, ...over }) as NetworkProject;
+
+  it("keeps rows that matched on city, locality or type, with name matches first", () => {
+    const rows = [
+      project({ id: "1", name: "Kalyani workplace refresh", city: "Pune", locality: "Kalyani Nagar" }),
+      project({ id: "2", name: "Chakan component line", locality: "Chakan, Pune" }),
+      project({ id: "3", name: "Pune Lighting", city: "Mumbai" }),
+      project({ id: "4", name: "Depot", type: "Pune metro depot" }),
+    ];
+    const ranked = rankProjects(rows, "pune");
+    assert.equal(ranked.length, 4);
+    assert.deepEqual(ranked.map((p) => p.id), ["3", "1", "2", "4"]);
+  });
+
+  it("returns the list unchanged without a query", () => {
+    const rows = [project({ id: "1" }), project({ id: "2" })];
+    assert.equal(rankProjects(rows, " "), rows);
   });
 });

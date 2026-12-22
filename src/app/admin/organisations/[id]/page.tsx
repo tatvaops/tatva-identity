@@ -96,7 +96,6 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         </div>
         {organisation.admin_hidden ? <Badge variant="warning" className="mt-3">Hidden</Badge> : null}
         <div className="mt-4 border-t border-border pt-4">
-          <p className="mb-2 text-sm font-semibold">Public kind</p>
           <AdminPassportKindForm organisationId={organisation.id} current={organisation.passport_kind} />
         </div>
       </Card>
@@ -113,7 +112,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
               <div key={check} className="space-y-1">
                 <p className="text-sm">
                   {check.toUpperCase()}:{" "}
-                  {current ? <Badge variant="success">Verified</Badge> : <Badge variant="outline">Not verified</Badge>}
+                  {current ? <Badge variant="verified">Verified</Badge> : <Badge variant="outline">Not verified</Badge>}
                 </p>
                 <AdminOrganisationCheckControl organisationId={organisation.id} organisationName={organisation.name} check={check} current={current} />
               </div>
@@ -150,7 +149,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           </p>
         </div>
       </Card>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Card id="credentials" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Credentials</p>
           {credentials.length === 0 ? (
@@ -207,10 +206,11 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           )}
         </Card>
       </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      {/* Newspaper columns: three cards of different heights pack without a blank half. */}
+      <div className="mt-4 gap-4 lg:columns-2 [&>*:not(:last-child)]:mb-4 [&>*]:break-inside-avoid">
         <Card className="p-5">
           <p className="text-sm font-semibold">Performance</p>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">
             Shown on the service brand page labelled &quot;Recorded by TatvaOps operations, not independently verified&quot;. These figures are never
             counted as trust evidence.
             {performance?.verification_state ? ` Current label: ${String(performance.verification_state).replaceAll("_", " ")}.` : ""}
@@ -224,17 +224,21 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           />
         </Card>
         <Card className="p-5">
-          <p className="text-sm font-semibold">Strengths and showreel</p>
-          {strengths.length > 0 ? (
-            <p className="mt-1 mb-2 text-xs text-muted-foreground">
-              {strengths.map((row) => `${row.title}${row.operator_entered ? " (operator-entered)" : ""}`).join(" · ")}
-            </p>
-          ) : null}
-          {videos.length > 0 ? <p className="mb-2 text-xs text-muted-foreground">{videos.length} video{videos.length === 1 ? "" : "s"} listed</p> : null}
+          <p className="text-sm font-semibold">Showreel</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">
+            A walkthrough video for the brand page.
+            {videos.length > 0 ? ` ${videos.length} video${videos.length === 1 ? "" : "s"} listed.` : ""}
+          </p>
+          <AdminVideoForm organisationId={organisation.id} />
+        </Card>
+        <Card className="p-5">
+          <p className="text-sm font-semibold">Strengths</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">
+            {strengths.length > 0
+              ? `Listed: ${strengths.map((row) => `${row.title}${row.operator_entered ? " (operator-entered)" : ""}`).join(" · ")}`
+              : "None listed yet."}
+          </p>
           <AdminStrengthForm organisationId={organisation.id} />
-          <div className="mt-4">
-            <AdminVideoForm organisationId={organisation.id} />
-          </div>
         </Card>
       </div>
       <Card className="mt-4 p-5">
@@ -295,11 +299,11 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
           servingRegions={organisation.serving_regions}
         />
       </Card>
-      <div id="products" className="mt-4 grid scroll-mt-24 gap-4 lg:grid-cols-2">
+      <div id="products" className="mt-4 grid scroll-mt-24 items-start gap-4 lg:grid-cols-2">
         <Card className="p-5">
           <p className="text-sm font-semibold">Products</p>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">Each product gets its own public page under this brand.</p>
-          <div className="space-y-6">
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">Each product gets its own public page under this brand.</p>
+          <div className="space-y-6 [&>form+form]:border-t [&>form+form]:border-border [&>form+form]:pt-6">
             {products.map((product) => (
               <AdminProductForm key={product.id} organisationId={organisation.id} product={product} />
             ))}
@@ -315,7 +319,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
       {projects.length > 0 ? (
         <Card className="mt-4 p-5">
           <p className="text-sm font-semibold">Project media</p>
-          <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <div className="mt-4 grid items-start gap-6 lg:grid-cols-2">
             {projects.map((project) => (
               <div key={project.id} className="rounded-xl border border-border p-4">
                 <p className="mb-3 text-sm font-medium">{project.name}</p>

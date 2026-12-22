@@ -1,13 +1,22 @@
 import Link from "next/link";
-import { CompanyCard } from "@/components/cards/entity-cards";
-import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
-import { FilterDrawer } from "@/components/layout/filter-drawer";
-import { Input } from "@/components/ui/input";
+import { Plus } from "lucide-react";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
+import { listPageHref } from "@/components/layout/page-count";
 import { PageNav } from "@/components/layout/page-nav";
+import { DirectoryAction, DirectoryHead, DirectoryTabs, DirectoryToolbar, ResultLine } from "@/features/identiti/directory-kit";
+import {
+  DIRECTORY_TEXT_LINK,
+  countLabel,
+  meaningfulSummary,
+  organisationKindLabel,
+} from "@/features/identiti/directory-shared";
+import { OrgCard, OrgGrid, coverFirst, leadFeature, type FeatureMode } from "@/features/identiti/org-card";
 import { listOrganisations } from "@/lib/data/network";
 import { hardDirectoryError, hasMorePages } from "@/lib/data/query";
+import { brandPublicHref } from "@/lib/domain/identiti-routes";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
+import type { Organisation } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
 
 const ORG_TYPES: [string, string][] = [
   ["employer", "Employer"],
@@ -18,6 +27,35 @@ const ORG_TYPES: [string, string][] = [
   ["general_contractor", "General contractor"],
   ["consultancy", "Consultancy"],
 ];
+
+/** Sibling directories shown as tabs under every organisation masthead. */
+export const ORGANISATION_TABS = [
+  { href: "/companies", label: "All organisations" },
+  { href: "/service-brands", label: "Service brands" },
+  { href: "/product-brands", label: "Product brands" },
+] as const;
+
+function CompanyTile({ org, feature }: Readonly<{ org: Organisation; feature?: FeatureMode }>) {
+  const place = [org.locality, org.city].filter(Boolean).join(", ") || org.state || null;
+  return (
+    <OrgCard
+      id={org.id}
+      name={org.name}
+      href={brandPublicHref(org.passportKind ?? "other", org.slug)}
+      logoPath={org.logoPath}
+      coverPath={org.coverPath}
+      kicker={organisationKindLabel(org.type)}
+      place={place}
+      facts={[
+        org.industry,
+        org.foundedYear ? `Since ${org.foundedYear}` : null,
+        org.teamSizeLabel ? `${org.teamSizeLabel} team` : null,
+      ]}
+      summary={meaningfulSummary(org.tagline, org.about)}
+      feature={feature}
+    />
+  );
+}
 
 export async function CompanyDirectory({
   query,
@@ -33,129 +71,102 @@ export async function CompanyDirectory({
   const knownType = type && (organisationTypes as readonly string[]).includes(type) ? type : undefined;
   const orgs = await listOrganisations(query, knownType, { page, pageSize });
   const noticeError = hardDirectoryError(orgs.meta, orgs.data.length);
-  const typeLabel = knownType ? (ORG_TYPES.find(([value]) => value === knownType)?.[1] ?? knownType.replaceAll("_", " ")) : undefined;
   const total = orgs.total;
-  const active = [
-    ["Search", query],
-    ["Type", typeLabel],
-  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
-  const filtered = active.length > 0;
+  const filtered = Boolean(query?.trim() || knownType);
+  const pastEnd = page > 1 && orgs.data.length === 0;
+  const filters = { q: query, type: knownType };
+  const known = typeof total === "number" ? total : null;
+  const body =
+    known !== null && known > 0 && !filtered
+      ? `${countLabel(known, "organisation", "organisations")} with a public business passport: employers, contractors, service brands and product brands.`
+      : "Employers, contractors, service brands and product brands, each with a public business passport.";
+  const first = (page - 1) * pageSize + 1;
+  const last = (page - 1) * pageSize + orgs.data.length;
+  const summary =
+    known !== null && known > orgs.data.length
+      ? `Showing ${first}–${last} of ${countLabel(known, "organisation", "organisations")}`
+      : `Showing ${countLabel(known ?? orgs.data.length, "organisation", "organisations")}`;
+
+  // Cover cards lead one shared grid; the first widens when they would leave a gap in the row.
+  const groups = coverFirst(orgs.data);
+  const lead = leadFeature(groups.withCover.length);
+
   return (
-    <div className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)]">
-      <FilterDrawer title="Filters">
-        <form method="get" className="h-fit space-y-3.5 rounded-lg border border-border bg-white p-3.5 sm:space-y-4 sm:p-4">
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Organisation</legend>
-            <label className="sr-only" htmlFor="org-q">
-              Search companies
-            </label>
-            <Input id="org-q" name="q" defaultValue={query} placeholder="Name, service or industry" className="h-11 lg:h-10" />
-          </fieldset>
-          <fieldset className="space-y-2">
-            <legend className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Type</legend>
-            <label className="sr-only" htmlFor="org-type">
-              Organisation type
-            </label>
-            <select
-              id="org-type"
-              name="type"
-              defaultValue={knownType}
-              className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-10"
-            >
-              <option value="">Any type</option>
-              {ORG_TYPES.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </fieldset>
-          <button
-            type="submit"
-            className="pressable h-11 w-full rounded-md bg-brand text-sm font-medium text-primary-foreground hover:bg-brand-hover lg:h-10"
-          >
-            Apply filters
-          </button>
-        </form>
-      </FilterDrawer>
-      <div className="min-w-0">
-        <QueryNotice configured={orgs.meta.configured} error={noticeError} />
-        {noticeError ? null : orgs.data.length > 0 || filtered ? (
-          <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-            <p className="type-meta">
-              {page > 1 ? `Page ${page} · ` : ""}Showing {orgs.data.length}
-              {typeof total === "number" && total > orgs.data.length ? ` of ${total}` : ""}{" "}
-              {(total ?? orgs.data.length) === 1 ? "organisation" : "organisations"}
-              {filtered ? " for" : ""}
-            </p>
-            {active.map(([label, value]) => (
-              <span
-                key={label}
-                className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm border border-border bg-white px-2 py-0.5 text-xs text-text-secondary"
-              >
-                <span className="text-muted-foreground">{label}:</span>
-                <span className="truncate font-medium text-foreground">{value}</span>
-              </span>
-            ))}
-            {filtered ? (
-              <Link
-                href="/companies"
-                className="inline-flex min-h-11 items-center text-xs font-medium text-brand hover:underline sm:min-h-0"
-              >
+    <div className="min-w-0">
+      <DirectoryHead
+        eyebrow="Organisations"
+        title="Business passports"
+        body={body}
+        action={
+          <DirectoryAction href="/companies/new">
+            <Plus aria-hidden />
+            Create organisation
+          </DirectoryAction>
+        }
+      >
+        <DirectoryTabs tabs={ORGANISATION_TABS} label="Organisation directories" />
+      </DirectoryHead>
+
+      <DirectoryToolbar
+        path="/companies"
+        label="Filter organisations"
+        className="mb-4"
+        search={{ name: "q", label: "Search organisations", value: query?.trim(), placeholder: "Search by name, service or industry" }}
+        selects={[{ name: "type", label: "Organisation type", short: "Type", value: knownType, anyLabel: "Any type", options: ORG_TYPES }]}
+      />
+
+      <QueryNotice configured={orgs.meta.configured} error={noticeError} variant="inline" />
+      {/* Past the last page organisations may well match, so "No organisations match" would be wrong there. */}
+      {noticeError || pastEnd ? null : orgs.data.length > 0 || filtered ? (
+        <ResultLine summary={orgs.data.length === 0 ? "No organisations match" : summary} />
+      ) : null}
+      {noticeError ? null : pastEnd ? (
+        <EmptyState
+          title="No more organisations on this page"
+          body="This is past the end of the list. Go back to the first page or change the filters."
+          action={
+            <Link href={listPageHref("/companies", filters)} className={DIRECTORY_TEXT_LINK}>
+              First page
+            </Link>
+          }
+        />
+      ) : orgs.data.length === 0 ? (
+        <EmptyState
+          title={filtered ? "No matching organisations" : "No organisations yet"}
+          body={
+            filtered
+              ? "No published organisation matches. Try a broader name, service or type."
+              : "Organisations appear once they publish a business passport. Verification shows after a check completes."
+          }
+          action={
+            filtered ? (
+              <Link href="/companies" className={DIRECTORY_TEXT_LINK}>
                 Clear filters
               </Link>
-            ) : null}
-          </div>
-        ) : null}
-        {noticeError ? null : orgs.data.length === 0 && page > 1 ? (
-          <EmptyState
-            title="No more organisations on this page"
-            body="Past the end of the list — go to the first page or change filters."
-            action={
-              <Link
-                href="/companies"
-                className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
-              >
-                First page
+            ) : (
+              <Link href="/companies/new" className={DIRECTORY_TEXT_LINK}>
+                Create organisation
               </Link>
-            }
-          />
-        ) : orgs.data.length === 0 ? (
-          <EmptyState
-            title={filtered ? "No matching organisations" : "No organisations yet"}
-            body={
-              filtered
-                ? "No published organisation matches. Try a broader name, service, or type."
-                : "Organisations appear once they publish a business passport. Verification shows after a check completes."
-            }
-            action={
-              filtered ? null : (
-                <Link
-                  href="/companies/new"
-                  className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
-                >
-                  Create organisation
-                </Link>
-              )
-            }
-          />
-        ) : (
-          <DirectoryList>
-            {orgs.data.map((o) => (
-              <DirectoryListItem key={o.id}>
-                <CompanyCard org={o} />
-              </DirectoryListItem>
-            ))}
-          </DirectoryList>
-        )}
-        <PageNav
-          path="/companies"
-          page={page}
-          total={total}
-          hasMore={hasMorePages({ page, pageSize, total, received: orgs.data.length })}
-          params={{ q: query, type: knownType }}
+            )
+          }
         />
-      </div>
+      ) : (
+        <OrgGrid label="Organisations">
+          {groups.ordered.map((org, index) => (
+            <li key={org.id} className={cn("min-w-0", index === 0 ? lead.span : "")}>
+              <CompanyTile org={org} feature={index === 0 ? lead.mode : "none"} />
+            </li>
+          ))}
+        </OrgGrid>
+      )}
+      <PageNav
+        path="/companies"
+        page={page}
+        total={total}
+        pageSize={pageSize}
+        hasMore={hasMorePages({ page, pageSize, total, received: orgs.data.length })}
+        params={filters}
+      />
     </div>
   );
 }

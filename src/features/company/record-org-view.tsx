@@ -5,7 +5,7 @@ import { recordOrganisationView } from "@/lib/actions/growth";
 
 export function RecordOrgView({ organisationId }: { organisationId: string }) {
   useEffect(() => {
-    void recordOrganisationView(organisationId);
+    recordOrganisationView(organisationId).catch(() => undefined);
   }, [organisationId]);
   return null;
 }

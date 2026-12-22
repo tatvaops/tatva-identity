@@ -1,31 +1,98 @@
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 
-/** Ink masthead used by every public directory so the first band matches the home hero. */
+/**
+ * Shared class strings for every compact page masthead (directory pages and
+ * PageHeader). Exported so page owners can match the masthead without copying.
+ */
+export const MASTHEAD_EYEBROW = "type-micro text-brand";
+export const MASTHEAD_TITLE = "type-page break-words text-foreground";
+export const MASTHEAD_BODY = "mt-2 max-w-2xl text-[15px] leading-6 text-text-secondary";
+
+/** The live count that opens a masthead lead ("12 open roles."): foreground, tabular. */
+export const MASTHEAD_COUNT = "font-medium tabular-nums text-foreground";
+
+/**
+ * Action slot. A masthead carries ONE primary action, so whatever button or link a
+ * page passes is normalised to the brand primary here. Older callers styled their
+ * button for the previous dark band (white or transparent); those overrides would
+ * be invisible on paper, hence the forced colours.
+ */
+const MASTHEAD_ACTION_LAYOUT = cn(
+  "flex shrink-0 flex-wrap items-center gap-2",
+  "[&>a]:min-h-11 [&>button]:min-h-11 sm:[&>a]:min-h-10 sm:[&>button]:min-h-10",
+);
+const MASTHEAD_ACTION = cn(
+  MASTHEAD_ACTION_LAYOUT,
+  "[&>a]:border-transparent! [&>a]:bg-brand! [&>a]:text-white! [&>a]:shadow-[var(--shadow-cta)]! hover:[&>a]:bg-brand-hover!",
+  "[&>button]:border-transparent! [&>button]:bg-brand! [&>button]:text-white! [&>button]:shadow-[var(--shadow-cta)]! hover:[&>button]:bg-brand-hover!",
+);
+
+/**
+ * The one page masthead of the public directories and boards: eyebrow, display
+ * title, one lead (optionally opened by a live count), the page's actions, and
+ * tabs that tie sibling directories together. It sits directly on the page (no
+ * band, no dark panel) so the listing starts high on the screen.
+ *
+ * DirectoryHead (directory-kit) and OpeningsMasthead (jobs) are thin wrappers.
+ * The count must come from live rows only (countLive / countLiveRows with
+ * liveCountLead): a demonstration record is never a network statistic.
+ */
 export function DirectoryMasthead({
   micro,
   title,
   body,
+  count,
   children,
+  actionTone = "primary",
+  tabs,
+  rule = true,
+  className,
 }: Readonly<{
+  /** Eyebrow above the title. */
   micro: string;
-  title: string;
-  body: string;
+  title: ReactNode;
+  /** One honest lead, at most two lines on a phone. */
+  body?: ReactNode;
+  /** Live count that opens the lead, for example "12 open roles.". Leave out when unknown. */
+  count?: ReactNode;
+  /** The page's actions. */
   children?: ReactNode;
+  /**
+   * "primary" forces the action to the brand fill. "quiet" keeps whatever the
+   * page passed (an outline), for a signed-out visitor whose primary action is
+   * the directory's own search rather than publishing.
+   */
+  actionTone?: "primary" | "quiet";
+  /** Tabs or a switch under the head (DirectoryTabs). They carry the bottom rule. */
+  tabs?: ReactNode;
+  /** Hairline under the head when there are no tabs. On by default. */
+  rule?: boolean;
+  className?: string;
 }>) {
+  const lead = count || body;
   return (
-    <section className="relative mb-5 overflow-hidden rounded-[20px] bg-[#0b1224] px-5 py-7 text-white shadow-[0_24px_60px_-36px_rgba(11,18,36,0.9)] sm:mb-6 sm:px-8 sm:py-8">
+    <header className={cn("mb-4 min-w-0 sm:mb-5", className)}>
       <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(36,55,212,0.5),transparent_58%)]"
-        aria-hidden
-      />
-      <div className="relative">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-white/55">{micro}</p>
-        <h1 className="mt-2 max-w-3xl font-display text-[clamp(1.9rem,3.6vw,2.85rem)] font-medium leading-[1.02] tracking-[-0.035em] text-white">
-          {title}
-        </h1>
-        <p className="mt-3 max-w-xl text-[15px] leading-7 text-white/72">{body}</p>
-        {children ? <div className="mt-5">{children}</div> : null}
+        className={cn(
+          "flex min-w-0 flex-col gap-3.5 sm:flex-row sm:items-end sm:justify-between sm:gap-6",
+          rule && !tabs ? "border-b border-border pb-4 sm:pb-5" : "",
+        )}
+      >
+        <div className="min-w-0">
+          <p className={MASTHEAD_EYEBROW}>{micro}</p>
+          <h1 className={cn(MASTHEAD_TITLE, "mt-1.5")}>{title}</h1>
+          {lead ? (
+            <p className={MASTHEAD_BODY}>
+              {count ? <span className={MASTHEAD_COUNT}>{count}</span> : null}
+              {count && body ? " " : null}
+              {body}
+            </p>
+          ) : null}
+        </div>
+        {children ? <div className={actionTone === "quiet" ? MASTHEAD_ACTION_LAYOUT : MASTHEAD_ACTION}>{children}</div> : null}
       </div>
-    </section>
+      {tabs}
+    </header>
   );
 }

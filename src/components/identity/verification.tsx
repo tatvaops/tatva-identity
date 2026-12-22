@@ -8,8 +8,9 @@ import {
   ShieldCheck,
   Shield,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { AVAILABILITY_COPY } from "@/lib/domain/availability";
+import { AVAILABILITY_COPY, isOpenToWork } from "@/lib/domain/availability";
 import type { AvailabilityStatus } from "@/lib/types/identity";
 import type { VerificationFlag } from "@/lib/domain/verification";
 import { cn } from "@/lib/utils";
@@ -43,7 +44,15 @@ export function VerificationBadge({
           )}
         >
           <Icon className="size-3" aria-hidden />
-          {compact ? <span className="sr-only">{flag.label}. </span> : flag.label}
+          {/* Compact: icon only on phones (the label stays in the accessible name), labelled from sm up. */}
+          {compact ? (
+            <>
+              <span className="sr-only sm:not-sr-only">{flag.label}</span>
+              <span className="sr-only">. </span>
+            </>
+          ) : (
+            flag.label
+          )}
           <span className="sr-only">{flag.explanation}</span>
         </span>
       </TooltipTrigger>
@@ -60,32 +69,40 @@ export function VerificationTooltip({ flag }: { flag: VerificationFlag }) {
   return <VerificationBadge flag={flag} />;
 }
 
+/**
+ * Status dot per availability. Availability is never green (green means a completed
+ * check) and never amber (amber means a warning): open states are brand, "available
+ * immediately" adds a halo, "engaged" is a hollow brand ring, the rest are grey.
+ */
+const AVAILABILITY_DOT: Record<AvailabilityStatus, string> = {
+  open_to_opportunities: "bg-brand",
+  open_to_jobs: "bg-brand",
+  open_to_gigs: "bg-brand",
+  available_immediately: "bg-brand ring-[3px] ring-brand/20",
+  engaged: "bg-transparent ring-[1.5px] ring-inset ring-brand",
+  not_looking: "bg-[color-mix(in_srgb,var(--foreground)_32%,white)]",
+  on_leave: "bg-transparent ring-[1.5px] ring-inset ring-[color-mix(in_srgb,var(--foreground)_38%,white)]",
+};
+
 export function AvailabilityBadge({
   status,
   labeled = false,
+  size,
 }: {
   status: string;
   labeled?: boolean;
+  /** Badge size: "sm" (20px, the default) for cards and rows, "md" (24px) beside header chips. */
+  size?: "sm" | "md";
 }) {
-  const copy = AVAILABILITY_COPY[status as AvailabilityStatus] ?? AVAILABILITY_COPY.not_looking;
-  const tone: Record<string, string> = {
-    not_looking: "bg-surface-muted text-text-secondary",
-    open_to_opportunities: "bg-secondary text-brand",
-    open_to_jobs: "bg-secondary text-brand",
-    open_to_gigs: "bg-[#ecf8f3] text-success",
-    available_immediately: "bg-[#ecf8f3] text-success",
-    engaged: "bg-[#fbf3e8] text-warning",
-    on_leave: "bg-surface-muted text-text-secondary",
-  };
+  const known: AvailabilityStatus = Object.prototype.hasOwnProperty.call(AVAILABILITY_COPY, status)
+    ? (status as AvailabilityStatus)
+    : "not_looking";
+  const copy = AVAILABILITY_COPY[known];
+  const active = isOpenToWork(known) || known === "engaged";
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-sm px-1.5 py-0.5 text-[11px] font-medium",
-        tone[status] ?? tone.not_looking,
-      )}
-      title={copy.hint}
-    >
+    <Badge variant={active ? "brand" : "neutral"} size={size} className="gap-1.5" title={copy.hint}>
+      <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", AVAILABILITY_DOT[known])} />
       {labeled ? `Availability: ${copy.label}` : copy.label}
-    </span>
+    </Badge>
   );
 }

@@ -8,10 +8,10 @@ export function SkeletonPulse({ className }: Readonly<{ className?: string }>) {
 export function DirectoryRowSkeleton() {
   return (
     <div
-      className="flex min-h-[3.75rem] items-center gap-2.5 px-3 py-2.5 sm:min-h-[4.25rem] sm:gap-3.5 sm:px-4 sm:py-3.5"
+      className="flex min-h-16 items-center gap-3 px-3.5 py-3 sm:gap-3.5 sm:px-4 sm:py-3.5"
       aria-hidden
     >
-      <SkeletonPulse className="size-9 shrink-0 rounded-md sm:size-10" />
+      <SkeletonPulse className="size-11 shrink-0 rounded-lg" />
       <div className="min-w-0 flex-1 space-y-1.5 sm:space-y-2">
         <SkeletonPulse className="h-3.5 w-2/5 sm:h-4" />
         <SkeletonPulse className="h-3 w-3/5" />
@@ -85,18 +85,42 @@ export function JobSkeleton() {
   return <DirectoryRowSkeleton />;
 }
 
+/** One feed post placeholder: avatar, name and time, two body lines and a media block. */
+function FeedPostSkeleton() {
+  return (
+    <div className="surface-card p-4 sm:p-5" aria-hidden>
+      <div className="flex items-start gap-3">
+        <SkeletonPulse className="size-11 shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+          <SkeletonPulse className="h-4 w-2/5" />
+          <SkeletonPulse className="h-3 w-1/4" />
+        </div>
+      </div>
+      <div className="mt-3.5 space-y-2">
+        <SkeletonPulse className="h-3.5 w-full" />
+        <SkeletonPulse className="h-3.5 w-4/5" />
+      </div>
+      <SkeletonPulse className="mt-3.5 aspect-[4/3] w-full rounded-lg sm:aspect-[16/10]" />
+    </div>
+  );
+}
+
+/** The feed column while it loads: the title, the composer row and two post cards. */
 export function FeedSkeleton() {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading feed">
-      <SkeletonPulse className="h-14 w-full rounded-lg" />
-      <div className="overflow-hidden rounded-lg border border-border bg-white">
-        <DirectoryRowSkeleton />
-        <div className="border-t border-border">
-          <DirectoryRowSkeleton />
+    <div className="mx-auto w-full min-w-0 max-w-[640px]" aria-busy="true" aria-label="Loading feed">
+      <div className="flex min-h-12 items-center pb-3 sm:pb-4" aria-hidden>
+        <SkeletonPulse className="h-8 w-24" />
+      </div>
+      <div className="space-y-3 sm:space-y-3.5">
+        <div className="surface-card p-3 sm:p-4" aria-hidden>
+          <div className="flex items-center gap-3">
+            <SkeletonPulse className="size-11 shrink-0 rounded-full" />
+            <SkeletonPulse className="h-11 min-w-0 flex-1 rounded-full" />
+          </div>
         </div>
-        <div className="border-t border-border">
-          <DirectoryRowSkeleton />
-        </div>
+        <FeedPostSkeleton />
+        <FeedPostSkeleton />
       </div>
     </div>
   );
@@ -157,7 +181,7 @@ export function TableSkeleton({ rows = 8 }: { rows?: number }) {
 export function DirectorySkeleton({ rows = 8 }: Readonly<{ rows?: number }>) {
   return (
     <div
-      className="overflow-hidden rounded-lg border border-border bg-white"
+      className="overflow-hidden rounded-xl border border-border bg-white shadow-[var(--shadow-card)]"
       aria-busy="true"
       aria-label="Loading directory"
     >
@@ -222,13 +246,38 @@ export function ProjectGallerySkeleton() {
   );
 }
 
+/** Mirrors the compact page masthead: eyebrow, display title, one line, optional action. */
+export function MastheadSkeleton({ action }: Readonly<{ action?: boolean }>) {
+  return (
+    <div className="flex flex-col gap-3.5 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between sm:pb-5" aria-hidden>
+      <div className="min-w-0 flex-1 space-y-2.5">
+        <SkeletonPulse className="h-3 w-24" />
+        <SkeletonPulse className="h-8 w-56 max-w-full sm:h-10 sm:w-80" />
+        <SkeletonPulse className="h-4 w-full max-w-md" />
+      </div>
+      {action ? <SkeletonPulse className="h-11 w-40 rounded-full sm:h-10" /> : null}
+    </div>
+  );
+}
+
+/** Neutral route-level fallback: masthead, toolbar and a dense list. Fits any network page. */
+export function PageSkeleton() {
+  return (
+    <div className="space-y-4 sm:space-y-5" aria-busy="true" aria-label="Loading page">
+      <MastheadSkeleton />
+      <div className="flex gap-2">
+        <SkeletonPulse className="h-11 min-w-0 flex-1 rounded-full sm:h-10 sm:max-w-sm" />
+        <SkeletonPulse className="h-11 w-28 rounded-full sm:h-10" />
+      </div>
+      <DirectorySkeleton rows={6} />
+    </div>
+  );
+}
+
 export function DirectoryPageSkeleton({ action }: Readonly<{ action?: boolean }>) {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="Loading page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SkeletonPulse className="h-7 w-36" />
-        {action ? <SkeletonPulse className="h-11 w-44 sm:h-10" /> : null}
-      </div>
+      <MastheadSkeleton action={action} />
       <FilteredDirectorySkeleton />
     </div>
   );

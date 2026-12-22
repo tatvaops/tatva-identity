@@ -4,6 +4,7 @@ import { createAnonSupabase } from "@/lib/supabase/anon";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { getAuthContext, itemFail, itemMissing,
   itemOk, listFail, listOk, unconfiguredItem, unconfiguredList, type ItemResult, type ListResult } from "@/lib/data/query";
+import { recoverFailedRead, throwOnFailedRead } from "@/lib/data/list-guards";
 import { mapOrganisation, mapPublicProfile, ORGANISATION_GRANTED_COLUMNS, ORGANISATION_SAFE_COLUMNS } from "@/lib/data/mappers";
 import { trackEvent } from "@/lib/actions/notify";
 import { listPublicProfiles } from "@/lib/data/network";
@@ -24,6 +25,7 @@ import {
   type PerformanceRow,
   type ReviewRatingRow,
 } from "@/lib/data/brand-evidence";
+import { completedCheck, isDemoRecordId } from "@/lib/domain/demo";
 import type { ForumEntityType } from "@/lib/domain/forum";
 
 export type IdentitiBrand = Organisation & {
@@ -89,6 +91,12 @@ async function loadReviewStats(
   return summariseBrandReviews(rows);
 }
 
+/** Rating fields for a brand. A demonstration brand has no customers, so it never shows a rating. */
+function brandReviewFields(brandId: string, stats: BrandReviewStats | undefined) {
+  const real = isDemoRecordId(brandId) ? NO_REVIEW_STATS : (stats ?? NO_REVIEW_STATS);
+  return { averageRating: real.averageRating, verifiedReviewCount: real.reviewCount };
+}
+
 function mapBrand(row: Record<string, unknown>, viewerId?: string | null, reviews: BrandReviewStats = NO_REVIEW_STATS): IdentitiBrand {
   const base = mapOrganisation(row as Parameters<typeof mapOrganisation>[0], viewerId);
   return {
@@ -96,8 +104,8 @@ function mapBrand(row: Record<string, unknown>, viewerId?: string | null, review
     passportKind: base.passportKind,
     legalEntityName: (row.legal_entity_name as string | null) ?? null,
     gstin: null,
-    gstVerified: Boolean(row.gst_verified),
-    kycVerified: Boolean(row.kyc_verified),
+    gstVerified: completedCheck(base.id, row.gst_verified),
+    kycVerified: completedCheck(base.id, row.kyc_verified),
     typicalValueMinInr: (row.typical_value_min_inr as number | null) ?? null,
     typicalValueMaxInr: (row.typical_value_max_inr as number | null) ?? null,
     deliverySlots: (row.delivery_slots as number | null) ?? null,
@@ -108,8 +116,7 @@ function mapBrand(row: Record<string, unknown>, viewerId?: string | null, review
     capabilityChips: (row.capability_chips as string[]) ?? [],
     categoryLabel: (row.category_label as string | null) ?? null,
     servingRegions: (row.serving_regions as string | null) ?? null,
-    averageRating: reviews.averageRating,
-    verifiedReviewCount: reviews.reviewCount,
+    ...brandReviewFields(base.id, reviews),
   };
 }
 
@@ -159,25 +166,33 @@ export async function listIdentitiBrands(
   return fetchIdentitiBrands(kind, options);
 }
 
-/** Cached full directory for anonymous visitors (revalidated on admin publish). */
+/**
+ * Cached full directory for anonymous visitors (revalidated on admin publish).
+ * A failed read is thrown through the cache and turned back into a failed list
+ * outside it, so one transient database error is never stored and replayed for
+ * the whole revalidate window. fetchIdentitiBrands returns either rows or an
+ * error, never both, so nothing usable is discarded.
+ */
 export function getCachedIdentitiBrands(kind: "service_brand" | "product_brand"): Promise<ListResult<IdentitiBrand>> {
-  return unstable_cache(
-    async (): Promise<ListResult<IdentitiBrand>> => {
-      const supabase = createAnonSupabase();
-      if (!supabase) return unconfiguredList<IdentitiBrand>();
-      return fetchIdentitiBrands(kind, {}, null, supabase);
-    },
-    ["identiti-brands", kind],
-    {
-      revalidate: PUBLIC_BRAND_CACHE_REVALIDATE,
-      tags: [`identiti-brands-${kind}`],
-    },
-  )();
+  return recoverFailedRead(
+    unstable_cache(
+      throwOnFailedRead(async (): Promise<ListResult<IdentitiBrand>> => {
+        const supabase = createAnonSupabase();
+        if (!supabase) return unconfiguredList<IdentitiBrand>();
+        return fetchIdentitiBrands(kind, {}, null, supabase);
+      }),
+      ["identiti-brands", kind],
+      {
+        revalidate: PUBLIC_BRAND_CACHE_REVALIDATE,
+        tags: [`identiti-brands-${kind}`],
+      },
+    )(),
+    () => listFail<IdentitiBrand>(),
+  );
 }
 
 function withReviewStats(brand: IdentitiBrand, stats: BrandReviewStats | undefined): IdentitiBrand {
-  const resolved = stats ?? NO_REVIEW_STATS;
-  return { ...brand, averageRating: resolved.averageRating, verifiedReviewCount: resolved.reviewCount };
+  return { ...brand, ...brandReviewFields(brand.id, stats) };
 }
 
 export async function getIdentitiBrand(slug: string): Promise<ItemResult<IdentitiBrand>> {
@@ -226,8 +241,8 @@ function mapProject(row: {
     summary: row.summary,
     qcNotes: row.qc_notes,
     testimonial: row.testimonial,
-    customerVerified: Boolean(row.customer_verified),
-    verified: Boolean(row.verified),
+    customerVerified: completedCheck(row.id, row.customer_verified),
+    verified: completedCheck(row.id, row.verified),
   };
 }
 
@@ -241,58 +256,86 @@ export async function listFeaturedProjects(limit = 8): Promise<IdentitiProject[]
     .from("network_projects")
     .select(PROJECT_COLUMNS)
     .not("cover_image_url", "is", null)
+    .order("verified", { ascending: false })
+    .order("created_at", { ascending: false })
     .order("name")
     .limit(limit);
   return (data ?? []).map(mapProject);
 }
 
-export async function listIdentitiProjects(organisationId: string): Promise<IdentitiProject[]> {
+/**
+ * Projects that name the organisation as client or main contractor. A failed read is
+ * reported in `meta`, so a brand page never shows "no projects" for a read that did not complete.
+ */
+export async function listIdentitiProjects(organisationId: string): Promise<ListResult<IdentitiProject>> {
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data } = await supabase
+  if (!supabase) return unconfiguredList();
+  const { data, error } = await supabase
     .from("network_projects")
     .select(PROJECT_COLUMNS)
     .or(`client_organisation_id.eq.${organisationId},main_contractor_id.eq.${organisationId}`);
-  return (data ?? []).map(mapProject);
+  if (error) return listFail(error.message);
+  return listOk((data ?? []).map(mapProject));
 }
 
-export async function listIdentitiProjectsForProfile(profileId: string): Promise<IdentitiProject[]> {
+/**
+ * Projects a person opted in to. Either read failing is reported as a failed list, so a
+ * person page never shows "no projects" for a read that did not complete.
+ */
+export async function listIdentitiProjectsForProfile(profileId: string): Promise<ListResult<IdentitiProject>> {
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data: links } = await supabase.from("project_contributors").select("project_id").eq("profile_id", profileId).eq("opted_in", true);
-  const ids = (links ?? []).map((row) => row.project_id).filter(Boolean);
-  if (ids.length === 0) return [];
-  const { data } = await supabase.from("network_projects").select(PROJECT_COLUMNS).in("id", ids);
-  return (data ?? []).map(mapProject);
+  if (!supabase) return unconfiguredList();
+  const links = await supabase.from("project_contributors").select("project_id").eq("profile_id", profileId).eq("opted_in", true);
+  if (links.error) return listFail(links.error.message);
+  const ids = (links.data ?? []).map((row) => row.project_id).filter(Boolean);
+  if (ids.length === 0) return listOk([]);
+  const projects = await supabase.from("network_projects").select(PROJECT_COLUMNS).in("id", ids);
+  if (projects.error) return listFail(projects.error.message);
+  return listOk((projects.data ?? []).map(mapProject));
 }
 
-/** Delivery figures with who stands behind them (self-declared, operator-entered or verified). */
-export async function getBrandPerformance(organisationId: string): Promise<BrandPerformance | null> {
+/**
+ * Delivery figures with who stands behind them (self-declared, operator-entered or verified).
+ * `data` is null when no figures are recorded; a failed read is reported in `meta` instead.
+ * A demonstration brand never delivered anything, so its seeded figures are not shown.
+ */
+export async function getBrandPerformance(organisationId: string): Promise<ItemResult<BrandPerformance>> {
+  if (isDemoRecordId(organisationId)) return itemMissing();
   const supabase = await createServerSupabase();
-  if (!supabase) return null;
-  const { data } = await supabase
+  if (!supabase) return unconfiguredItem();
+  const { data, error } = await supabase
     .from("organisation_performance")
     .select("on_time_pct, quality_rating, completed_projects, ongoing_projects, verification_state")
     .eq("organisation_id", organisationId)
     .maybeSingle();
-  return presentBrandPerformance(data as PerformanceRow | null);
+  if (error) return itemFail(error.message);
+  return itemOk(presentBrandPerformance(data as PerformanceRow | null));
 }
 
-export async function listBrandStrengths(organisationId: string): Promise<BrandStrength[]> {
+export async function listBrandStrengths(organisationId: string): Promise<ListResult<BrandStrength>> {
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
+  if (!supabase) return unconfiguredList();
   // "*" keeps this working before and after operator_entered exists.
-  const { data } = await supabase.from("organisation_strengths").select("*").eq("organisation_id", organisationId);
-  return (data ?? []).map((row) =>
-    presentBrandStrength(row as { id: string; title: string; metric_label?: string | null; body?: string | null; operator_entered?: boolean | null }),
+  const { data, error } = await supabase.from("organisation_strengths").select("*").eq("organisation_id", organisationId);
+  if (error) return listFail(error.message);
+  return listOk(
+    (data ?? []).map((row) =>
+      presentBrandStrength(row as { id: string; title: string; metric_label?: string | null; body?: string | null; operator_entered?: boolean | null }),
+    ),
   );
 }
 
-export async function listBrandVideos(organisationId: string) {
+export type BrandVideoRow = { id: string; kind: string | null; title: string; youtube_url: string; duration_label: string | null };
+
+export async function listBrandVideos(organisationId: string): Promise<ListResult<BrandVideoRow>> {
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data } = await supabase.from("organisation_videos").select("id, kind, title, youtube_url, duration_label").eq("organisation_id", organisationId);
-  return data ?? [];
+  if (!supabase) return unconfiguredList();
+  const { data, error } = await supabase
+    .from("organisation_videos")
+    .select("id, kind, title, youtube_url, duration_label")
+    .eq("organisation_id", organisationId);
+  if (error) return listFail(error.message);
+  return listOk((data ?? []) as BrandVideoRow[]);
 }
 
 /**
@@ -315,6 +358,8 @@ export async function getBrandAi(organisationId: string): Promise<BrandReviewPul
     supabase.from("organisations").select("passport_kind").eq("id", organisationId).maybeSingle(),
   ]);
   const fallback: AiReviewSource = organisation.data?.passport_kind === "product_brand" ? "google_reviews" : "vantage_forum";
+  // A failed read must not be reported as "not enough sources".
+  if (settings.error || review.error) return { state: "unavailable", sourceLabel: aiReviewSourceLabel(fallback) };
   return presentBrandReviewPulse(
     (review.data as AiReviewRow | null) ?? null,
     (settings.data as AiReviewSettingsRow | null) ?? null,
@@ -322,18 +367,47 @@ export async function getBrandAi(organisationId: string): Promise<BrandReviewPul
   );
 }
 
-export async function listBrandProducts(organisationId: string) {
+/** A brand_products row as the public pages read it. */
+export type BrandProductRow = {
+  id: string;
+  slug: string;
+  name: string;
+  organisation_id: string;
+  application_family: string;
+  category: string | null;
+  description: string | null;
+  indicative_price_label: string | null;
+  photo_url: string | null;
+  youtube_url: string | null;
+  warranty_label: string | null;
+  unit_label: string | null;
+  availability: string;
+};
+
+/** A brand's catalogue. A failed read is reported in `meta`, never returned as "no products". */
+export async function listBrandProducts(organisationId: string): Promise<ListResult<BrandProductRow>> {
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data } = await supabase.from("brand_products").select("*").eq("organisation_id", organisationId).order("name");
-  return data ?? [];
+  if (!supabase) return unconfiguredList();
+  const { data, error } = await supabase.from("brand_products").select("*").eq("organisation_id", organisationId).order("name");
+  if (error) return listFail(error.message);
+  return listOk((data ?? []) as BrandProductRow[]);
 }
 
-export async function getBrandProduct(organisationId: string, productSlug: string) {
+/**
+ * One product by slug. `data` is null with an empty `meta` when the product does not
+ * exist; a failed read sets `meta.error`, so the page can tell a 404 from an outage.
+ */
+export async function getBrandProduct(organisationId: string, productSlug: string): Promise<ItemResult<BrandProductRow>> {
   const supabase = await createServerSupabase();
-  if (!supabase) return null;
-  const { data } = await supabase.from("brand_products").select("*").eq("organisation_id", organisationId).eq("slug", productSlug).maybeSingle();
-  return data;
+  if (!supabase) return unconfiguredItem();
+  const { data, error } = await supabase
+    .from("brand_products")
+    .select("*")
+    .eq("organisation_id", organisationId)
+    .eq("slug", productSlug)
+    .maybeSingle();
+  if (error) return itemFail(error.message);
+  return data ? itemOk(data as BrandProductRow) : itemMissing();
 }
 
 export async function listProfessionals(
@@ -362,48 +436,72 @@ export async function listGigWorkers(
   }));
 }
 
-export async function listBrandPeople(organisationId: string): Promise<PublicProfile[]> {
+/**
+ * People who opted in to being shown on projects that name the organisation as client or
+ * main contractor. Not filtered by verification and not linked to any product: the pages
+ * must describe them as people on those projects, nothing more. Any of the three reads
+ * failing is reported as a failed list.
+ */
+export async function listBrandPeople(organisationId: string): Promise<ListResult<PublicProfile>> {
   const projects = await listIdentitiProjects(organisationId);
-  const ids = projects.map((project) => project.id);
-  if (ids.length === 0) return [];
+  if (projects.meta.error) return listFail(projects.meta.error);
+  const ids = projects.data.map((project) => project.id);
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data: links } = await supabase.from("project_contributors").select("profile_id").in("project_id", ids).eq("opted_in", true);
-  const profileIds = [...new Set((links ?? []).map((row) => row.profile_id).filter(Boolean))];
-  if (profileIds.length === 0) return [];
-  const { data } = await supabase.from("public_profiles").select("*").in("id", profileIds);
-  return (data ?? []).map(mapPublicProfile);
+  if (!supabase) return unconfiguredList();
+  if (ids.length === 0) return listOk([]);
+  const links = await supabase.from("project_contributors").select("profile_id").in("project_id", ids).eq("opted_in", true);
+  if (links.error) return listFail(links.error.message);
+  const profileIds = [...new Set((links.data ?? []).map((row) => row.profile_id).filter(Boolean))];
+  if (profileIds.length === 0) return listOk([]);
+  const people = await supabase.from("public_profiles").select("*").in("id", profileIds);
+  if (people.error) return listFail(people.error.message);
+  return listOk((people.data ?? []).map(mapPublicProfile));
 }
 
+export type ProjectProductUse = {
+  id: string;
+  application: string | null;
+  location: string | null;
+  endorsement: string | null;
+  verified: boolean;
+  product: { id: string; slug: string; name: string; organisation_id: string } | null;
+  brand: IdentitiBrand | null;
+};
+
+/** Products tagged on a project. A failed read is reported, never returned as "no products". */
 export async function listProductUsesForProject(projectId: string) {
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data } = await supabase
+  if (!supabase) return unconfiguredList<ProjectProductUse>();
+  const { data, error } = await supabase
     .from("product_project_uses")
     .select("id, application, location, endorsement, verified, product_id, project_id")
     .eq("project_id", projectId);
+  if (error) return listFail<ProjectProductUse>(error.message);
   const productIds = [...new Set((data ?? []).map((row) => row.product_id).filter(Boolean))];
-  if (productIds.length === 0) return [];
+  if (productIds.length === 0) return listOk<ProjectProductUse>([]);
   const products = await supabase.from("brand_products").select("*").in("id", productIds);
+  if (products.error) return listFail<ProjectProductUse>(products.error.message);
   const orgIds = [...new Set((products.data ?? []).map((row) => row.organisation_id).filter(Boolean))];
   const brands = orgIds.length
     ? await Promise.all(orgIds.map((id) => getIdentitiBrandById(id)))
     : [];
   const brandById = new Map(brands.filter(Boolean).map((brand) => [brand!.id, brand!]));
-  const productById = new Map((products.data ?? []).map((product) => [product.id, product]));
-  return (data ?? []).map((row) => {
-    const product = productById.get(row.product_id) ?? null;
-    const brand = product ? brandById.get(product.organisation_id) ?? null : null;
-    return {
-      id: row.id,
-      application: row.application as string | null,
-      location: row.location as string | null,
-      endorsement: row.endorsement as string | null,
-      verified: Boolean(row.verified),
-      product,
-      brand,
-    };
-  });
+  const productById = new Map((products.data ?? []).map((product) => [product.id, product as NonNullable<ProjectProductUse["product"]>]));
+  return listOk<ProjectProductUse>(
+    (data ?? []).map((row) => {
+      const product = productById.get(row.product_id) ?? null;
+      const brand = product ? brandById.get(product.organisation_id) ?? null : null;
+      return {
+        id: row.id,
+        application: row.application as string | null,
+        location: row.location as string | null,
+        endorsement: row.endorsement as string | null,
+        verified: completedCheck(projectId, row.verified),
+        product,
+        brand,
+      };
+    }),
+  );
 }
 
 export async function listAllBrandProducts() {
@@ -413,36 +511,64 @@ export async function listAllBrandProducts() {
   return data ?? [];
 }
 
-export async function listProductProjectUses(organisationId: string) {
+export type BrandProductUse = {
+  id: string;
+  application: string | null;
+  location: string | null;
+  endorsement: string | null;
+  verified: boolean;
+  product: BrandProductRow | null;
+  project: IdentitiProject | null;
+};
+
+/**
+ * Recorded uses of a brand's products on projects (product_project_uses rows). The
+ * catalogue, the uses and the projects are three reads; any of them failing is reported
+ * as a failed list, never as "not used anywhere".
+ */
+export async function listProductProjectUses(organisationId: string): Promise<ListResult<BrandProductUse>> {
   const products = await listBrandProducts(organisationId);
-  const ids = products.map((product) => product.id);
-  if (ids.length === 0) return [];
+  if (products.meta.error) return listFail(products.meta.error);
   const supabase = await createServerSupabase();
-  if (!supabase) return [];
-  const { data } = await supabase
+  if (!supabase) return unconfiguredList();
+  const ids = products.data.map((product) => product.id);
+  if (ids.length === 0) return listOk([]);
+  const uses = await supabase
     .from("product_project_uses")
     .select("id, application, location, endorsement, verified, product_id, project_id")
     .in("product_id", ids);
-  const projectIds = [...new Set((data ?? []).map((row) => row.project_id).filter(Boolean))];
-  const projects = projectIds.length ? await supabase.from("network_projects").select(PROJECT_COLUMNS).in("id", projectIds) : { data: [] };
+  if (uses.error) return listFail(uses.error.message);
+  const projectIds = [...new Set((uses.data ?? []).map((row) => row.project_id).filter(Boolean))];
+  const projects = projectIds.length
+    ? await supabase.from("network_projects").select(PROJECT_COLUMNS).in("id", projectIds)
+    : { data: [], error: null };
+  if (projects.error) return listFail(projects.error.message);
   const byId = new Map((projects.data ?? []).map((row) => [row.id, mapProject(row)]));
-  const productById = new Map(products.map((product) => [product.id, product]));
-  return (data ?? []).map((row) => ({
-    id: row.id,
-    application: row.application as string | null,
-    location: row.location as string | null,
-    endorsement: row.endorsement as string | null,
-    verified: Boolean(row.verified),
-    product: productById.get(row.product_id) ?? null,
-    project: row.project_id ? byId.get(row.project_id) ?? null : null,
-  }));
+  const productById = new Map(products.data.map((product) => [product.id, product]));
+  return listOk(
+    (uses.data ?? []).map((row) => ({
+      id: row.id as string,
+      application: row.application as string | null,
+      location: row.location as string | null,
+      endorsement: row.endorsement as string | null,
+      verified: completedCheck(organisationId, row.verified),
+      product: productById.get(row.product_id) ?? null,
+      project: row.project_id ? byId.get(row.project_id) ?? null : null,
+    })),
+  );
 }
 
+/** One member's work photos. A failed read shows as no photos here; the page has no separate notice for it. */
 export async function listPortfolio(profileId: string) {
-  const grouped = await listPortfoliosForProfiles([profileId]);
-  return grouped[profileId] ?? [];
+  const grouped = await listPortfoliosForProfiles([profileId]).catch(() => null);
+  return grouped?.[profileId] ?? [];
 }
 
+/**
+ * Work photos grouped by profile. Throws when the read fails, so a caller can
+ * tell "photos could not be loaded" from "nobody has photos" (the gig worker
+ * directory catches it and says so).
+ */
 export async function listPortfoliosForProfiles(profileIds: string[]) {
   const supabase = await createServerSupabase();
   if (!supabase || profileIds.length === 0) return {} as Record<string, Array<{
@@ -458,11 +584,12 @@ export async function listPortfoliosForProfiles(profileIds: string[]) {
     brand_verified: boolean;
     project?: { slug: string; name: string } | null;
   }>>;
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("work_portfolio_items")
     .select("*")
     .in("profile_id", profileIds)
     .order("created_at", { ascending: false });
+  if (error) throw new Error(error.message);
   const projectIds = [...new Set((data ?? []).map((row) => row.project_id).filter(Boolean))];
   const projects = projectIds.length
     ? await supabase.from("network_projects").select("id, slug, name").in("id", projectIds)
@@ -484,6 +611,8 @@ export async function listPortfoliosForProfiles(profileIds: string[]) {
   for (const row of data ?? []) {
     const item = {
       ...row,
+      supervisor_verified: completedCheck(row.profile_id, row.supervisor_verified),
+      brand_verified: completedCheck(row.profile_id, row.brand_verified),
       project: row.project_id ? byId.get(row.project_id) ?? null : null,
     };
     (grouped[row.profile_id] ??= []).push(item);

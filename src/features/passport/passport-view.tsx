@@ -1,34 +1,52 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpRight, Lock, QrCode } from "lucide-react";
+import { Camera, Lock, PenLine, QrCode } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { PassportStrength, ProjectCard } from "@/components/cards/entity-cards";
+import { KeepCurrentInView } from "@/components/ui/keep-current-in-view";
+import { ProjectCard } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { CredentialCard } from "@/components/identity/credential-card";
 import { EmptyState } from "@/components/states/empty-state";
 import { ProfileSectionEdit } from "@/features/profile/profile-edit";
 import { AskRecommendationForm } from "@/features/profile/recommend-request";
 import { OwnerDeleteButton } from "@/components/identity/owner-delete-button";
+import { OwnerEntryActions } from "@/components/identity/owner-entry-actions";
 import { PhotoFrame } from "@/components/identity/media-photo";
+import { CoverBand, InitialsAvatar } from "@/components/identity/visuals";
+import { PassportRoleRow, PassportWorkPhotoCard, type PassportWorkPhoto } from "@/features/passport/passport-entries";
+import { PassportProgressCard } from "@/features/passport/passport-progress";
+import { isFeatureEnabled } from "@/lib/features/flags";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { PassportSharePanel } from "@/features/passport/passport-share-panel";
+import { CredentialExpiryAlerts, CredentialExpiryChip, PASSPORT_CREDENTIAL_EXPIRY_ALERTS_KEY } from "@/features/passport/credential-expiry-alerts";
+import { PASSPORT_VERIFICATION_TRACKER_KEY, VerificationTracker } from "@/features/passport/verification-tracker";
 import {
   removeCertification,
   removeEducation,
   removeEvidenceItem,
-  removeExperience,
-  removePortfolioItem,
   removeProfileService,
   removeSkill,
   removeSkillFact,
 } from "@/lib/actions/profile";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { calculatePassportStrength } from "@/lib/domain/passport-strength";
-import { passportNextActions } from "@/lib/domain/passport-next";
+import { passportEditHref } from "@/lib/domain/passport-links";
+import { publicHandleLabel } from "@/lib/domain/public-handle";
+import { isNamedProfile } from "@/lib/domain/unnamed-profile";
 import { CREDENTIAL_CATEGORIES } from "@/lib/domain/credentials";
 import { flagsFromEvidence, headerFlags, SKILL_LEVEL_LABEL } from "@/lib/domain/verification";
 import { resolvePassportSection } from "@/lib/domain/passport-workspace";
 import { evidenceTrustLabel } from "@/lib/domain/evidence";
 import { publicMediaUrl } from "@/lib/media/public-url";
+import {
+  editableCredential,
+  editableEducation,
+  editableService,
+  editableSkill,
+  editableSkillFact,
+} from "@/lib/data/profile-write";
+import type { OwnCheckRequest } from "@/lib/data/workspace";
 import type {
   EvidenceItem,
   Experience,
@@ -51,20 +69,42 @@ const SECTION_COPY: Record<string, { title: string; body: string }> = {
   education: { title: "Education", body: "Education and training records. Certifications can also live in Credentials." },
   references: { title: "References", body: "Written by people you have worked with." },
   availability: { title: "Availability", body: "What you are open to right now." },
-  evidence: { title: "Evidence", body: "Work photos and skill facts stay claimed until a supervisor or operator confirms them." },
+  evidence: { title: "Evidence", body: "Work photos and site skills stay claimed until a supervisor or operator confirms them." },
   documents: { title: "Documents", body: "Private files for verification. Never shown on your public passport." },
 };
 
-function SectionHead({ id, action }: { id: string; action?: ReactNode }) {
+/** Edit buttons beside a section title: outlined, and tall enough to tap on a phone. */
+const SECTION_BUTTON = { variant: "outline", className: "h-11 bg-white sm:h-8" } as const;
+
+const CHECK_LABEL: Record<string, string> = {
+  identity: "Identity check",
+  employment: "Employment check",
+  trade: "Trade check",
+  skill: "Skill check",
+  credential: "Credential check",
+  project: "Project check",
+};
+
+const CHECK_STATUS: Record<string, string> = {
+  pending: "Waiting for review",
+  approved: "Approved",
+  declined: "Not approved",
+};
+
+function formatDay(iso: string) {
+  return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
+}
+
+function SectionHead({ id, action, body }: { id: string; action?: ReactNode; body?: string }) {
   const copy = SECTION_COPY[id];
   if (!copy) return null;
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h2 className="type-section">{copy.title}</h2>
-        <p className="mt-1 text-sm leading-6 text-text-secondary">{copy.body}</p>
+        <p className="mt-1 text-sm leading-6 text-text-secondary">{body ?? copy.body}</p>
       </div>
-      {action ? <div className="flex flex-wrap items-center gap-1">{action}</div> : null}
+      {action ? <div className="flex flex-wrap items-center gap-2">{action}</div> : null}
     </div>
   );
 }
@@ -99,7 +139,7 @@ const SECTION_NAV = [
   ["documents", "Documents"],
 ] as const;
 
-export function PassportView({
+export async function PassportView({
   profile,
   section = "identity",
   experiences,
@@ -112,6 +152,12 @@ export function PassportView({
   facts = [],
   services = [],
   evidence = [],
+  documentCount = null,
+  checkRequests = [],
+  roleFooters,
+  photoFooters,
+  referencesExtra,
+  evidenceCopy,
 }: {
   profile: PublicProfile;
   section?: string;
@@ -121,24 +167,30 @@ export function PassportView({
   projects: NetworkProject[];
   recommendations: RecommendationRow[];
   education?: ProfileEducation[];
-  portfolio?: Array<{
-    id: string;
-    image_url: string;
-    caption: string | null;
-    work_category: string | null;
-    location: string | null;
-    supervisor_verified: boolean;
-    brand_verified: boolean;
-  }>;
+  portfolio?: PassportWorkPhoto[];
   facts?: Array<{
     id: string;
     skill_name: string;
     proficiency: string | null;
     years_experience: number | null;
     verified_projects: number;
+    /** Prefills the edit window, so saving it never drops the tools. */
+    tools_owned?: string[] | null;
   }>;
   services?: ProfileService[];
   evidence?: EvidenceItem[];
+  /** Files in the private vault, or null when the count could not be loaded. */
+  documentCount?: number | null;
+  /** Checks this person asked an operator for, newest first. */
+  checkRequests?: OwnCheckRequest[];
+  /** Mount point (work confirmations): drawn under a role's labels, keyed by experience id. */
+  roleFooters?: Readonly<Record<string, ReactNode>>;
+  /** Mount point (work confirmations): drawn under a work photo's labels, keyed by photo id. */
+  photoFooters?: Readonly<Record<string, ReactNode>>;
+  /** Mount point: after the references list ("Confirmations you gave"). */
+  referencesExtra?: ReactNode;
+  /** Evidence wording while work confirmations by link are live (header line and empty state). Left out: the usual wording. */
+  evidenceCopy?: { intro: string; empty: string };
 }) {
   const strength = calculatePassportStrength({
     identityVerified: profile.identityVerified,
@@ -147,49 +199,118 @@ export function PassportView({
     publicCredentialCount: certifications.length,
     projectCount: projects.length,
     recommendationCount: recommendations.length,
-    hasName: Boolean(profile.fullName.trim() && profile.fullName !== "New professional"),
+    hasName: isNamedProfile(profile.fullName),
     hasPhoto: Boolean(profile.avatarPath),
     hasHeadline: Boolean(profile.headline),
     hasLocation: Boolean(profile.city),
     experienceCount: experiences.length,
     educationCount: education.length,
-  });
-  const next = passportNextActions({
-    profile,
-    skillCount: skills.length,
-    projectCount: projects.length,
-    experienceCount: experiences.length,
-    credentialCount: certifications.length,
-    educationCount: education.length,
+    employerConfirmedCount: experiences.filter((e) => e.source === "organisation_verified").length,
   });
   const current = resolvePassportSection(section);
   const flags = headerFlags(flagsFromEvidence({ profile, skills, certifications, projects }));
+  const [expiryOn, trackerOn] = await Promise.all([
+    isFeatureEnabled(PASSPORT_CREDENTIAL_EXPIRY_ALERTS_KEY),
+    isFeatureEnabled(PASSPORT_VERIFICATION_TRACKER_KEY),
+  ]);
+  const now = new Date();
+  const publicPath = `/passport/${profile.handle}`;
+  // A generated signup handle (u-…) is an internal id: never printed, and nothing that prints it is offered.
+  const handleLabel = publicHandleLabel(profile.handle);
+  const pendingChecks = [...new Set(checkRequests.filter((request) => request.status === "pending").map((request) => request.kind))];
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <header className="flex flex-col gap-3 rounded-lg border border-border bg-white p-3.5 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
-        <div className="min-w-0">
-          <p className="type-micro flex items-center gap-1.5">
-            <Lock className="size-3" aria-hidden />
-            Private workspace
-          </p>
-          <h1 className="type-page mt-1.5 text-[1.65rem] sm:mt-2 sm:text-[2.05rem]">Professional passport</h1>
-          <p className="mt-1.5 text-sm leading-6 text-text-secondary">
-            Edit what goes on your passport. The public QR passport lives at{" "}
-            <Link
-              className="break-all font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-              href={`/passport/${profile.handle}`}
-            >
-              /passport/{profile.handle}
-            </Link>
-          </p>
-        </div>
-        <Button asChild variant="outline" className="h-11 shrink-0 sm:h-9">
-          <Link href={`/passport/${profile.handle}`}>
-            <QrCode aria-hidden />
-            View public passport
+      {/* Cover + avatar header: an intentional restyle of the workspace header with no
+          feature switch (real cover/avatar, or the branded CoverBand/InitialsAvatar fallback). */}
+      <header className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
+        <div className="relative">
+          <CoverBand tone="office" src={profile.coverPath} className="h-20 sm:h-24" />
+          <Link
+            href={passportEditHref("photo")}
+            className="absolute right-2.5 top-2.5 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-white/95 px-3 text-xs font-medium text-foreground shadow-sm transition-colors hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Camera className="size-3.5" aria-hidden />
+            {profile.coverPath ? "Change cover" : "Add a cover"}
           </Link>
-        </Button>
+        </div>
+        <div className="px-3.5 pb-3.5 sm:px-5 sm:pb-4">
+          <div className="-mt-8 flex flex-wrap items-end justify-between gap-3 sm:-mt-9">
+            <span className="relative shrink-0">
+              <InitialsAvatar
+                initials={initialsFromName(profile.fullName)}
+                hue={hueFromId(profile.id)}
+                size={84}
+                src={profile.avatarPath}
+                className="ring-4 ring-white shadow-sm"
+              />
+              <Link
+                href={passportEditHref("photo")}
+                aria-label={profile.avatarPath ? "Change your photograph" : "Add a photograph"}
+                className="absolute -bottom-1 -right-1 grid size-9 place-items-center rounded-full border border-border bg-white text-foreground shadow-sm transition-colors hover:border-brand/40 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Camera className="size-4" aria-hidden />
+              </Link>
+            </span>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Button asChild className="h-11 sm:h-9">
+                <Link href={passportEditHref("about")}>
+                  <PenLine aria-hidden />
+                  Edit details
+                </Link>
+              </Button>
+              <Button asChild variant="outline" className="h-11 bg-white sm:h-9">
+                <Link href={publicPath}>
+                  <QrCode aria-hidden />
+                  Public passport
+                </Link>
+              </Button>
+            </div>
+          </div>
+          <div className="mt-2.5 min-w-0">
+            <p className="type-micro flex items-center gap-1.5">
+              <Lock className="size-3" aria-hidden />
+              Private workspace
+            </p>
+            <h1 className="type-page mt-1 text-[1.65rem] sm:text-[2.05rem]">Professional passport</h1>
+            <p className="mt-1 text-sm leading-6 text-text-secondary">
+              <span className="font-medium text-foreground">{profile.fullName}</span>
+              {profile.headline ? <> · {profile.headline}</> : null}
+            </p>
+            <p className="mt-1 text-sm leading-6 text-text-secondary">
+              Edit what goes on your passport.{" "}
+              {handleLabel ? (
+                <>
+                  Your public QR passport is{" "}
+                  <Link
+                    className="break-all font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                    href={publicPath}
+                  >
+                    {handleLabel}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  You have not chosen your public link yet.{" "}
+                  <Link
+                    className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                    href="/settings#profile"
+                  >
+                    Choose your link
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+          {handleLabel ? (
+            <PassportSharePanel
+              path={publicPath}
+              name={profile.fullName}
+              showPrint={false}
+              className="mt-3 border-t border-border pt-3"
+            />
+          ) : null}
+        </div>
       </header>
       <nav
         aria-label="Passport sections"
@@ -213,31 +334,33 @@ export function PassportView({
             </li>
           ))}
         </ul>
+        <KeepCurrentInView current={current} />
       </nav>
       {current === "identity" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="identity" />
-          <PassportStrength completeness={strength.completeness} components={strength.components} />
-          {next.length > 0 ? (
-            <div>
-              <h3 className="type-micro mb-2">Recommended next</h3>
-              <DirectoryList>
-                {next.map((item) => (
-                  <DirectoryListItem key={item.id}>
-                    <div className="px-3 py-2.5 sm:px-4 sm:py-3.5">
-                      <Link
-                        href={item.href}
-                        className="inline-flex items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-                      >
-                        {item.title}
-                        <ArrowUpRight className="size-3.5" aria-hidden />
-                      </Link>
-                      <p className="mt-0.5 text-sm leading-6 text-muted-foreground">{item.why}</p>
-                    </div>
-                  </DirectoryListItem>
-                ))}
-              </DirectoryList>
-            </div>
+          <SectionHead
+            id="identity"
+            action={
+              <>
+                <ProfileSectionEdit {...SECTION_BUTTON} kind="about" label="Edit details" />
+                <ProfileSectionEdit {...SECTION_BUTTON} kind="photo" label="Change photos" />
+                <ProfileSectionEdit {...SECTION_BUTTON} kind="verification" label="Request a check" />
+              </>
+            }
+          />
+          {expiryOn ? <CredentialExpiryAlerts credentials={certifications} now={now} /> : null}
+          {/* One progress reading with its next step, the same one /passport shows with passport-me-layout on. */}
+          <PassportProgressCard strength={strength} />
+          {trackerOn ? (
+            <VerificationTracker
+              identityVerified={profile.identityVerified}
+              employmentVerified={profile.employmentVerified}
+              documentCount={documentCount}
+              experiences={experiences}
+              certifications={certifications}
+              skills={skills}
+              pendingChecks={pendingChecks}
+            />
           ) : null}
           <DirectoryList>
             <DirectoryListItem>
@@ -245,6 +368,9 @@ export function PassportView({
                 <h3 className="type-micro">Identity</h3>
                 <p className="type-card mt-1.5 break-words">{profile.fullName}</p>
                 <p className="mt-0.5 text-sm text-text-secondary">{profile.headline ?? "No headline yet"}</p>
+                <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm leading-6 text-text-secondary">
+                  {profile.about ?? "No summary yet. Two or three lines on the work you do is enough."}
+                </p>
                 {profile.languages.length > 0 || profile.specialisation ? (
                   <dl className="mt-2.5 space-y-1 border-t border-border pt-2.5 text-sm">
                     {profile.languages.length > 0 ? (
@@ -275,6 +401,19 @@ export function PassportView({
                     flags.map((flag) => <VerificationBadge key={flag.kind} flag={flag} />)
                   )}
                 </div>
+                {checkRequests.length > 0 ? (
+                  <ul aria-label="Checks you asked for" className="mt-3 space-y-1 border-t border-border pt-2.5 text-sm">
+                    {checkRequests.map((request) => (
+                      <li key={request.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                        <span className="text-foreground">{CHECK_LABEL[request.kind] ?? "Check"}</span>
+                        <span className="text-muted-foreground">
+                          {CHECK_STATUS[request.status] ?? "Asked"}, asked on {formatDay(request.createdAt)}
+                        </span>
+                        {request.note ? <p className="w-full break-words text-text-secondary">{request.note}</p> : null}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
             </DirectoryListItem>
           </DirectoryList>
@@ -282,28 +421,14 @@ export function PassportView({
       )}
       {current === "employment" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="employment" action={<ProfileSectionEdit kind="experience" label="Add experience" />} />
+          <SectionHead id="employment" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="experience" label="Add experience" />} />
           {experiences.length === 0 ? (
             <EmptyState title="No experience yet" body="Self-declared roles stay here. Employer-confirmed roles are labelled when verified." />
           ) : (
             <DirectoryList>
               {experiences.map((e) => (
                 <DirectoryListItem key={e.id}>
-                  <div className={ROW}>
-                    <div className="min-w-0 flex-1">
-                      <p className="type-card break-words">{e.title}</p>
-                      <p className="mt-0.5 text-sm text-text-secondary">{e.organisationNameText}</p>
-                      <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        {e.isCurrent ? <TrustLabel verified={false}>Current</TrustLabel> : null}
-                        <TrustLabel verified={e.source === "organisation_verified"}>
-                          {e.source === "organisation_verified" ? "Organisation verified" : "Self declared"}
-                        </TrustLabel>
-                      </div>
-                    </div>
-                    {e.source === "self_declared" ? (
-                      <OwnerDeleteButton onDelete={() => removeExperience({ id: e.id })} />
-                    ) : null}
-                  </div>
+                  <PassportRoleRow experience={e} now={now} footer={roleFooters?.[e.id]} />
                 </DirectoryListItem>
               ))}
             </DirectoryList>
@@ -312,7 +437,7 @@ export function PassportView({
       )}
       {current === "projects" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="projects" action={<ProfileSectionEdit kind="project" label="Add project" />} />
+          <SectionHead id="projects" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="project" label="Add project" />} />
           {projects.length === 0 ? (
             <EmptyState title="No projects yet" body="Opted-in project contributions appear here." />
           ) : (
@@ -328,7 +453,7 @@ export function PassportView({
       )}
       {current === "skills" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="skills" action={<ProfileSectionEdit kind="skill" label="Add skill" />} />
+          <SectionHead id="skills" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="skill" label="Add skill" />} />
           {skills.length === 0 ? (
             <EmptyState title="No skills yet" body="Verification levels are public; evidence files stay private." />
           ) : (
@@ -341,7 +466,11 @@ export function PassportView({
                       <p className="type-meta mt-0.5 text-muted-foreground">{SKILL_LEVEL_LABEL[s.verificationLevel]}</p>
                     </div>
                     {s.verificationLevel === "self_declared" ? (
-                      <OwnerDeleteButton onDelete={() => removeSkill({ id: s.id })} />
+                      <OwnerEntryActions
+                        name={s.skillName}
+                        edit={editableSkill(s)}
+                        onDelete={removeSkill.bind(null, { id: s.id })}
+                      />
                     ) : null}
                   </div>
                 </DirectoryListItem>
@@ -352,7 +481,7 @@ export function PassportView({
       )}
       {current === "services" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="services" action={<ProfileSectionEdit kind="service" label="Add service" />} />
+          <SectionHead id="services" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="service" label="Add service" />} />
           {services.length === 0 ? (
             <EmptyState title="No services listed" body="Add a service if clients should be able to request this work." />
           ) : (
@@ -369,7 +498,11 @@ export function PassportView({
                         <p className="type-meta mt-0.5 text-muted-foreground">{item.locations.join(", ")}</p>
                       ) : null}
                     </div>
-                    <OwnerDeleteButton onDelete={() => removeProfileService({ id: item.id })} />
+                    <OwnerEntryActions
+                      name={item.name}
+                      edit={editableService(item)}
+                      onDelete={removeProfileService.bind(null, { id: item.id })}
+                    />
                   </div>
                 </DirectoryListItem>
               ))}
@@ -379,7 +512,8 @@ export function PassportView({
       )}
       {current === "credentials" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="credentials" action={<ProfileSectionEdit kind="certification" label="Add credential" />} />
+          <SectionHead id="credentials" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="certification" label="Add credential" />} />
+          {expiryOn ? <CredentialExpiryAlerts credentials={certifications} now={now} linkToSection={false} /> : null}
           {certifications.length === 0 ? (
             <EmptyState title="No public credentials yet" body="Choose which credentials are visible on your public passport." />
           ) : (
@@ -392,11 +526,21 @@ export function PassportView({
                   <DirectoryList>
                     {items.map((c) => (
                       <DirectoryListItem key={c.id}>
-                        <div className="flex items-start gap-2 px-3.5 py-3 sm:px-4 sm:py-3.5">
-                          <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-start justify-end gap-2 px-3.5 py-3 sm:flex-nowrap sm:px-4 sm:py-3.5">
+                          <div className="min-w-0 flex-1 basis-56 sm:basis-0">
                             <CredentialCard credential={c} />
+                            {expiryOn && c.verificationState !== "revoked" ? (
+                              <div className="mt-1.5 empty:hidden">
+                                <CredentialExpiryChip expiryDate={c.expiryDate} now={now} />
+                              </div>
+                            ) : null}
                           </div>
-                          <OwnerDeleteButton onDelete={() => removeCertification({ id: c.id })} />
+                          {/* A credential someone checked or is checking keeps its words: Remove only. */}
+                          <OwnerEntryActions
+                            name={c.name}
+                            edit={editableCredential(c)}
+                            onDelete={removeCertification.bind(null, { id: c.id })}
+                          />
                         </div>
                       </DirectoryListItem>
                     ))}
@@ -409,7 +553,7 @@ export function PassportView({
       )}
       {current === "education" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="education" action={<ProfileSectionEdit kind="education" label="Add education" />} />
+          <SectionHead id="education" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="education" label="Add education" />} />
           {education.length === 0 ? (
             <EmptyState title="No education or training yet" body="Add an institution or course when it is relevant to your work." />
           ) : (
@@ -423,7 +567,11 @@ export function PassportView({
                         {[item.qualification, item.course, item.fieldOfStudy].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    <OwnerDeleteButton onDelete={() => removeEducation({ id: item.id })} />
+                    <OwnerEntryActions
+                      name={item.institution}
+                      edit={editableEducation(item)}
+                      onDelete={removeEducation.bind(null, { id: item.id })}
+                    />
                   </div>
                 </DirectoryListItem>
               ))}
@@ -462,6 +610,7 @@ export function PassportView({
               ))}
             </DirectoryList>
           )}
+          {referencesExtra}
           <div className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
             <AskRecommendationForm />
           </div>
@@ -469,7 +618,7 @@ export function PassportView({
       )}
       {current === "availability" && (
         <section className="space-y-3 sm:space-y-4">
-          <SectionHead id="availability" action={<ProfileSectionEdit kind="availability" label="Edit availability" />} />
+          <SectionHead id="availability" action={<ProfileSectionEdit {...SECTION_BUTTON} kind="availability" label="Edit availability" />} />
           <div className="rounded-lg border border-border bg-white px-3 py-2.5 sm:px-4 sm:py-3.5">
             <AvailabilityBadge status={profile.availabilityStatus} />
           </div>
@@ -479,18 +628,19 @@ export function PassportView({
         <section className="space-y-3 sm:space-y-4">
           <SectionHead
             id="evidence"
+            body={evidenceCopy?.intro}
             action={
               <>
-                <ProfileSectionEdit kind="evidence" label="Add work photo" />
-                <ProfileSectionEdit kind="skillFact" label="Add skill fact" />
-                <ProfileSectionEdit kind="service" label="Add service" />
+                <ProfileSectionEdit {...SECTION_BUTTON} kind="evidence" label="Add work photo" />
+                <ProfileSectionEdit {...SECTION_BUTTON} kind="skillFact" label="Add site skill" />
+                <ProfileSectionEdit {...SECTION_BUTTON} kind="service" label="Add service" />
               </>
             }
           />
           {portfolio.length === 0 && facts.length === 0 && evidence.length === 0 ? (
             <EmptyState
               title="Claimed evidence"
-              body="Photos and skill facts stay claimed until a supervisor or operator confirms them — never verified on their own."
+              body={evidenceCopy?.empty ?? "Photos and site skills stay claimed until a supervisor or operator confirms them — never verified on their own."}
             />
           ) : (
             <div className="space-y-4 sm:space-y-5">
@@ -498,30 +648,17 @@ export function PassportView({
                 <div>
                   <h3 className="type-micro mb-2">Work photos</h3>
                   <ul className="grid gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
-                    {portfolio.map((item) => {
-                      const verified = item.supervisor_verified || item.brand_verified;
-                      return (
-                        <li key={item.id} className="overflow-hidden rounded-lg border border-border bg-white">
-                          <PhotoFrame src={item.image_url} alt={item.caption ?? "Work photo"} className="aspect-[4/3] w-full" />
-                          <div className="flex items-start justify-between gap-2 p-3 sm:p-3.5">
-                            <div className="min-w-0">
-                              <p className="break-words text-sm font-semibold">{item.caption ?? item.work_category ?? "Work photo"}</p>
-                              {item.location ? <p className="text-xs text-muted-foreground">{item.location}</p> : null}
-                              <div className="mt-1.5 sm:mt-2">
-                                <TrustLabel verified={verified}>{verified ? "Verified" : "Claimed"}</TrustLabel>
-                              </div>
-                            </div>
-                            {!verified ? <OwnerDeleteButton onDelete={() => removePortfolioItem({ id: item.id })} /> : null}
-                          </div>
-                        </li>
-                      );
-                    })}
+                    {portfolio.map((item) => (
+                      <li key={item.id} className="min-w-0">
+                        <PassportWorkPhotoCard item={item} footer={photoFooters?.[item.id]} className="h-full" />
+                      </li>
+                    ))}
                   </ul>
                 </div>
               ) : null}
               {facts.length > 0 ? (
                 <div>
-                  <h3 className="type-micro mb-2">Skill facts</h3>
+                  <h3 className="type-micro mb-2">Site skills</h3>
                   <DirectoryList>
                     {facts.map((fact) => (
                       <DirectoryListItem key={fact.id}>
@@ -539,12 +676,16 @@ export function PassportView({
                               <TrustLabel verified={fact.verified_projects > 0}>
                                 {fact.verified_projects > 0
                                   ? `${fact.verified_projects} verified projects`
-                                  : "Claimed skill fact"}
+                                  : "Claimed"}
                               </TrustLabel>
                             </div>
                           </div>
                           {fact.verified_projects === 0 ? (
-                            <OwnerDeleteButton onDelete={() => removeSkillFact({ id: fact.id })} />
+                            <OwnerEntryActions
+                              name={fact.skill_name}
+                              edit={editableSkillFact(fact)}
+                              onDelete={removeSkillFact.bind(null, { id: fact.id })}
+                            />
                           ) : null}
                         </div>
                       </DirectoryListItem>
@@ -577,7 +718,10 @@ export function PassportView({
                               <p className="mt-1 text-xs leading-5 text-muted-foreground sm:mt-1.5">{trust.detail}</p>
                             </div>
                             {item.verificationState !== "verified" ? (
-                              <OwnerDeleteButton onDelete={() => removeEvidenceItem({ id: item.id })} />
+                              <OwnerDeleteButton
+                                name={item.note ?? "this evidence"}
+                                onDelete={removeEvidenceItem.bind(null, { id: item.id })}
+                              />
                             ) : null}
                           </div>
                         </li>

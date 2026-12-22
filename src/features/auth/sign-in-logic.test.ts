@@ -5,6 +5,7 @@ import {
   formatIndianMobile,
   normalisePhoneInput,
   sendOtpErrorKey,
+  signInReason,
   toIndianMobile,
   verifyOtpErrorKey,
 } from "@/features/auth/sign-in-logic";
@@ -75,12 +76,37 @@ describe("OTP error keys", () => {
     assert.equal(sendOtpErrorKey(429), "tooManyCodes");
     assert.equal(sendOtpErrorKey(500), "providerUnavailable");
     assert.equal(sendOtpErrorKey(503), "providerUnavailable");
+    assert.equal(sendOtpErrorKey(503, "signin_paused"), "paused");
+    assert.equal(sendOtpErrorKey(500, "signin_paused"), "providerUnavailable");
+    assert.equal(sendOtpErrorKey(403, "local_phone_not_listed"), "localPhoneNotListed");
+    assert.equal(sendOtpErrorKey(403), "providerUnavailable");
   });
 
   it("maps verify-otp statuses", () => {
     assert.equal(verifyOtpErrorKey(400), "invalidCode");
     assert.equal(verifyOtpErrorKey(401), "wrongOrExpired");
+    assert.equal(verifyOtpErrorKey(403, "local_phone_not_listed"), "localPhoneNotListed");
+    assert.equal(verifyOtpErrorKey(403), "wrongOrExpired");
     assert.equal(verifyOtpErrorKey(429), "tooManyAttempts");
     assert.equal(verifyOtpErrorKey(500), "verifyFailed");
+    assert.equal(verifyOtpErrorKey(503), "verifyFailed");
+    assert.equal(verifyOtpErrorKey(503, "signin_paused"), "paused");
+  });
+});
+
+describe("signInReason", () => {
+  it("names the private page the person asked for", () => {
+    assert.equal(signInReason("/notifications"), "notifications");
+    assert.equal(signInReason("/applications?status=open"), "applications");
+    assert.equal(signInReason("/messages/abc"), "messages");
+    assert.equal(signInReason("/saved#jobs"), "saved");
+  });
+
+  it("stays silent for every other return path", () => {
+    assert.equal(signInReason("/feed"), null);
+    assert.equal(signInReason("/jobs/123/applications"), null);
+    assert.equal(signInReason("/notifications-archive"), null);
+    assert.equal(signInReason(null), null);
+    assert.equal(signInReason(""), null);
   });
 });

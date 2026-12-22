@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { GIG_OCCUPATIONS, idListFilter, PROFESSIONAL_OCCUPATIONS } from "@/lib/data/network";
+import { GIG_OCCUPATIONS, gigTextFilter, idListFilter, OPEN_GIG_SEATS_FILTER, PROFESSIONAL_OCCUPATIONS } from "@/lib/data/network";
 import { isGigOccupation } from "@/lib/domain/identiti-routes";
 import type { OccupationMode } from "@/lib/types/identity";
 
@@ -31,5 +31,18 @@ describe("idListFilter", () => {
   it("drops anything that could change the filter and returns null when nothing is left", () => {
     assert.equal(idListFilter(["x),or(id.neq.0", ""]), null);
     assert.equal(idListFilter([]), null);
+  });
+});
+
+describe("gig list filters", () => {
+  it("free text matches the trade column as well as title, site and description", () => {
+    assert.equal(
+      gigTextFilter("mason"),
+      "title.ilike.%mason%,trade.ilike.%mason%,site_name.ilike.%mason%,description.ilike.%mason%",
+    );
+  });
+
+  it("open gigs are those with seats unstated or left", () => {
+    assert.equal(OPEN_GIG_SEATS_FILTER, "seats.is.null,seats.gt.0");
   });
 });

@@ -61,20 +61,22 @@
   --color-ops-link: var(--ops-link);
   --font-sans: var(--font-manrope), "Manrope", "Segoe UI", system-ui, sans-serif;
   --font-display: var(--font-newsreader), "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  /* One card radius (12px) across the product; controls sit a step below. */
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
   --spacing-page: 1.5rem;
 }
 
 :root {
-  /* Warm paper stage (Drawn2 cream-peach energy) */
-  --background: #f7f4ef;
+  /* Calm neutral paper: content and real imagery carry the colour, not the stage. */
+  --background: #f7f7f5;
   --foreground: #0f172a;
   --ink: #0b1224;
   --ink-soft: #161f36;
-  --paper: #f3efe9;
+  --paper: #f2f2ef;
   --peach: #ffe4d9;
   --card: #ffffff;
   --card-foreground: #0f172a;
@@ -85,9 +87,9 @@
   --primary-foreground: #ffffff;
   --secondary: #eef0fb;
   --secondary-foreground: #1a2bb8;
-  --muted: #f3efe9;
+  --muted: #f2f2ef;
   --muted-foreground: #4b5563;
-  --accent: #fff1ec;
+  --accent: #f1f3fb;
   --accent-foreground: #0f172a;
   --destructive: #be123c;
   --border: color-mix(in srgb, #0f172a 9%, white);
@@ -101,15 +103,15 @@
   --brand: #1f35d8;
   --brand-hover: #1829b4;
   --surface: #ffffff;
-  --surface-muted: #f3efe9;
+  --surface-muted: #f4f4f1;
   --surface-elevated: #ffffff;
   --text-secondary: #374151;
-  --shadow-xs: 0 1px 0 rgba(15, 23, 42, 0.04);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 8px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 10px 32px rgba(15, 23, 42, 0.08);
-  --shadow-card: 0 1px 0 rgba(15, 23, 42, 0.04), 0 8px 28px rgba(15, 23, 42, 0.06);
-  --shadow-float: 0 2px 4px rgba(15, 23, 42, 0.04), 0 18px 48px rgba(15, 23, 42, 0.1);
-  --shadow-cta: 0 0 0 1px color-mix(in srgb, var(--brand) 18%, transparent), 0 12px 40px -12px color-mix(in srgb, var(--brand) 42%, transparent);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 2px 4px rgba(15, 23, 42, 0.04), 0 10px 24px -10px rgba(15, 23, 42, 0.14);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px -8px rgba(15, 23, 42, 0.08);
+  --shadow-float: 0 2px 4px rgba(15, 23, 42, 0.04), 0 16px 40px -12px rgba(15, 23, 42, 0.16);
+  --shadow-cta: 0 1px 2px color-mix(in srgb, var(--brand) 30%, transparent), 0 6px 16px -8px color-mix(in srgb, var(--brand) 45%, transparent);
   --grid-line: rgba(255, 255, 255, 0.06);
   --page-grid-line: color-mix(in srgb, var(--brand) 3.5%, transparent);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -152,13 +154,15 @@
     text-rendering: optimizeLegibility;
     letter-spacing: -0.011em;
     background-color: var(--background);
-    /* Drawn2-style warm stage: cream → peach with navy wash */
-    background-image:
-      radial-gradient(ellipse 80% 55% at 0% -8%, color-mix(in srgb, var(--brand) 11%, transparent), transparent 58%),
-      radial-gradient(ellipse 70% 50% at 100% 0%, color-mix(in srgb, #ff8a5c 16%, transparent), transparent 55%),
-      radial-gradient(ellipse 55% 40% at 70% 100%, color-mix(in srgb, #ffe4d9 70%, transparent), transparent 60%),
-      linear-gradient(165deg, #f9fafb 0%, #fff6f1 48%, #ffe8dc 100%);
-    background-attachment: fixed;
+    /* Flat paper with one faint brand wash behind the masthead. It scrolls with the
+       page (not fixed) so long pages never show a seam and nothing repaints on scroll. */
+    background-image: radial-gradient(
+      ellipse 70% 100% at 12% 0%,
+      color-mix(in srgb, var(--brand) 5%, transparent),
+      transparent 70%
+    );
+    background-size: 100% 420px;
+    background-repeat: no-repeat;
   }
   ::selection {
     background: color-mix(in srgb, var(--brand) 18%, white);
@@ -232,13 +236,15 @@
 
 /** Directory masthead shared by people, journals, careers and projects. */
 @utility passport-directory-hero {
-  background-color: #0b1224;
-  background-image:
-    radial-gradient(ellipse 70% 140% at 0% 50%, color-mix(in srgb, var(--brand) 48%, transparent), transparent 62%),
-    radial-gradient(ellipse 42% 90% at 100% 100%, color-mix(in srgb, #ff8a5c 28%, transparent), transparent 58%);
-  border: 1px solid color-mix(in srgb, white 10%, transparent);
-  border-radius: 20px;
-  box-shadow: 0 22px 50px -32px rgba(11, 18, 36, 0.85);
+  background-color: var(--surface);
+  background-image: radial-gradient(
+    ellipse 60% 140% at 0% 0%,
+    color-mix(in srgb, var(--brand) 6%, transparent),
+    transparent 65%
+  );
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
 @utility identiti-grid {
@@ -263,11 +269,13 @@
 @utility marketing-hero {
   position: relative;
   isolation: isolate;
-  background-color: #fff8f4;
+  background-color: #fbfbfa;
   background-image:
-    radial-gradient(ellipse 70% 60% at 8% 0%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 55%),
-    radial-gradient(ellipse 55% 50% at 100% 10%, color-mix(in srgb, #ff8a5c 22%, transparent), transparent 52%),
-    linear-gradient(165deg, #f9fafb 0%, #fff1ec 48%, #ffe4d9 100%);
+    radial-gradient(ellipse 70% 70% at 6% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%),
+    radial-gradient(ellipse 50% 60% at 100% 0%, color-mix(in srgb, var(--brand) 4%, transparent), transparent 60%),
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
 }
 
 @utility chrome-float {
@@ -302,18 +310,43 @@
 }
 
 @utility type-page {
-  font-size: 1.75rem;
+  font-family: --theme(--font-display);
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.5rem);
   font-weight: 500;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.03em;
   line-height: 1.08;
 }
 
-@utility type-section {
-  font-size: 1.2rem;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  line-height: 1.2;
+/* Landing and marketing h1: about 30px on a phone, 52px on a wide screen. */
+@utility type-hero {
   font-family: --theme(--font-display);
+  font-size: clamp(1.875rem, 1.3rem + 2.6vw, 3.25rem);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+/* Section h2 on profile, brand, project and directory pages: 22px on a phone, up to 30px. */
+@utility type-title {
+  font-family: --theme(--font-display);
+  font-size: clamp(1.375rem, 1.1rem + 1vw, 1.875rem);
+  font-weight: 500;
+  letter-spacing: -0.022em;
+  line-height: 1.15;
+}
+
+/* Running text: 15px on a 24px line. Colour comes from the caller. */
+@utility type-body {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+@utility type-section {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
 }
 
 @utility type-card {
@@ -324,16 +357,19 @@
 }
 
 @utility type-meta {
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
+  font-size: 0.8125rem;
+  font-weight: 450;
+  line-height: 1.4;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
   color: var(--muted-foreground);
 }
 
 @utility type-micro {
   font-size: 0.6875rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  line-height: 1.3;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted-foreground);
 }
@@ -342,6 +378,23 @@
   font-size: 1.0625rem;
   line-height: 1.55;
   color: var(--text-secondary);
+}
+
+/* The one organisation monogram tile (OrgMonogram, LogoTile, OrgMark share it). */
+@utility org-monogram {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--brand) 7%, white);
+  color: var(--brand);
+  font-family: --theme(--font-sans);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.01em;
 }
 
 @utility media-hover {
@@ -373,7 +426,7 @@
     box-shadow var(--duration) var(--ease-out);
 }
 .lift:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: var(--border-strong);
   box-shadow: var(--shadow-md);
 }
@@ -428,24 +481,24 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .directory-list > li {
-    animation: directory-row-in 420ms var(--ease-out) both;
+    animation: directory-row-in 200ms var(--ease-out) both;
   }
   .directory-list > li:nth-child(1) {
     animation-delay: 0ms;
   }
   .directory-list > li:nth-child(2) {
-    animation-delay: 40ms;
+    animation-delay: 20ms;
   }
   .directory-list > li:nth-child(3) {
-    animation-delay: 80ms;
+    animation-delay: 40ms;
   }
   .directory-list > li:nth-child(4) {
-    animation-delay: 120ms;
+    animation-delay: 60ms;
   }
   .directory-list > li:nth-child(5) {
-    animation-delay: 160ms;
+    animation-delay: 80ms;
   }
   .directory-list > li:nth-child(n + 6) {
-    animation-delay: 200ms;
+    animation-delay: 100ms;
   }
 }

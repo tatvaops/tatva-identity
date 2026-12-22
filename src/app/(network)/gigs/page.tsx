@@ -1,28 +1,38 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import { firstParam } from "@/lib/data/list-guards";
+import { parsePageParam } from "@/lib/data/query";
 import { GigsView } from "@/features/jobs/jobs-gigs";
-import { Button } from "@/components/ui/button";
-import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
+import { GigsForYou } from "@/features/jobs/for-you/openings-for-you";
+import { jobFeedAlternates } from "@/lib/feeds/alternates";
 
 export const revalidate = 60;
+
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: "Gigs",
+    description: "Short site gigs for skilled trades, with seats, dates and the organisation behind each one.",
+    alternates: { types: await jobFeedAlternates() },
+  };
+}
 
 export default async function GigsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ city?: string; trade?: string; q?: string; page?: string }>;
+  searchParams: Promise<Partial<Record<"city" | "trade" | "q" | "page", string | string[]>>>;
 }) {
+  // A repeated parameter (?q=a&q=b) arrives as a list: the first value wins.
   const { city, trade, q, page } = await searchParams;
+  const filters = { city: firstParam(city), trade: firstParam(trade), query: firstParam(q) };
+  const pageNumber = parsePageParam(page);
+  // "For you" leads the board's first, unfiltered page only; a search is answered by the board.
+  const landing = pageNumber === 1 && !filters.city && !filters.trade && !filters.query;
   return (
-    <div>
-      <DirectoryMasthead
-        micro="Gigs"
-        title="Shift and day work"
-        body="Trade, shift, seats, site and pay, from organisations on IDENTITI."
-      >
-        <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
-          <Link href="/gigs/create">Post a gig</Link>
-        </Button>
-      </DirectoryMasthead>
-      <GigsView city={city} trade={trade} query={q} page={Number.parseInt(page ?? "1", 10) || 1} />
-    </div>
+    <GigsView
+      city={filters.city}
+      trade={filters.trade}
+      query={filters.query}
+      page={pageNumber}
+      lead={landing ? <GigsForYou /> : null}
+    />
   );
 }

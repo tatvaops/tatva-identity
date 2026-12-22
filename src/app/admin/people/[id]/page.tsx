@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -11,18 +12,92 @@ import { verificationApproval, verificationKindLabel } from "@/features/admin/ad
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
-import { adminHideProfile, adminSetProfileVerification } from "@/lib/admin/actions";
-import { getAdminPerson } from "@/lib/admin/data";
+import { adminHideProfile, adminRemoveWorkConfirmation, adminSetProfileVerification } from "@/lib/admin/actions";
+import { getAdminPerson, type AdminWorkConfirmation, type AdminWorkConfirmations } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { isRelationship, RELATIONSHIP_LINE } from "@/lib/domain/work-confirmation";
 
 export const metadata: Metadata = { title: "Person" };
+
+function workConfirmationParty(row: AdminWorkConfirmation): string {
+  if (row.direction === "given") return `For ${row.other?.name ?? "a member"}`;
+  if (row.status === "pending") return `Sent to ${row.sentToLabel ?? "no label"} · link ends ${adminDate(row.expiresAt)}`;
+  if (!row.other) return "Not answered";
+  return `${row.status === "declined" ? "Declined" : "Answered"} by ${row.other.name}`;
+}
+
+function WorkConfirmationRow({ row }: Readonly<{ row: AdminWorkConfirmation }>) {
+  const relationship = row.relationship && isRelationship(row.relationship) ? RELATIONSHIP_LINE[row.relationship] : null;
+  const answer = [relationship, row.role].filter(Boolean).join(" · ");
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-3 py-3">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs text-muted-foreground">
+          {row.direction === "received" ? "Asked by this person" : "Given by this person"} · {row.itemKind === "experience" ? "Role" : "Work photo"} ·{" "}
+          {row.status}
+          {row.status === "confirmed" && !row.shown ? " · hidden by the member" : ""}
+        </p>
+        <p className="mt-0.5 text-sm font-medium break-words">{row.itemLabel}</p>
+        <p className="text-xs text-muted-foreground">
+          {row.other ? (
+            <Link href={`/admin/people/${row.other.id}`} className="text-primary hover:underline">
+              {workConfirmationParty(row)}
+            </Link>
+          ) : (
+            workConfirmationParty(row)
+          )}
+          {row.answeredAt ? ` · ${adminDate(row.answeredAt)}` : ` · asked ${adminDate(row.createdAt)}`}
+        </p>
+        {answer ? <p className="text-xs text-muted-foreground">{answer}</p> : null}
+        {row.note ? <p className="mt-1 text-sm break-words text-muted-foreground">&ldquo;{row.note}&rdquo;</p> : null}
+      </div>
+      <AdminActionButton
+        label="Remove"
+        variant="destructive"
+        action={adminRemoveWorkConfirmation.bind(null, row.id)}
+        confirm="Remove this work confirmation?"
+        confirmBody="It leaves both people's pages at once and cannot be undone. Neither person is told."
+        evidenceLabel="Why it is removed"
+        successMessage="Confirmation removed"
+      />
+    </li>
+  );
+}
+
+/** Shown only while work confirmations by link are live; otherwise the page is as before. */
+function WorkConfirmationsCard({ data }: Readonly<{ data: AdminWorkConfirmations }>) {
+  if (data.state === "off") return null;
+  let body: ReactNode;
+  if (data.state === "unavailable") {
+    body = <p className="mt-3 text-sm text-muted-foreground">Could not load confirmations. Refresh to try again.</p>;
+  } else if (data.rows.length === 0) {
+    body = <p className="mt-3 text-sm text-muted-foreground">This person has not asked for or given a confirmation.</p>;
+  } else {
+    body = (
+      <ul className="mt-3 divide-y divide-border border-t border-border">
+        {data.rows.map((row) => (
+          <WorkConfirmationRow key={row.id} row={row} />
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <Card id="confirmations" className="scroll-mt-24 p-5">
+      <p className="text-sm font-semibold">Work confirmations by link</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Asked for or given by this person. Each one is the confirming person&apos;s own statement, not an operator check, and it changes no label.
+      </p>
+      {body}
+    </Card>
+  );
+}
 
 export default async function AdminPersonPage({ params }: { params: Promise<{ id: string }> }) {
   await requireOperatorPage("/admin/people");
   const { id } = await params;
   const data = await getAdminPerson(id);
   if (!data) notFound();
-  const { profile, requests, certifications, projects, jobApplications, gigApplications, posts } = data;
+  const { profile, requests, certifications, projects, jobApplications, gigApplications, posts, workConfirmations } = data;
   return (
     <div>
       <AdminHeader
@@ -45,14 +120,16 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
           { href: "#verifications", label: "Verifications" },
           { href: "#portfolio", label: "Work photos" },
           { href: "#credentials", label: "Credentials" },
+          ...(workConfirmations.state === "off" ? [] : [{ href: "#confirmations", label: "Confirmations" }]),
           { href: "#applications", label: "Applications" },
           { href: "#posts", label: "Posts" },
         ]}
       />
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Newspaper columns: cards of any height pack without blank halves, and phones keep this order. */}
+      <div className="gap-4 lg:columns-2 [&>*:not(:last-child)]:mb-4 [&>*]:break-inside-avoid">
         <Card id="identity" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Identity</p>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">Edits write to the public passport immediately. Phone, Aadhaar and bank details stay off this form.</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">Edits write to the public passport immediately. Phone, Aadhaar and bank details stay off this form.</p>
           <AdminEditPersonForm profile={profile} />
           <p className="mt-4 text-sm text-muted-foreground">{profile.headline || profile.about || "No headline yet."}</p>
           <p className="mt-2 text-xs text-muted-foreground">
@@ -109,7 +186,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             {profile.admin_hidden ? <Badge variant="warning">Hidden</Badge> : null}
           </div>
           <div className="mt-5 border-t border-border pt-4">
-            <p className="mb-2 text-sm font-semibold">Public photos</p>
+            <p className="mb-3 text-sm font-semibold">Public photos</p>
             <AdminProfileMediaForm
               profileId={profile.id}
               avatarPath={profile.avatar_path}
@@ -146,51 +223,53 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             </ul>
           )}
         </Card>
-      </div>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Card id="portfolio" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Work photos</p>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">Shown on the gig-worker page. Link a project when the photo is from named work.</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">Shown on the gig-worker page. Link a project when the photo is from named work.</p>
           <AdminPortfolioForm profileId={profile.id} projects={projects} />
         </Card>
         <Card className="p-5">
-          <p className="text-sm font-semibold">Supervisor review and skill facts</p>
+          <p className="text-sm font-semibold">Supervisor review</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">What a named supervisor said. Shown as recorded by TatvaOps operations.</p>
           <AdminSupervisorReviewForm profileId={profile.id} />
-          <div className="mt-4">
-            <AdminSkillFactForm profileId={profile.id} />
-          </div>
         </Card>
-      </div>
-      <Card className="mt-4 p-5">
-        <p className="text-sm font-semibold">Experience</p>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">Public career rows. No payroll, rates or home address.</p>
-        <AdminCreateExperienceForm profileId={profile.id} />
-      </Card>
-        <Card id="credentials" className="mt-4 scroll-mt-24 p-5">
+        <Card className="p-5">
+          <p className="text-sm font-semibold">Skill fact</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">One skill, with the years and projects you checked.</p>
+          <AdminSkillFactForm profileId={profile.id} />
+        </Card>
+        <Card className="p-5">
+          <p className="text-sm font-semibold">Experience</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">Public career rows. No payroll, rates or home address.</p>
+          <AdminCreateExperienceForm profileId={profile.id} />
+        </Card>
+        <Card id="credentials" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Credentials on the wallet</p>
-        <div className="mb-4 mt-3">
-          <AdminCreateCertificationForm profileId={profile.id} />
-        </div>
-        {certifications.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-foreground">No certifications listed.</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-border">
-            {certifications.map((cert) => (
-              <li key={cert.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div>
-                  <p className="text-sm font-medium">{cert.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {cert.issuer} · {cert.category}
-                    {cert.public_visible ? "" : " · not public"}
-                  </p>
-                </div>
-                <AdminCertificationState id={cert.id} current={cert.verification_state} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="mb-4 mt-4">
+            <AdminCreateCertificationForm profileId={profile.id} />
+          </div>
+          {certifications.length === 0 ? (
+            <p className="mt-2 text-sm text-muted-foreground">No certifications listed.</p>
+          ) : (
+            <ul className="mt-3 divide-y divide-border border-t border-border">
+              {certifications.map((cert) => (
+                <li key={cert.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                  <div>
+                    <p className="text-sm font-medium">{cert.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {cert.issuer} · {cert.category}
+                      {cert.public_visible ? "" : " · not public"}
+                    </p>
+                  </div>
+                  <AdminCertificationState id={cert.id} current={cert.verification_state} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        <WorkConfirmationsCard data={workConfirmations} />
+      </div>
+      <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Card id="applications" className="scroll-mt-24 p-5">
           <p className="text-sm font-semibold">Applications</p>
           {jobApplications.length + gigApplications.length === 0 ? (

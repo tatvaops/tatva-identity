@@ -1,5 +1,5 @@
 import { isOpenToWork } from "@/lib/domain/availability";
-import type { GigPost, JobPost, Organisation, PublicProfile } from "@/lib/types/identity";
+import type { GigPost, JobPost, NetworkProject, Organisation, PublicProfile } from "@/lib/types/identity";
 
 function haystack(...parts: Array<string | null | undefined>) {
   return parts.filter(Boolean).join(" ").toLowerCase();
@@ -67,6 +67,25 @@ function scoreGig(gig: GigPost, q: string) {
   if (gig.title.toLowerCase().includes(q)) score += 5;
   if (gig.trade?.toLowerCase().includes(q)) score += 4;
   if (gig.siteName?.toLowerCase().includes(q)) score += 3;
+  return score;
+}
+
+/**
+ * Projects for a search: a name match leads, then a city or locality match,
+ * then a project-type match. Rows that tie keep the order they arrived in, and
+ * no row is dropped: the database already decided what matches.
+ */
+export function rankProjects(projects: NetworkProject[], query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return projects;
+  return [...projects].sort((a, b) => scoreProject(b, q) - scoreProject(a, q));
+}
+
+function scoreProject(project: NetworkProject, q: string) {
+  let score = 0;
+  if (project.name.toLowerCase().includes(q)) score += 5;
+  if (project.city?.toLowerCase().includes(q) || project.locality?.toLowerCase().includes(q)) score += 3;
+  if (project.type?.toLowerCase().includes(q)) score += 2;
   return score;
 }
 

@@ -4,6 +4,7 @@ import { getDictionary, LOCALE_COOKIE_OPTIONS, LOCALES, parseLocale } from "@/li
 import { en } from "@/lib/i18n/dictionaries/en";
 import { hi } from "@/lib/i18n/dictionaries/hi";
 import { placeholdersOf, type MessageTree } from "@/lib/i18n/merge";
+import { GET_VERIFIED_LEAD } from "@/lib/trust/content";
 
 function leaves(tree: MessageTree, prefix = ""): Map<string, string> {
   const out = new Map<string, string>();
@@ -54,6 +55,34 @@ describe("locale dictionaries", () => {
     assert.equal(dictionary.onboarding.lead, en.onboarding.lead);
     // Dev-only text stays English.
     assert.equal(dictionary.signIn.devCode, en.signIn.devCode);
+  });
+
+  it("translates the sign-in explainer in every locale and keeps its level count", () => {
+    const paths = ["signIn.proof.title", "signIn.proof.body", "signIn.proof.levelsIntro", "onboarding.eyebrow"];
+    for (const locale of LOCALES) {
+      const d = getDictionary(locale);
+      assert.match(d.signIn.proof.body, /IDENTITI/, locale);
+      assert.deepEqual(placeholdersOf(d.signIn.proof.levelsIntro), ["count"], locale);
+      if (locale === "en") continue;
+      const translated = leaves(d);
+      for (const path of paths) assert.notEqual(translated.get(path), english.get(path), `${locale}:${path}`);
+    }
+  });
+
+  it("translates the sign-in reason lines in every locale", () => {
+    const reasons = ["notifications", "applications", "messages", "saved"] as const;
+    for (const locale of LOCALES) {
+      const d = getDictionary(locale);
+      assert.deepEqual(Object.keys(d.signIn.reasons).sort(), [...reasons].sort(), locale);
+      if (locale === "en") continue;
+      for (const reason of reasons) {
+        assert.notEqual(d.signIn.reasons[reason], en.signIn.reasons[reason], `${locale}:${reason}`);
+      }
+    }
+  });
+
+  it("keeps the English sign-in explainer in step with the /trust wording", () => {
+    assert.ok(en.signIn.proof.body.endsWith(GET_VERIFIED_LEAD));
   });
 
   it("keeps brand names untranslated where they appear", () => {

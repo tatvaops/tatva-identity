@@ -5,6 +5,7 @@ import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { isValidThreadSlug, isVantageThreadUrl } from "@/lib/domain/forum";
 import { isReportResolution, reportResolutionRefusal } from "@/lib/domain/reports";
+import { publicMediaUrl } from "@/lib/media/public-url";
 import { isSafeStoragePath } from "@/lib/media/upload-rules";
 import {
   consoleRefusalMessage,
@@ -15,6 +16,7 @@ import {
   parseEvidenceNote,
   parseGstin,
   parseOptionalText,
+  parseOptionalWebsite,
   PROFILE_CHECK_FLAGS,
   type OrganisationCheck,
   type ProfileCheck,
@@ -55,18 +57,37 @@ function optionalMediaRef(value: string): { ok: true; value: string | null } | {
   return { ok: false, error: "Use an https URL or a storage path." };
 }
 
-/** Public website only. Empty clears it. Storage paths are not websites. */
-function optionalWebsite(value: string): { ok: true; value: string | null } | { ok: false; error: string } {
-  const trimmed = value.trim();
-  if (!trimmed) return { ok: true, value: null };
-  if (!trimmed.startsWith("https://")) return { ok: false, error: "Website must start with https://." };
-  try {
-    const url = new URL(trimmed);
-    if (url.protocol !== "https:") return { ok: false, error: "Website must start with https://." };
-    return { ok: true, value: url.toString() };
-  } catch {
-    return { ok: false, error: "Enter a valid https website." };
-  }
+/**
+ * The website column for a media save. The media forms always submit the
+ * website, pre-filled from the stored value, and members enter theirs as free
+ * text ("www.acme.in", an http:// link). So a value the operator did not touch
+ * is left exactly as stored (`skip`) and never blocks a photo save; a changed
+ * value must be a public https website (a bare domain gets https://).
+ */
+async function websiteChange(
+  admin: SupabaseClient,
+  table: "organisations" | "profiles",
+  id: string,
+  submitted: string,
+): Promise<{ ok: true; skip: true } | { ok: true; skip: false; value: string | null } | { ok: false; error: string }> {
+  const { data, error } = await admin.from(table).select("website").eq("id", id).maybeSingle();
+  if (error || !data) return { ok: false, error: NOT_AVAILABLE };
+  const stored = typeof data.website === "string" ? data.website.trim() : "";
+  if (submitted.trim() === stored) return { ok: true, skip: true };
+  const parsed = parseOptionalWebsite(submitted);
+  return parsed.ok ? { ok: true, skip: false, value: parsed.value } : parsed;
+}
+
+/**
+ * A product video is shown publicly as a plain https link. An uploaded file
+ * arrives as a storage path, so it is saved as its public storage URL;
+ * otherwise the upload would be stored and never shown.
+ */
+function productVideoLink(value: string): { ok: true; value: string | null } | { ok: false; error: string } {
+  const ref = optionalMediaRef(value);
+  if (!ref.ok || !ref.value || ref.value.startsWith("https://")) return ref;
+  const url = publicMediaUrl(ref.value);
+  return url?.startsWith("https://") ? { ok: true, value: url } : { ok: false, error: "Could not link the uploaded video. Paste an https link instead." };
 }
 
 const AUDIT_FAILED = "Saved, but the audit entry could not be written. Tell the platform team before making more changes.";
@@ -583,14 +604,14 @@ export async function adminSetOrganisationMedia(
   if (!cover.ok) return fail(cover.error);
   const logo = optionalMediaRef(input.logoPath);
   if (!logo.ok) return fail(logo.error);
-  const website = optionalWebsite(input.website);
+  const website = await websiteChange(gate.auth.admin, "organisations", organisationId, input.website);
   if (!website.ok) return fail(website.error);
   const { error } = await gate.auth.admin
     .from("organisations")
     .update({
       cover_path: cover.value,
       logo_path: logo.value,
-      website: website.value,
+      ...(website.skip ? {} : { website: website.value }),
       category_label: input.categoryLabel.trim() || null,
       serving_regions: input.servingRegions.trim() || null,
     })
@@ -611,11 +632,11 @@ export async function adminSetProfileMedia(
   if (!avatar.ok) return fail(avatar.error);
   const cover = optionalMediaRef(input.coverPath);
   if (!cover.ok) return fail(cover.error);
-  const website = optionalWebsite(input.website);
+  const website = await websiteChange(gate.auth.admin, "profiles", profileId, input.website);
   if (!website.ok) return fail(website.error);
   const { error } = await gate.auth.admin
     .from("profiles")
-    .update({ avatar_path: avatar.value, cover_path: cover.value, website: website.value })
+    .update({ avatar_path: avatar.value, cover_path: cover.value, ...(website.skip ? {} : { website: website.value }) })
     .eq("id", profileId);
   if (error) return fail(error.message);
   await operatorAudit(gate.auth.admin, gate.actorId, "set_profile_media", "profile", profileId);
@@ -691,7 +712,7 @@ export async function adminSaveBrandProduct(input: {
   if (!slug || !input.name.trim()) return fail("Product name and slug are required.");
   const photo = optionalMediaRef(input.photoUrl);
   if (!photo.ok) return fail(photo.error);
-  const youtube = optionalMediaRef(input.youtubeUrl ?? "");
+  const youtube = productVideoLink(input.youtubeUrl ?? "");
   if (!youtube.ok) return fail(youtube.error);
   const row = {
     organisation_id: input.organisationId,
@@ -707,7 +728,10 @@ export async function adminSaveBrandProduct(input: {
   const { error } = input.id
     ? await gate.auth.admin.from("brand_products").update(row).eq("id", input.id)
     : await gate.auth.admin.from("brand_products").insert(row);
-  if (error) return fail(error.message);
+  if (error) {
+    // unique (organisation_id, slug): say what to change instead of the generic failure.
+    return fail(error.code === "23505" ? "A product with this slug already exists for this brand. Choose another slug." : error.message);
+  }
   await operatorAudit(gate.auth.admin, gate.actorId, "save_brand_product", "product", input.organisationId);
   revalidateAdmin();
   return { ok: true };
@@ -1075,6 +1099,40 @@ export async function adminRemoveProjectContributor(contributorId: string): Prom
   });
   revalidateAdmin();
   return { ok: true };
+}
+
+/**
+ * Remove one work confirmation by link (asked, answered or declined), with an
+ * evidence note saying why. Operators can remove a confirmation but never
+ * write one: only the person who opened the link can answer it.
+ */
+export async function adminRemoveWorkConfirmation(confirmationId: string, evidenceNote?: string): Promise<ActionResult> {
+  const gate = await gated();
+  if (!gate.ok) return gate.result;
+  if (!isUuid(confirmationId)) return fail(NOT_AVAILABLE);
+  const note = parseEvidenceNote(evidenceNote);
+  if (!note.ok) return fail(note.error);
+  const { data, error } = await gate.auth.admin
+    .from("work_confirmations")
+    .delete()
+    .eq("id", confirmationId)
+    .select("id, requester_id, confirmer_id, status, experience_id, portfolio_item_id");
+  if (error) return fail("Could not remove that confirmation. Try again.");
+  const row = data?.[0];
+  if (!row) return fail(NOT_AVAILABLE);
+  const audited = await operatorAudit(gate.auth.admin, gate.actorId, "remove_work_confirmation", "work_confirmation", row.id, {
+    evidenceNote: note.value,
+    detail: {
+      requester_id: row.requester_id,
+      confirmer_id: row.confirmer_id,
+      status: row.status,
+      experience_id: row.experience_id,
+      portfolio_item_id: row.portfolio_item_id,
+    },
+  });
+  revalidateAdmin();
+  revalidatePath("/passport", "layout");
+  return audited ? { ok: true } : fail(AUDIT_FAILED);
 }
 
 /**

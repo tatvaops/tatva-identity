@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
-import { InitialsAvatar } from "@/components/identity/visuals";
-import { initialsFromName } from "@/lib/domain/passport-strength";
+import { OrgMonogram } from "@/components/identity/visuals";
 import { respondToOrganisationInvite } from "@/lib/actions/organisation";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
 import type { Organisation } from "@/lib/types/identity";
@@ -26,9 +25,8 @@ export function OrganisationInvites({
           <DirectoryListItem key={item.id}>
             <div className="flex flex-col gap-2.5 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3.5">
               <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
-                <InitialsAvatar
-                  initials={initialsFromName(item.organisation.name)}
-                  hue={250}
+                <OrgMonogram
+                  name={item.organisation.name}
                   size={36}
                   className="rounded-md"
                   src={item.organisation.logoPath}
@@ -50,6 +48,7 @@ export function OrganisationInvites({
                   size="sm"
                   className="h-11 sm:h-9"
                   disabled={pending}
+                  aria-label={`Accept the team invitation from ${item.organisation.name}`}
                   onClick={() =>
                     start(async () => {
                       const result = await respondToOrganisationInvite({ membershipId: item.id, accept: true });
@@ -65,6 +64,7 @@ export function OrganisationInvites({
                   variant="outline"
                   className="h-11 sm:h-9"
                   disabled={pending}
+                  aria-label={`Decline the team invitation from ${item.organisation.name}`}
                   onClick={() =>
                     start(async () => {
                       const result = await respondToOrganisationInvite({ membershipId: item.id, accept: false });

@@ -15,13 +15,18 @@ export default async function EditJobPage({ params }: { params: Promise<{ id: st
   if (!canManage) notFound();
   const orgs = await listStaffOrganisations(session.userId);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Edit job"
         body={job.data.title}
       />
-      <JobCreateForm organisations={orgs.data} defaultOrganisationId={job.data.organisationId} job={job.data} />
+      <JobCreateForm
+        organisations={orgs.data}
+        defaultOrganisationId={job.data.organisationId}
+        job={job.data}
+        userId={session.userId}
+      />
     </div>
   );
 }

@@ -16,7 +16,7 @@ export function DirectoryList({
     <ul
       aria-label={ariaLabel}
       className={cn(
-        "directory-list divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)]",
+        "directory-list divide-y divide-border overflow-hidden rounded-xl border border-border bg-white shadow-[var(--shadow-card)]",
         className,
       )}
     >
@@ -33,12 +33,19 @@ export function DirectoryListItem({
 }
 
 export const DIRECTORY_ROW =
-  "group relative flex min-h-[3.75rem] min-w-0 items-start gap-3 px-3.5 py-3 transition-[background-color,transform] duration-200 motion-reduce:transition-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-transparent before:transition-colors before:duration-200 hover:bg-brand/[0.045] hover:before:bg-brand focus-within:bg-brand/[0.045] focus-within:before:bg-brand active:scale-[0.997] motion-reduce:active:scale-100 sm:min-h-[4rem] sm:items-center sm:gap-3.5 sm:px-4 sm:py-3.5";
+  "group relative flex min-h-16 min-w-0 items-start gap-3 px-3.5 py-3 transition-colors duration-150 ease-out motion-reduce:transition-none hover:bg-[color-mix(in_srgb,var(--foreground)_2.5%,white)] has-[:focus-visible]:bg-[color-mix(in_srgb,var(--brand)_4%,white)] active:bg-[color-mix(in_srgb,var(--foreground)_4.5%,white)] sm:items-center sm:gap-3.5 sm:px-4 sm:py-3.5";
 
 export const DIRECTORY_ROW_LINKED = cn(DIRECTORY_ROW, "cursor-pointer");
 
 export const DIRECTORY_TITLE =
-  "font-display block min-w-0 truncate text-[15px] font-semibold tracking-[-0.015em] text-foreground transition-colors group-hover:text-brand";
+  "block min-w-0 truncate text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground transition-colors duration-150 motion-reduce:transition-none group-hover:text-brand";
+
+/**
+ * Title that may wrap to two lines on phones, for rows whose names share a long
+ * prefix and would otherwise truncate to the same text. One line from `sm` up.
+ */
+export const DIRECTORY_TITLE_WRAP =
+  "min-w-0 break-words line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground transition-colors duration-150 motion-reduce:transition-none group-hover:text-brand sm:line-clamp-1";
 
 export const DIRECTORY_STRETCH =
   "after:absolute after:inset-0 after:z-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring";
@@ -55,7 +62,7 @@ export function DirectoryMeta({
   const visible = items.filter((item): item is string => Boolean(item && String(item).trim()));
   if (visible.length === 0) return null;
   return (
-    <p className={cn("type-meta mt-0.5 line-clamp-1 text-muted-foreground", className)}>
+    <p className={cn("type-meta mt-0.5 line-clamp-1", className)}>
       {visible.join(" · ")}
     </p>
   );
@@ -70,7 +77,7 @@ export function DirectoryTrailing({
       {children}
       {showChevron ? (
         <ChevronRight
-          className="size-4 text-muted-foreground/70 transition-transform motion-reduce:transition-none group-hover:translate-x-0.5 group-hover:text-brand"
+          className="size-4 text-muted-foreground/50 transition-[transform,color] duration-150 ease-out motion-reduce:transition-none group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:group-hover:translate-x-0"
           aria-hidden
         />
       ) : null}

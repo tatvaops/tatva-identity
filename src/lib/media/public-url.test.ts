@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { publicMediaUrl, remapBrokenMediaUrl } from "./public-url";
+import { publicMediaUrl, publicVideoHref, remapBrokenMediaUrl } from "./public-url";
 
 describe("remapBrokenMediaUrl", () => {
   it("replaces retired Unsplash covers with working photos", () => {
@@ -35,5 +35,31 @@ describe("publicMediaUrl", () => {
       publicMediaUrl("https://images.unsplash.com/photo-1615971677499-5467cb89d40f?auto=format&fit=crop&w=1400&q=80"),
       "https://images.unsplash.com/photo-1615873968403-89e068629265?auto=format&fit=crop&w=1400&q=80",
     );
+  });
+});
+
+describe("publicVideoHref", () => {
+  it("keeps an https link as saved", () => {
+    assert.equal(publicVideoHref(" https://youtu.be/abc123 "), "https://youtu.be/abc123");
+  });
+
+  it("resolves an older upload saved as a storage path", () => {
+    const before = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://exampleproject.supabase.co";
+    try {
+      assert.equal(
+        publicVideoHref("video/7f3c/clip-1.mp4"),
+        "https://exampleproject.supabase.co/storage/v1/object/public/identity-public/video/7f3c/clip-1.mp4",
+      );
+    } finally {
+      if (before === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = before;
+    }
+  });
+
+  it("never links other schemes, bare words or free text", () => {
+    for (const value of [null, undefined, "", "  ", "javascript:alert(1)", "data:text/html,x", "http://example.com/a.mp4", "youtu.be/abc", "clip.mp4", "video/../secret.mp4", "see our channel"]) {
+      assert.equal(publicVideoHref(value), null, String(value));
+    }
   });
 });

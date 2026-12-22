@@ -11,7 +11,7 @@ describe("passport next steps", () => {
     ]);
     assert.deepEqual(
       steps.map((step) => step.href),
-      ["/passport?section=skills", "/passport"],
+      ["/passport?section=skills&edit=skill", "/passport"],
     );
   });
 
@@ -24,7 +24,25 @@ describe("passport next steps", () => {
       credentialCount: 0,
       educationCount: 0,
     });
-    assert.equal(actions[0]?.href, "/passport?section=identity");
+    assert.equal(actions[0]?.href, "/passport?section=identity&edit=about");
     assert.equal(actions.length, 4);
+  });
+
+  it("opens the photo upload when only the photograph is missing", () => {
+    const actions = passportNextActions({
+      profile: { fullName: "Asha Rao", avatarPath: null, headline: "Site engineer", city: null },
+      skillCount: 1,
+      projectCount: 1,
+      experienceCount: 1,
+      credentialCount: 1,
+      educationCount: 1,
+    });
+    assert.deepEqual(
+      actions.map((action) => [action.title, action.href]),
+      [
+        ["Add a photograph", "/passport?section=identity&edit=photo"],
+        ["Add a work city", "/passport?section=availability&edit=availability"],
+      ],
+    );
   });
 });

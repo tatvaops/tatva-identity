@@ -1,6 +1,6 @@
-import { tatvaApiKeyHeaders, tatvaFetch, tatvaVendorApiKey } from "@/lib/tatva-ops/http";
+import { tatvaApiKeyHeaders, tatvaFetch, tatvaServiceHeaders, tatvaServiceToken, tatvaVendorApiKey } from "@/lib/tatva-ops/http";
 import {
-  isSafeTatvaId,
+  isTatvaObjectId,
   tatvaVendorAddressPath,
   tatvaVendorListPath,
   tatvaVendorPath,
@@ -15,6 +15,9 @@ export type TatvaVendorSummary = {
   archived: boolean;
 };
 
+/** Pages walked at most when matching a phone number, at 100 vendors a page. A longer catalog is reported, never cut short quietly. */
+export const TATVA_VENDOR_MAX_PAGES = 200;
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
 }
@@ -26,12 +29,25 @@ function pickString(...values: unknown[]) {
   return null;
 }
 
-/** Flatten common TatvaOps vendor list / detail shapes into a small summary. */
+function wholeNumber(value: unknown): number | null {
+  const number = typeof value === "string" && value.trim() ? Number(value) : value;
+  return typeof number === "number" && Number.isInteger(number) && number >= 0 ? number : null;
+}
+
+function lastTenDigits(value: string | null) {
+  return (value ?? "").replace(/\D/g, "").slice(-10);
+}
+
+/**
+ * One vendor, from a list entry (`{ vendor, services, ... }`) or a detail body (`{ success, data: { vendor, ... } }`).
+ * Null unless TatvaOps gave it a real ObjectId.
+ */
 export function summarizeTatvaVendor(payload: unknown): TatvaVendorSummary | null {
   const root = asRecord(payload) ?? {};
-  const vendor = asRecord(root.vendor) ?? asRecord(root.data) ?? root;
-  const id = pickString(vendor._id, vendor.id, root._id, root.id);
-  if (!id) return null;
+  const data = asRecord(root.data);
+  const vendor = asRecord(root.vendor) ?? asRecord(data?.vendor) ?? data ?? root;
+  const id = pickString(vendor._id, vendor.id);
+  if (!isTatvaObjectId(id)) return null;
   return {
     id,
     name: pickString(vendor.companyName, vendor.name, vendor.businessName, vendor.fullName),
@@ -42,7 +58,7 @@ export function summarizeTatvaVendor(payload: unknown): TatvaVendorSummary | nul
 
 function vendorItems(payload: unknown): unknown[] {
   const root = asRecord(payload);
-  if (!root) return [];
+  if (!root) return Array.isArray(payload) ? payload : [];
   for (const key of ["data", "vendors", "items", "results"]) {
     const value = root[key];
     if (Array.isArray(value)) return value;
@@ -53,57 +69,70 @@ function vendorItems(payload: unknown): unknown[] {
       }
     }
   }
-  return Array.isArray(payload) ? payload : [];
+  return [];
 }
 
+function paginationOf(payload: unknown) {
+  const root = asRecord(payload) ?? {};
+  const pagination = asRecord(asRecord(root.data)?.pagination) ?? asRecord(root.pagination) ?? {};
+  return { pages: wholeNumber(pagination.pages), total: wholeNumber(pagination.total) };
+}
+
+/** One page of the vendor catalog, with the service token as Bearer. */
 export async function listTatvaVendors(page = 1, limit = TATVA_VENDOR_LIST_LIMIT) {
-  const headers = tatvaApiKeyHeaders();
-  if (!headers["x-api-key"]) return { ok: false as const, error: "vendor_key_missing" as const };
+  const headers = tatvaServiceHeaders();
+  if (!headers) return { ok: false as const, error: "service_token_missing" as const };
   const result = await tatvaFetch(tatvaVendorListPath(page, limit), { headers });
   if (!result.ok) return { ok: false as const, error: "upstream" as const, status: result.status };
-  const items = vendorItems(result.json)
-    .map(summarizeTatvaVendor)
-    .filter((row): row is TatvaVendorSummary => Boolean(row));
-  return { ok: true as const, items, raw: result.json };
+  const entries = vendorItems(result.json);
+  const items = entries.map(summarizeTatvaVendor).filter((row): row is TatvaVendorSummary => Boolean(row));
+  return { ok: true as const, items, received: entries.length, page, limit, ...paginationOf(result.json) };
 }
 
+/** One vendor's detail, with the service token as Bearer. */
 export async function fetchTatvaVendor(vendorId: string) {
-  if (!isSafeTatvaId(vendorId)) return null;
-  const headers = tatvaApiKeyHeaders();
-  if (!headers["x-api-key"]) return null;
+  if (!isTatvaObjectId(vendorId)) return null;
+  const headers = tatvaServiceHeaders();
+  if (!headers) return null;
   const result = await tatvaFetch(tatvaVendorPath(vendorId), { headers });
   return result.ok ? summarizeTatvaVendor(result.json) : null;
 }
 
-/**
- * Vendor address uses x-api-key (not the user Bearer). Drawn2 rule: never send
- * the WhatsApp user token to this route.
- */
+/** A vendor's address, with the vendor-service key as x-api-key: never the service token, never a member's sign-in token. */
 export async function fetchTatvaVendorAddress(vendorId: string) {
-  if (!isSafeTatvaId(vendorId)) return null;
+  if (!isTatvaObjectId(vendorId)) return null;
   const headers = tatvaApiKeyHeaders();
   if (!headers["x-api-key"]) return null;
   const result = await tatvaFetch(tatvaVendorAddressPath(vendorId), { headers });
   return result.ok ? result.json : null;
 }
 
-/** Match a 10-digit Indian mobile against the first page of the vendor catalog. */
-export async function findTatvaVendorByPhone(digits: string) {
-  const target = digits.replace(/\D/g, "").slice(-10);
-  if (target.length !== 10) return null;
-  const listed = await listTatvaVendors(1, TATVA_VENDOR_LIST_LIMIT);
-  if (!listed.ok) return null;
-  return (
-    listed.items.find((item) => {
-      if (item.archived) return false;
-      return (item.phone ?? "").replace(/\D/g, "").slice(-10) === target;
-    }) ?? null
-  );
+export type TatvaVendorMatch =
+  | { ok: true; vendor: TatvaVendorSummary | null }
+  | { ok: false; error: "invalid_phone" | "service_token_missing" | "upstream" | "too_many_pages" };
+
+/**
+ * The active vendor whose phone number ends in these 10 digits, after walking every page of the catalog.
+ * `vendor: null` means no active vendor has the number; `ok: false` means the catalog could not be read to the end.
+ */
+export async function findTatvaVendorByPhone(digits: string): Promise<TatvaVendorMatch> {
+  const target = lastTenDigits(digits);
+  if (target.length !== 10) return { ok: false, error: "invalid_phone" };
+  for (let page = 1; page <= TATVA_VENDOR_MAX_PAGES; page += 1) {
+    const listed = await listTatvaVendors(page);
+    if (!listed.ok) return { ok: false, error: listed.error };
+    const vendor = listed.items.find((item) => !item.archived && lastTenDigits(item.phone) === target);
+    if (vendor) return { ok: true, vendor };
+    const lastPage = listed.pages !== null ? page >= listed.pages : listed.received < listed.limit;
+    if (lastPage) return { ok: true, vendor: null };
+  }
+  return { ok: false, error: "too_many_pages" };
 }
 
 export function tatvaVendorsEnvStatus(env: Record<string, string | undefined> = process.env) {
   return {
     baseUrl: resolveTatvaApiBaseUrl(env),
+    serviceTokenConfigured: Boolean(tatvaServiceToken(env)),
     vendorKeyConfigured: Boolean(tatvaVendorApiKey(env)),
   };
 }

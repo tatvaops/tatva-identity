@@ -57,7 +57,7 @@ export function flagsFromEvidence(input: {
       ? {
           kind: "identity",
           state: "verified",
-          label: "Identity Verified",
+          label: "Identity verified",
           explanation: "Identity check completed. Document numbers are never shown on this network.",
         }
       : {
@@ -70,9 +70,11 @@ export function flagsFromEvidence(input: {
       ? {
           kind: "employment",
           state: "verified",
-          label: "Employment Verified",
-          explanation: "Employment information verified by the organisation. Payroll stays private.",
-          verifiedBy: "Organisation",
+          label: "Employment verified",
+          // profiles.employment_verified is an operator-set check and names no organisation,
+          // so the chip must not credit one.
+          explanation: "An employment check is complete for this profile. It does not name an organisation. Payroll stays private.",
+          verifiedBy: "Tatva IDENTITI",
         }
       : {
           kind: "employment",
@@ -86,7 +88,7 @@ export function flagsFromEvidence(input: {
     flags.push({
       kind: "trade",
       state: "verified",
-      label: "Trade Verified",
+      label: "Trade verified",
       explanation: "Primary trade is confirmed from verified work, not only a self-declared title.",
     });
   }
@@ -96,7 +98,7 @@ export function flagsFromEvidence(input: {
       ? {
           kind: "project",
           state: "verified",
-          label: "Project Verified",
+          label: "Project verified",
           explanation: "At least one opted-in project is marked verified.",
         }
       : {
@@ -109,7 +111,7 @@ export function flagsFromEvidence(input: {
       ? {
           kind: "skill",
           state: "verified",
-          label: "Skill Verified",
+          label: "Skill verified",
           explanation: "A skill has employer, certification, or Tatva verification — not only self-declaration.",
         }
       : {
@@ -122,7 +124,7 @@ export function flagsFromEvidence(input: {
       ? {
           kind: "credential",
           state: "verified",
-          label: "Credential Verified",
+          label: "Credential verified",
           explanation: "A public credential is in verified state. Files stay private.",
         }
       : {
@@ -137,7 +139,7 @@ export function flagsFromEvidence(input: {
     flags.push({
       kind: "tatva",
       state: "verified",
-      label: "Tatva Verified",
+      label: "Tatva verified",
       explanation: "Identity, employment, and at least one verified skill or project are in place.",
     });
   }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { UserPlus } from "lucide-react";
 import {
   OrganisationCatalogueForms,
   OrganisationCatalogueList,
@@ -15,12 +16,18 @@ import {
   type OrganisationServiceItem,
 } from "@/features/company/org-forms";
 import { getOrganisationBySlug } from "@/lib/data/organisation";
+import { crewInvitesAvailable } from "@/lib/data/crew";
 import { getAuthContext } from "@/lib/data/query";
 import { userCanManageOrganisation } from "@/lib/data/workspace";
 import { asOrgRole, canEditOrganisation, canManageMembers, orgRoleLabel } from "@/lib/domain/org-permissions";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { QueryNotice } from "@/components/states/empty-state";
 import { PageHeader } from "@/components/ui/section";
+import { Button } from "@/components/ui/button";
+import { Feature } from "@/components/feature-gate";
+import { isFeatureEnabled } from "@/lib/features/flags";
+import { CompanyLivePreview } from "@/features/company/company-live-preview";
+import { COMPANY_EDIT_ANCHORS } from "@/lib/domain/company-ui-profile";
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof createServerSupabase>>>;
 
@@ -98,7 +105,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
   const { slug } = await params;
   if (!session.userId) redirect(`/auth/sign-in?next=/companies/${slug}/edit`);
   const org = await getOrganisationBySlug(slug);
-  if (org.meta.error) return <QueryNotice configured={org.meta.configured} error={org.meta.error} />;
+  if (org.meta.error) return <QueryNotice configured={org.meta.configured} error={org.meta.error} variant="page" />;
   if (!org.data) notFound();
   if (!(await userCanManageOrganisation(session.userId, org.data.id))) redirect(`/companies/${slug}`);
   const supabase = await createServerSupabase();
@@ -138,21 +145,118 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
     .filter((link) => link.status === "confirmed" && !link.project.verified)
     .map((link) => ({ id: link.project.id, name: link.project.name }));
 
+  const organisation = org.data;
+  // The section nav and "View public page" action exist for the checklist deep links, so
+  // they share its switch: off restores the plain header with no sticky nav.
+  const sectionNav = await isFeatureEnabled("company-completeness-checklist");
+  // Owners and admins invite the crew from the Team page once crew invites are on.
+  const crewInvites = canManageMembers(role) && (await crewInvitesAvailable());
+  const sections = [
+    { id: COMPANY_EDIT_ANCHORS.details, label: "Details" },
+    ...(canManageMembers(role) ? [{ id: COMPANY_EDIT_ANCHORS.members, label: "Members" }] : []),
+    { id: COMPANY_EDIT_ANCHORS.projects, label: "Projects" },
+    { id: COMPANY_EDIT_ANCHORS.catalogue, label: "Services & credentials" },
+  ];
+
   return (
     <div className="space-y-4 sm:space-y-5">
-      <PageHeader eyebrow="IDENTITI" title={`Edit ${org.data.name}`} body="Business passport, members, and catalogue." />
-      <OrganisationForm org={org.data} />
-      {canManageMembers(role) ? (
-        <>
-          <OrganisationMembersManager viewerId={session.userId} viewerRole={role} members={data.memberViews} />
-          <OrganisationInviteForm organisationId={org.data.id} viewerRole={role} />
-        </>
+      <PageHeader
+        eyebrow="IDENTITI"
+        title={`Edit ${organisation.name}`}
+        body="Business passport, members, and catalogue."
+        action={
+          sectionNav ? (
+            <Button variant="outline" asChild className="h-11 sm:h-9">
+              <Link href={`/companies/${organisation.slug}`}>View public page</Link>
+            </Button>
+          ) : undefined
+        }
+      />
+      {sectionNav ? (
+        <nav
+          aria-label="Edit sections"
+          className="sticky top-14 z-20 -mx-3 flex gap-1 overflow-x-auto border-b border-border bg-background/95 px-3 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:mx-0 md:rounded-full md:border md:px-1.5"
+        >
+          {sections.map((section) => (
+            <a
+              key={section.id}
+              href={`#${section.id}`}
+              className="inline-flex min-h-11 shrink-0 items-center rounded-full px-3.5 text-sm font-medium text-text-secondary transition-colors hover:bg-white hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+            >
+              {section.label}
+            </a>
+          ))}
+        </nav>
       ) : null}
-      <OrganisationProjectLinks organisationId={org.data.id} links={data.linkViews} />
-      <OrganisationNameOnProjectForm organisationId={org.data.id} projects={nameableProjects} />
-      <OrganisationCatalogueList services={data.serviceItems} credentials={data.credentialItems} />
-      <OrganisationCatalogueForms organisationId={org.data.id} />
-      <OrganisationLeaveButton organisationId={org.data.id} organisationName={org.data.name} />
+      <div id={COMPANY_EDIT_ANCHORS.details} className="scroll-mt-32">
+        <Feature flag="company-live-preview" fallback={<OrganisationForm org={organisation} />}>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+            <div id="company-edit-form" className="order-2 min-w-0 lg:order-1 [&>div]:max-w-none">
+              <OrganisationForm org={organisation} />
+            </div>
+            <div className="order-1 lg:sticky lg:top-32 lg:order-2">
+              <CompanyLivePreview
+                formContainerId="company-edit-form"
+                seedId={organisation.id}
+                logoPath={organisation.logoPath}
+                coverPath={organisation.coverPath}
+                initial={{
+                  name: organisation.name,
+                  tagline: organisation.tagline ?? "",
+                  type: organisation.type,
+                  industry: organisation.industry ?? "",
+                  city: organisation.city ?? "",
+                  locality: organisation.locality ?? "",
+                  foundedYear: organisation.foundedYear ? String(organisation.foundedYear) : "",
+                  teamSizeLabel: organisation.teamSizeLabel ?? "",
+                  website: organisation.website ?? "",
+                }}
+              />
+            </div>
+          </div>
+        </Feature>
+      </div>
+      {canManageMembers(role) ? (
+        <div id={COMPANY_EDIT_ANCHORS.members} className="scroll-mt-32 space-y-4 sm:space-y-5">
+          {crewInvites ? (
+            <section
+              aria-labelledby="company-edit-team"
+              className="flex flex-col gap-3 rounded-xl border border-brand/15 bg-secondary/60 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
+            >
+              <div className="flex min-w-0 gap-3">
+                <span
+                  aria-hidden
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand shadow-[var(--shadow-xs)] [&_svg]:size-5"
+                >
+                  <UserPlus />
+                </span>
+                <div className="min-w-0">
+                  <h2 id="company-edit-team" className="type-card text-foreground">
+                    Invite your crew by WhatsApp or QR
+                  </h2>
+                  <p className="mt-0.5 text-sm leading-6 text-text-secondary">
+                    Make a join link, see who joined and confirm their roles on the Team page.
+                  </p>
+                </div>
+              </div>
+              <Button asChild size="touch" className="w-full shrink-0 sm:w-auto">
+                <Link href={`/companies/${organisation.slug}/team`}>Open Team</Link>
+              </Button>
+            </section>
+          ) : null}
+          <OrganisationMembersManager viewerId={session.userId} viewerRole={role} members={data.memberViews} />
+          <OrganisationInviteForm organisationId={organisation.id} viewerRole={role} />
+        </div>
+      ) : null}
+      <div id={COMPANY_EDIT_ANCHORS.projects} className="scroll-mt-32 space-y-4 sm:space-y-5">
+        <OrganisationProjectLinks organisationId={organisation.id} links={data.linkViews} />
+        <OrganisationNameOnProjectForm organisationId={organisation.id} projects={nameableProjects} />
+      </div>
+      <div id={COMPANY_EDIT_ANCHORS.catalogue} className="scroll-mt-32 space-y-4 sm:space-y-5">
+        <OrganisationCatalogueList services={data.serviceItems} credentials={data.credentialItems} />
+        <OrganisationCatalogueForms organisationId={organisation.id} />
+      </div>
+      <OrganisationLeaveButton organisationId={organisation.id} organisationName={organisation.name} />
     </div>
   );
 }

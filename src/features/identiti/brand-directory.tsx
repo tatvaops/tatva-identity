@@ -1,25 +1,24 @@
 import Link from "next/link";
-import { Star } from "lucide-react";
-import { DemoBadge } from "@/components/identity/demo-badge";
+import { Plus, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/states/empty-state";
-import { FilterDrawer } from "@/components/layout/filter-drawer";
-import { Input } from "@/components/ui/input";
-import { PageHeader } from "@/components/ui/section";
+import { ORGANISATION_TABS } from "@/features/company/company-directory";
+import { DirectoryAction, DirectoryHead, DirectoryTabs, DirectoryToolbar, ResultLine } from "@/features/identiti/directory-kit";
 import {
-  DirectoryList,
-  DirectoryListItem,
-  DirectoryMeta,
-  DirectoryTrailing,
-  DIRECTORY_ABOVE,
-  DIRECTORY_ROW_LINKED,
-  DIRECTORY_STRETCH,
-  DIRECTORY_TITLE,
-} from "@/components/cards/directory-list";
-import { organisationTypeLabel } from "@/lib/domain/org-config";
-import { cn } from "@/lib/utils";
+  DIRECTORY_TEXT_LINK,
+  SAMPLE_NETWORK_LEAD,
+  countLabel,
+  meaningfulSummary,
+  organisationKindLabel,
+  showsRealChecks,
+  type SampleLine,
+} from "@/features/identiti/directory-shared";
+import { OrgCard, OrgGrid, SampleListingsFold, coverFirst, leadFeature, type FeatureMode } from "@/features/identiti/org-card";
 import type { IdentitiBrand } from "@/lib/data/identiti";
-import { BrandMark } from "@/features/identiti/brand-mark";
+import { formatCount, formatCountLine } from "@/lib/domain/count-line";
+import { isDemoRecordId } from "@/lib/domain/demo";
+import { partitionSamples } from "@/lib/domain/sample-records";
+import { cn } from "@/lib/utils";
 
 type DirectoryKind = "service_brand" | "product_brand";
 
@@ -36,16 +35,16 @@ const COPY: Record<
   }
 > = {
   service_brand: {
-    eyebrow: "IDENTITI · Service brands",
+    eyebrow: "Service brands",
     title: "Service brands",
-    body: "Contractors, interior teams and allied services — judged by delivered work, not a brochure.",
+    body: "Contractors, interior teams and allied services, judged by delivered work rather than a brochure.",
     plural: ["service brand", "service brands"],
     hrefBase: "/service-brands",
     sibling: { href: "/product-brands", label: "Product brands" },
     invite: "Publish a service brand",
   },
   product_brand: {
-    eyebrow: "IDENTITI · Product brands",
+    eyebrow: "Product brands",
     title: "Product brands",
     body: "Materials and interior products organised by application, with proof from real sites.",
     plural: ["product brand", "product brands"],
@@ -55,31 +54,21 @@ const COPY: Record<
   },
 };
 
-const fieldLabel = "text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground";
-
 function categoryOf(brand: IdentitiBrand) {
   if (brand.categoryLabel?.trim()) return brand.categoryLabel.trim();
-  if (!brand.type) return null;
-  const label = organisationTypeLabel(brand.type);
-  return label.charAt(0).toUpperCase() + label.slice(1);
+  return organisationKindLabel(brand.type);
 }
 
-/** One chip for both checks so rows stay scannable. */
-function verificationLabel(brand: IdentitiBrand) {
+/**
+ * One chip for both checks so rows stay scannable. Demonstration brands get
+ * none: a fictional record has no completed check.
+ */
+export function verificationLabel(brand: Pick<IdentitiBrand, "id" | "gstVerified" | "kycVerified">) {
+  if (!showsRealChecks(brand.id)) return null;
   if (brand.gstVerified && brand.kycVerified) return "GST + KYC";
   if (brand.gstVerified) return "GST verified";
   if (brand.kycVerified) return "KYC verified";
   return null;
-}
-
-/** Hide seed fluff; keep real taglines and capability copy. */
-function brandSummary(brand: IdentitiBrand) {
-  const raw = (brand.tagline || brand.about || "").trim();
-  if (!raw) return null;
-  if (/fictional|demonstration network|demonstration organisation|demo[- ]?net/i.test(raw)) {
-    return null;
-  }
-  return raw;
 }
 
 function distinctSorted(values: Array<string | null | undefined>) {
@@ -105,184 +94,114 @@ function matchesFilter(brand: IdentitiBrand, query?: string, city?: string, cate
   return true;
 }
 
-function BrandFilters({
-  query,
-  city,
-  category,
-  cities,
-  categories,
-}: Readonly<{
-  query?: string;
-  city?: string;
-  category?: string;
-  cities: string[];
-  categories: string[];
-}>) {
-  return (
-    <form method="get" className="h-fit space-y-3.5 rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-xs)] sm:space-y-4 sm:p-4">
-      <fieldset className="space-y-2">
-        <legend className={fieldLabel}>Search</legend>
-        <label className="sr-only" htmlFor="brand-q">
-          Search brands
-        </label>
-        <Input
-          id="brand-q"
-          name="q"
-          defaultValue={query}
-          placeholder="Name, city, capability"
-          className="h-11 lg:h-10"
-        />
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className={fieldLabel}>City</legend>
-        <label className="sr-only" htmlFor="brand-city">
-          City
-        </label>
-        <select
-          id="brand-city"
-          name="city"
-          defaultValue={city ?? ""}
-          className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-10"
-        >
-          <option value="">Any city</option>
-          {cities.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </fieldset>
-      <fieldset className="space-y-2">
-        <legend className={fieldLabel}>Category</legend>
-        <label className="sr-only" htmlFor="brand-category">
-          Category
-        </label>
-        <select
-          id="brand-category"
-          name="category"
-          defaultValue={category ?? ""}
-          className="h-11 w-full rounded-md border border-input bg-white px-3 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-10"
-        >
-          <option value="">Any category</option>
-          {categories.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </fieldset>
-      <button
-        type="submit"
-        className="pressable h-11 w-full rounded-full bg-brand text-sm font-medium text-primary-foreground shadow-[var(--shadow-cta)] hover:bg-brand-hover lg:h-10"
-      >
-        Apply filters
-      </button>
-    </form>
-  );
-}
-
-function DirectoryStats({ brands }: Readonly<{ brands: IdentitiBrand[] }>) {
-  const cities = distinctSorted(brands.map((brand) => brand.city)).length;
-  const verified = brands.filter((brand) => brand.gstVerified || brand.kycVerified).length;
-  const categories = distinctSorted(brands.map(categoryOf)).length;
-  const items = [
-    { label: "Listed", value: String(brands.length) },
-    cities > 0 ? { label: "Cities", value: String(cities) } : null,
-    categories > 0 ? { label: "Categories", value: String(categories) } : null,
-    verified > 0 ? { label: "Verified", value: String(verified) } : null,
-  ].filter((item): item is { label: string; value: string } => item !== null);
-
-  if (items.length < 2) return null;
-
-  return (
-    <dl
-      className={cn(
-        "mb-4 grid overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-xs)] sm:mb-5",
-        items.length === 2 && "grid-cols-2",
-        items.length === 3 && "grid-cols-3",
-        items.length >= 4 && "grid-cols-2 sm:grid-cols-4",
-      )}
-    >
-      {items.map((item, index) => (
-        <div
-          key={item.label}
-          className={cn(
-            "min-w-0 border-border px-3.5 py-2.5 sm:px-4 sm:py-3",
-            index > 0 && "border-l",
-            items.length >= 4 && index === 2 && "border-t sm:border-t-0",
-            items.length >= 4 && index === 3 && "border-t sm:border-t-0",
-          )}
-        >
-          <dt className="type-micro text-muted-foreground">{item.label}</dt>
-          <dd className="mt-0.5 font-display text-lg font-semibold tracking-tight tabular-nums text-foreground">
-            {item.value}
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 function ReviewLine({ brand }: Readonly<{ brand: IdentitiBrand }>) {
-  if (brand.averageRating == null) return null;
+  // A demonstration brand has no real reviewers, so it shows no rating.
+  if (brand.averageRating == null || !showsRealChecks(brand.id)) return null;
   const reviews = brand.verifiedReviewCount;
   return (
     <span className="inline-flex items-center gap-1 text-xs tabular-nums text-text-secondary">
-      <Star className="size-3 fill-brand text-brand" aria-hidden />
+      <Star className="size-3 fill-warning text-warning" aria-hidden />
       <span className="font-semibold text-foreground">{brand.averageRating.toFixed(1)}</span>
       {reviews > 0 ? (
         <span className="text-muted-foreground">
-          · {reviews} {reviews === 1 ? "review" : "reviews"}
+          ({reviews} verified {reviews === 1 ? "review" : "reviews"})
         </span>
       ) : null}
     </span>
   );
 }
 
-function BrandRow({ brand, href }: Readonly<{ brand: IdentitiBrand; href: string }>) {
-  const category = categoryOf(brand);
+function BrandTile({ brand, href, feature }: Readonly<{ brand: IdentitiBrand; href: string; feature?: FeatureMode }>) {
   const verified = verificationLabel(brand);
-  const summary = brandSummary(brand);
   const chips = brand.capabilityChips.filter(Boolean).slice(0, 3);
   const place = [brand.locality, brand.city].filter(Boolean).join(", ") || brand.city;
+  const summary = meaningfulSummary(brand.tagline, brand.about) ?? (chips.length > 0 ? chips.join(" · ") : null);
+  const capability =
+    brand.designCapability && brand.executionCapability
+      ? "Design and execution"
+      : brand.designCapability
+        ? "Design"
+        : brand.executionCapability
+          ? "Execution"
+          : null;
 
   return (
-    <article className={DIRECTORY_ROW_LINKED}>
-      <BrandMark id={brand.id} name={brand.name} src={brand.logoPath} />
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="min-w-0">
-            <Link href={href} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH, "text-[15px] sm:text-[16px]")}>
-              {brand.name}
-            </Link>
-          </h2>
-          <span className={cn("inline-flex flex-wrap items-center gap-1.5", DIRECTORY_ABOVE)}>
-            <DemoBadge id={brand.id} />
-            {verified ? <Badge variant="verify">{verified}</Badge> : null}
-          </span>
-        </div>
-        <DirectoryMeta
-          items={[
-            category,
-            place,
-            brand.servingRegions ? `Serving ${brand.servingRegions}` : null,
-            brand.activeCities != null && brand.activeCities > 0 ? `${brand.activeCities} active cities` : null,
-          ]}
-        />
-        {summary ? (
-          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{summary}</p>
-        ) : chips.length > 0 ? (
-          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{chips.join(" · ")}</p>
-        ) : null}
-        <div className={cn("mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden", DIRECTORY_ABOVE)}>
+    <OrgCard
+      id={brand.id}
+      name={brand.name}
+      href={href}
+      logoPath={brand.logoPath}
+      coverPath={brand.coverPath}
+      kicker={categoryOf(brand)}
+      place={place}
+      facts={[
+        brand.servingRegions ? `Serving ${brand.servingRegions}` : null,
+        brand.foundedYear ? `Since ${brand.foundedYear}` : null,
+      ]}
+      summary={summary}
+      feature={feature}
+      badges={
+        <>
+          {verified ? <Badge variant="verify">{verified}</Badge> : null}
+          {capability ? <Badge variant="outline">{capability}</Badge> : null}
           <ReviewLine brand={brand} />
-          {brand.designCapability ? <Badge variant="outline">Design</Badge> : null}
-          {brand.executionCapability ? <Badge variant="outline">Execution</Badge> : null}
-        </div>
-      </div>
-      <DirectoryTrailing />
-    </article>
+        </>
+      }
+    />
   );
+}
+
+/**
+ * One honest sentence of real counts for the masthead. It counts live brands
+ * only: a demonstration brand (curated or sample) is never part of the
+ * network's size and never counts as checked. A directory that lists only
+ * demonstration brands says so instead of a number; an empty one says nothing.
+ */
+export function directoryFacts(
+  brands: ReadonlyArray<Pick<IdentitiBrand, "id" | "city" | "gstVerified" | "kycVerified">>,
+  plural: readonly [string, string],
+) {
+  const live = brands.filter((brand) => !isDemoRecordId(brand.id));
+  const size = formatCountLine(live.length, { one: plural[0], other: plural[1] });
+  if (!size) return brands.length > 0 ? SAMPLE_NETWORK_LEAD : null;
+  const cities = distinctSorted(live.map((brand) => brand.city)).length;
+  const verified = live.filter((brand) => verificationLabel(brand) !== null).length;
+  const lead = cities > 1 ? `${size} across ${formatCountLine(cities, { one: "city", other: "cities" })}` : size;
+  if (verified === 0) return `${lead}.`;
+  if (verified === live.length) return `${lead}, ${live.length === 1 ? "with" : "all with"} a completed GST or KYC check.`;
+  return `${lead}, ${formatCount(verified)} with a completed GST or KYC check.`;
+}
+
+/**
+ * The line above the grid. It counts the brands the grid lists (live and
+ * curated, each labelled); sample brands are counted by their fold. Null when
+ * there is nothing to say: no filters and nothing listed.
+ */
+export function brandResultSummary(
+  input: Readonly<{
+    /** Brands the grid lists with these filters. */
+    listed: number;
+    /** Matching sample brands, folded away. */
+    samples: number;
+    /** Brands the grid lists without filters. */
+    boardListed: number;
+    hasFilters: boolean;
+    plural: readonly [string, string];
+  }>,
+): string | null {
+  const { listed, samples, boardListed, hasFilters, plural } = input;
+  if (listed === 0) {
+    if (!hasFilters) return null;
+    return samples > 0 ? "Only sample listings match" : `No ${plural[1]} match`;
+  }
+  if (hasFilters && listed !== boardListed) {
+    return `Showing ${listed.toLocaleString("en-IN")} of ${countLabel(boardListed, plural[0], plural[1])}`;
+  }
+  return `Showing ${countLabel(listed, plural[0], plural[1])}`;
+}
+
+function sampleLine(brand: IdentitiBrand, hrefBase: string): SampleLine {
+  return { id: brand.id, href: `${hrefBase}/${brand.slug}`, title: brand.name, meta: categoryOf(brand) };
 }
 
 export function BrandDirectory({
@@ -291,121 +210,130 @@ export function BrandDirectory({
   query,
   city,
   category,
+  foldSamples = false,
 }: Readonly<{
   kind: DirectoryKind;
   brands: IdentitiBrand[];
   query?: string;
   city?: string;
   category?: string;
+  /**
+   * The discovery-sample-fold switch. On: machine-made sample brands leave the
+   * grid for one "Sample listings" band below it, so live and curated brands
+   * lead. Off: every brand stays in the grid, as before.
+   */
+  foldSamples?: boolean;
 }>) {
   const copy = COPY[kind];
   const cities = distinctSorted(brands.map((brand) => brand.city));
   const categories = distinctSorted(brands.map(categoryOf));
-  const filtered = brands.filter((brand) => matchesFilter(brand, query, city, category));
-  const active = [
-    ["Search", query],
-    ["City", city],
-    ["Category", category],
-  ].filter((entry): entry is [string, string] => Boolean(entry[1]));
-  const hasFilters = active.length > 0;
+  const search = query?.trim() || undefined;
+  // Only values that exist in the list are treated as filters, so the selects always show the truth.
+  const knownCity = cities.find((value) => value.toLowerCase() === city?.trim().toLowerCase());
+  const knownCategory = categories.find((value) => value.toLowerCase() === category?.trim().toLowerCase());
+  const filtered = brands.filter((brand) => matchesFilter(brand, search, knownCity, knownCategory));
+  const hasFilters = Boolean(search || knownCity || knownCategory);
+  const facts = directoryFacts(brands, copy.plural);
+  // Live and curated brands fill the grid; sample filler folds below it while the switch is on.
+  const shown = partitionSamples(filtered, { enabled: foldSamples });
+  const boardListed = foldSamples ? partitionSamples(brands).primary.length : brands.length;
+  const summary = brandResultSummary({
+    listed: shown.primary.length,
+    samples: shown.samples.length,
+    boardListed,
+    hasFilters,
+    plural: copy.plural,
+  });
+  const onlySamples = shown.primary.length === 0 && shown.samples.length > 0;
+  // Cover cards lead one shared grid; the first widens when they would leave a gap in the row.
+  const groups = coverFirst(shown.primary);
+  const lead = leadFeature(groups.withCover.length);
 
   return (
     <div className="min-w-0">
-      <PageHeader
+      <DirectoryHead
         eyebrow={copy.eyebrow}
         title={copy.title}
+        count={facts}
         body={copy.body}
         action={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={copy.sibling.href}
-              className="inline-flex h-9 items-center rounded-md border border-border bg-white px-3 text-sm font-medium text-foreground hover:border-border-strong hover:bg-surface-muted"
-            >
-              {copy.sibling.label}
-            </Link>
-            <Link
-              href="/companies/new"
-              className="inline-flex h-9 items-center rounded-full bg-brand px-4 text-sm font-medium text-white shadow-[var(--shadow-cta)] hover:bg-brand-hover"
-            >
-              {copy.invite}
-            </Link>
-          </div>
+          <DirectoryAction href="/companies/new">
+            <Plus aria-hidden />
+            {copy.invite}
+          </DirectoryAction>
         }
-      />
+      >
+        <DirectoryTabs tabs={ORGANISATION_TABS} label="Organisation directories" />
+      </DirectoryHead>
 
-      {brands.length > 0 ? <DirectoryStats brands={brands} /> : null}
+      {brands.length > 0 ? (
+        <DirectoryToolbar
+          path={copy.hrefBase}
+          label={`Filter ${copy.plural[1]}`}
+          className="mb-4"
+          search={{ name: "q", label: `Search ${copy.plural[1]}`, value: search, placeholder: "Search by name, city or capability" }}
+          selects={[
+            { name: "city", label: "City", value: knownCity, anyLabel: "Any city", options: cities.map((value) => [value, value] as const) },
+            {
+              name: "category",
+              label: "Category",
+              value: knownCategory,
+              anyLabel: "Any category",
+              options: categories.map((value) => [value, value] as const),
+            },
+          ]}
+        />
+      ) : null}
 
-      <div className="grid min-w-0 gap-x-6 gap-y-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-y-5">
-        <FilterDrawer title="Filters">
-          <BrandFilters query={query} city={city} category={category} cities={cities} categories={categories} />
-        </FilterDrawer>
-
-        <div className="min-w-0">
-          {filtered.length > 0 || hasFilters ? (
-            <div className="mb-2.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:mb-3">
-              <p className="type-meta">
-                Showing {filtered.length}
-                {hasFilters && filtered.length !== brands.length ? ` of ${brands.length}` : ""}{" "}
-                {filtered.length === 1 ? copy.plural[0] : copy.plural[1]}
-                {hasFilters ? " for" : ""}
-              </p>
-              {active.map(([label, value]) => (
-                <span
-                  key={label}
-                  className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm border border-border bg-white px-2 py-0.5 text-xs text-text-secondary"
-                >
-                  <span className="text-muted-foreground">{label}:</span>
-                  <span className="truncate font-medium text-foreground">{value}</span>
-                </span>
-              ))}
-              {hasFilters ? (
-                <Link
-                  href={copy.hrefBase}
-                  className="inline-flex min-h-11 items-center text-xs font-medium text-brand hover:underline sm:min-h-0"
-                >
-                  Clear filters
-                </Link>
-              ) : null}
-            </div>
+      {summary ? (
+        <ResultLine summary={summary}>
+          {onlySamples && hasFilters ? (
+            <Link href={copy.hrefBase} className={cn(DIRECTORY_TEXT_LINK, "text-[13px]")}>
+              Clear filters
+            </Link>
           ) : null}
+        </ResultLine>
+      ) : null}
 
-          {filtered.length === 0 ? (
-            <EmptyState
-              title={hasFilters ? "No matching brands" : "No brands published yet"}
-              body={
-                hasFilters
-                  ? "Nothing matches these filters. Try another city or category, or clear them."
-                  : "Brands appear once an organisation publishes its passport with delivered work. Verification shows only after a check completes."
-              }
-              action={
-                hasFilters ? (
-                  <Link
-                    href={copy.hrefBase}
-                    className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
-                  >
-                    Clear filters
-                  </Link>
-                ) : (
-                  <Link
-                    href="/companies/new"
-                    className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
-                  >
-                    Publish an organisation
-                  </Link>
-                )
-              }
-            />
-          ) : (
-            <DirectoryList aria-label={copy.title} className="border-brand/15 shadow-[var(--shadow-card)]">
-              {filtered.map((brand) => (
-                <DirectoryListItem key={brand.id}>
-                  <BrandRow brand={brand} href={`${copy.hrefBase}/${brand.slug}`} />
-                </DirectoryListItem>
-              ))}
-            </DirectoryList>
-          )}
-        </div>
-      </div>
+      {filtered.length === 0 ? (
+        <EmptyState
+          title={hasFilters ? "No matching brands" : "No brands published yet"}
+          body={
+            hasFilters
+              ? "Nothing matches these filters. Try another city or category, or clear them."
+              : "Brands appear once an organisation publishes its passport with delivered work. Verification shows only after a check completes."
+          }
+          action={
+            hasFilters ? (
+              <Link href={copy.hrefBase} className={DIRECTORY_TEXT_LINK}>
+                Clear filters
+              </Link>
+            ) : (
+              <Link href="/companies/new" className={DIRECTORY_TEXT_LINK}>
+                Publish an organisation
+              </Link>
+            )
+          }
+        />
+      ) : null}
+
+      {groups.ordered.length > 0 ? (
+        <OrgGrid label={copy.title}>
+          {groups.ordered.map((brand, index) => (
+            <li key={brand.id} className={cn("min-w-0", index === 0 ? lead.span : "")}>
+              <BrandTile brand={brand} href={`${copy.hrefBase}/${brand.slug}`} feature={index === 0 ? lead.mode : "none"} />
+            </li>
+          ))}
+        </OrgGrid>
+      ) : null}
+
+      <SampleListingsFold
+        lines={shown.samples.map((brand) => sampleLine(brand, copy.hrefBase))}
+        noun={copy.plural[0]}
+        label={`Sample ${copy.plural[1]}`}
+        open={shown.primary.length === 0}
+        className={onlySamples ? undefined : "mt-5"}
+      />
     </div>
   );
 }

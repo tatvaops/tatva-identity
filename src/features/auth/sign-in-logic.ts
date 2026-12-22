@@ -5,7 +5,12 @@
 import { normalizeIndianMobile } from "@/lib/auth/phone";
 import type { Dictionary } from "@/lib/i18n";
 
-export type SignInErrorKey = keyof Dictionary["signIn"]["errors"];
+/**
+ * A dictionary error, or the development-only refusal for a number that is not
+ * in IDENTITI_LOCAL_OTP_PHONES (English only, like the rest of the on-screen
+ * code copy; see LOCAL_CODE_ERRORS in sign-in-form.tsx).
+ */
+export type SignInErrorKey = keyof Dictionary["signIn"]["errors"] | "localPhoneNotListed";
 
 /** Seconds before a new code can be requested after one is sent. */
 export const RESEND_COOLDOWN_SECONDS = 30;
@@ -54,17 +59,53 @@ export function extractOtp(raw: string): string {
   return match?.[1] ?? raw.replace(/\D/g, "").slice(0, 6);
 }
 
+/** Response code the OTP routes send with a 503 when mobile sign-in is switched off. */
+export const SIGN_IN_PAUSED_CODE = "signin_paused";
+
+/**
+ * Response code the OTP routes send with a 403 on a development server when the
+ * number is not in IDENTITI_LOCAL_OTP_PHONES (localCodePhoneAllowed in
+ * lib/auth/whatsapp-switch.ts).
+ */
+export const LOCAL_PHONE_NOT_LISTED_CODE = "local_phone_not_listed";
+
 /** Error key for a failed POST /api/auth/whatsapp/send-otp. */
-export function sendOtpErrorKey(status: number): SignInErrorKey {
+export function sendOtpErrorKey(status: number, code?: string | null): SignInErrorKey {
+  if (status === 503 && code === SIGN_IN_PAUSED_CODE) return "paused";
+  if (status === 403 && code === LOCAL_PHONE_NOT_LISTED_CODE) return "localPhoneNotListed";
   if (status === 400) return "invalidPhone";
   if (status === 429) return "tooManyCodes";
   return "providerUnavailable";
 }
 
 /** Error key for a failed POST /api/auth/whatsapp/verify-otp. */
-export function verifyOtpErrorKey(status: number): SignInErrorKey {
+export function verifyOtpErrorKey(status: number, code?: string | null): SignInErrorKey {
+  if (status === 503 && code === SIGN_IN_PAUSED_CODE) return "paused";
+  if (status === 403 && code === LOCAL_PHONE_NOT_LISTED_CODE) return "localPhoneNotListed";
   if (status === 400) return "invalidCode";
   if (status === 401 || status === 403 || status === 410) return "wrongOrExpired";
   if (status === 429) return "tooManyAttempts";
   return "verifyFailed";
+}
+
+/**
+ * Why the person was sent to sign in, from the page they asked for. Only the
+ * private pages whose purpose is plain from the path; anything else gets no line.
+ */
+export type SignInReason = "notifications" | "applications" | "messages" | "saved";
+
+const REASON_PATHS: ReadonlyArray<readonly [string, SignInReason]> = [
+  ["/notifications", "notifications"],
+  ["/applications", "applications"],
+  ["/messages", "messages"],
+  ["/saved", "saved"],
+];
+
+/** `next` is the already-validated in-site return path (safeNextPath). */
+export function signInReason(next: string | null | undefined): SignInReason | null {
+  const path = (next ?? "").split(/[?#]/)[0];
+  for (const [prefix, reason] of REASON_PATHS) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) return reason;
+  }
+  return null;
 }

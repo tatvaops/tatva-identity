@@ -6,10 +6,7 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { adminPageCount, adminPageHref } from "@/features/admin/admin-list";
 
-export function adminDate(iso: string | null | undefined) {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
-}
+export { adminDate } from "@/features/admin/admin-date";
 
 export function AdminStat({
   label,
@@ -27,7 +24,7 @@ export function AdminStat({
   const inner = (
     <div
       className={cn(
-        "rounded-2xl border border-border bg-white px-4 py-4 shadow-[var(--shadow-xs)] transition-[transform,box-shadow,border-color] hover:-translate-y-px hover:border-border-strong hover:shadow-[var(--shadow-md)]",
+        "h-full rounded-2xl border border-border bg-white px-4 py-4 shadow-[var(--shadow-xs)] transition-[transform,box-shadow,border-color] hover:-translate-y-px hover:border-border-strong hover:shadow-[var(--shadow-md)]",
         tone === "warn" && "border-warning/30 bg-warning/5",
         tone === "ok" && "border-success/30",
       )}
@@ -247,7 +244,7 @@ export function AdminTable({
   return (
     <div className="relative">
       <div
-        className="overflow-x-auto border border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="relative overflow-x-auto border border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         role="region"
         aria-label={caption}
         tabIndex={0}

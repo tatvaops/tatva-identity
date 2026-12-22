@@ -5,6 +5,8 @@ import { normalizeIndianMobile } from "@/lib/auth/phone";
 import { verifyPhoneOtp } from "@/lib/auth/phone-otp";
 import { clientIp, rateLimit } from "@/lib/auth/rate-limit";
 import { rejectUnsafeJsonPost } from "@/lib/auth/request-guard";
+import { localCodePhoneAllowed, signInChannel } from "@/lib/auth/whatsapp-switch";
+import { LOCAL_PHONE_NOT_LISTED_CODE, SIGN_IN_PAUSED_CODE } from "@/features/auth/sign-in-logic";
 import { errorFields, logEvent } from "@/lib/observability/log";
 
 const bodySchema = z.object({
@@ -48,8 +50,22 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const host = request.headers.get("host") ?? request.nextUrl.host;
+  const channel = await signInChannel(host, request.headers);
+  if (channel === "off") {
+    logEvent("info", "otp.verify_paused", { reason: "whatsapp_switched_off" });
+    return NextResponse.json({ error: "Mobile sign-in is paused on this site.", code: SIGN_IN_PAUSED_CODE }, { status: 503 });
+  }
+  if (channel === "local" && !localCodePhoneAllowed(digits)) {
+    logEvent("warn", "otp.verify_blocked", { reason: "local_phone_not_listed" });
+    return NextResponse.json(
+      { error: "This development server only gives on-screen codes to the numbers in IDENTITI_LOCAL_OTP_PHONES.", code: LOCAL_PHONE_NOT_LISTED_CODE },
+      { status: 403 },
+    );
+  }
+  const provider = channel === "whatsapp" ? "tatva-vision" : "local";
   try {
-    const verified = await verifyPhoneOtp(digits, code);
+    const verified = await verifyPhoneOtp(digits, code, provider);
     if (!verified.ok) {
       logEvent("info", "otp.verify_rejected", { status: verified.status });
       return NextResponse.json({ error: verified.error }, { status: verified.status });

@@ -1,6 +1,6 @@
 import { tatvaBearerHeaders, tatvaFetch, tatvaUsersApiKey, tatvaUsersApiKeyHeaders } from "@/lib/tatva-ops/http";
 import {
-  isSafeTatvaId,
+  isTatvaObjectId,
   tatvaProjectAddressPath,
   tatvaUserAddressPath,
   tatvaUserPath,
@@ -34,7 +34,7 @@ export function assertSameStackToken(accessToken: string, env: Record<string, st
 }
 
 export async function fetchTatvaUser(userId: string, accessToken: string) {
-  if (!isSafeTatvaId(userId) || accessToken.trim().length < 20) return null;
+  if (!isTatvaObjectId(userId) || accessToken.trim().length < 20) return null;
   if (!assertSameStackToken(accessToken)) return null;
   const result = await tatvaFetch(tatvaUserPath(userId), { headers: tatvaBearerHeaders(accessToken) });
   return result.ok ? result.json : null;
@@ -46,7 +46,7 @@ export async function fetchTatvaUserProjectsGrid(
   page = 1,
   limit = 9,
 ) {
-  if (!isSafeTatvaId(userId) || accessToken.trim().length < 20) return null;
+  if (!isTatvaObjectId(userId) || accessToken.trim().length < 20) return null;
   if (!assertSameStackToken(accessToken)) return null;
   const result = await tatvaFetch(tatvaUserProjectsGridPath(userId, page, limit), {
     headers: tatvaBearerHeaders(accessToken),
@@ -56,7 +56,7 @@ export async function fetchTatvaUserProjectsGrid(
 }
 
 export async function fetchTatvaUserProjectsFull(userId: string, accessToken: string) {
-  if (!isSafeTatvaId(userId) || accessToken.trim().length < 20) return null;
+  if (!isTatvaObjectId(userId) || accessToken.trim().length < 20) return null;
   if (!assertSameStackToken(accessToken)) return null;
   const result = await tatvaFetch(tatvaUserProjectsFullPath(userId), {
     headers: tatvaBearerHeaders(accessToken),
@@ -69,7 +69,7 @@ export async function fetchTatvaUserAddress(
   userId: string,
   options: { accessToken?: string; useUsersKey?: boolean } = {},
 ) {
-  if (!isSafeTatvaId(userId)) return null;
+  if (!isTatvaObjectId(userId)) return null;
   const token = options.accessToken?.trim() ?? "";
   if (token && !assertSameStackToken(token)) return null;
   const attempts: Array<Record<string, string>> = [];
@@ -89,7 +89,7 @@ export async function fetchTatvaProjectAddress(
   projectId: string,
   options: { accessToken?: string; useUsersKey?: boolean } = {},
 ) {
-  if (!isSafeTatvaId(projectId)) return null;
+  if (!isTatvaObjectId(projectId)) return null;
   const token = options.accessToken?.trim() ?? "";
   if (token && !assertSameStackToken(token)) return null;
   const attempts: Array<Record<string, string>> = [];

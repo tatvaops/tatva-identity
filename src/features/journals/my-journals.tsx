@@ -2,16 +2,21 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { NotebookPen } from "lucide-react";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { InvitationResponse } from "@/features/journals/journal-manage";
 import type { MyJournalInvitation, MyJournalItem } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
-import { cn } from "@/lib/utils";
 
-const STATUS: Record<MyJournalItem["status"], { label: string; className: string }> = {
-  draft: { label: "Draft", className: "border-border text-text-secondary" },
-  pending_review: { label: "In review", className: "border-warning/30 bg-warning/5 text-warning" },
-  published: { label: "Published", className: "border-success/25 bg-success/5 text-success" },
-  archived: { label: "Archived", className: "border-border bg-surface-muted text-muted-foreground" },
+/**
+ * Status chips in the product's colour meanings: a published journal is a status
+ * (white with a small green dot, never a verification), review is an active
+ * state, drafts and archived journals are plain facts.
+ */
+const STATUS: Record<MyJournalItem["status"], { label: string; variant: BadgeVariant }> = {
+  draft: { label: "Draft", variant: "neutral" },
+  pending_review: { label: "In review", variant: "brand" },
+  published: { label: "Published", variant: "success" },
+  archived: { label: "Archived", variant: "muted" },
 };
 
 const VISIBILITY: Record<MyJournalItem["visibility"], string> = {
@@ -19,19 +24,6 @@ const VISIBILITY: Record<MyJournalItem["visibility"], string> = {
   unlisted: "Unlisted",
   private: "Private",
 };
-
-function Tag({ children, className }: Readonly<{ children: React.ReactNode; className?: string }>) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-sm border border-border bg-white px-1.5 py-0.5 text-[11px] font-medium text-text-secondary",
-        className,
-      )}
-    >
-      {children}
-    </span>
-  );
-}
 
 function ago(value: string) {
   const date = new Date(value);
@@ -105,13 +97,11 @@ export function MyJournalsSection({
                       <span className="truncate text-sm font-medium text-foreground">{journal.title}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5">
-                      <Tag className={status.className}>{status.label}</Tag>
-                      <Tag>{VISIBILITY[journal.visibility]}</Tag>
-                      <Tag>{journal.role === "owner" ? "Owner" : "Contributor"}</Tag>
+                      <Badge variant={status.variant}>{status.label}</Badge>
+                      <Badge variant="outline">{VISIBILITY[journal.visibility]}</Badge>
+                      <Badge variant="outline">{journal.role === "owner" ? "Owner" : "Contributor"}</Badge>
                       {journal.moderationStatus === "restricted" ? (
-                        <Tag className="border-destructive/30 bg-destructive/5 text-destructive">
-                          Restricted by operators
-                        </Tag>
+                        <Badge variant="danger">Restricted by operators</Badge>
                       ) : null}
                       {updated ? <span className="text-xs text-muted-foreground">Updated {updated}</span> : null}
                     </span>

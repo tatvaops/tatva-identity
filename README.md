@@ -20,9 +20,9 @@ This is the current state of branch `sprint/ultimate-hardening` (through `e5dcc7
 
 The live site used to hang for 7–14 seconds when the Supabase hostname did not resolve, because `supabase-js` retried failed reads three times (1 s + 2 s + 4 s). Every Supabase client now shares `src/lib/supabase/resilient-fetch.ts`:
 
-- No automatic retries.
+- None of `supabase-js`'s own retries. A read whose connection was dropped is sent once more, straight away; a write never is.
 - Hard request timeout (8 seconds; 6 seconds in the session proxy).
-- A per-instance circuit breaker. After a network-level failure (DNS, refused connection, timeout) further calls fail immediately for 30 seconds. HTTP 4xx/5xx responses do not open the breaker.
+- A per-instance circuit breaker. After three network-level failures in a row (DNS, refused connection, timeout) with no answer in between, further calls fail immediately for 10 seconds. One dropped connection or one slow query never opens it, and neither do HTTP 4xx/5xx responses.
 - Measured against an unreachable database: pages fail in about 0.02–0.22 s instead of 7–14 s, and show an honest unavailable state.
 
 Serving and uptime:
@@ -51,6 +51,45 @@ Apply these after the September migrations, in filename order. Database tests (`
 | `20261207090000_trust_and_listings.sql` | Contributors cannot write other people's projects. Project–organisation links need the other side to confirm. Review labels come from evidence; one review per organisation. Recruiters cannot edit the organisation; the last owner cannot be removed. Operators can take down jobs and gigs. **Demonstration listings refuse real applications** |
 | `20261207091000_social_and_journals.sql` | Blocks apply in both directions. Viewer and searcher identities stay private (aggregate counts only). Hidden profiles and organisations hide their child records. Recommendations can be edited and removed. Journal contributor invitations, owner editing, and operator-only journal fields are pinned |
 | `20261207120000_identiti_signup_scope.sql` | `profiles` rows are created only for IDENTITI accounts, so other apps on a shared Supabase project are left alone |
+| `20261222170000_crew_invites.sql` | **Not applied yet: needs the owner's approval.** Crew join links (`organisation_invites`; only a sha256 hash of each link's secret is stored), a team roster, and `professional_experiences.confirmed_at`. Members can no longer mark their own role `organisation_verified`; only the organisation named on the role can confirm it, through `crew_confirm_role`, once the business has a checked GST or KYC record. Leaving a team ends the open role there. **One-time cleanup:** `organisation_verified` labels that no organisation gave go back to `self_declared` (seeded demonstration rows are untouched). Safe to re-run |
+| `20261222200000_work_confirmations.sql` | **Not applied yet: needs the owner's approval.** Work confirmations by link (`work_confirmations`). Only a sha256 hash of each link token is stored. Answers go through `answer_work_confirmation` only. Editing a confirmed role or photo lapses its confirmation, and a block between the two people hides it. Safe to re-run |
+| `20261223090000_opening_alerts.sql` | **Not applied yet: needs the owner's approval.** Job and gig alerts (`opening_alerts`, `opening_alert_deliveries`), owner-only RLS, no anon grant. A trigger on new `job_posts`/`gig_posts` sends `opening_alert` notifications: 5 a day per member then one summary; 3 alerting openings a day per organisation without a checked KYC or GST record, 20 once one is checked; none from such an organisation in its first day. `notify_profile` is unchanged, so members cannot send this kind. Publishing never fails because of alerts. Safe to re-run |
+| `20261223100000_enquiries.sql` | **Not applied yet: needs the owner's approval.** Structured enquiries (`enquiries`): a status (New, Replied, Closed) on a request thread between a buyer and an organisation's recipient or a person. Only the two people involved can read a request, and members can only close it. `create_enquiry` (signed in only, SECURITY DEFINER) refuses hidden and demonstration targets, the organisation's own team, organisations nobody receives for and blocked pairs. Triggers mark a request Replied on the first reply and close open requests when either side blocks the other. `enquiry_reply_median` returns only a median first-reply time, and only once enough people asked. Safe to re-run |
+
+### Crew invites and team page
+
+Owners and admins bring their crew onto IDENTITI with join links shared on WhatsApp or as a QR code: one person (single use, 14 days), a crew link (5 to 50 uses, 1 to 30 days), or an existing member by handle. A joiner signs in, finishes onboarding if needed, and joins from `/join/<token>`; the role they add is saved as self declared. The team page (`/companies/<slug>/team`) lists members, access, roles waiting for confirmation and the invite links. Once the business has a checked GST or KYC record, an owner or admin can confirm a member's role, which then shows as **Employer confirmed**. Members manage their teams under **Where you work** in Settings (switch `settings-where-you-work`, which works without the migration).
+
+- Switch: `company-crew-invites`, plus a check that the migration above is applied; both fail closed. Until then `/join/<token>` and the team page answer 404 and no invite buttons show.
+- Join links are noindex, kept out of robots.txt and sent with `Referrer-Policy: no-referrer`.
+- Before applying the migration to a live project, count the roles its one-time cleanup will reset: `select count(*) from public.professional_experiences e where e.source = 'organisation_verified' and not exists (select 1 from public.seed_manifest s where s.entity_kind = 'experience' and s.entity_id = e.id);`
+- Tests: `tests/db/crew-invites.test.ts` (database) and `src/lib/domain/crew-invites.test.ts`.
+
+### Work confirmations by link
+
+A member asks a supervisor or client to confirm one self-declared role or one claimed work photo. The link works once and lasts 14 days. The person who opens it signs in, picks how they know the work, and confirms or declines. A confirmation shows on public pages as **Confirmed by &lt;name&gt;, &lt;role&gt; at &lt;company&gt;**, under the record's own label. It never says verified and never changes that label. Declines stay private. The member can hide a confirmation, either person can remove it, and operators can remove one (with an evidence note) from the person's console page.
+
+- Switch: `passport-work-confirmations`. Nothing shows until the migration above is applied. With the switch off, the ask buttons go, `/confirm/<token>` answers 404 and the lines are hidden.
+- Limits: 3 open links per item and 20 per member, 20 answers a day per person, and 5 confirmations between the same two people.
+- Tests: `tests/db/work-confirmations.test.ts` (database) and `src/lib/domain/work-confirmation.test.ts`.
+
+### Job and gig alerts
+
+Members keep up to 5 alerts (the work and/or the place; gigs, jobs or both; optional job type) at `/jobs/alerts`, started from a filtered board ("Alert me about new matches"), the For you band, or a closed or full listing. When a new opening names them, the database sends one in-app notification.
+
+- Switch: `posting-opening-alerts`. Nothing shows until the migration above is applied (cached readiness probe). Off: the alert UI and `/jobs/alerts` go and nothing is sent; saved alerts are kept.
+- Limits: 5 alert notifications a day per member, then one summary (every match waits on `/jobs/alerts`); 3 alerting openings a day per organisation without a checked KYC or GST record, 20 once one is checked; nothing from such an organisation in its first day; never demonstration, closed, hidden or full openings, the poster, the organisation's creator or staff, or anyone with a block or mute.
+- Tests: `tests/db/opening-alerts.test.ts` (database), `src/lib/domain/opening-alerts.test.ts`, `src/lib/domain/opening-fit.test.ts`, `src/lib/domain/opening-match.test.ts` and `src/lib/features/table-ready.test.ts`.
+
+### Enquiries
+
+Buyers send a short, structured request from company, service brand and product brand pages ("Request a callback", "Ask about this service", "Ask the brand about this product") and from the pages of professionals and gig workers who are open to work or list services. The request (call me back, visit my site or send details; what it is about, where, when, an optional budget band, and how to reply) lands in Messages with a status card. `/enquiries` lists sent and received requests with New, Replied and Closed. Every request says it is not a quote or a booking; quotes and hiring belong to Tatva Vertex.
+
+- Switches: `company-enquiries` (main), `company-reply-time` (the "Usually replies within …" line) and `posting-pro-callback` (people's pages), plus a check that the migration above is applied; all fail closed. Until then every page keeps the earlier contact dialogs and `/enquiries` answers 404.
+- Reply times are never estimated: the median of real first replies on IDENTITI, shown only once at least 5 people asked in the last 90 days and at least half got a reply.
+- Never offered on demonstration pages, to the page's own team, between blocked people, or where nobody receives requests (the button says why).
+- Limits: 5 requests per 10 minutes and 30 a day per member, 3 a day to the same page, and 30 closes an hour.
+- Tests: `tests/db/enquiries.test.ts` (database), `src/lib/domain/enquiry.test.ts` and `src/lib/domain/conversation-identity.test.ts`.
 
 ### Trust, journals and the operator console (app)
 
@@ -278,7 +317,7 @@ Set `TATVA_VISION_OTP_ENABLED=false`. In development the send-OTP API returns `d
 
 | Script | What it does |
 | --- | --- |
-| `npm run dev` | `next dev --turbopack` |
+| `npm run dev` | `next dev --turbopack -H 127.0.0.1` (this machine only) |
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm run lint` | `eslint` |
@@ -313,7 +352,9 @@ Copy `.env.example` → `.env.local`. **Never commit `.env.local`** (it is git-i
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Admin console, OTP user create, storage as operator, forum links. Also fallback HMAC secret for local OTP. Never `NEXT_PUBLIC_` |
 | `TATVA_STACK` | server | Optional kill switch. `dev` forces devopsapi even on production Identiti. Cannot force opsapi from a non-prod deployment |
 | `TATVA_USERS_API_BASE_URL` | server | **Ignored for host selection** (Drawn2 rule). Host is `devopsapi.withtatva.ai` unless production Supabase (`ridivwybxpmryutaublg`) + `NODE_ENV`/`VERCEL_ENV=production` and `TATVA_STACK` is not `dev`, then `opsapi.withtatva.ai`. Both hosts are in CSP `connect-src` |
-| `TATVA_VENDOR_API_KEY` | server | Vendor catalog + vendor address (`x-api-key`). Optional fallback: `TATVA_SERVICE_TOKEN` |
+| `TATVA_SERVICE_TOKEN` | server | TatvaOps service token, sent as `Bearer`: vendor list and vendor detail |
+| `TATVA_VENDOR_API_KEY` | server | Vendor-service key, sent as `x-api-key` only: vendor address. Never falls back to another credential |
+| `TATVA_MEDIA_HOSTS` | server | Extra public hosts TatvaOps pictures may come from. Production accepts none until its CloudFront host is confirmed |
 | `TATVA_PM_USERS_API_KEY` | server | Optional users-service key for address fallbacks (`x-api-key`, never Bearer) |
 | `TATVA_VISION_OTP_ENABLED` | server | Anything but `false` ⇒ use TatvaOps Users API. `false` ⇒ local OTP codes |
 | `NEXT_PUBLIC_APP_ORIGIN` | public | This deployment's origin: JWT `return_url`, webhook host, canonical/OpenGraph URLs |
@@ -735,9 +776,9 @@ Rate limits: `apply:{user}` 20/min (jobs and gigs share), `message:{user}` 40/mi
 
 ### 9.3 `actions/messaging.ts` — conversations
 
-`startOrGetPersonConversation`, `startOrGetOrgConversation`, `startJobConversation`, `startGigConversation`, `startServiceEnquiry`, `submitVendorContact`, `markMessagesRead`.
+`startOrGetPersonConversation`, `startOrGetOrgConversation`, `startJobConversation`, `startGigConversation`, `sendEnquiry`, `closeEnquiry` (enquiries.ts), `submitVendorContact`, `markMessagesRead`.
 
-`submitVendorContact({organisationId, body, intent})`: body 8–2000 chars; blocks contacting your own org; creates/reuses an `enquiry` conversation; inserts a message prefixed `Vendor request:` or `Contact:`; notifies the org owner; records `vendor_contacted`. Rate limit 12/min.
+`submitVendorContact({organisationId, body, intent})`: body 8–2000 chars; blocks contacting your own org; refuses blocked pairs, and once enquiries are ready also demonstration organisations and organisations nobody receives for; reuses or creates the thread with the organisation's creator (else its earliest active owner), marked `enquiry`; inserts a message prefixed `Vendor request:` or `Contact:`; notifies the org owner; records `vendor_contacted`. Rate limit 12/min.
 
 ### 9.4 `actions/profile.ts` — passport editing
 
@@ -1169,7 +1210,7 @@ Defined in `src/app/globals.css` (Tailwind v4 `@theme inline` + CSS variables).
 | --- | --- |
 | `app-shell.tsx` | `Wordmark`, `GlobalHeader`, `MobileBottomNav`, `DesktopSidebar`, `AppShell` (`bleed` option for the landing page) |
 | `demo-data-banner.tsx` | Amber banner when demo data is visible (links to Admin → Settings) |
-| `onboarding-banner.tsx` | Prompts to finish identity or choose a public handle |
+| `onboarding-banner.tsx` | Asks members with a generated handle to choose a public link |
 | `filter-drawer.tsx` | Mobile filter drawer |
 | `page-nav.tsx` | `SkipLink` (a11y) and `PageNav` pagination preserving query params |
 | `route-gate.tsx` | `HideOnRoutes` — hide chrome on given prefixes |
@@ -1480,7 +1521,7 @@ git diff --check
 
 | Symptom | Likely cause / fix |
 | --- | --- |
-| Pages fail in under a second with "unavailable" | Circuit breaker is open (`src/lib/supabase/resilient-fetch.ts`). The database host is down, paused, or DNS is failing. Check `GET /api/health`. It closes itself after 30 seconds |
+| Pages fail in under a second with "unavailable" | Circuit breaker is open (`src/lib/supabase/resilient-fetch.ts`). The database host is down, paused, or DNS is failing: three calls in a row got no answer. Check `GET /api/health`. Calls are tried again after 10 seconds, and the first answer closes it |
 | `/api/health` returns 503 | App is up; the database probe failed. Latency and `database.error` are in the JSON; no row data |
 | `/api/cron/keepalive` returns 401 | `CRON_SECRET` missing or the `Authorization: Bearer` header does not match |
 | "Supabase is not configured" / `QueryNotice` | `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` missing |

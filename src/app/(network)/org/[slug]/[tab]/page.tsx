@@ -12,13 +12,21 @@ import {
   listPostsByAuthor,
   listOrganisations,
 } from "@/lib/data/network";
+import { QueryNotice } from "@/components/states/empty-state";
+import { sectionFailures } from "@/features/company/company-record";
 
 const tabs = ["about", "services", "projects", "people", "jobs", "posts", "credentials", "reviews"] as const;
 
 export default async function OrgTabPage({ params }: { params: Promise<{ slug: string; tab: string }> }) {
   const { slug, tab } = await params;
   const org = await getOrganisationBySlug(slug);
-  if (!org.data || !tabs.includes(tab as (typeof tabs)[number])) notFound();
+  if (!tabs.includes(tab as (typeof tabs)[number])) notFound();
+  // A failed read is not a missing organisation: say so instead of a 404.
+  if (org.meta.error) return <QueryNotice configured={org.meta.configured} error={org.meta.error} variant="page" />;
+  if (!org.data) {
+    if (!org.meta.configured) return <QueryNotice configured={false} error={null} variant="page" />;
+    notFound();
+  }
   const [people, services, projects, jobs, gigs, reviews, credentials, posts, allOrgs] = await Promise.all([
     listOrgPeople(org.data.id),
     listOrgServices(org.data.id),
@@ -43,6 +51,9 @@ export default async function OrgTabPage({ params }: { params: Promise<{ slug: s
       credentials={credentials.data}
       posts={posts.data}
       similar={allOrgs.data.filter((o) => o.id !== org.data!.id)}
+      // A failed read comes back as an empty list. Carry which ones failed so the view
+      // shows a notice with retry instead of a false "nothing on record".
+      unavailable={sectionFailures({ people, services, projects, jobs, gigs, reviews, credentials, posts, similar: allOrgs })}
     />
   );
 }

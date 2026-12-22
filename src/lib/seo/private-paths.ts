@@ -15,6 +15,7 @@ export const PRIVATE_SECTIONS = [
   "/api",
   "/auth",
   "/messages",
+  "/enquiries",
   "/notifications",
   "/settings",
   "/saved",
@@ -30,14 +31,23 @@ export const PRIVATE_SECTIONS = [
   "/feed",
   "/search",
   "/forum/new",
+  // Site gate check: a scanning tool that shows a person's checks; never a search result.
+  "/verify",
+  // Team invite links carry a secret token in the path: never crawled, indexed or cached.
+  "/join",
+  // Work confirmation links carry a secret token in the path too (the /confirm layout is already noindex).
+  "/confirm",
+  // Saved passport card for site gates with no signal (already noindex): never a search result.
+  "/offline",
 ] as const;
 
 /**
  * Exact pages whose children are public: /passport is the signed-in workspace
  * while /passport/[handle] is a public passport; /journals/new is a form while
- * /journals/[slug] is a public journal.
+ * /journals/[slug] is a public journal; /jobs/alerts is a member's own alerts
+ * while /jobs/[id] is a public listing.
  */
-export const PRIVATE_EXACT_PAGES = ["/passport", "/companies/new", "/journals/new", "/projects/new"] as const;
+export const PRIVATE_EXACT_PAGES = ["/passport", "/companies/new", "/journals/new", "/projects/new", "/jobs/alerts"] as const;
 
 /** Last path segments that mark a private screen under any public record. */
 export const PRIVATE_TRAILING_SEGMENTS = ["edit", "applications", "create"] as const;

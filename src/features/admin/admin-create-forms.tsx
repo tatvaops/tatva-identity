@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition, type ComponentProps, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -22,8 +22,10 @@ import {
 import { isValidHandle } from "@/lib/admin/create-helpers";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
+import { AdminInput, AdminSelect, AdminTextarea, adminFormGrid, adminSpan, adminSubmit } from "@/features/admin/admin-field";
 import { AdminCreatePanel, AdminMoreFields } from "@/features/admin/admin-ops";
 import type { ActionResult } from "@/lib/actions/shared";
+import { cn } from "@/lib/utils";
 
 function indianMobileOk(raw: string) {
   const digits = raw.replace(/\D/g, "");
@@ -54,10 +56,17 @@ function CreateCard({
 function FieldError({ error }: { error: string | null }) {
   if (!error) return null;
   return (
-    <p className="text-xs text-rose-700" role="alert">
+    <p className="text-xs text-rose-700 sm:col-span-2" role="alert">
       {error}
     </p>
   );
+}
+
+/** 44px with 16px text on phones (a tap target, and no zoom on focus), compact from sm. */
+const phoneControl = "h-11 text-base sm:h-9 sm:text-sm";
+
+function CreateInput({ className, ...props }: ComponentProps<typeof Input>) {
+  return <Input className={cn(phoneControl, className)} {...props} />;
 }
 
 function Select({
@@ -72,7 +81,12 @@ function Select({
   children: ReactNode;
 }) {
   return (
-    <select name={name} defaultValue={defaultValue} className="h-10 rounded-lg border border-input bg-white px-2 text-sm" aria-label={label}>
+    <select
+      name={name}
+      defaultValue={defaultValue}
+      className={cn("rounded-lg border border-input bg-white px-2", phoneControl)}
+      aria-label={label}
+    >
       {children}
     </select>
   );
@@ -86,6 +100,11 @@ function submitForm(
   options?: {
     redirectTo?: (id: string) => string;
     successToast?: string;
+    /**
+     * Create forms only: cleared after a save that stays on the page, ready for the next record.
+     * Never pass an edit form: reset() puts a <select> back on the option it had when the page
+     * loaded, so the next save would quietly write the old value back.
+     */
     form?: HTMLFormElement;
   },
 ) {
@@ -116,7 +135,7 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
     <CreateCard
       defaultOpen={defaultOpen}
       title="Add a person"
-      body="Name and mobile are enough to publish. They can sign in later with WhatsApp OTP. No Aadhaar, bank or home address."
+      body="Name and mobile are enough to publish. They can sign in later with that mobile number. No Aadhaar, bank or home address."
     >
       <form
         className="grid gap-2 md:grid-cols-2"
@@ -168,8 +187,8 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
           );
         }}
       >
-        <Input name="fullName" required placeholder="Full name *" aria-label="Full name" autoComplete="name" />
-        <Input
+        <CreateInput name="fullName" required placeholder="Full name *" aria-label="Full name" autoComplete="name" />
+        <CreateInput
           name="phone"
           required
           inputMode="tel"
@@ -179,9 +198,9 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
           pattern="(?:\+?91[\s-]?)?[6-9]\d{9}"
           title="10-digit Indian mobile starting with 6–9"
         />
-        <Input name="headline" placeholder="Headline (optional)" aria-label="Headline" className="md:col-span-2" />
+        <CreateInput name="headline" placeholder="Headline (optional)" aria-label="Headline" className="md:col-span-2" />
         <AdminMoreFields>
-          <Input
+          <CreateInput
             name="handle"
             placeholder="Custom handle"
             aria-label="Handle"
@@ -194,9 +213,9 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
             <option value="blue_collar">Gig / site worker</option>
             <option value="contractor">Contractor</option>
           </Select>
-          <Input name="city" placeholder="City" aria-label="City" />
-          <Input name="state" placeholder="State" aria-label="State" />
-          <Input name="website" placeholder="Website URL" aria-label="Website" />
+          <CreateInput name="city" placeholder="City" aria-label="City" />
+          <CreateInput name="state" placeholder="State" aria-label="State" />
+          <CreateInput name="website" placeholder="Website URL" aria-label="Website" />
           <div className="md:col-span-2">
             <Textarea name="about" placeholder="About" className="min-h-20" aria-label="About" />
           </div>
@@ -204,7 +223,7 @@ export function AdminCreatePersonForm({ defaultOpen = true }: Readonly<{ default
           <AdminMediaField name="coverPath" label="Cover photo" />
         </AdminMoreFields>
         <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className={adminSubmit}>
             {pending ? "Saving…" : "Publish person"}
           </Button>
         </div>
@@ -237,7 +256,7 @@ export function AdminEditPersonForm({
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2 md:grid-cols-2"
+      className={adminFormGrid}
         onSubmit={(event) => {
           event.preventDefault();
           const target = event.currentTarget;
@@ -259,23 +278,25 @@ export function AdminEditPersonForm({
                 website: String(form.get("website") ?? ""),
                 availabilityStatus: String(form.get("availabilityStatus") ?? ""),
               }),
-            { successToast: "Identity saved", form: target },
+            // No reset: the fields already hold what was saved. Resetting would put Occupation and
+            // Availability back on the options they had when the page loaded, and the next save would
+            // write those old values back.
+            { successToast: "Identity saved" },
           );
         }}
     >
-      <Input name="fullName" required defaultValue={profile.full_name} aria-label="Full name" />
-      <Input name="handle" defaultValue={profile.handle} aria-label="Handle" />
-      <Input name="headline" defaultValue={profile.headline ?? ""} placeholder="Headline" aria-label="Headline" />
-      <Input name="website" defaultValue={profile.website ?? ""} placeholder="Website" aria-label="Website" />
-      <Input name="city" defaultValue={profile.city ?? ""} placeholder="City" aria-label="City" />
-      <Input name="state" defaultValue={profile.state ?? ""} placeholder="State" aria-label="State" />
-      <Select name="occupationMode" label="Occupation" defaultValue={profile.occupation_mode ?? "white_collar"}>
+      <AdminInput name="fullName" required label="Full name" defaultValue={profile.full_name} />
+      <AdminInput name="handle" label="Handle" hint="Used in their public profile address." defaultValue={profile.handle} />
+      <AdminInput name="headline" label="Headline" optional defaultValue={profile.headline ?? ""} wrapClassName={adminSpan} />
+      <AdminInput name="city" label="City" optional defaultValue={profile.city ?? ""} />
+      <AdminInput name="state" label="State" optional defaultValue={profile.state ?? ""} />
+      <AdminSelect name="occupationMode" label="Occupation" defaultValue={profile.occupation_mode ?? "white_collar"}>
         <option value="white_collar">Professional</option>
         <option value="freelancer">Freelancer</option>
         <option value="blue_collar">Gig / site worker</option>
         <option value="contractor">Contractor</option>
-      </Select>
-      <Select name="availabilityStatus" label="Availability" defaultValue={profile.availability_status ?? "open_to_opportunities"}>
+      </AdminSelect>
+      <AdminSelect name="availabilityStatus" label="Availability" defaultValue={profile.availability_status ?? "open_to_opportunities"}>
         <option value="open_to_opportunities">Open to opportunities</option>
         <option value="open_to_jobs">Open to jobs</option>
         <option value="open_to_gigs">Open to gigs</option>
@@ -283,18 +304,13 @@ export function AdminEditPersonForm({
         <option value="not_looking">Not looking</option>
         <option value="engaged">Engaged</option>
         <option value="on_leave">On leave</option>
-      </Select>
-      <div className="md:col-span-2">
-        <Textarea name="about" defaultValue={profile.about ?? ""} className="min-h-20" aria-label="About" />
-      </div>
-      <div className="md:col-span-2">
-        <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Save identity"}
-        </Button>
-      </div>
-      <div className="md:col-span-2">
-        <FieldError error={error} />
-      </div>
+      </AdminSelect>
+      <AdminInput name="website" label="Website" optional defaultValue={profile.website ?? ""} placeholder="https://" inputMode="url" wrapClassName={adminSpan} />
+      <AdminTextarea name="about" label="About" optional defaultValue={profile.about ?? ""} className="min-h-20" wrapClassName={adminSpan} />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
+        {pending ? "Saving…" : "Save identity"}
+      </Button>
+      <FieldError error={error} />
     </form>
   );
 }
@@ -343,7 +359,7 @@ export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ d
           );
         }}
       >
-        <Input name="name" required placeholder="Organisation name *" aria-label="Organisation name" />
+        <CreateInput name="name" required placeholder="Organisation name *" aria-label="Organisation name" />
         <Select name="type" label="Organisation type">
           {organisationTypes.map((type) => (
             <option key={type} value={type}>
@@ -352,18 +368,18 @@ export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ d
           ))}
         </Select>
         <AdminMoreFields>
-          <Input name="tagline" placeholder="Tagline" aria-label="Tagline" />
+          <CreateInput name="tagline" placeholder="Tagline" aria-label="Tagline" />
           <Select name="passportKind" label="Public kind" defaultValue="other">
             <option value="other">Company</option>
             <option value="service_brand">Service brand</option>
             <option value="product_brand">Product brand</option>
           </Select>
-          <Input name="industry" placeholder="Industry" aria-label="Industry" />
-          <Input name="categoryLabel" placeholder="Category label" aria-label="Category label" />
-          <Input name="city" placeholder="City" aria-label="City" />
-          <Input name="state" placeholder="State" aria-label="State" />
-          <Input name="website" placeholder="Website URL" aria-label="Website" />
-          <Input name="servingRegions" placeholder="Serving regions" aria-label="Serving regions" />
+          <CreateInput name="industry" placeholder="Industry" aria-label="Industry" />
+          <CreateInput name="categoryLabel" placeholder="Category label" aria-label="Category label" />
+          <CreateInput name="city" placeholder="City" aria-label="City" />
+          <CreateInput name="state" placeholder="State" aria-label="State" />
+          <CreateInput name="website" placeholder="Website URL" aria-label="Website" />
+          <CreateInput name="servingRegions" placeholder="Serving regions" aria-label="Serving regions" />
           <div className="md:col-span-2">
             <Textarea name="about" placeholder="About" className="min-h-20" aria-label="About" />
           </div>
@@ -371,7 +387,7 @@ export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ d
           <AdminMediaField name="logoPath" label="Logo" />
         </AdminMoreFields>
         <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className={adminSubmit}>
             {pending ? "Saving…" : "Publish organisation"}
           </Button>
         </div>
@@ -428,18 +444,18 @@ export function AdminCreateProjectForm({
           );
         }}
       >
-        <Input name="name" required placeholder="Project name *" aria-label="Project name" />
-        <Input name="city" placeholder="City" aria-label="City" />
+        <CreateInput name="name" required placeholder="Project name *" aria-label="Project name" />
+        <CreateInput name="city" placeholder="City" aria-label="City" />
         <Select name="status" label="Status" defaultValue="in_progress">
           <option value="in_progress">In progress</option>
           <option value="completed">Completed</option>
           <option value="handover">Handover</option>
         </Select>
         <AdminMoreFields>
-          <Input name="projectType" placeholder="Type, e.g. fit-out" aria-label="Project type" />
-          <Input name="state" placeholder="State" aria-label="State" />
-          <Input name="valueLabel" placeholder="Value label" aria-label="Value label" />
-          <Input name="durationLabel" placeholder="Duration label" aria-label="Duration label" />
+          <CreateInput name="projectType" placeholder="Type, e.g. fit-out" aria-label="Project type" />
+          <CreateInput name="state" placeholder="State" aria-label="State" />
+          <CreateInput name="valueLabel" placeholder="Value label" aria-label="Value label" />
+          <CreateInput name="durationLabel" placeholder="Duration label" aria-label="Duration label" />
           <AdminMediaField name="youtubeUrl" label="Walkthrough video" kind="video" />
           <Select name="clientOrganisationId" label="Client organisation">
             <option value="">No client organisation</option>
@@ -465,7 +481,7 @@ export function AdminCreateProjectForm({
           </div>
         </AdminMoreFields>
         <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className={adminSubmit}>
             {pending ? "Saving…" : "Publish project"}
           </Button>
         </div>
@@ -523,7 +539,7 @@ export function AdminCreateJobForm({
           );
         }}
       >
-        <Input name="title" required placeholder="Job title *" aria-label="Job title" />
+        <CreateInput name="title" required placeholder="Job title *" aria-label="Job title" />
         <Select name="organisationId" label="Organisation">
           {organisations.map((org) => (
             <option key={org.id} value={org.id}>
@@ -531,7 +547,7 @@ export function AdminCreateJobForm({
             </option>
           ))}
         </Select>
-        <Input name="city" placeholder="City" aria-label="City" />
+        <CreateInput name="city" placeholder="City" aria-label="City" />
         <Select name="employmentType" label="Type" defaultValue="permanent">
           <option value="permanent">permanent</option>
           <option value="contract">contract</option>
@@ -540,10 +556,10 @@ export function AdminCreateJobForm({
           <option value="internship">internship</option>
         </Select>
         <AdminMoreFields label="More fields (description & pay)">
-          <Input name="experienceLabel" placeholder="Experience label" aria-label="Experience" />
-          <Input name="salaryLabel" placeholder="Salary label" aria-label="Salary label" />
+          <CreateInput name="experienceLabel" placeholder="Experience label" aria-label="Experience" />
+          <CreateInput name="salaryLabel" placeholder="Salary label" aria-label="Salary label" />
           <div className="md:col-span-2">
-            <Input name="skills" placeholder="Skills, comma separated" aria-label="Skills" />
+            <CreateInput name="skills" placeholder="Skills, comma separated" aria-label="Skills" />
           </div>
           <div className="md:col-span-2">
             <Textarea name="description" placeholder="Description" className="min-h-20" aria-label="Description" />
@@ -566,7 +582,7 @@ export function AdminCreateJobForm({
           </div>
         </AdminMoreFields>
         <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className={adminSubmit}>
             {pending ? "Publishing…" : "Publish job"}
           </Button>
         </div>
@@ -627,7 +643,7 @@ export function AdminCreateGigForm({
           );
         }}
       >
-        <Input name="title" required placeholder="Gig title *" aria-label="Gig title" />
+        <CreateInput name="title" required placeholder="Gig title *" aria-label="Gig title" />
         <Select name="organisationId" label="Organisation">
           {organisations.map((org) => (
             <option key={org.id} value={org.id}>
@@ -635,13 +651,13 @@ export function AdminCreateGigForm({
             </option>
           ))}
         </Select>
-        <Input name="trade" required placeholder="Trade *" aria-label="Trade" />
-        <Input name="siteName" placeholder="Site name" aria-label="Site name" />
+        <CreateInput name="trade" required placeholder="Trade *" aria-label="Trade" />
+        <CreateInput name="siteName" placeholder="Site name" aria-label="Site name" />
         <AdminMoreFields>
-          <Input name="shiftLabel" placeholder="Shift" aria-label="Shift" />
-          <Input name="payLabel" placeholder="Pay label" aria-label="Pay label" />
-          <Input name="startLabel" placeholder="Start label" aria-label="Start label" />
-          <Input name="seats" type="number" min={1} placeholder="Seats" aria-label="Seats" />
+          <CreateInput name="shiftLabel" placeholder="Shift" aria-label="Shift" />
+          <CreateInput name="payLabel" placeholder="Pay label" aria-label="Pay label" />
+          <CreateInput name="startLabel" placeholder="Start label" aria-label="Start label" />
+          <CreateInput name="seats" type="number" min={1} placeholder="Seats" aria-label="Seats" />
           <Select name="duration" label="Duration" defaultValue="1_day">
             <option value="1_day">1 day</option>
             <option value="1_shift">1 shift</option>
@@ -663,7 +679,7 @@ export function AdminCreateGigForm({
           </div>
         </AdminMoreFields>
         <div className="md:col-span-2">
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending} className={adminSubmit}>
             {pending ? "Publishing…" : "Publish gig"}
           </Button>
         </div>
@@ -722,13 +738,16 @@ export function AdminCreatePostForm({
             { successToast: "Post published", form: target },
           );
         }}
+        // After publishing, the form returns to its first state. The radios are controlled, so the
+        // author kind has to return with them or the radios and the author list would disagree.
+        onReset={() => setAuthorKind("person")}
       >
         <div className="flex flex-wrap gap-4 text-sm">
-          <label className="inline-flex items-center gap-2">
+          <label className="inline-flex min-h-11 items-center gap-2 sm:min-h-0">
             <input type="radio" name="authorKind" checked={authorKind === "person"} onChange={() => setAuthorKind("person")} />
             <span>Person</span>
           </label>
-          <label className="inline-flex items-center gap-2">
+          <label className="inline-flex min-h-11 items-center gap-2 sm:min-h-0">
             <input
               type="radio"
               name="authorKind"
@@ -755,7 +774,7 @@ export function AdminCreatePostForm({
         </Select>
         <Textarea name="body" required placeholder="What should the network see?" className="min-h-24" aria-label="Post body" />
         <AdminMediaField name="imagePath" label="Post image" />
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className={adminSubmit}>
           {pending ? "Publishing…" : "Publish post"}
         </Button>
         <FieldError error={error} />
@@ -822,7 +841,7 @@ export function AdminCreateVerificationForm({
           <option value="employment">employment</option>
           <option value="trade">trade</option>
         </Select>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending} className={adminSubmit}>
           {pending ? "Filing…" : "File request"}
         </Button>
         <div className="md:col-span-3">
@@ -839,7 +858,7 @@ export function AdminCreateExperienceForm({ profileId }: { profileId: string }) 
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const target = event.currentTarget;
@@ -861,12 +880,18 @@ export function AdminCreateExperienceForm({ profileId }: { profileId: string }) 
         );
       }}
     >
-      <Input name="title" required placeholder="Role title" aria-label="Role title" />
-      <Input name="organisationName" placeholder="Organisation name" aria-label="Organisation name" />
-      <Input name="locationLabel" placeholder="Location" aria-label="Location" />
-      <Input name="startDate" type="date" aria-label="Start date" />
-      <Input name="endDate" type="date" aria-label="End date" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="title" required label="Role title" wrapClassName={adminSpan} />
+      <AdminInput name="organisationName" label="Organisation" optional />
+      <AdminInput name="locationLabel" label="Location" optional />
+      <AdminInput name="startDate" type="date" label="Start date" optional />
+      <AdminInput
+        name="endDate"
+        type="date"
+        label="End date"
+        optional
+        hint="Leave empty for a current role. A start date with no end date shows as current."
+      />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         {pending ? "Saving…" : "Add experience"}
       </Button>
       <FieldError error={error} />
@@ -880,7 +905,7 @@ export function AdminCreateCertificationForm({ profileId }: { profileId: string 
   const [pending, start] = useTransition();
   return (
     <form
-      className="grid gap-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const target = event.currentTarget;
@@ -900,16 +925,16 @@ export function AdminCreateCertificationForm({ profileId }: { profileId: string 
         );
       }}
     >
-      <Input name="name" required placeholder="Credential name" aria-label="Credential name" />
-      <Input name="issuer" placeholder="Issuer" aria-label="Issuer" />
-      <Select name="category" label="Category">
-        <option value="certification">certification</option>
-        <option value="licence">licence</option>
-        <option value="training">training</option>
-        <option value="safety">safety</option>
-        <option value="professional_qualification">professional qualification</option>
-      </Select>
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="name" required label="Credential name" wrapClassName={adminSpan} />
+      <AdminInput name="issuer" label="Issuer" optional />
+      <AdminSelect name="category" label="Category">
+        <option value="certification">Certification</option>
+        <option value="licence">Licence</option>
+        <option value="training">Training</option>
+        <option value="safety">Safety</option>
+        <option value="professional_qualification">Professional qualification</option>
+      </AdminSelect>
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         {pending ? "Saving…" : "Add credential"}
       </Button>
       <FieldError error={error} />
@@ -923,7 +948,7 @@ export function AdminCreateOrgCredentialForm({ organisationId }: { organisationI
   const [pending, start] = useTransition();
   return (
     <form
-      className="mt-4 grid gap-2"
+      className={`mt-4 ${adminFormGrid}`}
       onSubmit={(event) => {
         event.preventDefault();
         const target = event.currentTarget;
@@ -942,9 +967,9 @@ export function AdminCreateOrgCredentialForm({ organisationId }: { organisationI
         );
       }}
     >
-      <Input name="name" required placeholder="Credential name" aria-label="Credential name" />
-      <Input name="category" placeholder="Category" aria-label="Category" />
-      <Button type="submit" size="sm" disabled={pending}>
+      <AdminInput name="name" required label="Credential name" />
+      <AdminInput name="category" label="Category" optional />
+      <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         {pending ? "Saving…" : "Add credential"}
       </Button>
       <FieldError error={error} />

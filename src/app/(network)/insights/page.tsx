@@ -10,16 +10,18 @@ import {
   countProjectViewsForProfile,
   countReceivedApplicationsForOrganisations,
   getOwnVisibilityStats,
+  listEducation,
   listStaffOrganisations,
 } from "@/lib/data/workspace";
 import { listExperiences, listPublicCertifications, listOptedInProjects, listProfileSkills, listRecommendations } from "@/lib/data/profile";
 import { calculatePassportStrength } from "@/lib/domain/passport-strength";
+import { isNamedProfile } from "@/lib/domain/unnamed-profile";
 
 export default async function InsightsPage() {
   const session = await getAuthContext();
   if (!session.userId) redirect("/auth/sign-in?next=/insights");
   if (!session.profile) redirect("/onboarding");
-  const [visibility, connections, followers, sent, skills, certs, recs, projects, experiences, orgs, projectViews] =
+  const [visibility, connections, followers, sent, skills, certs, recs, projects, experiences, education, orgs, projectViews] =
     await Promise.all([
       getOwnVisibilityStats(),
       countAcceptedConnections(session.userId),
@@ -30,6 +32,7 @@ export default async function InsightsPage() {
       listRecommendations(session.userId),
       listOptedInProjects(session.userId),
       listExperiences(session.userId),
+      listEducation(session.userId),
       listStaffOrganisations(session.userId),
       countProjectViewsForProfile(session.userId),
     ]);
@@ -45,11 +48,13 @@ export default async function InsightsPage() {
     publicCredentialCount: certs.data.length,
     projectCount: projects.data.length,
     recommendationCount: recs.data.length,
-    hasName: Boolean(session.profile.fullName.trim() && session.profile.fullName !== "New professional"),
+    hasName: isNamedProfile(session.profile.fullName),
     hasPhoto: Boolean(session.profile.avatarPath),
     hasHeadline: Boolean(session.profile.headline),
     hasLocation: Boolean(session.profile.city),
     experienceCount: experiences.data.length,
+    educationCount: education.data.length,
+    employerConfirmedCount: experiences.data.filter((e) => e.source === "organisation_verified").length,
   });
   return (
     <div className="space-y-4 sm:space-y-5">

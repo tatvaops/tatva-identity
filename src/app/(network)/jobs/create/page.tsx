@@ -14,13 +14,13 @@ export default async function CreateJobPage({
   const { organisationId } = await searchParams;
   const orgs = await listStaffOrganisations(session.userId);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Post a job"
         body="Publishes an open role from an organisation you staff. Applicants apply with their IDENTITI passport."
       />
-      <JobCreateForm organisations={orgs.data} defaultOrganisationId={organisationId} />
+      <JobCreateForm organisations={orgs.data} defaultOrganisationId={organisationId} userId={session.userId} />
     </div>
   );
 }

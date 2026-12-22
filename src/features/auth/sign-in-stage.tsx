@@ -1,81 +1,99 @@
-import { getImageProps, type ImageLoaderProps } from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { preload } from "react-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { IdentitiLockup } from "@/components/brand/identiti-mark";
+import { MASTHEAD_EYEBROW } from "@/features/identiti/directory-masthead";
+import { formatMessage } from "@/lib/i18n";
+import { SKILL_LADDER, TRUST_PATH, TRUST_TITLE } from "@/lib/trust/content";
+import type { SkillVerificationLevel } from "@/lib/types/identity";
 
 /**
- * The seed site photograph IDENTITI already uses for delivered work (see the
- * remaps in src/lib/media/public-url.ts): a site team on a finished slab.
+ * The rungs shown beside the form: where every skill starts, the one level a
+ * member can reach through other members (an endorsement), and one that only
+ * an organisation's confirmation gives. Labels and tooltips come from the
+ * /trust content model, so this panel cannot drift from it. The rows carry a
+ * plain marker, not the rung number: three of five numbered 1, 2, 4 read as a
+ * missing row. The number stays in the screen-reader text.
  */
-const SITE_PHOTO = "https://images.unsplash.com/photo-1541888946425-d81bb19240f5";
+const PROOF_LEVEL_IDS: readonly SkillVerificationLevel[] = ["self_declared", "community_endorsed", "employer_verified"];
+const PROOF_LEVELS = SKILL_LADDER.filter((step) => PROOF_LEVEL_IDS.includes(step.id));
 
 /**
- * Unsplash resizes at its CDN, so the srcset skips a cold hop through /_next/image.
- * Cap at 2048px and q55 (~0.5 MB AVIF) — the photo is atmosphere behind the ink panel.
+ * Sign-in composition on the light spec: paper page, one white hairline card
+ * holding the form, and a quiet explainer of what a passport is and how its
+ * labels read. No photographs, counts or testimonials.
  */
-function unsplashLoader({ src, width, quality }: ImageLoaderProps) {
-  return `${src}?auto=format&fit=crop&w=${Math.min(width, 2048)}&q=${quality ?? 55}`;
-}
+/** Explainer copy beside the form. `levelsIntro` takes {count}, the number of skill levels. */
+export type SignInProofCopy = Readonly<{ title: string; body: string; levelsIntro: string }>;
 
-const { props: photo } = getImageProps({
-  src: SITE_PHOTO,
-  alt: "Site team standing on a finished concrete slab",
-  fill: true,
-  sizes: "(min-width: 1024px) 70vw, 100vw",
-  loader: unsplashLoader,
-});
-
-/**
- * Sign-in composition: opaque ink auth panel (readable brand + form) beside a
- * full-bleed site photograph. Never draw white type directly on the photo.
- */
-export function SignInStage({ backLabel, children }: Readonly<{ backLabel: string; children: ReactNode }>) {
-  preload(photo.src, { as: "image", imageSrcSet: photo.srcSet, imageSizes: photo.sizes, fetchPriority: "high" });
+export function SignInStage({
+  backLabel,
+  proofEyebrow,
+  proof,
+  children,
+}: Readonly<{ backLabel: string; proofEyebrow: string; proof: SignInProofCopy; children: ReactNode }>) {
   return (
-    <main
-      id="main-content"
-      tabIndex={-1}
-      className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-ink text-white outline-none lg:flex-row"
-    >
-      {/* Solid ink panel — brand + form always sit on opaque ink, never on the photo. */}
-      <section className="relative z-10 flex w-full flex-1 flex-col bg-ink px-4 sm:px-6 lg:max-w-[26rem] lg:flex-none lg:shadow-[12px_0_48px_rgba(11,16,40,0.45)] xl:max-w-[28rem]">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_0%_0%,color-mix(in_srgb,var(--brand)_34%,transparent),transparent_55%),radial-gradient(ellipse_50%_40%_at_100%_100%,color-mix(in_srgb,#c24400_18%,transparent),transparent_50%)]"
-        />
-        <div className="relative py-2 sm:py-2.5">
+    <main id="main-content" tabIndex={-1} className="min-h-dvh bg-background text-foreground outline-none">
+      <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-4 py-2 sm:py-3">
           <Link
             href="/"
-            className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-white/80 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+            className="-ml-2 inline-flex min-h-11 items-center gap-2 rounded-xl px-2 text-sm font-medium text-text-secondary transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <ArrowLeft className="size-4" aria-hidden />
             {backLabel}
           </Link>
+          <IdentitiLockup size="nav" tone="default" showMark showRule={false} />
         </div>
 
-        <div className="relative flex flex-1 flex-col justify-center pt-4 pb-8 sm:pb-10 lg:pb-12">
-          <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 motion-safe:duration-700 motion-safe:ease-out">
-            <IdentitiLockup size="panel" tone="inverse" showMark showRule />
-          </div>
-          <div className="mt-5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:delay-150 motion-safe:duration-700 motion-safe:fill-mode-both sm:mt-6">
-            {children}
-          </div>
-        </div>
-      </section>
+        <div className="grid items-start gap-8 pt-3 pb-12 sm:pt-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-14 lg:pt-16 lg:pb-20">
+          <section className="surface-card mx-auto w-full max-w-[26rem] p-5 sm:p-7 lg:mx-0">{children}</section>
 
-      {/* Site photo — desktop companion only; mobile stays solid ink so OTP stays readable. */}
-      <div aria-hidden className="relative hidden min-h-dvh flex-1 lg:block">
-        {/* eslint-disable-next-line @next/next/no-img-element -- getImageProps output; a loader cannot cross into next/image's client component */}
-        <img
-          {...photo}
-          alt=""
-          fetchPriority="high"
-          loading="eager"
-          className="absolute inset-0 h-full w-full object-cover object-[60%_45%] motion-safe:animate-in motion-safe:zoom-in-105 motion-safe:duration-[1800ms] motion-safe:ease-out"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-ink/55 via-ink/15 to-transparent" />
+          <aside
+            aria-labelledby="sign-in-proof-heading"
+            className="mx-auto w-full max-w-[26rem] lg:mx-0 lg:max-w-xl lg:pt-7"
+          >
+            <p className={MASTHEAD_EYEBROW}>{proofEyebrow}</p>
+            <h2 id="sign-in-proof-heading" className="type-section mt-1.5 text-foreground">
+              {proof.title}
+            </h2>
+            <p className="mt-2 text-[15px] leading-6 text-text-secondary">{proof.body}</p>
+
+            <p className="mt-5 text-[13px] font-medium text-muted-foreground">
+              {formatMessage(proof.levelsIntro, { count: SKILL_LADDER.length })}
+            </p>
+            <ul className="mt-2 divide-y divide-border border-y border-border">
+              {PROOF_LEVELS.map((level) => (
+                <li key={level.id} className="flex gap-3.5 py-3">
+                  <span
+                    aria-hidden
+                    className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-border bg-white"
+                  >
+                    <span className="size-1.5 rounded-full bg-brand" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="type-card text-foreground">
+                      {level.label}
+                      <span className="sr-only">
+                        {" "}
+                        (level {level.rank} of {SKILL_LADDER.length})
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-sm leading-6 text-text-secondary">{level.help}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            <Link
+              href={TRUST_PATH}
+              className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            >
+              {TRUST_TITLE}
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </aside>
+        </div>
       </div>
     </main>
   );

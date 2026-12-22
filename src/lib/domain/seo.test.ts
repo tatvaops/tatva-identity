@@ -45,3 +45,23 @@ describe("site origin helpers", () => {
     assert.equal(absoluteUrl("/", "https://identiti.example"), "https://identiti.example/");
   });
 });
+
+describe("generated social cards", () => {
+  it("leaves the image to the generated card on entity routes", async () => {
+    const { entityMetadata, hasGeneratedSocialCard } = await import("@/lib/domain/seo");
+    assert.equal(hasGeneratedSocialCard("/professionals/ananya"), true);
+    assert.equal(hasGeneratedSocialCard("/jobs/0b7d9d8e-1111-4c4c-9a9a-123456789abc"), true);
+    assert.equal(hasGeneratedSocialCard("/professionals"), false);
+    assert.equal(hasGeneratedSocialCard("/professionals/ananya/followers"), false);
+    const meta = entityMetadata({ title: "Ananya", path: "/professionals/ananya", image: "https://images.unsplash.com/photo-9" });
+    assert.equal(meta.openGraph?.images, undefined);
+    assert.equal((meta.twitter as { card?: string } | undefined)?.card, "summary_large_image");
+    assert.equal((meta.twitter as { images?: unknown } | undefined)?.images, undefined);
+  });
+
+  it("keeps explicit images on routes without a generated card", async () => {
+    const { entityMetadata } = await import("@/lib/domain/seo");
+    const meta = entityMetadata({ title: "A", path: "/a", image: "https://images.unsplash.com/photo-9" });
+    assert.deepEqual(meta.openGraph?.images, [{ url: "https://images.unsplash.com/photo-9" }]);
+  });
+});

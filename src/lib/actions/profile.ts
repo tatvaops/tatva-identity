@@ -4,20 +4,27 @@ import { revalidatePath } from "next/cache";
 import { fail, requireUser, type ActionResult } from "@/lib/actions/shared";
 import {
   aboutSchema,
+  certificationEditSchema,
   certificationSchema,
+  educationEditSchema,
   educationSchema,
   endorsementSchema,
   evidenceItemSchema,
+  experienceEditSchema,
   experienceSchema,
   handleSchema,
   notificationPrefsSchema,
   onboardingSchema,
   privacySchema,
+  portfolioItemEditSchema,
   portfolioItemSchema,
+  profileServiceEditSchema,
   profileServiceSchema,
   projectSchema,
   recordIdSchema,
+  skillFactEditSchema,
   skillFactSchema,
+  skillEditSchema,
   skillSchema,
   verificationRequestSchema,
 } from "@/lib/domain/profile-schemas";
@@ -25,7 +32,21 @@ import { limitAction, notify } from "@/lib/actions/notify";
 import { slugify } from "@/lib/domain/slug";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { handleBlocksPublicClaim, normalizeHandle, ONBOARDING_STEPS, shouldClaimOnboardingHandle } from "@/lib/domain/onboarding";
-import { availabilityPatchSchema, availabilityUpdates, profileAboutUpdates, updateOwnProfile } from "@/lib/data/profile-write";
+import {
+  availabilityPatchSchema,
+  availabilityUpdates,
+  certificationColumns,
+  educationColumns,
+  experienceColumns,
+  profileAboutUpdates,
+  serviceColumns,
+  skillColumns,
+  skillFactColumns,
+  updateOwnEntry,
+  updateOwnProfile,
+  workPhotoColumns,
+  type EntryWriteResult,
+} from "@/lib/data/profile-write";
 import { ACTION_LIMITS, isUniqueViolation } from "@/lib/actions/action-guards";
 import type { OccupationMode } from "@/lib/types/identity";
 
@@ -82,25 +103,27 @@ export async function addExperience(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail("Add a role title before saving.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const responsibilities = parsed.data.responsibilities
-    .split(/[\n;]/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const isCurrent = Boolean(parsed.data.isCurrent) || !parsed.data.endDate;
   const { error } = await auth.supabase.from("professional_experiences").insert({
     profile_id: auth.ctx.userId,
-    title: parsed.data.title,
-    organisation_name_text: parsed.data.organisationName || null,
-    location_label: parsed.data.locationLabel || null,
-    start_date: parsed.data.startDate || null,
-    end_date: isCurrent ? null : parsed.data.endDate || null,
-    is_current: isCurrent,
+    ...experienceColumns(parsed.data),
     source: "self_declared",
-    responsibilities,
   });
   if (error) return fail(error.message);
   revalidateProfile(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
   return { ok: true };
+}
+
+/** The catalogue skill with this name (any letter case), created when nobody has listed it yet. */
+async function catalogueSkillId(
+  supabase: NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>,
+  name: string,
+): Promise<{ id: string; error: null } | { id: null; error: string }> {
+  const existing = await supabase.from("skills").select("id").ilike("name", name).limit(1).maybeSingle();
+  if (existing.error) return { id: null, error: existing.error.message };
+  if (existing.data?.id) return { id: existing.data.id, error: null };
+  const created = await supabase.from("skills").insert({ name }).select("id").single();
+  if (created.error) return { id: null, error: created.error.message };
+  return { id: created.data.id, error: null };
 }
 
 export async function addSkill(input: unknown): Promise<ActionResult> {
@@ -108,21 +131,12 @@ export async function addSkill(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail("Add a skill name before saving.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const name = parsed.data.name;
-  const existing = await auth.supabase.from("skills").select("id").ilike("name", name).limit(1).maybeSingle();
-  if (existing.error) return fail(existing.error.message);
-  let skillId = existing.data?.id ?? null;
-  if (!skillId) {
-    const created = await auth.supabase.from("skills").insert({ name }).select("id").single();
-    if (created.error) return fail(created.error.message);
-    skillId = created.data.id;
-  }
+  const skill = await catalogueSkillId(auth.supabase, parsed.data.name);
+  if (skill.error !== null) return fail(skill.error);
   const { error } = await auth.supabase.from("profile_skills").insert({
     profile_id: auth.ctx.userId,
-    skill_id: skillId,
+    ...skillColumns(parsed.data, skill.id),
     verification_level: "self_declared",
-    category: parsed.data.category || null,
-    years_experience: parsed.data.yearsExperience ? Number.parseFloat(parsed.data.yearsExperience) : null,
   });
   if (error) {
     if (error.code === "23505") return fail("You already listed that skill.");
@@ -139,12 +153,7 @@ export async function addCertification(input: unknown): Promise<ActionResult> {
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase.from("profile_certifications").insert({
     profile_id: auth.ctx.userId,
-    name: parsed.data.name,
-    issuer: parsed.data.issuer || null,
-    issue_date: parsed.data.issueDate || null,
-    expiry_date: parsed.data.expiryDate || null,
-    credential_id_public: parsed.data.credentialIdPublic || null,
-    category: parsed.data.category,
+    ...certificationColumns(parsed.data),
     verification_state: "self_declared",
     public_visible: true,
   });
@@ -208,12 +217,7 @@ export async function addProfileService(input: unknown): Promise<ActionResult> {
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase.from("profile_services").insert({
     profile_id: auth.ctx.userId,
-    name: parsed.data.name,
-    description: parsed.data.description || null,
-    locations: parsed.data.locations.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean),
-    availability_label: parsed.data.availabilityLabel || null,
-    category: parsed.data.category || null,
-    pricing_model: parsed.data.pricingModel || null,
+    ...serviceColumns(parsed.data),
   });
   if (error) return fail(error.message);
   revalidateProfile(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
@@ -225,6 +229,16 @@ export async function requestVerification(input: unknown): Promise<ActionResult>
   if (!parsed.success) return fail("Choose what you want verified.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
+  const limited = await limitAction(`profile-write:${auth.ctx.userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return limited;
+  const waiting = await auth.supabase
+    .from("verification_requests")
+    .select("id")
+    .eq("profile_id", auth.ctx.userId)
+    .eq("kind", parsed.data.kind)
+    .eq("status", "pending")
+    .limit(1);
+  if ((waiting.data ?? []).length > 0) return fail("You already asked for this check. It is waiting for review.");
   const { error } = await auth.supabase.from("verification_requests").insert({
     profile_id: auth.ctx.userId,
     kind: parsed.data.kind,
@@ -482,9 +496,7 @@ export async function addPortfolioItem(input: unknown): Promise<ActionResult> {
     profile_id: auth.ctx.userId,
     kind: "photo",
     image_url: parsed.data.imageUrl,
-    caption: parsed.data.caption || null,
-    work_category: parsed.data.workCategory || null,
-    location: parsed.data.location || null,
+    ...workPhotoColumns(parsed.data),
     supervisor_verified: false,
     brand_verified: false,
   });
@@ -513,15 +525,10 @@ export async function addSkillFact(input: unknown): Promise<ActionResult> {
   if (!parsed.success) return fail("Add a skill name before saving.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
-  const years = parsed.data.yearsExperience ? Number.parseFloat(parsed.data.yearsExperience) : null;
   const { error } = await auth.supabase.from("skill_passport_facts").insert({
     profile_id: auth.ctx.userId,
-    skill_name: parsed.data.skillName,
-    years_experience: Number.isFinite(years) ? years : null,
-    tools_owned: parsed.data.tools
-      ? parsed.data.tools.split(/[,;\n]/).map((item) => item.trim()).filter(Boolean)
-      : [],
-    proficiency: parsed.data.proficiency || null,
+    tools_owned: [],
+    ...skillFactColumns(parsed.data),
     verified_projects: 0,
   });
   if (error) return fail(error.message);
@@ -531,7 +538,7 @@ export async function addSkillFact(input: unknown): Promise<ActionResult> {
 
 export async function removeSkillFact(input: unknown): Promise<ActionResult> {
   const parsed = recordIdSchema.safeParse(input);
-  if (!parsed.success) return fail("Choose a skill fact to remove.");
+  if (!parsed.success) return fail("Choose a site skill to remove.");
   const auth = await requireUser();
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase
@@ -551,13 +558,7 @@ export async function addEducation(input: unknown): Promise<ActionResult> {
   if (auth.error || !auth.supabase || !auth.ctx.userId) return fail(auth.error ?? "Unavailable");
   const { error } = await auth.supabase.from("profile_education").insert({
     profile_id: auth.ctx.userId,
-    institution: parsed.data.institution,
-    qualification: parsed.data.qualification || null,
-    course: parsed.data.course || null,
-    field_of_study: parsed.data.fieldOfStudy || null,
-    start_date: parsed.data.startDate || null,
-    end_date: parsed.data.endDate || null,
-    credential_id_public: parsed.data.credentialIdPublic || null,
+    ...educationColumns(parsed.data),
   });
   if (error) return fail(error.message);
   revalidateProfile(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
@@ -578,6 +579,121 @@ export async function removeEducation(input: unknown): Promise<ActionResult> {
   if (error) return fail(error.message);
   revalidateProfile(auth.ctx.profile?.handle, auth.ctx.profile?.occupationMode);
   return { ok: true };
+}
+
+/* Editing passport entries ------------------------------------------------- */
+/*
+ * Each edit takes the add window's fields plus the entry id, checked by the add
+ * schema. updateOwnEntry writes only the entry's own columns (never a
+ * verification column), only on the member's own row, and only while the row
+ * still passes the same unverified condition that offers Remove.
+ */
+
+/** A rejected edit names the entry when the id is the problem, otherwise the add window's rule. */
+function editRejected(issues: readonly { path: readonly PropertyKey[] }[], fieldRule: string): ActionResult {
+  return fail(issues.some((issue) => issue.path[0] === "id") ? "Choose an entry to edit, then try again." : fieldRule);
+}
+
+/** The signed-in editor, under the same write limit as other passport changes. */
+async function entryEditor() {
+  const auth = await requireUser();
+  if (auth.error || !auth.supabase || !auth.ctx.userId) {
+    return { ok: false as const, result: fail(auth.error ?? "Unavailable") };
+  }
+  const userId = auth.ctx.userId;
+  const limited = await limitAction(`profile-write:${userId}`, ACTION_LIMITS.profileWrite.max, ACTION_LIMITS.profileWrite.windowMs);
+  if (limited) return { ok: false as const, result: limited };
+  const profile = auth.ctx.profile;
+  return {
+    ok: true as const,
+    supabase: auth.supabase,
+    userId,
+    revalidate: () => revalidateProfile(profile?.handle, profile?.occupationMode),
+  };
+}
+
+/** Nothing saved is an error with the reason; a saved edit refreshes every page that shows the entry. */
+function entryEdited(saved: EntryWriteResult, revalidate: () => void): ActionResult {
+  if (saved.error) return fail(saved.error.message);
+  revalidate();
+  return { ok: true };
+}
+
+export async function updateExperience(input: unknown): Promise<ActionResult> {
+  const parsed = experienceEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Add a role title before saving.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  const saved = await updateOwnEntry(editor.supabase, "professional_experiences", editor.userId, id, experienceColumns(fields));
+  return entryEdited(saved, editor.revalidate);
+}
+
+export async function updateSkill(input: unknown): Promise<ActionResult> {
+  const parsed = skillEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Add a skill name before saving.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  // A renamed skill points at the catalogue skill of the new name, exactly as adding it would.
+  const skill = await catalogueSkillId(editor.supabase, fields.name);
+  if (skill.error !== null) return fail(skill.error);
+  const saved = await updateOwnEntry(editor.supabase, "profile_skills", editor.userId, id, skillColumns(fields, skill.id));
+  if (saved.error && isUniqueViolation(saved.error)) return fail("You already listed that skill.");
+  return entryEdited(saved, editor.revalidate);
+}
+
+export async function updateProfileService(input: unknown): Promise<ActionResult> {
+  const parsed = profileServiceEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Add a service name before saving.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  const saved = await updateOwnEntry(editor.supabase, "profile_services", editor.userId, id, serviceColumns(fields));
+  return entryEdited(saved, () => {
+    editor.revalidate();
+    revalidatePath("/services");
+  });
+}
+
+export async function updateCertification(input: unknown): Promise<ActionResult> {
+  const parsed = certificationEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Add a credential name before saving.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  const saved = await updateOwnEntry(editor.supabase, "profile_certifications", editor.userId, id, certificationColumns(fields));
+  return entryEdited(saved, editor.revalidate);
+}
+
+export async function updateEducation(input: unknown): Promise<ActionResult> {
+  const parsed = educationEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Add an institution before saving.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  const saved = await updateOwnEntry(editor.supabase, "profile_education", editor.userId, id, educationColumns(fields));
+  return entryEdited(saved, editor.revalidate);
+}
+
+export async function updateSkillFact(input: unknown): Promise<ActionResult> {
+  const parsed = skillFactEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Add a skill name before saving.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  const saved = await updateOwnEntry(editor.supabase, "skill_passport_facts", editor.userId, id, skillFactColumns(fields));
+  return entryEdited(saved, editor.revalidate);
+}
+
+export async function updatePortfolioItem(input: unknown): Promise<ActionResult> {
+  const parsed = portfolioItemEditSchema.safeParse(input);
+  if (!parsed.success) return editRejected(parsed.error.issues, "Check the caption, type of work and location, then try again.");
+  const editor = await entryEditor();
+  if (!editor.ok) return editor.result;
+  const { id, ...fields } = parsed.data;
+  const saved = await updateOwnEntry(editor.supabase, "work_portfolio_items", editor.userId, id, workPhotoColumns(fields));
+  return entryEdited(saved, editor.revalidate);
 }
 
 export async function updatePrivacy(input: unknown): Promise<ActionResult> {

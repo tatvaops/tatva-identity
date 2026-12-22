@@ -2,29 +2,37 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { UserPlus, UserCheck, Clock } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ConfirmAction } from "@/components/ui/confirm-dialog";
 import { useSession } from "@/components/providers/session-provider";
-import { requestConnection, toggleFollowOrganisation, toggleFollowPerson } from "@/lib/actions/network";
+import { useViewerConnections } from "@/components/providers/viewer-connections-provider";
+import { requestConnection, toggleFollowOrganisation, toggleFollowPerson, withdrawConnection } from "@/lib/actions/network";
 
 export function ConnectionButton({
   profileId,
-  initialState = "connect",
+  initialState,
   size = "default",
   returnTo = "/people",
+  variant = "default",
   className,
 }: {
   profileId: string;
+  /** Leave out to use what the page shell knows about the signed-in person's connections. */
   initialState?: "connect" | "pending" | "incoming" | "connected";
   size?: "default" | "sm";
   returnTo?: string;
+  /** The Connect button's fill: "outline" beside a primary action such as Message. Other states keep their own look. */
+  variant?: "default" | "outline";
   className?: string;
 }) {
   const { userId } = useSession();
+  const known = useViewerConnections()[profileId];
+  const state = initialState ?? known ?? "connect";
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
 
   if (!userId) {
     if (size === "sm") return null;
@@ -36,66 +44,61 @@ export function ConnectionButton({
   }
   if (userId === profileId) return null;
 
-  if (initialState === "connected") {
+  if (state === "connected") {
     return (
       <Button size={size} variant="secondary" disabled className={className}>
         <UserCheck /> Connected
       </Button>
     );
   }
-  if (initialState === "incoming") {
+  if (state === "incoming") {
     return (
       <Button size={size} variant="outline" className={className} asChild>
         <Link href="/network?tab=pending">Respond</Link>
       </Button>
     );
   }
-  if (initialState === "pending") {
+  if (state === "pending") {
     return (
-      <Button
-        size={size}
-        variant="outline"
-        className={className}
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const { withdrawConnection } = await import("@/lib/actions/network");
-            const result = await withdrawConnection(profileId);
-            if (result.ok) router.refresh();
-          })
-        }
+      <ConfirmAction
+        title="Withdraw your connection request?"
+        body="It leaves their requests. You can send a new one later."
+        confirmLabel="Withdraw request"
+        cancelLabel="Keep request"
+        successToast="Request withdrawn"
+        onConfirm={async () => {
+          const result = await withdrawConnection(profileId);
+          if (!result.ok) return result.error;
+          router.refresh();
+        }}
       >
-        <Clock /> Withdraw
-      </Button>
+        <Button size={size} variant="outline" className={className}>
+          <Clock /> Withdraw
+        </Button>
+      </ConfirmAction>
     );
   }
 
   return (
-    <>
-      <Button
-        size={size}
-        className={className}
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const result = await requestConnection(profileId);
-            if (!result.ok) {
-              setError(result.error);
-              return;
-            }
-            setError(null);
-            router.refresh();
-          })
-        }
-      >
-        <UserPlus /> Connect
-      </Button>
-      {error ? (
-        <p className="basis-full text-xs text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </>
+    <Button
+      size={size}
+      variant={variant}
+      className={className}
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const result = await requestConnection(profileId);
+          if (!result.ok) {
+            // A toast, so a long message never overflows a narrow row.
+            toast.error(result.error);
+            return;
+          }
+          router.refresh();
+        })
+      }
+    >
+      <UserPlus /> Connect
+    </Button>
   );
 }
 

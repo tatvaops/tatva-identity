@@ -7,7 +7,7 @@ import {
   TATVA_SEND_OTP_PATH,
   TATVA_VERIFY_OTP_PATH,
   TATVA_VENDOR_LIST_PATH,
-  isSafeTatvaId,
+  isTatvaObjectId,
   tatvaProjectAddressPath,
   tatvaUserAddressPath,
   tatvaUserPath,
@@ -43,13 +43,17 @@ describe("tatva-ops path builders", () => {
     assert.equal(tatvaProjectAddressPath(id), `/users/api/address/project/${id}`);
   });
 
-  it("builds vendor paths and rejects unsafe ids", () => {
+  it("builds vendor paths and accepts only 24-character hex ObjectIds", () => {
     assert.equal(TATVA_VENDOR_LIST_PATH, "/vendor/api/vendors");
     assert.equal(tatvaVendorListPath(1, 100), "/vendor/api/vendors?page=1&limit=100");
     assert.equal(tatvaVendorPath("abc123"), "/vendor/api/vendors/abc123");
     assert.equal(tatvaVendorAddressPath("abc123"), "/vendor/api/address/vendor/abc123");
-    assert.equal(isSafeTatvaId("abc123"), true);
-    assert.equal(isSafeTatvaId("../evil"), false);
-    assert.equal(isSafeTatvaId(""), false);
+    assert.equal(isTatvaObjectId("6aabc6b4807b2da6c9fb0cb9"), true);
+    assert.equal(isTatvaObjectId("6AABC6B4807B2DA6C9FB0CB9"), true);
+    assert.equal(isTatvaObjectId("abc123"), false);
+    assert.equal(isTatvaObjectId("6aabc6b4807b2da6c9fb0cb9x"), false);
+    assert.equal(isTatvaObjectId("../evil"), false);
+    assert.equal(isTatvaObjectId(""), false);
+    assert.equal(isTatvaObjectId(null), false);
   });
 });

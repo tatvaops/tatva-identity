@@ -14,10 +14,14 @@ export const TATVA_VENDOR_LIST_PATH = "/vendor/api/vendors";
 export const TATVA_VENDOR_LIST_LIMIT = 100;
 export const TATVA_PROJECTS_GRID_LIMIT = 9;
 
-const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{2,80}$/;
+const OBJECT_ID = /^[a-f0-9]{24}$/i;
 
-export function isSafeTatvaId(id: string): boolean {
-  return ID_PATTERN.test(id.trim());
+/**
+ * TatvaOps ids (users, vendors, services, projects, image records) are 24-character hex Mongo ObjectIds.
+ * Read them from TatvaOps; never make one up or take one from anywhere else.
+ */
+export function isTatvaObjectId(id: unknown): id is string {
+  return typeof id === "string" && OBJECT_ID.test(id.trim());
 }
 
 export function tatvaUserPath(userId: string): string {

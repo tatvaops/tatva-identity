@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin/bootstrap";
 import { forumEnvStatus } from "@/lib/domain/forum-env";
 import { visionEnvStatus } from "@/lib/auth/tatva-vision";
+import { whatsappSignInEnabled, whatsappSwitchOverride } from "@/lib/auth/whatsapp-switch";
 import { tatvaProjectsEnvStatus } from "@/lib/tatva-ops/projects";
 import { tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
 import { AdminEnvRow } from "@/features/admin/admin-ops";
@@ -24,18 +25,32 @@ export const metadata: Metadata = { title: "Settings" };
 
 export default async function AdminSettingsPage() {
   await requireOperatorPage("/admin/settings");
-  const [stats, operators, credentials] = await Promise.all([loadAdminStats(), listAdminOperators(), listAdminCredentials()]);
+  const [stats, operators, credentials, whatsappSwitchOn] = await Promise.all([
+    loadAdminStats(),
+    listAdminOperators(),
+    listAdminCredentials(),
+    // The same check sign-in itself makes: IDENTITI_WHATSAPP_SIGNIN when set, else the switch on /admin/features.
+    whatsappSignInEnabled(),
+  ]);
   const bootstrapHandles = bootstrapAdminHandles();
   const bootstrapIds = bootstrapAdminUserIds();
   const forum = forumEnvStatus();
   const vision = visionEnvStatus();
   const vendors = tatvaVendorsEnvStatus();
   const projects = tatvaProjectsEnvStatus();
+  // Codes go out only when both hold (chooseSignInChannel). Tatva Vision being configured is not enough
+  // on its own: the sign-in switch is off by default, and then mobile sign-in is paused.
+  const whatsappSending = whatsappSwitchOn && vision.enabled;
+  const whatsappDetail =
+    whatsappSwitchOverride() ??
+    (whatsappSwitchOn
+      ? "Switched on at Features: members get their sign-in code on WhatsApp."
+      : "Switched off at Features (off by default): no WhatsApp codes are sent, so members cannot sign in with their mobile number.");
   return (
     <div>
       <AdminHeader
         title="Settings"
-        body="Demonstration data, operator access, TatvaOps WhatsApp OTP and Vantage Forums — status is read from env, never invented. Every write here is audited."
+        body="Demonstration data, operator access, TatvaOps WhatsApp sign-in and Vantage Forums. Status comes from this deployment's environment and the switches on Features, never invented. Every write here is audited."
       />
       <AdminSectionNav
         items={[
@@ -127,15 +142,24 @@ export default async function AdminSettingsPage() {
         </Card>
       </div>
       <Card id="whatsapp-otp" className="mt-4 scroll-mt-24 p-5">
-        <p className="text-sm font-semibold">WhatsApp OTP (TatvaOps)</p>
+        <p className="text-sm font-semibold">WhatsApp sign-in (TatvaOps)</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Host follows the Drawn2 stack rule (opsapi only on production Supabase when TATVA_STACK is not{" "}
+          Sign-in codes go out on WhatsApp only while the WhatsApp sign-in codes switch is on and Tatva Vision is
+          configured. Host follows the Drawn2 stack rule (opsapi only on production Supabase when TATVA_STACK is not{" "}
           <code className="text-xs">dev</code>). Paths are the Users API — never retired{" "}
           <code className="text-xs">/vision/*</code>. Tokens stay on the stack that minted them.
         </p>
         <ul className="mt-4 divide-y divide-border">
           <AdminEnvRow
-            label="OTP enabled"
+            label="WhatsApp sign-in codes"
+            ok={whatsappSending}
+            statusLabel={whatsappSending ? "On" : "Paused"}
+            detail={whatsappDetail}
+            href="/admin/features#area-settings"
+            linkLabel="Open the switch on Features"
+          />
+          <AdminEnvRow
+            label="Tatva Vision configured"
             ok={vision.enabled}
             detail={vision.enabled ? "TATVA_VISION_OTP_ENABLED is on (default)" : "Disabled via TATVA_VISION_OTP_ENABLED=false"}
           />
@@ -159,9 +183,14 @@ export default async function AdminSettingsPage() {
           <AdminEnvRow label="Refresh" ok detail={vision.refreshPath} />
           <AdminEnvRow label="Me" ok detail={vision.mePath} />
           <AdminEnvRow
-            label="Vendor API key"
+            label="Service token"
+            ok={vendors.serviceTokenConfigured}
+            detail={vendors.serviceTokenConfigured ? "TATVA_SERVICE_TOKEN set (vendor catalog, as Bearer)" : "Not set — vendor catalog unavailable"}
+          />
+          <AdminEnvRow
+            label="Vendor-service key"
             ok={vendors.vendorKeyConfigured}
-            detail={vendors.vendorKeyConfigured ? "TATVA_VENDOR_API_KEY (or TATVA_SERVICE_TOKEN) set" : "Not set — vendor address lookup unavailable"}
+            detail={vendors.vendorKeyConfigured ? "TATVA_VENDOR_API_KEY set (vendor address, as x-api-key)" : "Not set — vendor address lookup unavailable"}
           />
           <AdminEnvRow
             label="Users API key"

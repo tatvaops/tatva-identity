@@ -6,7 +6,7 @@ import { limitAction } from "@/lib/actions/notify";
 import { fail, type ActionResult } from "@/lib/actions/shared";
 import { requirePlatformAdminResult } from "@/lib/admin/access";
 import { isValidHandle, splitList, suggestedHandle } from "@/lib/admin/create-helpers";
-import { accountCreationOutcome } from "@/features/admin/admin-trust";
+import { accountCreationOutcome, parseOptionalWebsite } from "@/features/admin/admin-trust";
 import { e164India, normalizeIndianMobile, phoneIdentityKey, phoneLoginEmail } from "@/lib/auth/phone";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { slugify } from "@/lib/domain/slug";
@@ -149,12 +149,15 @@ export async function adminCreatePerson(input: {
   const fullName = input.fullName.trim();
   if (fullName.length < 2) return fail("Enter the person’s name.");
   const digits = normalizeIndianMobile(input.phone);
-  if (!digits) return fail("Enter a valid Indian mobile number so they can sign in with WhatsApp later.");
+  if (!digits) return fail("Enter a valid Indian mobile number so they can sign in with it later.");
   const occupation = OCCUPATION_MODES.has(input.occupationMode ?? "") ? input.occupationMode : "white_collar";
   const avatar = optionalMediaRef(input.avatarPath ?? "");
   if (!avatar.ok) return fail(avatar.error);
   const cover = optionalMediaRef(input.coverPath ?? "");
   if (!cover.ok) return fail(cover.error);
+  // Checked before the sign-in account is created, so a typo never leaves an account without a passport.
+  const website = parseOptionalWebsite(input.website);
+  if (!website.ok) return fail(website.error);
   const account = await createAuthUser(gate.auth.admin, digits, fullName);
   if (account.status === "exists") {
     // Audited without naming the account: the console must not become a phone-number lookup.
@@ -176,7 +179,7 @@ export async function adminCreatePerson(input: {
     occupation_mode: occupation,
     avatar_path: avatar.value,
     cover_path: cover.value,
-    website: input.website?.trim() || null,
+    website: website.value,
   };
   // The account was created just now, so the profile row (if the signup trigger made one) is new too.
   const existingProfile = await gate.auth.admin.from("profiles").select("id").eq("id", userId).maybeSingle();
@@ -216,6 +219,8 @@ export async function adminCreateOrganisation(input: {
   if (!cover.ok) return fail(cover.error);
   const logo = optionalMediaRef(input.logoPath ?? "");
   if (!logo.ok) return fail(logo.error);
+  const website = parseOptionalWebsite(input.website);
+  if (!website.ok) return fail(website.error);
   const slug = slugify(name, "org");
   const created = await gate.auth.admin
     .from("organisations")
@@ -229,7 +234,7 @@ export async function adminCreateOrganisation(input: {
       industry: input.industry?.trim() || null,
       city: input.city?.trim() || null,
       state: input.state?.trim() || null,
-      website: input.website?.trim() || null,
+      website: website.value,
       category_label: input.categoryLabel?.trim() || null,
       serving_regions: input.servingRegions?.trim() || null,
       cover_path: cover.value,
@@ -528,8 +533,18 @@ export async function adminUpdatePerson(input: {
   if (!gate.ok) return gate.result;
   const fullName = input.fullName.trim();
   if (fullName.length < 2) return fail("Add a full name.");
-  const current = await gate.auth.admin.from("profiles").select("id, handle, occupation_mode").eq("id", input.profileId).maybeSingle();
+  const current = await gate.auth.admin
+    .from("profiles")
+    .select("id, handle, occupation_mode, website")
+    .eq("id", input.profileId)
+    .maybeSingle();
   if (!current.data) return fail("That person is no longer available.");
+  // The form always sends the stored website back. Members may have typed theirs as free text, so an
+  // untouched value is left alone; only a changed one has to be a public https address.
+  const storedWebsite = typeof current.data.website === "string" ? current.data.website.trim() : "";
+  const websiteChanged = (input.website ?? "").trim() !== storedWebsite;
+  const website = parseOptionalWebsite(input.website);
+  if (websiteChanged && !website.ok) return fail(website.error);
   const desired = input.handle?.trim() ? suggestedHandle(input.handle) : current.data.handle;
   if (!isValidHandle(desired)) return fail("Use a simple public handle.");
   const handle = await uniqueHandle(gate.auth.admin, desired, input.profileId);
@@ -545,8 +560,8 @@ export async function adminUpdatePerson(input: {
     city: input.city?.trim() || null,
     state: input.state?.trim() || null,
     occupation_mode: occupationMode,
-    website: input.website?.trim() || null,
   };
+  if (websiteChanged && website.ok) patch.website = website.value;
   if (AVAILABILITY.has(input.availabilityStatus ?? "")) patch.availability_status = input.availabilityStatus;
   const { error } = await gate.auth.admin.from("profiles").update(patch).eq("id", input.profileId);
   if (error) return fail(error.message);

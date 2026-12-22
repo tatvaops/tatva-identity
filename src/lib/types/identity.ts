@@ -256,6 +256,12 @@ export type Experience = {
   isCurrent: boolean;
   source: "self_declared" | "organisation_verified";
   responsibilities: string[];
+  /**
+   * When the organisation named on the role confirmed it (crew invites). Null
+   * for a self-declared role, a demonstration record, or before the crew
+   * migration adds the column.
+   */
+  confirmedAt?: string | null;
 };
 
 export type EvidenceItem = {
@@ -327,8 +333,25 @@ export type ConversationSummary = {
   preview: string | null;
   updatedAt: string;
   unreadCount: number;
+  peerId: string | null;
+  /** For the buyer in an organisation thread: the organisation's logo. */
   peerAvatar: string | null;
+  /** For the buyer in an organisation thread: the organisation's page. */
   peerHref: string | null;
+  /** The other person's own name. Block and Report act on them, even where the title is a business's name. */
+  peerName?: string | null;
+  /** The other person's own page, even where peerHref is a business's. */
+  peerProfileHref?: string | null;
+  /** The organisation an organisation or enquiry thread is about, when the viewer can read it. */
+  organisation?: { id: string; name: string; slug: string; logoPath: string | null; href: string } | null;
+  /** Which side of an organisation thread the viewer is on. Null for every other thread. */
+  viewerSide?: "buyer" | "organisation" | null;
+  /** "Enquiry · Aurum Habitat" for the organisation side. */
+  subtitle?: string | null;
+  /** Square for a business face, round for a person. */
+  avatarShape?: "round" | "square";
+  /** Nobody on the organisation's side is in the thread, so replies cannot arrive. */
+  undeliverable?: boolean;
 };
 
 export type MessageRow = {
@@ -382,6 +405,8 @@ export type OrgService = {
   organisationId: string;
   organisationSlug?: string | null;
   organisationName?: string | null;
+  /** The organisation's public logo, as a storage path (resolve with publicMediaUrl). */
+  organisationLogoPath?: string | null;
   passportKind?: "service_brand" | "product_brand" | "other";
   name: string;
   description: string | null;
@@ -413,6 +438,15 @@ export type RecommendationRow = {
   relationship: string | null;
   body: string;
   createdAt: string;
+  /** The writer, only when this viewer may see who they are. Absent or null reads as "Name not public". */
+  author?: {
+    id: string;
+    handle: string;
+    fullName: string;
+    headline: string | null;
+    avatarPath: string | null;
+    occupationMode: OccupationMode;
+  } | null;
 };
 
 export type SkillCatalogItem = {

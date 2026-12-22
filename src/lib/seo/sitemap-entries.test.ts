@@ -27,6 +27,12 @@ describe("staticEntries", () => {
     assert.ok(urls(entries).includes(`${ORIGIN}/professionals`));
     assert.ok(!urls(entries).some((url) => /\/(admin|settings|messages|search|feed)/.test(url)));
   });
+  it("leaves out a skipped route, such as /jobs while it forwards to /careers", () => {
+    const entries = staticEntries(ORIGIN, ["/jobs"]);
+    assert.equal(entries.length, STATIC_PUBLIC_ROUTES.length - 1);
+    assert.ok(!urls(entries).includes(`${ORIGIN}/jobs`));
+    assert.ok(urls(entries).includes(`${ORIGIN}/careers`));
+  });
 });
 
 describe("personEntries", () => {

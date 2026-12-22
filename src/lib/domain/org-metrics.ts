@@ -20,7 +20,7 @@ export function organisationMetrics(input: {
   return [
     completed > 0 ? { id: "completed", label: "Completed projects", value: String(completed) } : null,
     verified > 0 ? { id: "verified", label: "Verified projects", value: String(verified) } : null,
-    input.peopleCount > 0 ? { id: "team", label: "Team", value: String(input.peopleCount) } : null,
+    input.peopleCount > 0 ? { id: "team", label: "Public team members", value: String(input.peopleCount) } : null,
     years > 0 ? { id: "years", label: "Years active", value: String(years) } : null,
     input.reviewCount > 0 ? { id: "reviews", label: "Reviews", value: String(input.reviewCount) } : null,
     locations.size > 0 ? { id: "locations", label: "Service locations", value: String(locations.size) } : null,

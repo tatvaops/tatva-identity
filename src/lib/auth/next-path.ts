@@ -11,10 +11,11 @@ const PROBE_ORIGIN = "https://identiti.invalid";
  * percent-encoding, backslashes) and must still point at this site afterwards,
  * so tricks such as "/.//evil.example" or "/%5Cevil.example" cannot turn into a
  * scheme-relative URL on the way to the browser. The normalised path, query and
- * fragment are returned.
+ * fragment are returned. A repeated parameter (`?next=/a&next=/b`) reaches a page
+ * as an array, which names no single place to go, so it falls back too.
  */
-export function safeNextPath(value?: string | null): string {
-  if (!value || value.length > 2048) return FALLBACK;
+export function safeNextPath(value?: string | string[] | null): string {
+  if (typeof value !== "string" || !value || value.length > 2048) return FALLBACK;
   if (!value.startsWith("/") || value.startsWith("//")) return FALLBACK;
   // Backslashes, whitespace (which covers tab, CR and LF) and the remaining control characters.
   if (/[\\\s\u007f]/.test(value) || /[\u0000-\u0008\u000e-\u001f]/.test(value)) return FALLBACK;

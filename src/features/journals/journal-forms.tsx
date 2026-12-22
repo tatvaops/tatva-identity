@@ -1,9 +1,8 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useCallback, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { formatDistanceToNow } from "date-fns";
 import { CornerDownRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +18,23 @@ import {
   updateSiteJournalEntryAction,
 } from "@/lib/actions/site-journals";
 import { JournalMediaPicker } from "@/features/journals/journal-media-picker";
-import { MEMBER_ENTRY_TYPES, type FieldNoteView, type JournalMedia, type RiskLevel } from "@/lib/domain/site-journal";
+import { JournalTime } from "@/features/journals/journal-time";
+import { EntryDraftStatus, EntryWordCount, useEntryDraft } from "@/features/journals/journal-entry-draft";
+import {
+  EMPTY_JOURNAL_PREVIEW,
+  JournalCreatePreview,
+  previewValuesFromForm,
+  type JournalPreviewValues,
+} from "@/features/journals/journal-create-preview";
+import { useFeature } from "@/components/providers/feature-flags-provider";
+import { PROJECT_FLAGS } from "@/lib/features/registry/projects";
+import {
+  MEMBER_ENTRY_TYPES,
+  entryTypeLabel,
+  type FieldNoteView,
+  type JournalMedia,
+  type RiskLevel,
+} from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
@@ -87,12 +102,19 @@ export function SiteJournalCreateForm() {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [cover, setCover] = useState("");
+  /** The storage id of the last photo uploaded here, so the preview can tell it from half-typed text. */
+  const [uploadedCover, setUploadedCover] = useState("");
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
-  return (
-    <div className="mx-auto max-w-3xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
+  const showPreview = useFeature(PROJECT_FLAGS.journalCreatePreview);
+  const [preview, setPreview] = useState<JournalPreviewValues>(EMPTY_JOURNAL_PREVIEW);
+  const formCard = (
+    <div className={cn("rounded-lg border border-border bg-white p-3.5 sm:p-4", !showPreview && "mx-auto max-w-3xl")}>
       <form
         className="grid gap-4 sm:gap-5 md:grid-cols-2"
+        onInput={(event) => {
+          if (showPreview) setPreview(previewValuesFromForm(event.currentTarget));
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -193,7 +215,10 @@ export function SiteJournalCreateForm() {
                     const uploaded = await uploadPublicMedia(data);
                     setUploading(false);
                     if (!uploaded.ok) setError(uploaded.error);
-                    else setCover(uploaded.id ?? "");
+                    else {
+                      setCover(uploaded.id ?? "");
+                      setUploadedCover(uploaded.id ?? "");
+                    }
                   });
                 }}
               />
@@ -221,6 +246,15 @@ export function SiteJournalCreateForm() {
           </Button>
         </div>
       </form>
+    </div>
+  );
+  if (!showPreview) return formCard;
+  return (
+    <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8">
+      {formCard}
+      <div className="lg:sticky lg:top-20">
+        <JournalCreatePreview values={preview} cover={cover} coverUploaded={cover !== "" && cover === uploadedCover} />
+      </div>
     </div>
   );
 }
@@ -251,6 +285,8 @@ function SiteJournalEntryForm({
   submitLabel,
   savedMessage,
   resetAfterSave,
+  draftSlug,
+  draftUserId,
   onSave,
   onCancel,
 }: Readonly<{
@@ -258,6 +294,10 @@ function SiteJournalEntryForm({
   submitLabel: string;
   savedMessage: string;
   resetAfterSave: boolean;
+  /** Keep an unpublished draft on this device, scoped to this journal (new entries only). */
+  draftSlug?: string;
+  /** The signed-in member the draft belongs to. Without it no draft is kept. */
+  draftUserId?: string | null;
   onSave: (payload: Record<string, unknown>) => Promise<{ ok: true } | { ok: false; error: string }>;
   onCancel?: () => void;
 }>) {
@@ -266,13 +306,45 @@ function SiteJournalEntryForm({
   const [saved, setSaved] = useState(false);
   const [media, setMedia] = useState<JournalMedia[]>(defaults?.media ?? []);
   const [uploading, setUploading] = useState(false);
+  const [detail, setDetail] = useState(defaults?.content ?? "");
+  const writingAids = useFeature(PROJECT_FLAGS.journalEntryDraft);
+  const formRef = useRef<HTMLFormElement>(null);
+  const mediaRef = useRef<JournalMedia[]>(defaults?.media ?? []);
+  const countId = useId();
+  const updateMedia = useCallback((next: JournalMedia[]) => {
+    mediaRef.current = next;
+    setMedia(next);
+  }, []);
+  const onRestore = useCallback(
+    (restored: { media: JournalMedia[]; content: string }) => {
+      updateMedia(restored.media);
+      setDetail(restored.content);
+    },
+    [updateMedia],
+  );
+  const draft = useEntryDraft({
+    slug: writingAids ? draftSlug : undefined,
+    userId: draftUserId,
+    formRef,
+    mediaRef,
+    onRestore,
+  });
   const busy = pending || uploading;
   let buttonLabel = submitLabel;
   if (pending) buttonLabel = "Saving…";
   else if (uploading) buttonLabel = "Uploading…";
   return (
     <form
+      ref={formRef}
       className="grid gap-4 md:grid-cols-2"
+      onInput={() => draft.schedule()}
+      onKeyDown={(event) => {
+        // Ctrl/Cmd + Enter publishes from any field, as in most editors.
+        if (writingAids && event.key === "Enter" && (event.metaKey || event.ctrlKey) && !busy) {
+          event.preventDefault();
+          event.currentTarget.requestSubmit();
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         if (uploading) return;
@@ -300,9 +372,11 @@ function SiteJournalEntryForm({
           else {
             setError(null);
             setSaved(true);
+            draft.clear();
             if (resetAfterSave) {
               formElement.reset();
-              setMedia([]);
+              updateMedia([]);
+              setDetail("");
             }
           }
         });
@@ -333,7 +407,7 @@ function SiteJournalEntryForm({
           >
             {MEMBER_ENTRY_TYPES.map((type) => (
               <option key={type} value={type}>
-                {type}
+                {entryTypeLabel(type)}
               </option>
             ))}
           </select>
@@ -344,15 +418,20 @@ function SiteJournalEntryForm({
       </Field>
       <Field label="Detail" className="md:col-span-2">
         {({ id }) => (
-          <Textarea
-            id={id}
-            name="content"
-            required
-            maxLength={20000}
-            defaultValue={defaults?.content}
-            placeholder="Procurement, labour, milestone or risk detail"
-            className="min-h-32"
-          />
+          <>
+            <Textarea
+              id={id}
+              name="content"
+              required
+              maxLength={20000}
+              defaultValue={defaults?.content}
+              onChange={(event) => setDetail(event.target.value)}
+              aria-describedby={writingAids ? countId : undefined}
+              placeholder="Procurement, labour, milestone or risk detail"
+              className="min-h-32"
+            />
+            {writingAids ? <EntryWordCount id={countId} text={detail} max={20000} /> : null}
+          </>
         )}
       </Field>
       <Field label="Risk level">
@@ -376,9 +455,17 @@ function SiteJournalEntryForm({
         {({ id }) => <Input id={id} name="location_region" maxLength={80} defaultValue={defaults?.region} className={CONTROL} />}
       </Field>
       <div className="md:col-span-2">
-        <JournalMediaPicker value={media} onChange={setMedia} onBusyChange={setUploading} />
+        <JournalMediaPicker
+          value={media}
+          onChange={(next) => {
+            updateMedia(next);
+            draft.schedule();
+          }}
+          onBusyChange={setUploading}
+        />
       </div>
       <div className="space-y-3 border-t border-border pt-4 md:col-span-2">
+        {draft.enabled ? <EntryDraftStatus status={draft.status} onDiscard={draft.discard} /> : null}
         <FormError error={error} />
         {saved && !error ? (
           <p className="text-sm text-success" role="status">
@@ -394,13 +481,22 @@ function SiteJournalEntryForm({
               Cancel
             </Button>
           ) : null}
+          {writingAids ? (
+            <p className="hidden self-center text-xs text-muted-foreground sm:ml-auto sm:block">
+              <kbd className="rounded border border-border bg-surface-muted px-1 font-sans">Ctrl</kbd> +{" "}
+              <kbd className="rounded border border-border bg-surface-muted px-1 font-sans">Enter</kbd> to {submitLabel.toLowerCase()}
+            </p>
+          ) : null}
         </div>
       </div>
     </form>
   );
 }
 
-export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
+export function SiteJournalEntryComposer({
+  slug,
+  viewerId,
+}: Readonly<{ slug: string; viewerId?: string | null }>) {
   const router = useRouter();
   return (
     <div className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
@@ -413,6 +509,8 @@ export function SiteJournalEntryComposer({ slug }: Readonly<{ slug: string }>) {
         submitLabel="Publish week"
         savedMessage="Week added to the timeline."
         resetAfterSave
+        draftSlug={slug}
+        draftUserId={viewerId}
         onSave={async (payload) => {
           const result = await addSiteJournalEntryAction(slug, payload);
           if (result.ok) router.refresh();
@@ -477,15 +575,12 @@ export function SubmitJournalButton({ slug }: Readonly<{ slug: string }>) {
 }
 
 function NoteBody({ note }: Readonly<{ note: FieldNoteView }>) {
-  const when = (() => {
-    const date = new Date(note.created_at);
-    return Number.isNaN(date.getTime()) ? null : formatDistanceToNow(date, { addSuffix: true });
-  })();
   return (
     <div className="min-w-0 flex-1">
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-semibold text-foreground">{note.author_name}</span>
-        {when ? <span className="text-xs text-muted-foreground">{when}</span> : null}
+        {/* Relative words only after hydration: the server and the browser render at different moments. */}
+        <JournalTime value={note.created_at} className="text-xs text-muted-foreground" />
       </p>
       <p
         className={cn(
@@ -503,12 +598,15 @@ export function EntryFieldNotes({
   slug,
   entryId,
   notes,
+  notesFailed = false,
   signedIn,
   viewerId,
 }: Readonly<{
   slug: string;
   entryId: string;
   notes: FieldNoteView[];
+  /** The notes could not be read, so an empty list does not mean there are none. */
+  notesFailed?: boolean;
   signedIn: boolean;
   viewerId?: string | null;
 }>) {
@@ -524,14 +622,21 @@ export function EntryFieldNotes({
       </p>
       {count === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No field notes yet. Signed-in members can add short observations to this week’s entry.
+          {notesFailed
+            ? "Field notes could not be loaded just now. Reload the page to try again."
+            : "No field notes yet. Signed-in members can add short observations to this week’s entry."}
         </p>
       ) : (
         <ul className="space-y-4">
           {notes.map((note) => (
             <li key={note.id}>
               <div className="flex gap-3">
-                <InitialsAvatar initials={initialsFromName(note.author_name)} hue={hueFromId(note.identity_key)} size={32} />
+                <InitialsAvatar
+                  initials={initialsFromName(note.author_name)}
+                  hue={hueFromId(note.identity_key)}
+                  size={32}
+                  src={note.avatar_path}
+                />
                 <div className="min-w-0 flex-1">
                   <NoteBody note={note} />
                   {viewerId === note.identity_key && !note.deleted ? (

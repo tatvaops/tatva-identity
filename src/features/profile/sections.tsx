@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/states/empty-state";
 import { PostCard } from "@/features/feed/feed-ui";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { AVAILABILITY_COPY } from "@/lib/domain/availability";
+import { noChecksLabel } from "@/lib/domain/demo";
 import { ProfileActionBar } from "@/features/profile/profile-actions";
 import { ProfileSectionEdit, EndorseSkillButton } from "@/features/profile/profile-edit";
 import { RecommendForm } from "@/features/profile/recommend-form";
@@ -123,7 +124,7 @@ export function ProfileHeader({
         <div className="flex flex-wrap items-center gap-1.5">
           <AvailabilityBadge status={profile.availabilityStatus} labeled={false} />
           {visibleFlags.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Verification has not been completed yet.</p>
+            <p className="text-sm text-muted-foreground">{noChecksLabel(profile.id, "Verification has not been completed yet.")}</p>
           ) : (
             visibleFlags.map((v) => <VerificationBadge key={v.kind} flag={v} />)
           )}

@@ -11,6 +11,7 @@ import {
   unsavedProfileMessage,
   updateOwnProfile,
 } from "@/lib/data/profile-write";
+import { aboutSchema } from "@/lib/domain/profile-schemas";
 import { publicActionError } from "@/lib/public-error";
 
 type Reply = { data: unknown; error: { message: string; code?: string } | null };
@@ -117,9 +118,15 @@ describe("profile write helpers", () => {
 describe("profileAboutUpdates", () => {
   it("clears text and list fields that were emptied", () => {
     assert.deepEqual(
-      profileAboutUpdates({ headline: "", about: "", locality: "", state: "  ", languages: "", preferredWorkLocations: "", website: "" }),
-      { headline: null, about: null, website: null, locality: null, state: null, languages: [], preferred_work_locations: [] },
+      profileAboutUpdates({ headline: "", about: "", city: " ", locality: "", state: "  ", languages: "", preferredWorkLocations: "", website: "" }),
+      { headline: null, about: null, website: null, city: null, locality: null, state: null, languages: [], preferred_work_locations: [] },
     );
+  });
+
+  it("accepts a form with no professional title, and clears one that was set", () => {
+    const form = aboutSchema.safeParse({ headline: "Carpenter", about: "", professionalTitle: "" });
+    assert.ok(form.success);
+    assert.equal(profileAboutUpdates(form.data).professional_title, null);
   });
 
   it("leaves absent fields untouched and never clears the name", () => {

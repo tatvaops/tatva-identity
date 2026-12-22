@@ -31,12 +31,22 @@ export default async function AdminOverviewPage() {
   };
   const queues = buildAdminQueues(stats, forum);
   const health = buildAdminHealth(stats, forum);
+  // A count whose query failed reads 0 in stats; its tile shows a dash and says so instead.
+  const failed = new Set(stats.unavailable ?? []);
+  const tile = (key: string, value: number): { value: number | string; hint?: string } =>
+    failed.has(key) ? { value: "—", hint: "Count unavailable" } : { value };
   return (
     <div>
       <AdminHeader
         title="Operations overview"
         body="Run the platform from here. Queues, directory health and publish shortcuts — Vertex Hire, Quote and work history stay out of this console."
       />
+      {failed.size ? (
+        <p role="status" className="mb-4 rounded-md border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-sm text-amber-950">
+          Some counts could not be loaded, so queues and checks below may read 0 or look clear when they are not. Reload
+          before relying on them.
+        </p>
+      ) : null}
       <AdminHealthStrip chips={health} />
       <AdminNextSteps queues={queues} />
       <section className="mb-6" aria-labelledby="verification-preview">
@@ -44,7 +54,7 @@ export default async function AdminOverviewPage() {
           <h2 id="verification-preview" className="text-base font-semibold tracking-tight">
             Verification queue
           </h2>
-          <Button asChild size="sm" variant="outline" className="h-8">
+          <Button asChild size="sm" variant="outline" className="h-11 sm:h-8">
             <Link href="/admin/verifications">Open full queue</Link>
           </Button>
         </div>
@@ -64,16 +74,17 @@ export default async function AdminOverviewPage() {
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-sm">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-1.5 font-medium">
-                    {row.person?.full_name ?? "Person"}
-                    <DemoBadge id={row.profile_id} />
+                    {row.person?.full_name ?? row.organisation?.name ?? "Record no longer available"}
+                    <DemoBadge id={row.profile_id ?? row.organisation_id} />
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    @{row.person?.handle} · {row.kind} · {adminDate(row.created_at)}
+                    {row.person ? `@${row.person.handle}` : row.organisation ? "Organisation" : "Unknown"} · {row.kind} ·{" "}
+                    {adminDate(row.created_at)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="warning">{row.status}</Badge>
-                  <Button asChild size="sm" className="h-8">
+                  <Button asChild size="sm" className="h-11 sm:h-8">
                     <Link
                       href={
                         row.person?.handle
@@ -92,14 +103,14 @@ export default async function AdminOverviewPage() {
       </section>
       <AdminVolumeToggle>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-          <AdminStat label="People" value={stats.people} href="/admin/people" />
-          <AdminStat label="Brands / orgs" value={stats.organisations} href="/admin/organisations" />
-          <AdminStat label="Projects" value={stats.projects} href="/admin/projects" />
-          <AdminStat label="Open jobs" value={stats.openJobs} href="/admin/opportunities" />
-          <AdminStat label="Open gigs" value={stats.openGigs} href="/admin/opportunities" />
-          <AdminStat label="Visible posts" value={stats.posts} href="/admin/moderation" />
-          <AdminStat label="Forum mappings" value={stats.forumMappings} href="/admin/forums" />
-          <AdminStat label="Operators" value={stats.operators} href="/admin/settings#operators" />
+          <AdminStat label="People" {...tile("people", stats.people)} href="/admin/people" />
+          <AdminStat label="Brands / orgs" {...tile("organisations", stats.organisations)} href="/admin/organisations" />
+          <AdminStat label="Projects" {...tile("projects", stats.projects)} href="/admin/projects" />
+          <AdminStat label="Open jobs" {...tile("openJobs", stats.openJobs)} href="/admin/opportunities" />
+          <AdminStat label="Open gigs" {...tile("openGigs", stats.openGigs)} href="/admin/opportunities" />
+          <AdminStat label="Visible posts" {...tile("posts", stats.posts)} href="/admin/moderation" />
+          <AdminStat label="Forum mappings" {...tile("forumMappings", stats.forumMappings)} href="/admin/forums" />
+          <AdminStat label="Operators" {...tile("operators", stats.operators)} href="/admin/settings#operators" />
         </div>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <AdminStat label="Profile views (7d)" value={views.profileViews} href="/admin/activity" />

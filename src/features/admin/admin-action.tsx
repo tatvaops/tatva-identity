@@ -76,6 +76,7 @@ export function AdminActionButton({
         type="button"
         size="sm"
         variant={variant}
+        className="h-11 sm:h-8"
         disabled={pending || disabled}
         aria-busy={pending}
         aria-haspopup={needsDialog ? "dialog" : undefined}

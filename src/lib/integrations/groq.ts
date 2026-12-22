@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { openingFactValue } from "@/lib/domain/opening-facts";
 import type { SiteJournalEntryRow, SiteJournalRow } from "@/lib/domain/site-journal";
 import { errorFields, logEvent } from "@/lib/observability/log";
 
@@ -49,7 +50,7 @@ export function groqJournalSource(journal: SiteJournalRow, entries: SiteJournalE
       project_type: journal.project_type,
       city: journal.city,
       region: journal.region,
-      budget_range: journal.budget_range,
+      budget_range: openingFactValue(journal.budget_range),
       health_status: journal.health_status,
       tags: journal.tags ?? [],
     },

@@ -1,4 +1,10 @@
 import { z } from "zod";
+import { formatCount, formatCountLine } from "@/lib/domain/count-line";
+import { isDemoRecordId } from "@/lib/domain/demo";
+import { humanizeKey } from "@/lib/domain/humanize";
+import { openingFactValue } from "@/lib/domain/opening-facts";
+import { postedAgo } from "@/lib/domain/posted-ago";
+import { NEW_SITE_JOURNAL_PATH } from "@/lib/domain/site-journal-routes";
 import { isOwnObjectPath } from "@/lib/media/upload-rules";
 
 export const JOURNAL_STATUSES = ["draft", "pending_review", "published", "archived"] as const;
@@ -29,6 +35,42 @@ export type JournalEntryType = (typeof ENTRY_TYPES)[number];
 
 /** Entry types a member may choose. "AI Observation" is reserved for operator-published, labelled AI text. */
 export const MEMBER_ENTRY_TYPES = ENTRY_TYPES.filter((type) => type !== "AI Observation") as Exclude<JournalEntryType, "AI Observation">[];
+
+/** Entry types as printed. The stored values never change: the database and its filters rely on them. */
+const ENTRY_TYPE_LABEL_LIST: ReadonlyArray<readonly [JournalEntryType, string]> = [
+  ["Execution Update", "Execution update"],
+  ["Procurement Insight", "Procurement insight"],
+  ["Labor Update", "Labour update"],
+  ["Vendor Change", "Vendor change"],
+  ["Risk Alert", "Risk alert"],
+  ["Milestone", "Milestone"],
+  ["Cost Change", "Cost change"],
+  ["Material Delivery", "Material delivery"],
+  ["AI Observation", "AI observation"],
+  ["Field Note", "Field note"],
+];
+
+/** Lookup key that ignores case and separators: "Labor Update", "labor_update" and "laborUpdate" are one type. */
+function entryTypeKey(type: string) {
+  return humanizeKey(type).toLowerCase();
+}
+
+const ENTRY_TYPE_LABELS: ReadonlyMap<string, string> = new Map(
+  ENTRY_TYPE_LABEL_LIST.map(([type, label]) => [entryTypeKey(type), label] as const),
+);
+
+/** Printed when an entry has no type at all. */
+const UNTYPED_ENTRY_LABEL = "Weekly entry";
+
+/**
+ * The entry type as words. Known types keep their house spelling ("Labour update"),
+ * whatever case or separators they were stored with; anything else (older seeds
+ * store "procurement_update") is humanised, so a raw key never reaches the screen.
+ */
+export function entryTypeLabel(type: string | null | undefined): string {
+  if (typeof type !== "string" || !type.trim()) return UNTYPED_ENTRY_LABEL;
+  return ENTRY_TYPE_LABELS.get(entryTypeKey(type)) ?? (humanizeKey(type) || UNTYPED_ENTRY_LABEL);
+}
 
 export const RISK_LEVELS = ["low", "medium", "high"] as const;
 export type RiskLevel = (typeof RISK_LEVELS)[number];
@@ -268,7 +310,7 @@ export type JournalContributorRow = {
   created_at: string;
 };
 
-export type JournalPerson = { name: string; badge?: string | null; href?: string | null };
+export type JournalPerson = { name: string; badge?: string | null; href?: string | null; avatarPath?: string | null };
 
 export type JournalViewerRole = "owner" | "contributor" | "invited" | "none";
 
@@ -278,6 +320,7 @@ export type JournalContributorView = {
   identityKey: string;
   role: string | null;
   href: string | null;
+  avatarPath: string | null;
 };
 
 export type JournalInvitationView = {
@@ -322,7 +365,17 @@ export type SiteJournalProject = {
   projectType: string;
   budgetRange: string;
   timeline: { started: string; week: number; progressPercent: number; stage: string };
-  leadContributor: { name: string; identityKey: string; badge: string };
+  /** The journal row's own last change (its creation when never edited). Entries do not move it. */
+  updatedAt: string;
+  leadContributor: {
+    name: string;
+    identityKey: string;
+    badge: string;
+    /** The owner's public photo, when their profile is public. */
+    avatarPath?: string | null;
+    /** The owner's public profile, when it is public. */
+    href?: string | null;
+  };
   /** The owner and accepted contributors. */
   contributors: JournalContributorView[];
   /** Open invitations: filled for the owner only. */
@@ -349,6 +402,8 @@ export type SiteJournalProject = {
   tags: string[];
   relatedExperts: string[];
   similarProjects: string[];
+  /** Related public journals with a printable name (their title, else words made from the slug). */
+  relatedJournals: RelatedJournal[];
   recommendations: string[];
   timelineEntries: SiteJournalTimelineEntry[];
   /** The viewer may add weekly entries (owner or accepted contributor, journal open). */
@@ -409,10 +464,48 @@ export type FieldNoteView = {
   author_name: string;
   content: string;
   identity_key: string;
+  /** The author's public photo. Never set on a removed note. */
+  avatar_path: string | null;
   created_at: string;
   deleted: boolean;
   replies: FieldNoteView[];
 };
+
+export type FieldNoteRow = {
+  id: string;
+  entry_id: string;
+  parent_id: string | null;
+  author_id: string;
+  content: string;
+  deleted_at: string | null;
+  created_at: string;
+};
+
+/** One note as shown. A removed note keeps its place in the thread and says nothing about who wrote it. */
+function fieldNoteView(row: FieldNoteRow, people: Record<string, JournalPerson>): FieldNoteView {
+  const removed = Boolean(row.deleted_at);
+  const author = removed ? undefined : people[row.author_id];
+  return {
+    id: row.id,
+    author_name: removed ? "Removed" : (author?.name ?? "Member"),
+    content: removed ? "This field note was removed." : row.content,
+    identity_key: removed ? row.id : row.author_id,
+    avatar_path: author?.avatarPath ?? null,
+    created_at: row.created_at,
+    deleted: removed,
+    replies: [],
+  };
+}
+
+/** Notes with their replies nested under them, in the order they were read. */
+export function fieldNoteThreads(rows: FieldNoteRow[], people: Record<string, JournalPerson>): FieldNoteView[] {
+  return rows
+    .filter((row) => !row.parent_id)
+    .map((row) => ({
+      ...fieldNoteView(row, people),
+      replies: rows.filter((child) => child.parent_id === row.id).map((child) => fieldNoteView(child, people)),
+    }));
+}
 
 function asMedia(value: unknown): JournalMedia[] {
   if (!Array.isArray(value)) return [];
@@ -492,13 +585,16 @@ export function toSiteJournalProject(input: {
   people: Record<string, JournalPerson>;
   viewerId?: string | null;
   similarSlugs?: string[];
+  /** Related journals with their titles. Preferred over `similarSlugs`, which carry no name. */
+  similar?: ReadonlyArray<{ slug: string; title?: string | null }>;
   /**
    * Rows of site_journal_contributors the viewer may read. When omitted (list
    * views, link-only readers) the owner and entry authors are shown instead.
    */
   contributorRows?: JournalContributorRow[];
 }): SiteJournalProject {
-  const { journal, entries, noteCounts, people, viewerId, similarSlugs = [], contributorRows } = input;
+  const { journal, entries, noteCounts, people, viewerId, contributorRows } = input;
+  const similarSlugs = input.similar ? input.similar.map((row) => row.slug) : (input.similarSlugs ?? []);
   const isOwner = Boolean(viewerId && viewerId === journal.owner_id);
   const timelineEntries = [...entries]
     .sort((a, b) => b.week_number - a.week_number || b.created_at.localeCompare(a.created_at))
@@ -538,10 +634,13 @@ export function toSiteJournalProject(input: {
       progressPercent: progressPercent(latestWeek),
       stage: timelineStage(latestWeek, health),
     },
+    updatedAt: journal.updated_at || journal.created_at,
     leadContributor: {
       name: owner?.name ?? "Journal owner",
       identityKey: journal.owner_id,
       badge: owner?.badge ?? "Owner",
+      avatarPath: owner?.avatarPath ?? null,
+      href: owner?.href ?? null,
     },
     contributors: contributorIds.map((id) => ({
       name: people[id]?.name ?? (id === journal.owner_id ? "Journal owner" : "Contributor"),
@@ -549,6 +648,7 @@ export function toSiteJournalProject(input: {
       identityKey: id,
       role: id === journal.owner_id ? null : roleOf(id),
       href: people[id]?.href ?? null,
+      avatarPath: people[id]?.avatarPath ?? null,
     })),
     invitations: isOwner
       ? rows
@@ -583,6 +683,7 @@ export function toSiteJournalProject(input: {
     tags: journal.tags ?? [],
     relatedExperts: [],
     similarProjects: similarSlugs,
+    relatedJournals: relatedJournals(input.similar ?? similarSlugs.map((slug) => ({ slug }))),
     recommendations: similarSlugs.slice(0, 3).map((slug) => `/journals/${encodeURIComponent(slug)}`),
     timelineEntries,
     canEdit: canAddEntries,
@@ -604,7 +705,9 @@ export function generateSiteJournalAiSummary(journal: SiteJournalRow, entries: S
   const latest = [...entries].sort(
     (a, b) => b.week_number - a.week_number || b.created_at.localeCompare(a.created_at),
   )[0];
-  const facts = [journal.project_type, journal.city, journal.region, journal.budget_range].filter(Boolean).join(" · ");
+  const facts = [journal.project_type, journal.city, journal.region, openingFactValue(journal.budget_range)]
+    .filter(Boolean)
+    .join(" · ");
   const latestUpdate = latest
     ? `Latest field update (week ${latest.week_number}): ${latest.title}. ${latest.content.slice(0, 260)}`
     : "No weekly field entry has been added yet.";
@@ -621,5 +724,267 @@ export function generateSiteJournalAiInsight(entry: SiteJournalEntryRow) {
   let risk = "low";
   if (entry.risk_level === "medium") risk = "medium";
   if (entry.risk_level === "high") risk = "high";
-  return `AI-assisted, evidence-only insight: ${risk} risk recorded in the ${entry.entry_type.toLowerCase()} update.`;
+  return `AI-assisted, evidence-only insight: ${risk} risk recorded under “${entryTypeLabel(entry.entry_type)}”.`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Directory and cards: related journals, dates, week strip, photos,  */
+/* activity and live counts. Pure, so cards render the same anywhere. */
+/* ------------------------------------------------------------------ */
+
+/** Where "Start a site journal" leads: the form, or sign-in first and then back to the form. */
+export function startJournalHref(signedIn: boolean): string {
+  return signedIn ? NEW_SITE_JOURNAL_PATH : `/auth/sign-in?next=${encodeURIComponent(NEW_SITE_JOURNAL_PATH)}`;
+}
+
+export type RelatedJournal = { slug: string; title: string };
+
+/** Related journals with a printable name: the title, else words made from the slug, never the slug itself. */
+function relatedJournals(rows: ReadonlyArray<{ slug: string; title?: string | null }>): RelatedJournal[] {
+  const seen = new Set<string>();
+  const list: RelatedJournal[] = [];
+  for (const row of rows) {
+    const slug = typeof row.slug === "string" ? row.slug.trim() : "";
+    if (!slug || seen.has(slug)) continue;
+    seen.add(slug);
+    const title = row.title?.trim() || humanizeKey(slug);
+    if (title) list.push({ slug, title });
+  }
+  return list;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+/**
+ * "9 Dec 2026" in India time, the same on the server and in the browser. Written
+ * out by hand because Intl month names differ between runtimes ("Sept" in one,
+ * "Sep" in another), which breaks hydration. Null when the value cannot be read.
+ */
+export function journalDateLabel(value: string | null | undefined): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const time = new Date(value).getTime();
+  if (!Number.isFinite(time)) return null;
+  const local = new Date(time + IST_OFFSET_MS);
+  return `${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]} ${local.getUTCFullYear()}`;
+}
+
+/**
+ * "3 days ago", "just now": lower case, so it reads inside a line ("Updated 3 days
+ * ago"). It depends on the clock, so client components call it only after
+ * hydration (see JournalTime). Null when the value cannot be read.
+ */
+export function journalAgo(value: string | null | undefined, now = Date.now()): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const text = postedAgo(value, now);
+  return text ? text.charAt(0).toLowerCase() + text.slice(1) : null;
+}
+
+/** One week of a journal's strip. `risk` is the highest risk logged that week, null when nothing was logged. */
+export type JournalWeekCell = { week: number; entries: number; risk: RiskLevel | null };
+
+export type JournalWeekStrip = {
+  /** Consecutive weeks ending at the latest logged week, oldest first. */
+  cells: JournalWeekCell[];
+  /** The highest week number with an entry: how far the site has come, by its own count. */
+  latestWeek: number;
+  /** Weeks in `cells` with at least one entry. */
+  loggedWeeks: number;
+  /** Earlier weeks exist before the first cell. */
+  windowed: boolean;
+  /** Logged weeks in `cells` whose highest risk is medium. */
+  mediumWeeks: number;
+  /** Logged weeks in `cells` whose highest risk is high. */
+  highWeeks: number;
+};
+
+/** Weeks a card's strip shows: a quarter. */
+export const JOURNAL_STRIP_WEEKS = 12;
+
+const RISK_RANK: Record<RiskLevel, number> = { low: 1, medium: 2, high: 3 };
+
+function riskOf(value: string): RiskLevel {
+  return value === "high" || value === "medium" ? value : "low";
+}
+
+/**
+ * The weeks a journal has logged, as a strip of up to `maxWeeks` consecutive
+ * weeks ending at the latest week with an entry. A week without an entry is an
+ * empty cell, so gaps show. Null when no entry has a usable week number.
+ */
+export function journalWeekStrip(
+  entries: ReadonlyArray<Pick<SiteJournalTimelineEntry, "weekNumber" | "riskLevel">>,
+  maxWeeks = JOURNAL_STRIP_WEEKS,
+): JournalWeekStrip | null {
+  const span = Math.max(1, Math.trunc(Number.isFinite(maxWeeks) ? maxWeeks : JOURNAL_STRIP_WEEKS));
+  const byWeek = new Map<number, { entries: number; risk: RiskLevel }>();
+  for (const entry of entries) {
+    const week = entry.weekNumber;
+    if (!Number.isInteger(week) || week < 1) continue;
+    const risk = riskOf(entry.riskLevel);
+    const current = byWeek.get(week);
+    if (!current) byWeek.set(week, { entries: 1, risk });
+    else byWeek.set(week, { entries: current.entries + 1, risk: RISK_RANK[risk] > RISK_RANK[current.risk] ? risk : current.risk });
+  }
+  if (byWeek.size === 0) return null;
+  const latestWeek = Math.max(...byWeek.keys());
+  const firstWeek = Math.max(1, latestWeek - span + 1);
+  const cells: JournalWeekCell[] = [];
+  for (let week = firstWeek; week <= latestWeek; week += 1) {
+    const logged = byWeek.get(week);
+    cells.push(logged ? { week, entries: logged.entries, risk: logged.risk } : { week, entries: 0, risk: null });
+  }
+  return {
+    cells,
+    latestWeek,
+    loggedWeeks: cells.filter((cell) => cell.entries > 0).length,
+    windowed: firstWeek > 1,
+    mediumWeeks: cells.filter((cell) => cell.risk === "medium").length,
+    highWeeks: cells.filter((cell) => cell.risk === "high").length,
+  };
+}
+
+/**
+ * How steadily the strip's weeks were logged: "9 of 12 weeks logged", "Every week
+ * logged", "7 of the last 12 weeks logged". Null for a single week, which the
+ * week label already says.
+ */
+export function journalWeekStripCaption(strip: JournalWeekStrip): string | null {
+  const total = strip.cells.length;
+  if (total <= 1) return null;
+  if (strip.windowed) {
+    return strip.loggedWeeks === total
+      ? `Each of the last ${total} weeks logged`
+      : `${strip.loggedWeeks} of the last ${total} weeks logged`;
+  }
+  return strip.loggedWeeks === total ? "Every week logged" : `${strip.loggedWeeks} of ${total} weeks logged`;
+}
+
+function weekCount(count: number, label: string) {
+  return `${count} ${label} ${count === 1 ? "week" : "weeks"}`;
+}
+
+/** The strip in words, for screen readers: "Week 12. 9 of 12 weeks logged. 1 high-risk week, 2 medium-risk weeks." */
+export function journalWeekStripSummary(strip: JournalWeekStrip): string {
+  const caption = journalWeekStripCaption(strip);
+  const risks = [
+    strip.highWeeks > 0 ? weekCount(strip.highWeeks, "high-risk") : null,
+    strip.mediumWeeks > 0 ? weekCount(strip.mediumWeeks, "medium-risk") : null,
+  ].filter((part): part is string => Boolean(part));
+  return [`Week ${strip.latestWeek}.`, caption ? `${caption}.` : null, risks.length > 0 ? `${risks.join(", ")}.` : null]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** A real photo of the site, as stored (resolve with publicMediaUrl before showing it). */
+export type JournalPhoto = { url: string; caption: string | null; week: number | null };
+
+/**
+ * Photos for a journal card, newest first: images on weekly entries (latest week
+ * first), then the journal's own cover. Videos are left out and a file is listed
+ * once. Ask for a few more than you show, so a photo that fails to load can be
+ * replaced by the next one.
+ */
+export function journalPhotos(
+  journal: Pick<SiteJournalProject, "timelineEntries" | "coverMedia">,
+  max = 6,
+): JournalPhoto[] {
+  const limit = Math.max(0, Math.trunc(Number.isFinite(max) ? max : 0));
+  const photos: JournalPhoto[] = [];
+  const seen = new Set<string>();
+  const add = (url: string | null | undefined, caption: string | null, week: number | null) => {
+    const path = typeof url === "string" ? url.trim() : "";
+    if (!path || seen.has(path) || photos.length >= limit) return;
+    seen.add(path);
+    photos.push({ url: path, caption, week });
+  };
+  for (const entry of journal.timelineEntries) {
+    for (const item of entry.media) {
+      if (item.type === "image") add(item.url, item.caption?.trim() || null, entry.weekNumber);
+    }
+  }
+  add(journal.coverMedia, null, null);
+  return photos;
+}
+
+/** Accessible name of a journal photo: its caption, else the week it belongs to. */
+export function journalPhotoAlt(photo: JournalPhoto, journalTitle: string): string {
+  if (photo.caption) return photo.caption;
+  if (photo.week) return `Week ${photo.week} site photo, ${journalTitle}`;
+  return `${journalTitle} cover photo`;
+}
+
+/**
+ * When the journal last changed: its newest weekly entry or its own last edit,
+ * whichever is later. Null when neither can be read.
+ */
+export function journalActivityAt(
+  journal: Readonly<{ updatedAt?: string | null; timelineEntries: ReadonlyArray<Pick<SiteJournalTimelineEntry, "createdAt">> }>,
+): string | null {
+  let latest: string | null = null;
+  let latestTime = Number.NEGATIVE_INFINITY;
+  for (const value of [journal.updatedAt, ...journal.timelineEntries.map((entry) => entry.createdAt)]) {
+    const time = typeof value === "string" ? new Date(value).getTime() : Number.NaN;
+    if (Number.isFinite(time) && time > latestTime) {
+      latest = value ?? null;
+      latestTime = time;
+    }
+  }
+  return latest;
+}
+
+/** Journals by last activity, newest first. Ties and unreadable dates keep their order. */
+export function orderJournalsByActivity<
+  T extends Readonly<{ updatedAt?: string | null; timelineEntries: ReadonlyArray<Pick<SiteJournalTimelineEntry, "createdAt">> }>,
+>(journals: readonly T[]): T[] {
+  const timeOf = (journal: T) => {
+    const at = journalActivityAt(journal);
+    return at ? new Date(at).getTime() : Number.NEGATIVE_INFINITY;
+  };
+  return journals
+    .map((journal, index) => ({ journal, index, time: timeOf(journal) }))
+    .sort((a, b) => (a.time === b.time ? a.index - b.index : b.time - a.time))
+    .map((item) => item.journal);
+}
+
+/**
+ * Rows the public directory reads at most (listSiteJournals in
+ * src/lib/data/site-journals.ts). A list that reaches it may be cut short, so
+ * counts taken from it would understate the network and are not shown.
+ */
+export const JOURNAL_DIRECTORY_LIMIT = 80;
+
+/** Directory statistics: journals, those on procurement watch or at delay risk, and distinct cities. */
+export type JournalPulse = { published: number; watch: number; risk: number; cities: number };
+
+/**
+ * Statistics over live journals only: demonstration records (curated or bulk)
+ * never count as network size.
+ */
+export function liveJournalPulse(
+  journals: ReadonlyArray<Pick<SiteJournalProject, "id" | "health" | "city">>,
+): JournalPulse {
+  const live = journals.filter((journal) => !isDemoRecordId(journal.id));
+  return {
+    published: live.length,
+    watch: live.filter((journal) => journal.health === "watch").length,
+    risk: live.filter((journal) => journal.health === "risk").length,
+    cities: new Set(live.map((journal) => journal.city.trim().toLowerCase()).filter(Boolean)).size,
+  };
+}
+
+/**
+ * "3 live journals across 2 cities · 1 on procurement watch · 1 flagged for delay
+ * risk". Parts that would read zero are left out, and with no live journal (or an
+ * unknown count) there is no line at all.
+ */
+export function journalPulseLine(pulse: JournalPulse | null | undefined): string | null {
+  if (!pulse) return null;
+  const total = formatCountLine(pulse.published, "live journal");
+  if (!total) return null;
+  const places = pulse.cities > 1 ? formatCountLine(pulse.cities, { one: "city", other: "cities" }) : null;
+  const parts = [places ? `${total} across ${places}` : total];
+  if (pulse.watch > 0) parts.push(`${formatCount(pulse.watch)} on procurement watch`);
+  if (pulse.risk > 0) parts.push(`${formatCount(pulse.risk)} flagged for delay risk`);
+  return parts.join(" · ");
 }

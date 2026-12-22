@@ -1,0 +1,65 @@
+"use client";
+
+/**
+ * The site footer of the member shell (feature discovery-member-nav), on public pages only:
+ * the same directory groups as Explore, people first, and the Demo note the home page carries.
+ * Member pages (inbox, notifications, settings...) have no marketing footer.
+ */
+import Link from "next/link";
+import { IdentitiLockup } from "@/components/brand/identiti-mark";
+import { useFeature } from "@/components/providers/feature-flags-provider";
+import { SINGLE_BOARD_FEATURE, exploreGroups } from "@/components/layout/shell-nav";
+import { SURFACE_FLAGS } from "@/lib/features/surfaces";
+
+/**
+ * The footer's directory columns, built from exploreGroups: this footer and the home page's
+ * footer both use it, so there is one set of footer links.
+ */
+export function FooterDirectoryNav() {
+  const hirePages = useFeature(SURFACE_FLAGS.hirePages);
+  const singleBoard = useFeature(SINGLE_BOARD_FEATURE);
+  const groups = exploreGroups({ hirePages, singleBoard, includeFeed: true });
+  return (
+    <nav aria-label="Footer" className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-5">
+      {groups.map((group) => (
+        <div key={group.id} className="min-w-0">
+          <h2 className="type-micro">{group.title}</h2>
+          <ul className="mt-1.5 sm:mt-2.5">
+            {group.links.map((link) => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  className="inline-flex min-h-11 items-center text-sm text-text-secondary underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none motion-reduce:transition-none sm:min-h-8"
+                >
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+export function ShellFooter() {
+  return (
+    <footer className="mt-6 border-t border-border bg-white sm:mt-10 print:hidden">
+      <div className="page-wrap px-4 py-8 md:px-6 md:py-10">
+        <div className="grid gap-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-12">
+          <div>
+            <IdentitiLockup size="footer" />
+            <p className="mt-3 max-w-xs text-[13px] leading-5 text-muted-foreground">
+              Professional identity and labelled proof for the built world.
+            </p>
+          </div>
+          <FooterDirectoryNav />
+        </div>
+        <p className="mt-7 border-t border-border pt-4 text-[13px] leading-5 text-muted-foreground">
+          Records marked Demo are demonstration data that show how IDENTITI works. They are not real people, companies,
+          projects or openings.
+        </p>
+      </div>
+    </footer>
+  );
+}

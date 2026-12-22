@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDictionary } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/auth/next-path";
+import type { SignInChannel } from "@/lib/auth/whatsapp-switch";
+import { OtpBoxes, type OtpBoxesHandle } from "@/features/auth/otp-boxes";
+import { MASTHEAD_EYEBROW, MASTHEAD_TITLE } from "@/features/identiti/directory-masthead";
 import { formatMessage } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -14,6 +18,7 @@ import {
   formatIndianMobile,
   normalisePhoneInput,
   sendOtpErrorKey,
+  signInReason,
   toIndianMobile,
   verifyOtpErrorKey,
   type SignInErrorKey,
@@ -21,11 +26,12 @@ import {
 
 type Pending = "send" | "resend" | "verify" | null;
 
-/** Fields sit on the ink stage: solid white, 16px text (no iOS zoom), white focus ring off the ink. */
-const FIELD =
-  "h-10 rounded-md border-transparent px-3 text-base focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-ink disabled:bg-white/85 disabled:text-foreground/70 sm:h-9";
+/** Fields sit in the white sign-in card: shared field chrome, 44px tall, 16px text (no iOS zoom). */
+const FIELD = "h-11 px-3 text-base";
 const TEXT_ACTION =
-  "min-h-10 rounded-sm text-[13px] font-medium text-white/85 underline-offset-4 hover:text-white hover:underline focus-visible:ring-white focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:text-white/45 disabled:no-underline sm:min-h-9";
+  "min-h-11 rounded-sm text-[13px] font-medium text-brand underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline";
+const EYEBROW = MASTHEAD_EYEBROW;
+const TITLE = cn(MASTHEAD_TITLE, "mt-1.5");
 
 async function postJson(url: string, body: Record<string, string>) {
   const response = await fetch(url, {
@@ -33,16 +39,56 @@ async function postJson(url: string, body: Record<string, string>) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json().catch(() => null)) as { error?: string; dev_otp?: string } | null;
+  const payload = (await response.json().catch(() => null)) as { error?: string; code?: string; dev_otp?: string } | null;
   return { response, payload };
 }
 
-export function SignInForm() {
+/**
+ * Copy for the site's own sign-in codes, used while WhatsApp sign-in is switched off
+ * (only reachable on a local development server, where the code is shown on screen).
+ */
+const LOCAL_CODE_COPY = {
+  eyebrow: "Sign-in code",
+  phoneHelp: "Enter your mobile number. This development server shows the 6-digit code on screen. First use creates your profile.",
+  codeHelp: "Enter the 6-digit code shown below for {phone}.",
+  codeLabel: "Sign-in code",
+  sendCode: "Get sign-in code",
+  codeResent: "A new code is shown below.",
+} as const;
+
+/** The three error lines that name WhatsApp, reworded for on-screen codes (same development-only case). */
+const LOCAL_CODE_ERRORS = {
+  invalidCode: "Enter the 6-digit code shown on screen.",
+  providerUnavailable: "Sign-in codes are not available right now. Try again in a few minutes.",
+  linkExpired: "That sign-in link is invalid or expired. Request a sign-in code instead.",
+} as const;
+
+/** Development only: the number is not in the server's IDENTITI_LOCAL_OTP_PHONES list. */
+const LOCAL_PHONE_NOT_LISTED =
+  "This development server only gives on-screen codes to the numbers in IDENTITI_LOCAL_OTP_PHONES. Add this number to that list in .env.local, then try again.";
+
+/**
+ * `otpBoxes` is the settings-signin-otp-boxes switch and `channel` the code delivery
+ * (lib/auth/whatsapp-switch.ts), both resolved by the server page because sign-in
+ * sits outside the flags provider.
+ */
+export function SignInForm({
+  otpBoxes = true,
+  channel = "whatsapp",
+}: Readonly<{ otpBoxes?: boolean; channel?: SignInChannel }>) {
   const router = useRouter();
   const search = useSearchParams();
   const copy = useDictionary();
-  const t = copy.signIn;
+  const t =
+    channel === "local"
+      ? { ...copy.signIn, ...LOCAL_CODE_COPY, errors: { ...copy.signIn.errors, ...LOCAL_CODE_ERRORS, localPhoneNotListed: LOCAL_PHONE_NOT_LISTED } }
+      : { ...copy.signIn, errors: { ...copy.signIn.errors, localPhoneNotListed: LOCAL_PHONE_NOT_LISTED } };
   const next = safeNextPath(search.get("next"));
+  const reason = signInReason(next);
+  // Says why sign-in is needed when the person was sent here from a private page.
+  const reasonLine = reason ? (
+    <p className="mt-2 text-[15px] leading-6 font-medium text-foreground">{copy.signIn.reasons[reason]}</p>
+  ) : null;
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"phone" | "code">("phone");
@@ -52,14 +98,35 @@ export function SignInForm() {
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [devOtp, setDevOtp] = useState<string | null>(null);
+  /** Sign-in was switched off after this page loaded: show the paused panel instead of "try again". */
+  const [pausedNow, setPausedNow] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [focusRequest, setFocusRequest] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const pausedPanelRef = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(step);
+  const boxesRef = useRef<OtpBoxesHandle>(null);
   const busy = pending !== null;
 
   useEffect(() => {
-    if (step === "code") codeRef.current?.focus();
+    if (step !== "code") return;
+    codeRef.current?.focus();
+    boxesRef.current?.focus(0);
   }, [step, focusRequest]);
+
+  // "Use a different number" unmounts the focused button: hand focus to the number field,
+  // which is enabled again only once the phone step has rendered.
+  useEffect(() => {
+    if (previousStep.current === "code" && step === "phone") phoneRef.current?.focus();
+    previousStep.current = step;
+  }, [step]);
+
+  // Sign-in was paused mid-session and the form was replaced: move focus to the paused
+  // notice so it is read out. A page that loads already paused keeps its focus.
+  useEffect(() => {
+    if (pausedNow) pausedPanelRef.current?.focus();
+  }, [pausedNow]);
 
   useEffect(() => {
     if (secondsLeft <= 0) return;
@@ -81,7 +148,9 @@ export function SignInForm() {
     try {
       const { response, payload } = await postJson("/api/auth/whatsapp/send-otp", { phone: digits });
       if (!response.ok) {
-        setErrorKey(sendOtpErrorKey(response.status));
+        const key = sendOtpErrorKey(response.status, payload?.code);
+        if (key === "paused") setPausedNow(true);
+        setErrorKey(key);
         return;
       }
       setDevOtp(payload?.dev_otp ?? null);
@@ -99,7 +168,7 @@ export function SignInForm() {
     }
   }
 
-  async function verifyCode() {
+  async function verifyCode(submitted?: string) {
     if (busy) return;
     setErrorKey(null);
     setNotice(null);
@@ -107,7 +176,7 @@ export function SignInForm() {
       setErrorKey("invalidPhone");
       return;
     }
-    const otp = extractOtp(code);
+    const otp = extractOtp(submitted ?? code);
     if (!/^\d{6}$/.test(otp)) {
       setErrorKey("invalidCode");
       return;
@@ -115,9 +184,16 @@ export function SignInForm() {
     setPending("verify");
     let signedIn = false;
     try {
-      const { response } = await postJson("/api/auth/whatsapp/verify-otp", { phone: digits, code: otp });
+      const { response, payload } = await postJson("/api/auth/whatsapp/verify-otp", { phone: digits, code: otp });
       if (!response.ok) {
-        setErrorKey(verifyOtpErrorKey(response.status));
+        const key = verifyOtpErrorKey(response.status, payload?.code);
+        if (key === "paused") setPausedNow(true);
+        setErrorKey(key);
+        if (otpBoxes && key === "wrongOrExpired") {
+          // Start the boxes over so the next attempt is a clean six digits.
+          setCode("");
+          setFocusRequest((value) => value + 1);
+        }
         return;
       }
       signedIn = true;
@@ -152,15 +228,38 @@ export function SignInForm() {
   const errorText = errorKey ? t.errors[errorKey] : null;
   const describedBy = errorText ? "sign-in-help sign-in-error" : "sign-in-help";
 
+  if (channel === "off" || pausedNow) {
+    return (
+      <div className="w-full">
+        <p className={EYEBROW}>{copy.signIn.eyebrow}</p>
+        <h1 className={TITLE}>{t.title}</h1>
+        {reasonLine}
+        <div
+          ref={pausedPanelRef}
+          tabIndex={-1}
+          role="status"
+          className="mt-4 rounded-lg border border-border bg-background p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white"
+        >
+          <p className="type-card text-foreground">{copy.signIn.paused.title}</p>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary">{pausedNow ? copy.signIn.errors.paused : copy.signIn.paused.body}</p>
+        </div>
+        <Button asChild className="mt-4 h-11 w-full text-sm font-semibold focus-visible:ring-offset-white sm:h-11">
+          <Link href="/professionals">{copy.signIn.paused.browse}</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
-    <div className="w-full max-w-[22.5rem]">
-      <p className="type-micro text-white/60">WhatsApp OTP</p>
-      <h1 className="mt-1.5 text-[1.35rem] font-semibold tracking-tight text-white sm:text-[1.5rem]">{t.title}</h1>
-      <p id="sign-in-help" className="mt-1.5 max-w-sm text-sm leading-6 text-white/68">
+    <div className="w-full">
+      <p className={EYEBROW}>{channel === "local" ? LOCAL_CODE_COPY.eyebrow : "WhatsApp OTP"}</p>
+      <h1 className={TITLE}>{t.title}</h1>
+      {reasonLine}
+      <p id="sign-in-help" className={cn(reasonLine ? "mt-1" : "mt-2", "text-[15px] leading-6 text-text-secondary")}>
         {helpText}
       </p>
       <form
-        className="mt-4 space-y-2.5"
+        className="mt-5 space-y-3"
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -170,7 +269,7 @@ export function SignInForm() {
         <div className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="grid h-10 shrink-0 place-items-center rounded-md border border-white/15 bg-white/[0.08] px-2.5 text-sm font-medium text-white/85 sm:h-9"
+            className="grid h-11 shrink-0 place-items-center rounded-md border border-input bg-background px-3 text-base font-medium tabular-nums text-text-secondary"
           >
             {t.countryCode}
           </span>
@@ -178,6 +277,7 @@ export function SignInForm() {
             {t.phoneLabel}
           </label>
           <Input
+            ref={phoneRef}
             id="phone"
             name="phone"
             type="tel"
@@ -195,30 +295,48 @@ export function SignInForm() {
         </div>
         {step === "code" ? (
           <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-1 motion-safe:duration-300">
-            <label htmlFor="otp-code" className="sr-only">
-              {t.codeLabel}
-            </label>
-            <Input
-              ref={codeRef}
-              id="otp-code"
-              name="otp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              value={code}
-              onChange={(event) => setCode(extractOtp(event.target.value))}
-              placeholder={t.codePlaceholder}
-              disabled={busy}
-              aria-describedby={describedBy}
-              aria-invalid={errorKey === "invalidCode" || errorKey === "wrongOrExpired" || undefined}
-              className={cn(FIELD, "tracking-[0.28em] placeholder:tracking-normal")}
-            />
+            {otpBoxes ? (
+              <OtpBoxes
+                ref={boxesRef}
+                value={code}
+                onChange={(value) => {
+                  setCode(value);
+                  if (errorKey === "invalidCode" || errorKey === "wrongOrExpired") setErrorKey(null);
+                }}
+                onComplete={(value) => void verifyCode(value)}
+                label={t.codeLabel}
+                describedBy={describedBy}
+                invalid={errorKey === "invalidCode" || errorKey === "wrongOrExpired"}
+                disabled={busy}
+              />
+            ) : (
+              <>
+                <label htmlFor="otp-code" className="sr-only">
+                  {t.codeLabel}
+                </label>
+                <Input
+                  ref={codeRef}
+                  id="otp-code"
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={code}
+                  onChange={(event) => setCode(extractOtp(event.target.value))}
+                  placeholder={t.codePlaceholder}
+                  disabled={busy}
+                  aria-describedby={describedBy}
+                  aria-invalid={errorKey === "invalidCode" || errorKey === "wrongOrExpired" || undefined}
+                  className={cn(FIELD, "tracking-[0.28em] placeholder:tracking-normal")}
+                />
+              </>
+            )}
           </div>
         ) : null}
         <Button
           type="submit"
           size="lg"
-          className="h-10 w-full bg-brand text-sm font-semibold text-white hover:bg-brand-hover focus-visible:ring-white focus-visible:ring-offset-ink sm:h-9"
+          className="h-11 w-full text-sm font-semibold focus-visible:ring-offset-white sm:h-11"
           disabled={busy}
           aria-disabled={busy}
         >
@@ -226,7 +344,7 @@ export function SignInForm() {
         </Button>
       </form>
       {step === "code" ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
           <button
             type="button"
             className={TEXT_ACTION}
@@ -255,16 +373,16 @@ export function SignInForm() {
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {resendAnnouncement}
       </p>
-      <p className={notice ? "mt-2.5 text-sm text-white/75" : "sr-only"} role="status" aria-live="polite">
+      <p className={notice ? "mt-2 text-sm leading-6 text-text-secondary" : "sr-only"} role="status" aria-live="polite">
         {notice}
       </p>
       {devOtp ? (
-        <output className="mt-2.5 block text-sm text-white/80">
+        <output className="mt-2 block rounded-md border border-dashed border-border-strong bg-background px-3 py-2 font-mono text-sm tabular-nums text-foreground">
           {formatMessage(t.devCode, { code: devOtp })}
         </output>
       ) : null}
       {errorText ? (
-        <p id="sign-in-error" className="mt-2.5 text-sm leading-6 text-red-300" role="alert">
+        <p id="sign-in-error" className="mt-2 text-sm leading-6 font-medium text-destructive" role="alert">
           {errorText}
         </p>
       ) : null}
@@ -272,22 +390,24 @@ export function SignInForm() {
   );
 }
 
-/** Same footprint as the form, so the stage does not jump when it hydrates. */
+/** Same footprint as the form, so the card does not jump when it hydrates. */
 export function SignInFormSkeleton({ label }: Readonly<{ label: string }>) {
+  const bar = "rounded bg-[color-mix(in_srgb,var(--foreground)_8%,white)]";
   return (
-    <div className="w-full max-w-[22.5rem]">
+    <div className="w-full">
       <span className="sr-only" role="status">
         {label}
       </span>
       <div aria-hidden>
-        <div className="h-7 w-28 rounded-md bg-white/10" />
-        <div className="mt-2.5 h-4 w-full max-w-sm rounded bg-white/10" />
-        <div className="mt-1.5 h-4 w-2/3 rounded bg-white/10" />
-        <div className="mt-4 flex gap-2">
-          <div className="h-10 w-12 rounded-md bg-white/[0.08] sm:h-9" />
-          <div className="h-10 flex-1 rounded-md bg-white/15 sm:h-9" />
+        <div className={cn(bar, "h-3 w-24")} />
+        <div className={cn(bar, "mt-2.5 h-9 w-32 rounded-md")} />
+        <div className={cn(bar, "mt-3 h-4 w-full")} />
+        <div className={cn(bar, "mt-2 h-4 w-2/3")} />
+        <div className="mt-5 flex gap-2">
+          <div className={cn(bar, "h-11 w-14 rounded-md")} />
+          <div className={cn(bar, "h-11 flex-1 rounded-md")} />
         </div>
-        <div className="mt-2.5 h-10 rounded-md bg-white/25 sm:h-9" />
+        <div className={cn(bar, "mt-3 h-11 rounded-full")} />
       </div>
     </div>
   );

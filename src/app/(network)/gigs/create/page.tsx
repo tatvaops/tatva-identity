@@ -18,7 +18,7 @@ export default async function CreateGigPage({
     listOptedInProjects(session.userId),
   ]);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Post a gig"
@@ -28,6 +28,7 @@ export default async function CreateGigPage({
         organisations={orgs.data}
         defaultOrganisationId={organisationId}
         projects={projects.data}
+        userId={session.userId}
       />
     </div>
   );

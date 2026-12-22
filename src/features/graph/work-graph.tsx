@@ -27,10 +27,6 @@ export function WorkGraphView({
       />
     );
   }
-  const canvasPeople = [...workedWith];
-  for (const person of colleagues) {
-    if (!canvasPeople.some((row) => row.id === person.id)) canvasPeople.push(person);
-  }
   return (
     <div className="space-y-4 sm:space-y-5">
       <p className="text-sm leading-6 text-text-secondary">
@@ -40,7 +36,8 @@ export function WorkGraphView({
       {self ? (
         <WorkGraphCanvas
           self={self}
-          workedWith={canvasPeople}
+          workedWith={workedWith}
+          colleagues={colleagues}
           organisations={organisations}
           projects={projects}
         />

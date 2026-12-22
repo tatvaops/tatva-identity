@@ -3,8 +3,10 @@ export const PROJECT_STATUSES = ["completed", "in_progress", "handover"] as cons
 
 export type ProjectDirectoryStatus = (typeof PROJECT_STATUSES)[number];
 
-export function parseProjectStatus(value: string | undefined | null): ProjectDirectoryStatus | undefined {
-  const raw = value?.trim();
+/** A `?status=` value. A repeated parameter (an array) uses its first value; anything that is not text is ignored. */
+export function parseProjectStatus(value: unknown): ProjectDirectoryStatus | undefined {
+  const first: unknown = Array.isArray(value) ? value[0] : value;
+  const raw = typeof first === "string" ? first.trim() : "";
   if (!raw) return undefined;
   return (PROJECT_STATUSES as readonly string[]).includes(raw) ? (raw as ProjectDirectoryStatus) : undefined;
 }
