@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Menu, X } from "lucide-react";
+import { ArrowLeft, Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/identiti-mark";
 import { SkipLink } from "@/components/layout/page-nav";
@@ -132,9 +132,9 @@ function AdminMobileMenu({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
-        <Button type="button" variant="outline" size="sm" className="lg:hidden" aria-label="Open operations menu">
+        <Button type="button" variant="outline" size="sm" className="min-w-0 lg:hidden" aria-label="Open operations menu">
           <Menu aria-hidden="true" />
-          <span>{current?.label ?? "Menu"}</span>
+          <span className="min-w-0 max-w-[9rem] truncate">{current?.label ?? "Menu"}</span>
           {pending > 0 ? (
             <span className="rounded-md bg-ops-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ops-rail-fg">
               {pending > 99 ? "99+" : pending}
@@ -160,6 +160,15 @@ function AdminMobileMenu({
             <AdminNavLinks pathname={pathname} badges={badges} onNavigate={() => setOpen(false)} />
           </nav>
           <div className="border-t border-ops-rail-border p-4">
+            {/* On phones the top bar has no room for this link, so the menu carries it. */}
+            <Link
+              href="/feed"
+              onClick={() => setOpen(false)}
+              className="mb-3 flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium text-ops-rail-fg hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Back to network
+            </Link>
             <RailTatvaApps opsOrigin={opsOrigin} />
             <p className="text-xs text-ops-rail-muted">{AUDIT_NOTE}</p>
           </div>
@@ -216,10 +225,10 @@ export function AdminShell({
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Control room</p>
               <p className="truncate text-sm font-semibold text-foreground">{current?.label ?? "Operations"}</p>
             </div>
-            <div className="ml-auto flex items-center gap-3">
+            <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
               <TatvaAppsLauncher opsOrigin={opsOrigin} tone="admin" />
               <AdminJumpPalette choices={choices} />
-              <Link href="/feed" className="text-sm font-medium text-ops-link hover:underline">
+              <Link href="/feed" className="hidden text-sm font-medium text-ops-link hover:underline sm:inline">
                 Back to network
               </Link>
               <div className="flex items-center gap-2">
