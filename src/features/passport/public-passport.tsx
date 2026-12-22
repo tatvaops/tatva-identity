@@ -67,7 +67,7 @@ export async function PublicPassportView({
   const fullProfileHref = personPublicHref(profile.handle, profile.occupationMode);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
+    <div className="w-full space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
       <IdentityHeader
         cover={profile.coverPath}
         demoId={profile.id}

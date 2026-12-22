@@ -8,7 +8,6 @@ import {
   findTatvaVendorByPhone,
   listAllTatvaVendors,
   parseTatvaVendorAddressPayload,
-  parseTatvaVendorProfile,
   type TatvaVendorAddress,
   type TatvaVendorProfile,
 } from "@/lib/tatva-ops/vendors";
@@ -133,5 +132,3 @@ export async function loadNearbyTatvaVendors(limit = 8): Promise<NearbyTatvaVend
   nearby.sort((a, b) => a.distanceKm - b.distanceKm);
   return nearby.slice(0, limit);
 }
-
-export { parseTatvaVendorProfile };

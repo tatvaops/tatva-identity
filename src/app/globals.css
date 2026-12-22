@@ -8,7 +8,7 @@
  * -----------------------------------------------------------------
  * Drawn2 primary #c24400 (terracotta)  → Identiti --brand / --primary (vivid navy #1f35d8)
  * Drawn2 ring #ff7043                  → Identiti --ring (navy glow #4f63ff)
- * Drawn2 stage #f9fafb→#fff1ec→#ffe4d9 → Identiti warm paper + peach/navy washes
+ * Drawn2 stage #f9fafb→#fff1ec→#ffe4d9 → Identiti cool paper + navy wash
  * Drawn2 fg stone-950 #0f172a          → Identiti --foreground / --ink
  * Drawn2 muted stone-600 #4b5563       → Identiti --muted-foreground
  * Drawn2 CTA pill + orange glow        → Identiti pill CTA + navy glow (--shadow-cta)
@@ -69,13 +69,13 @@
 }
 
 :root {
-  /* Warm paper stage (Drawn2 cream-peach energy) */
-  --background: #f7f4ef;
+  /* Cool paper stage — navy identity, no peach wash */
+  --background: #f4f6f8;
   --foreground: #0f172a;
   --ink: #0b1224;
   --ink-soft: #161f36;
-  --paper: #f3efe9;
-  --peach: #ffe4d9;
+  --paper: #eef1f5;
+  --peach: #e8edf7;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
@@ -85,9 +85,9 @@
   --primary-foreground: #ffffff;
   --secondary: #eef0fb;
   --secondary-foreground: #1a2bb8;
-  --muted: #f3efe9;
+  --muted: #eef1f5;
   --muted-foreground: #4b5563;
-  --accent: #fff1ec;
+  --accent: #eef0fb;
   --accent-foreground: #0f172a;
   --destructive: #be123c;
   --border: color-mix(in srgb, #0f172a 9%, white);
@@ -101,7 +101,7 @@
   --brand: #1f35d8;
   --brand-hover: #1829b4;
   --surface: #ffffff;
-  --surface-muted: #f3efe9;
+  --surface-muted: #eef1f5;
   --surface-elevated: #ffffff;
   --text-secondary: #374151;
   --shadow-xs: 0 1px 0 rgba(15, 23, 42, 0.04);
@@ -152,12 +152,9 @@
     text-rendering: optimizeLegibility;
     letter-spacing: -0.011em;
     background-color: var(--background);
-    /* Drawn2-style warm stage: cream → peach with navy wash */
     background-image:
-      radial-gradient(ellipse 80% 55% at 0% -8%, color-mix(in srgb, var(--brand) 11%, transparent), transparent 58%),
-      radial-gradient(ellipse 70% 50% at 100% 0%, color-mix(in srgb, #ff8a5c 16%, transparent), transparent 55%),
-      radial-gradient(ellipse 55% 40% at 70% 100%, color-mix(in srgb, #ffe4d9 70%, transparent), transparent 60%),
-      linear-gradient(165deg, #f9fafb 0%, #fff6f1 48%, #ffe8dc 100%);
+      radial-gradient(ellipse 80% 55% at 0% -8%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 58%),
+      linear-gradient(180deg, #f7f8fb 0%, #f4f6f8 100%);
     background-attachment: fixed;
   }
   ::selection {
@@ -219,15 +216,13 @@
 }
 
 @utility page-wrap {
-  margin-inline: auto;
   width: 100%;
-  max-width: 1280px;
+  max-width: none;
 }
 
 @utility content-wrap {
-  margin-inline: auto;
   width: 100%;
-  max-width: 1080px;
+  max-width: none;
 }
 
 /** Directory masthead shared by people, journals, careers and projects. */
@@ -235,7 +230,7 @@
   background-color: #0b1224;
   background-image:
     radial-gradient(ellipse 70% 140% at 0% 50%, color-mix(in srgb, var(--brand) 48%, transparent), transparent 62%),
-    radial-gradient(ellipse 42% 90% at 100% 100%, color-mix(in srgb, #ff8a5c 28%, transparent), transparent 58%);
+    radial-gradient(ellipse 42% 90% at 100% 100%, color-mix(in srgb, var(--brand) 22%, transparent), transparent 58%);
   border: 1px solid color-mix(in srgb, white 10%, transparent);
   border-radius: 20px;
   box-shadow: 0 22px 50px -32px rgba(11, 18, 36, 0.85);
@@ -252,22 +247,21 @@
 @utility ink-wash {
   background:
     radial-gradient(ellipse 80% 60% at 12% 0%, color-mix(in srgb, var(--brand) 34%, transparent), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 95% 20%, color-mix(in srgb, #ff8a5c 14%, transparent), transparent 50%),
+    radial-gradient(ellipse 50% 40% at 95% 20%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 50%),
     var(--ink);
 }
 
 /**
- * Full-bleed marketing hero — Drawn2 light stage (cream→peach), not empty navy.
+ * Full-bleed marketing hero — cool paper with a navy wash.
  * Pair with dark type + navy CTAs.
  */
 @utility marketing-hero {
   position: relative;
   isolation: isolate;
-  background-color: #fff8f4;
+  background-color: #f7f8fb;
   background-image:
-    radial-gradient(ellipse 70% 60% at 8% 0%, color-mix(in srgb, var(--brand) 14%, transparent), transparent 55%),
-    radial-gradient(ellipse 55% 50% at 100% 10%, color-mix(in srgb, #ff8a5c 22%, transparent), transparent 52%),
-    linear-gradient(165deg, #f9fafb 0%, #fff1ec 48%, #ffe4d9 100%);
+    radial-gradient(ellipse 70% 60% at 8% 0%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 55%),
+    linear-gradient(180deg, #f7f8fb 0%, #eef1f5 100%);
 }
 
 @utility chrome-float {
@@ -283,7 +277,7 @@
   background-color: var(--ops-rail);
   background-image:
     radial-gradient(ellipse 90% 70% at 0% 0%, color-mix(in srgb, var(--ops-accent) 34%, transparent), transparent 58%),
-    radial-gradient(ellipse 50% 40% at 100% 100%, color-mix(in srgb, #ff8a5c 12%, transparent), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 55%),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;

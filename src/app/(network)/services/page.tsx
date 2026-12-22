@@ -26,7 +26,7 @@ export default async function ServicesPage({
         title="What organisations provide"
         body="Catalogues published on live business passports. Each row names the organisation behind it."
       >
-        <Button asChild variant="outline" className="border-white/30 bg-transparent text-white hover:bg-white/10">
+        <Button asChild variant="outline">
           <Link href="/companies/new">Add a business catalogue</Link>
         </Button>
       </DirectoryMasthead>

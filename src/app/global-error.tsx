@@ -24,7 +24,7 @@ export default function GlobalError({ error, reset }: Readonly<{ error: Error & 
         style={{
           margin: 0,
           minHeight: "100vh",
-          background: "linear-gradient(165deg, #f9fafb 0%, #fff1ec 48%, #ffe4d9 100%)",
+          background: "#f4f6f8",
           color: "#0f172a",
           fontFamily: 'Manrope, "Segoe UI", system-ui, sans-serif',
           display: "flex",

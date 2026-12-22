@@ -19,7 +19,7 @@ export default async function SettingsPage() {
     loadNotificationPrefs(session.userId),
   ]);
   return (
-    <div className="mx-auto max-w-2xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Settings"

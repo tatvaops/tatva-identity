@@ -43,21 +43,18 @@ export default async function ProjectsPage({
   return (
     <>
       <QueryNotice configured={listed.meta.configured && (brandResult?.meta.configured ?? true)} error={noticeError} />
-      {noticeError ? (
-        <h1 className="sr-only">Projects</h1>
-      ) : (
-        <ProjectDirectory
-          projects={listed.data}
-          query={clip(filters.q)}
-          city={clip(filters.city)}
-          projectType={clip(filters.type)}
-          status={status}
-          brandSlug={brandResult?.data ? brandSlug : undefined}
-          brandName={brandResult?.data?.name}
-          brandMissing={brandMissing}
-          paging={{ page, pageSize: PAGE_SIZE, total: listed.total }}
-        />
-      )}
+      <ProjectDirectory
+        projects={listed.data}
+        query={clip(filters.q)}
+        city={clip(filters.city)}
+        projectType={clip(filters.type)}
+        status={status}
+        brandSlug={brandResult?.data ? brandSlug : undefined}
+        brandName={brandResult?.data?.name}
+        brandMissing={brandMissing}
+        paging={{ page, pageSize: PAGE_SIZE, total: listed.total }}
+        unavailable={Boolean(noticeError)}
+      />
     </>
   );
 }

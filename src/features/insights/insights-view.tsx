@@ -158,7 +158,7 @@ export function InsightsView({
           })}
         </ul>
         {missing.length > 0 ? (
-          <div className="mt-4 rounded-xl bg-[#f6f3ee] p-3">
+          <div className="mt-4 rounded-xl bg-surface-muted p-3">
             <p className="text-sm font-medium text-foreground">Finish these next</p>
             <ul className="mt-2 space-y-1">
               {missing.map((item) => (

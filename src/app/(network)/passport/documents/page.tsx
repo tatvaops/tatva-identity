@@ -9,7 +9,7 @@ export default async function DocumentsPage() {
   if (!session.userId) redirect("/auth/sign-in?next=/passport/documents");
   const documents = await listProfileDocuments(session.userId);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Documents"

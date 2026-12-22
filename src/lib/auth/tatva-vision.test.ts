@@ -99,6 +99,14 @@ describe("parseVisionProfile", () => {
     const headers = new Headers({ authorization: "Bearer from-header" });
     assert.equal(parseVisionProfile({ success: true }, headers).token, "from-header");
   });
+
+  it("reads a Mongo-style user id and a deeper nested user", () => {
+    assert.equal(parseVisionProfile({ data: { user: { _id: { $oid: "6aad08e3674a0e84b6a26aa2" } } } }).userId, "6aad08e3674a0e84b6a26aa2");
+    assert.equal(
+      parseVisionProfile({ data: { data: { user: { _id: "6aad08e3674a0e84b6a26aa2" } } } }).userId,
+      "6aad08e3674a0e84b6a26aa2",
+    );
+  });
 });
 
 describe("access token refresh window", () => {

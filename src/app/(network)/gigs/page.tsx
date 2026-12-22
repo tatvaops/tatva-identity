@@ -18,7 +18,7 @@ export default async function GigsPage({
         title="Shift and day work"
         body="Trade, shift, seats, site and pay, from organisations on IDENTITI."
       >
-        <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
+        <Button asChild>
           <Link href="/gigs/create">Post a gig</Link>
         </Button>
       </DirectoryMasthead>

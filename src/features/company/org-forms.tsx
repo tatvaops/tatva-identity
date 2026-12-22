@@ -84,7 +84,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="mx-auto max-w-xl space-y-3 rounded-lg border border-border bg-white p-3.5 sm:space-y-3.5 sm:p-4">
+    <div className="w-full space-y-3 rounded-lg border border-border bg-white p-3.5 sm:space-y-3.5 sm:p-4">
       <form
         className="space-y-3"
         onSubmit={(event) => {

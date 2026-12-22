@@ -75,7 +75,7 @@ export function MediaInkFallback({
       {label ? (
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
           <span
-            className="font-display text-lg font-semibold tracking-tight text-white/90 sm:text-xl"
+            className="font-display text-base font-semibold tracking-tight text-white/80 sm:text-lg"
             style={{ textShadow: `0 1px 24px hsl(${hue} 40% 18% / 0.85)` }}
           >
             {label}

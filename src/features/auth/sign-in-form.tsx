@@ -135,7 +135,7 @@ export function SignInForm() {
         return;
       }
       if (!response.ok) {
-        if (response.status === 429 && payload?.error) setServerError(payload.error);
+        if (payload?.error && (response.status === 429 || response.status >= 500)) setServerError(payload.error);
         else setErrorKey(verifyOtpErrorKey(response.status));
         return;
       }

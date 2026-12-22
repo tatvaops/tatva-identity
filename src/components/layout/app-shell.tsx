@@ -17,9 +17,12 @@ import { useSession } from "@/components/providers/session-provider";
 import { useDictionary } from "@/components/providers/locale-provider";
 import { Wordmark } from "@/components/brand/identiti-mark";
 import { SkipLink } from "@/components/layout/page-nav";
+import { TatvaAppsLauncher } from "@/components/layout/tatva-ecosystem-launcher";
 import { CommandPalette } from "@/features/command/command-palette";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { signOut } from "@/lib/actions/network";
+import { visibleTatvaEcosystemApps } from "@/lib/tatva-ops/ecosystem";
+import { TATVA_DEV_APP_ORIGIN } from "@/lib/tatva-ops/stack";
 import { cn } from "@/lib/utils";
 
 export { Wordmark };
@@ -34,7 +37,7 @@ function NavLink({
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] font-semibold tracking-[-0.015em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+        "whitespace-nowrap rounded-full px-2.5 py-1.5 text-[12.5px] font-semibold tracking-[-0.015em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 xl:px-3 xl:text-[13px]",
         active
           ? "bg-secondary text-brand"
           : "text-foreground/65 hover:bg-white/70 hover:text-foreground",
@@ -49,7 +52,7 @@ function notificationsLabel(label: string, unread: number) {
   return unread > 0 ? `${label}, ${unread} unread` : label;
 }
 
-export function GlobalHeader() {
+export function GlobalHeader({ opsOrigin = TATVA_DEV_APP_ORIGIN }: Readonly<{ opsOrigin?: string }>) {
   const pathname = usePathname();
   const router = useRouter();
   const { profile, userId, isPlatformAdmin, unreadNotificationCount, unreadMessageCount } = useSession();
@@ -80,11 +83,11 @@ export function GlobalHeader() {
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-white/92 pt-[env(safe-area-inset-top)] shadow-[0_1px_0_rgba(15,23,42,0.04)] backdrop-blur-md">
-      <div className="page-wrap">
-        <div className="flex h-14 min-w-0 items-center gap-2.5 px-3 sm:gap-3.5 sm:px-4">
+    <header className="sticky top-0 z-40 border-b border-border bg-white pt-[env(safe-area-inset-top)]">
+      <div className="w-full">
+        <div className="flex h-14 min-w-0 items-center gap-2.5 px-4 sm:gap-3.5 sm:px-6 lg:px-8">
           <Wordmark />
-          <nav className="hidden min-w-0 flex-1 items-center gap-0.5 xl:flex" aria-label="Primary">
+          <nav className="hidden min-w-0 flex-1 items-center gap-0.5 lg:flex" aria-label="Primary">
             {primary.map((item) => {
               const onOwnProfile =
                 Boolean(profile) &&
@@ -97,9 +100,10 @@ export function GlobalHeader() {
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
+          <TatvaAppsLauncher opsOrigin={opsOrigin} />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="hidden lg:inline-flex xl:hidden">
+              <Button variant="ghost" size="sm" className="hidden md:inline-flex lg:hidden">
                 Explore
               </Button>
             </DropdownMenuTrigger>
@@ -266,9 +270,10 @@ export function GlobalHeader() {
   );
 }
 
-export function MobileBottomNav() {
+export function MobileBottomNav({ opsOrigin = TATVA_DEV_APP_ORIGIN }: Readonly<{ opsOrigin?: string }>) {
   const pathname = usePathname();
   const { unreadMessageCount } = useSession();
+  const tatvaApps = visibleTatvaEcosystemApps(opsOrigin).filter((app) => app.href);
   const items = [
     { href: "/", label: "Discover", icon: Building2, match: (path: string) => path === "/" },
     {
@@ -360,6 +365,16 @@ export function MobileBottomNav() {
               <DropdownMenuItem asChild>
                 <Link href="/settings">Settings</Link>
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Tatva apps</DropdownMenuLabel>
+              {tatvaApps.map((app) => (
+                <DropdownMenuItem key={app.id} asChild>
+                  <a href={app.href} target="_blank" rel="noopener noreferrer">
+                    {app.name}
+                    {app.soon ? " · Soon" : ""}
+                  </a>
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </li>
@@ -382,10 +397,11 @@ const FOOTER_LINKS: [string, string][] = [
   ["/forums", "Forum"],
 ];
 
-function SiteFooter() {
+function SiteFooter({ opsOrigin }: Readonly<{ opsOrigin: string }>) {
+  const tatvaApps = visibleTatvaEcosystemApps(opsOrigin).filter((app) => app.href);
   return (
-    <footer className="mt-4 border-t border-border/80 bg-white/70">
-      <div className="page-wrap flex flex-col gap-4 px-4 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-7">
+    <footer className="mt-8 border-t border-border bg-white">
+      <div className="flex w-full flex-col gap-4 px-4 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-6 sm:py-7 lg:px-8">
         <div>
           <p className="font-display text-lg tracking-[-0.03em] text-foreground">Tatva IDENTITI</p>
           <p className="mt-1 max-w-sm text-sm leading-6 text-muted-foreground">
@@ -404,29 +420,51 @@ function SiteFooter() {
           ))}
         </nav>
       </div>
+      <nav
+        aria-label="Tatva apps"
+        className="flex w-full flex-wrap gap-x-4 gap-y-2 border-t border-border px-4 py-4 sm:px-6 lg:px-8"
+      >
+        {tatvaApps.map((app) => (
+          <a
+            key={app.id}
+            href={app.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-foreground/75 hover:text-brand sm:min-h-0"
+          >
+            {app.name}
+          </a>
+        ))}
+      </nav>
     </footer>
   );
 }
 
-export function AppShell({ children, bleed = false }: Readonly<{ children: React.ReactNode; bleed?: boolean }>) {
+export function AppShell({
+  children,
+  bleed = false,
+  opsOrigin = TATVA_DEV_APP_ORIGIN,
+  ad,
+}: Readonly<{ children: React.ReactNode; bleed?: boolean; opsOrigin?: string; ad?: React.ReactNode }>) {
   const copy = useDictionary();
   return (
     <div className="min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <SkipLink label={copy.skip} />
-      <GlobalHeader />
+      <GlobalHeader opsOrigin={opsOrigin} />
       <CommandPalette />
       <main
         id="main-content"
         tabIndex={-1}
         className={cn(
           "min-w-0 focus:outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300",
-          bleed ? "w-full" : "page-wrap px-4 py-6 sm:py-7 md:px-6 md:py-8",
+          bleed ? "w-full" : "w-full px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7",
         )}
       >
         {children}
+        {ad ? <div className={cn(!bleed && "mt-8")}>{ad}</div> : null}
       </main>
-      {bleed ? null : <SiteFooter />}
-      <MobileBottomNav />
+      {bleed ? null : <SiteFooter opsOrigin={opsOrigin} />}
+      <MobileBottomNav opsOrigin={opsOrigin} />
     </div>
   );
 }

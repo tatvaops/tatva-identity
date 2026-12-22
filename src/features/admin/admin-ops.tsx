@@ -119,7 +119,6 @@ export function AdminCreatePanel({
 
   useEffect(() => {
     if (!defaultOpen) return;
-    setOpen(true);
     const panel = panelRef.current;
     if (panel) {
       panel.scrollIntoView({ behavior: "smooth", block: "start" });

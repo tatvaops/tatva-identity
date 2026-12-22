@@ -79,6 +79,7 @@ export function ProjectDirectory({
   brandName,
   brandMissing = false,
   paging,
+  unavailable = false,
 }: Readonly<{
   projects: NetworkProject[];
   query?: string;
@@ -89,6 +90,7 @@ export function ProjectDirectory({
   brandName?: string;
   brandMissing?: boolean;
   paging: { page: number; pageSize: number; total?: number };
+  unavailable?: boolean;
 }>) {
   const title = brandName ? `${brandName} projects` : "Projects";
   const body = brandName
@@ -158,7 +160,17 @@ export function ProjectDirectory({
           </div>
         </FilterDrawer>
         <div className="min-w-0">
-          {brandMissing ? (
+          {unavailable ? (
+            <EmptyState
+              title="Projects could not be loaded"
+              body="The directory is unavailable right now. Try again in a moment."
+              action={
+                <Link href="/projects" className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0">
+                  Reload projects
+                </Link>
+              }
+            />
+          ) : brandMissing ? (
             <EmptyState
               title="That brand is not on IDENTITI"
               body="The brand in this link was not found. Browse the full project directory instead."
@@ -196,7 +208,7 @@ export function ProjectDirectory({
               }
             />
           ) : (
-            <ul aria-label="Projects" className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5 xl:grid-cols-3">
+            <ul aria-label="Projects" className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5 xl:grid-cols-3 2xl:grid-cols-4">
               {projects.map((project) => (
                 <li key={project.id} className="min-w-0">
                   <ProjectTile project={project} />
@@ -229,31 +241,30 @@ function ProjectTile({ project }: Readonly<{ project: NetworkProject }>) {
   const hue = hueFromId(project.id);
   const facts = [place, project.valueLabel, project.durationLabel].filter((item): item is string => Boolean(item));
   return (
-    <article className="group relative min-w-0 overflow-hidden rounded-2xl border border-border bg-[#0b1224] shadow-[var(--shadow-card)]">
+    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[var(--shadow-md)]">
       <PhotoFrame
         src={project.coverImageUrl}
         alt=""
-        className="aspect-[4/3] w-full"
-        fallbackLabel={project.name}
+        className="aspect-[16/9] w-full"
+        fallbackLabel={project.city || project.name}
         fallbackHue={hue}
-        fallbackTone="site"
       />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-3.5 pb-3.5 pt-16">
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
         <div className="mb-2 flex flex-wrap gap-1.5">
           <DemoBadge id={project.id} />
           <Badge variant="muted">{projectStatusLabel(project.status)}</Badge>
           {project.verified ? <Badge variant="verify">Verified</Badge> : null}
-          {project.type ? <Badge variant="outline" className="border-white/25 text-white">{project.type}</Badge> : null}
+          {project.type ? <Badge variant="outline">{project.type}</Badge> : null}
         </div>
         <h2 className="min-w-0">
           <Link
             href={`/projects/${project.slug}`}
-            className={cn(DIRECTORY_STRETCH, "pointer-events-auto line-clamp-2 font-display text-lg font-medium leading-tight text-white")}
+            className={cn(DIRECTORY_STRETCH, "line-clamp-2 font-display text-lg font-medium leading-tight text-foreground group-hover:text-brand")}
           >
             {project.name}
           </Link>
         </h2>
-        {facts.length > 0 ? <p className="mt-1 line-clamp-1 text-xs text-white/75">{facts.join(" · ")}</p> : null}
+        {facts.length > 0 ? <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{facts.join(" · ")}</p> : null}
       </div>
     </article>
   );

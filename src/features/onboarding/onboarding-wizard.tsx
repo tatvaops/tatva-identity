@@ -254,7 +254,7 @@ export function OnboardingWizard({
   const total = ONBOARDING_STEPS.length;
 
   return (
-    <div className="mx-auto max-w-xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <header>
         <p className="type-micro text-brand">Tatva</p>
         <p className="type-display mt-1 text-[1.85rem] tracking-[0.02em] text-foreground sm:mt-1.5 sm:text-[2.25rem]">IDENTITI</p>

@@ -33,19 +33,18 @@ export default async function JournalsPage({
   return (
     <div>
       <QueryNotice configured={directory.meta.configured} error={directoryError} />
-      {directoryError ? null : (
-        <JournalsFeedView
-          journals={journals}
-          cities={directory.facets.cities}
-          types={directory.facets.types}
-          pulse={directory.pulse}
-          signedIn={signedIn}
-          filters={{ q, city, projectType, risk }}
-          mine={
-            signedIn ? <MyJournalsSection journals={mine?.data ?? []} invitations={invitations?.data ?? []} /> : null
-          }
-        />
-      )}
+      <JournalsFeedView
+        journals={journals}
+        cities={directory.facets.cities}
+        types={directory.facets.types}
+        pulse={directory.pulse}
+        signedIn={signedIn}
+        filters={{ q, city, projectType, risk }}
+        unavailable={Boolean(directoryError)}
+        mine={
+          signedIn ? <MyJournalsSection journals={mine?.data ?? []} invitations={invitations?.data ?? []} /> : null
+        }
+      />
     </div>
   );
 }

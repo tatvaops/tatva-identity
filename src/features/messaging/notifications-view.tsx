@@ -70,7 +70,7 @@ export function NotificationsView({ items }: Readonly<{ items: NotificationRow[]
   ];
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="w-full">
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Filter notifications">
         {filters.map((item) => (
           <button

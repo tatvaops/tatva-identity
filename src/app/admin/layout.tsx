@@ -5,6 +5,8 @@ import { AdminDenied, AdminShell } from "@/features/admin/admin-shell";
 import { requirePlatformAdmin } from "@/lib/admin/access";
 import { isPlatformAdminOpenToSignedIn } from "@/lib/admin/bootstrap";
 import { listAdminChoices, loadAdminStats } from "@/lib/admin/data";
+import { TatvaOpsAd } from "@/features/marketing/tatvaops-ad";
+import { currentTatvaOpsAppOrigin } from "@/lib/tatva-ops/stack";
 
 export const metadata: Metadata = {
   title: "Operations",
@@ -22,6 +24,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     return <AdminDenied message={auth.error} profileId={auth.ctx.userId} />;
   }
   const [choices, stats] = await Promise.all([listAdminChoices(), loadAdminStats()]);
+  const opsOrigin = currentTatvaOpsAppOrigin();
   const badges = {
     verifications: stats?.pendingVerifications ?? 0,
     journals: stats?.pendingSiteJournals ?? 0,
@@ -40,7 +43,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         unreadMessageCount: auth.ctx.unreadMessageCount,
       }}
     >
-      <AdminShell profile={auth.ctx.profile} choices={choices} badges={badges}>
+      <AdminShell
+        profile={auth.ctx.profile}
+        choices={choices}
+        badges={badges}
+        opsOrigin={opsOrigin}
+        ad={<TatvaOpsAd placement="admin" variant="strip" opsOrigin={opsOrigin} />}
+      >
         {isPlatformAdminOpenToSignedIn() ? (
           <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950">
             Development open mode: every signed-in account on this machine is an operator because

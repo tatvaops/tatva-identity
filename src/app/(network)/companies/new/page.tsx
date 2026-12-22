@@ -8,7 +8,7 @@ export default async function NewCompanyPage() {
   if (!session.userId) redirect("/auth/sign-in?next=/companies/new");
   if (!session.profile) redirect("/onboarding");
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Create organisation"

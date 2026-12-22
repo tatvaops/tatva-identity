@@ -11,7 +11,7 @@ export function ProfileBootstrapRecovery() {
   const [pending, start] = useTransition();
 
   return (
-    <div className="mx-auto max-w-xl space-y-3.5 sm:space-y-4">
+    <div className="w-full space-y-3.5 sm:space-y-4">
       <p className="type-micro text-brand">Tatva</p>
       <p className="type-display mt-1 text-[2rem] tracking-[0.02em] text-foreground sm:text-[2.35rem]">IDENTITI</p>
       <h1 className="mt-2 text-base font-semibold tracking-tight text-foreground sm:text-xl">Your session is active</h1>

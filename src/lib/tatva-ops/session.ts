@@ -35,7 +35,7 @@ export async function loadTatvaCallerSession(): Promise<TatvaCallerSession | nul
   const stored = admin ? await loadTatvaTokens(admin, session.issuer, session.userId) : null;
   let accessToken = stored?.accessToken || session.accessToken;
   let refreshToken = stored?.refreshToken || session.refreshToken;
-  if (!assertSameStackToken(accessToken)) return null;
+  if (!accessToken || !assertSameStackToken(accessToken)) return null;
 
   if (refreshToken && accessTokenNeedsRefresh(accessToken)) {
     const refreshed = await visionRefreshToken(refreshToken);

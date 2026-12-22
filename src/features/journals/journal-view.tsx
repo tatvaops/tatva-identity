@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { format } from "date-fns";
-import { Info, MapPin, Sparkles } from "lucide-react";
+import { ClipboardList, HardHat, Info, MapPin, ShieldAlert, Sparkles } from "lucide-react";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { CoverBand } from "@/components/identity/visuals";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
-import { PageHeader } from "@/components/ui/section";
 import { HealthChip } from "@/features/journals/journals-feed";
 import { EntryFieldNotes, SiteJournalEntryComposer } from "@/features/journals/journal-forms";
 import { EntryControls, InvitationBanner, JournalOwnerToolbar, JournalPeoplePanel } from "@/features/journals/journal-manage";
@@ -41,11 +41,18 @@ function safeDate(value: string | null | undefined) {
   return Number.isNaN(date.getTime()) ? null : format(date, "d MMM yyyy");
 }
 
-function Chip({ children, className }: Readonly<{ children: React.ReactNode; className?: string }>) {
+function Chip({
+  children,
+  className,
+  tone = "light",
+}: Readonly<{ children: React.ReactNode; className?: string; tone?: "light" | "dark" }>) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-sm border border-border bg-white px-1.5 py-0.5 text-[11px] font-medium text-text-secondary",
+        "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium",
+        tone === "dark"
+          ? "border-white/15 bg-white/10 text-white/85"
+          : "border-border bg-white text-text-secondary",
         className,
       )}
     >
@@ -100,7 +107,7 @@ function TimelineEntryItem({
         className={cn("absolute left-1 top-5 size-3.5 rounded-full border-2 ring-4 ring-background sm:left-3", risk.marker)}
         aria-hidden
       />
-      <article className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
+      <article className="rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-foreground">Week {entry.weekNumber}</span>
           <span className="text-border-strong" aria-hidden>
@@ -185,39 +192,55 @@ export function SiteJournalView({
   const placeLine = [journal.city, journal.region, journal.budgetRange].filter(Boolean).join(" · ");
   const entryCount = journal.timelineEntries.length;
   const signals = [
-    { label: "Procurement", value: journal.procurementSignal },
-    { label: "Execution", value: journal.executionStatus },
-    { label: "Latest high-risk entry", value: journal.aiRiskPulse },
+    { label: "Procurement", value: journal.procurementSignal, icon: ClipboardList },
+    { label: "Execution", value: journal.executionStatus, icon: HardHat },
+    { label: "Latest high-risk entry", value: journal.aiRiskPulse, icon: ShieldAlert },
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 pb-8 sm:space-y-5 sm:pb-10">
-      <div className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
-        <PageHeader
-          eyebrow="IDENTITI · execution diary"
-          title={journal.title}
-          body={placeLine || journal.description}
-          className="mb-3 sm:mb-4"
-        />
-        <div className="flex flex-wrap items-center gap-1.5">
-          <DemoBadge id={journal.id} />
-          <HealthChip health={journal.health} />
-          <Chip>{statusLabel(journal.status)}</Chip>
-          {member ? <Chip>{VISIBILITY_LABEL[journal.visibility]}</Chip> : null}
-          {journal.projectType ? <Chip>{journal.projectType}</Chip> : null}
-          <Chip className="font-semibold text-foreground">Week {journal.timeline.week}</Chip>
-          {started ? <Chip>Started {started}</Chip> : null}
+    <div className="space-y-5 pb-8 sm:space-y-6 sm:pb-10">
+      <section className="overflow-hidden rounded-2xl bg-[#0b1224] text-white shadow-[0_24px_60px_-36px_rgba(11,18,36,0.9)]">
+        {journal.mediaCover ? (
+          <PhotoFrame
+            src={journal.mediaCover}
+            alt={`${journal.title} site journal cover`}
+            className="aspect-[21/9] w-full"
+            fallback={false}
+          />
+        ) : (
+          <CoverBand tone="site" className="h-28 sm:h-36" />
+        )}
+        <div className="px-5 py-6 sm:px-8 sm:py-7">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/55">IDENTITI · execution diary</p>
+          <h1 className="mt-2 max-w-4xl font-display text-[clamp(1.9rem,3.4vw,2.8rem)] font-medium leading-[1.05] tracking-[-0.03em]">
+            {journal.title}
+          </h1>
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/70">
+            <MapPin className="size-3.5" aria-hidden />
+            {placeLine || journal.description}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-1.5">
+            <DemoBadge id={journal.id} />
+            <HealthChip health={journal.health} className="border-white/15 bg-white/10" />
+            <Chip tone="dark">{statusLabel(journal.status)}</Chip>
+            {member ? <Chip tone="dark">{VISIBILITY_LABEL[journal.visibility]}</Chip> : null}
+            {journal.projectType ? <Chip tone="dark">{journal.projectType}</Chip> : null}
+            <Chip tone="dark" className="font-semibold text-white">
+              Week {journal.timeline.week}
+            </Chip>
+            {started ? <Chip tone="dark">Started {started}</Chip> : null}
+          </div>
         </div>
-      </div>
+      </section>
 
       {owner ? <JournalOwnerToolbar journal={journal} /> : null}
       {journal.viewerRole === "invited" ? <InvitationBanner journal={journal} /> : null}
 
       <aside
-        className="flex gap-2.5 rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-sm leading-6 text-text-secondary sm:gap-3 sm:px-4 sm:py-3"
+        className="flex gap-2.5 rounded-2xl border border-border bg-white px-4 py-3 text-sm leading-6 text-text-secondary shadow-[var(--shadow-xs)]"
         aria-label="What this page is"
       >
-        <Info className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Info className="mt-1 size-4 shrink-0 text-brand" aria-hidden />
         <p>
           <span className="font-medium text-foreground">Execution diary, not a verified project.</span> Weekly notes are
           written by the journal owner and contributors. IDENTITI has not verified the work, and this page does not hire
@@ -225,19 +248,10 @@ export function SiteJournalView({
         </p>
       </aside>
 
-      {journal.mediaCover ? (
-        <PhotoFrame
-          src={journal.mediaCover}
-          alt={`${journal.title} site journal cover`}
-          className="aspect-[16/9] w-full rounded-lg sm:aspect-[21/9]"
-          fallback={false}
-        />
-      ) : null}
-
       {journal.description && placeLine ? (
-        <section>
+        <section className="rounded-2xl border border-border bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h2 className="type-micro">About this site</h2>
-          <p className="type-lead mt-1.5 max-w-3xl whitespace-pre-line break-words sm:mt-2">{journal.description}</p>
+          <p className="type-lead mt-2 max-w-3xl whitespace-pre-line break-words">{journal.description}</p>
         </section>
       ) : null}
 
@@ -256,11 +270,14 @@ export function SiteJournalView({
         <h2 id="journal-signals" className="sr-only">
           Latest signals
         </h2>
-        <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3">
+        <dl className="grid gap-3 md:grid-cols-3">
           {signals.map((signal) => (
-            <div key={signal.label} className="min-w-0 bg-white px-3.5 py-3 sm:px-5 sm:py-4">
-              <dt className="type-micro">{signal.label}</dt>
-              <dd className="mt-1 break-words text-sm leading-6 text-foreground sm:mt-1.5">{signal.value}</dd>
+            <div key={signal.label} className="min-w-0 rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+              <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <signal.icon className="size-3.5 text-brand" aria-hidden />
+                {signal.label}
+              </dt>
+              <dd className="mt-2 break-words text-[15px] font-medium leading-6 text-foreground">{signal.value}</dd>
             </div>
           ))}
         </dl>

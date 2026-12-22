@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/careers" },
 };
 
-export const revalidate = 60;
+export const revalidate = 0;
 
 export default async function CareersPage({
   searchParams,
@@ -27,10 +27,10 @@ export default async function CareersPage({
         body="Each role keeps a stable apply link you can share. Gigs stay on their own board."
       >
         <div className="flex flex-wrap gap-2">
-          <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
+          <Button asChild>
             <Link href="/professionals">Build your passport</Link>
           </Button>
-          <Button asChild variant="outline" className="border-white/25 bg-transparent text-white hover:bg-white/10">
+          <Button asChild variant="outline">
             <Link href="/jobs">All jobs</Link>
           </Button>
         </div>

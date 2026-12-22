@@ -353,7 +353,7 @@ export function GigWorkerDirectory({
         ) : (
           <ul
             aria-label="Gig workers"
-            className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5 xl:grid-cols-3"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-3.5 xl:grid-cols-3 2xl:grid-cols-4"
           >
             {workers.map((person) => (
               <li key={person.id} className="min-w-0">
@@ -389,7 +389,7 @@ function GigWorkerTile({
   const mark = facts.trade || initialsFromName(person.fullName);
 
   return (
-    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-200 hover:border-border-strong hover:shadow-[var(--shadow-md)] motion-reduce:transition-none active:scale-[0.997] motion-reduce:active:scale-100">
+    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-[var(--shadow-card)] transition-[transform,box-shadow,border-color] duration-200 hover:border-border-strong hover:shadow-[var(--shadow-md)] motion-reduce:transition-none active:scale-[0.997] motion-reduce:active:scale-100">
       {thumbs.length > 0 ? (
         <div
           className={cn(

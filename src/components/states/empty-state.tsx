@@ -40,20 +40,27 @@ export function ErrorState({
 }>) {
   return (
     <div
-      className="mb-4 max-w-xl rounded-md border border-border bg-white px-3 py-3 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:px-3.5"
+      className="mb-4 w-full rounded-2xl border border-border bg-white px-4 py-4 shadow-[var(--shadow-xs)] sm:px-5"
       role="alert"
     >
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 text-sm leading-5 text-text-secondary">{publicErrorMessage(message)}</p>
+      <p className="text-sm font-semibold text-foreground">{title}</p>
+      <p className="mt-1 text-sm leading-6 text-text-secondary">{publicErrorMessage(message)}</p>
       {onRetry ? (
         <button
           type="button"
-          className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
           onClick={onRetry}
         >
           Try again
         </button>
-      ) : null}
+      ) : (
+        <a
+          href=""
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+        >
+          Try again
+        </a>
+      )}
     </div>
   );
 }

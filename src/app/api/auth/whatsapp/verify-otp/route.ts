@@ -112,7 +112,11 @@ export async function POST(request: NextRequest) {
       );
     }
     if (verified.provider !== "local" && code) {
-      await rememberAcceptedLogin(digits, code, verified.profile);
+      try {
+        await rememberAcceptedLogin(digits, code, verified.profile);
+      } catch (error) {
+        logEvent("warn", "otp.accepted_cache_failed", errorFields(error));
+      }
     }
     return finishSession(request, verified, code);
   } catch (error) {

@@ -19,7 +19,7 @@ export default async function CompaniesPage({
         title="Business passports"
         body="Employers, contractors, service brands and product brands, each on the page that matches its public kind."
       >
-        <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
+        <Button asChild>
           <Link href="/companies/new">Create organisation</Link>
         </Button>
       </DirectoryMasthead>

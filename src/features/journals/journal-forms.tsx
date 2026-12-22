@@ -90,7 +90,7 @@ export function SiteJournalCreateForm() {
   const [uploading, setUploading] = useState(false);
   const [pending, start] = useTransition();
   return (
-    <div className="mx-auto max-w-3xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
+    <div className="w-full rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
         className="grid gap-4 sm:gap-5 md:grid-cols-2"
         onSubmit={(event) => {

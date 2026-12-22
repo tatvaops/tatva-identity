@@ -19,7 +19,7 @@ export default async function JobsPage({
         title="Permanent and contract roles"
         body="Openings from real organisations. Gigs stay on their own board."
       >
-        <Button asChild className="bg-white text-ink shadow-none hover:bg-white/90">
+        <Button asChild>
           <Link href="/jobs/create">Post a job</Link>
         </Button>
       </DirectoryMasthead>

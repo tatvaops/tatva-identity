@@ -112,11 +112,22 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       logEvent("warn", "auth.session_phone_conflict", { provider: verified.provider });
       return NextResponse.json({ error: "This number is already linked to a different account." }, { status: 409 });
     } else if (authConflict(created.error) !== "email") {
-      logEvent("error", "auth.session_create_user_failed", {
-        provider: verified.provider,
-        ...errorFields(created.error),
+      // Phone sign-up can be disabled even when email admin-create still works.
+      const emailOnly = await admin.auth.admin.createUser({
+        email: meta.email,
+        email_confirm: true,
+        user_metadata: userMetadata,
+        app_metadata: appMetadata,
       });
-      return NextResponse.json({ error: "Could not create your profile." }, { status: 500 });
+      if (!emailOnly.error) {
+        createdId = emailOnly.data.user?.id ?? null;
+      } else if (authConflict(emailOnly.error) !== "email") {
+        logEvent("error", "auth.session_create_user_failed", {
+          provider: verified.provider,
+          ...errorFields(emailOnly.error),
+        });
+        return NextResponse.json({ error: "Could not create your profile." }, { status: 500 });
+      }
     }
   }
 
@@ -236,7 +247,11 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value, options }) => {
-          body.cookies.set(name, value, options);
+          try {
+            body.cookies.set(name, value, options);
+          } catch {
+            // Keep the JSON session result even if one cookie cannot be written.
+          }
         });
       },
     },

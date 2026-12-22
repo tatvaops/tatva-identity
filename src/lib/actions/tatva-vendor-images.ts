@@ -28,7 +28,9 @@ async function signedInVendor() {
 }
 
 export async function uploadLinkedVendorImages(formData: FormData): Promise<ActionResult> {
-  const limited = await limitAction(`tatva-vendor-images:${(await requireUser()).ctx.userId ?? "anon"}`, 12, 60_000);
+  const auth = await requireUser();
+  if (auth.error) return fail(auth.error);
+  const limited = await limitAction(`tatva-vendor-images:${auth.ctx.userId}`, 12, 60_000);
   if (limited) return limited;
   if (!tatvaImageWritesAllowed()) {
     return fail("Production TatvaOps image writes stay off until the production image contract is confirmed.");

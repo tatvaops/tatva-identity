@@ -4,6 +4,7 @@ export {
   resolveTatvaStack,
   tatvaApiOrigin,
   tatvaAppOrigin,
+  currentTatvaOpsAppOrigin,
   tatvaIdentityIssuer,
   TATVA_DEV_API_ORIGIN,
   TATVA_PROD_API_ORIGIN,

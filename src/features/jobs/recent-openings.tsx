@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { rememberRecent } from "@/lib/domain/recents";
 
 const KEY = "identiti.recent-openings";
+const CHANGE_EVENT = "identiti.recent-openings";
+
+let cachedRaw = "";
+let cachedItems: RecentOpening[] = [];
 
 export type RecentOpening = {
   id: string;
@@ -29,9 +33,32 @@ function read(): RecentOpening[] {
 function write(items: RecentOpening[]) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items));
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   } catch {
     // Storage can be full or blocked. The listing still works.
   }
+}
+
+function subscribe(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function getSnapshot() {
+  const raw = window.localStorage.getItem(KEY) ?? "";
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedItems = read();
+  }
+  return cachedItems;
+}
+
+function getServerSnapshot(): RecentOpening[] {
+  return [];
 }
 
 /** Records the opening the member is looking at, on this browser only. */
@@ -43,10 +70,8 @@ export function RememberOpening({ id, title, href, kind, place }: RecentOpening)
 }
 
 export function RecentOpenings({ currentId }: Readonly<{ currentId?: string }>) {
-  const [items, setItems] = useState<RecentOpening[]>([]);
-  useEffect(() => {
-    setItems(read().filter((item) => item.id !== currentId));
-  }, [currentId]);
+  const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const items = stored.filter((item) => item.id !== currentId);
   if (items.length === 0) return null;
   return (
     <section className="mb-4" aria-label="Recently viewed">

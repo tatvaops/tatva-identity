@@ -7,12 +7,15 @@ import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Wordmark } from "@/components/brand/identiti-mark";
 import { SkipLink } from "@/components/layout/page-nav";
+import { TatvaAppsLauncher } from "@/components/layout/tatva-ecosystem-launcher";
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AdminJumpPalette } from "@/features/admin/admin-jump-palette";
 import type { AdminJumpChoices } from "@/features/admin/admin-jump";
 import { ADMIN_NAV, ADMIN_NAV_GROUPS } from "@/lib/admin/nav";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { visibleTatvaEcosystemApps } from "@/lib/tatva-ops/ecosystem";
+import { TATVA_DEV_APP_ORIGIN } from "@/lib/tatva-ops/stack";
 import { cn } from "@/lib/utils";
 import type { PublicProfile } from "@/lib/types/identity";
 
@@ -59,7 +62,7 @@ function AdminNavLinks({
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "block rounded-xl px-3 py-2 text-sm text-ops-rail-fg/70 hover:bg-white/10 hover:text-ops-rail-fg",
-                  active && "bg-white/10 text-ops-rail-fg shadow-[inset_3px_0_0_#ff8a5c]",
+                  active && "bg-white/10 text-ops-rail-fg shadow-[inset_3px_0_0_#4f63ff]",
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
@@ -91,7 +94,9 @@ const AUDIT_NOTE = "Operator actions are audited. This console does not run Vert
 function AdminMobileMenu({
   pathname,
   badges,
-}: Readonly<{ pathname: string; badges?: AdminQueueBadges }>) {
+  opsOrigin,
+}: Readonly<{ pathname: string; badges?: AdminQueueBadges; opsOrigin: string }>) {
+  const tatvaApps = visibleTatvaEcosystemApps(opsOrigin).filter((app) => app.href);
   const [open, setOpen] = useState(false);
   const current = ADMIN_NAV.find((item) => isActive(pathname, item.href));
   const pending =
@@ -129,7 +134,24 @@ function AdminMobileMenu({
           <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
             <AdminNavLinks pathname={pathname} badges={badges} onNavigate={() => setOpen(false)} />
           </nav>
-          <div className="border-t border-ops-rail-border p-4 text-xs text-ops-rail-muted">{AUDIT_NOTE}</div>
+          <div className="border-t border-ops-rail-border p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ops-rail-faint">Tatva apps</p>
+            <ul className="mt-2 grid grid-cols-2 gap-1">
+              {tatvaApps.map((app) => (
+                <li key={app.id}>
+                  <a
+                    href={app.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-lg px-2 py-1.5 text-sm text-ops-rail-fg/80 hover:bg-white/10 hover:text-ops-rail-fg"
+                  >
+                    {app.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-ops-rail-muted">{AUDIT_NOTE}</p>
+          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -140,17 +162,22 @@ export function AdminShell({
   profile,
   choices,
   badges,
+  opsOrigin = TATVA_DEV_APP_ORIGIN,
+  ad,
   children,
 }: Readonly<{
   profile: PublicProfile;
   choices: AdminJumpChoices;
   badges?: AdminQueueBadges;
+  opsOrigin?: string;
+  ad?: ReactNode;
   children: ReactNode;
 }>) {
   const pathname = usePathname();
   const current = ADMIN_NAV.find((item) => isActive(pathname, item.href));
+  const tatvaApps = visibleTatvaEcosystemApps(opsOrigin).filter((app) => app.href);
   return (
-    <div className="min-h-screen bg-[#f4f0ea]">
+    <div className="min-h-screen bg-[#f4f6f8]">
       <SkipLink label="Skip to operations content" />
       <div className="flex min-h-screen">
         <aside className="ops-rail hidden w-72 shrink-0 border-r border-ops-rail-border lg:flex lg:flex-col">
@@ -162,11 +189,28 @@ export function AdminShell({
           <nav className="flex-1 space-y-0.5 overflow-y-auto p-3" aria-label="Operations">
             <AdminNavLinks pathname={pathname} badges={badges} />
           </nav>
-          <div className="border-t border-ops-rail-border p-4 text-xs text-ops-rail-muted">{AUDIT_NOTE}</div>
+          <div className="border-t border-ops-rail-border p-4">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-ops-rail-faint">Tatva apps</p>
+            <ul className="mt-2 grid grid-cols-2 gap-1">
+              {tatvaApps.map((app) => (
+                <li key={app.id}>
+                  <a
+                    href={app.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block rounded-lg px-2 py-1.5 text-sm text-ops-rail-fg/80 hover:bg-white/10 hover:text-ops-rail-fg"
+                  >
+                    {app.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-ops-rail-muted">{AUDIT_NOTE}</p>
+          </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/80 bg-white/90 px-4 backdrop-blur-md sm:px-6">
-            <AdminMobileMenu pathname={pathname} badges={badges} />
+            <AdminMobileMenu pathname={pathname} badges={badges} opsOrigin={opsOrigin} />
             <div className="hidden sm:block lg:hidden">
               <Wordmark compact />
             </div>
@@ -175,6 +219,7 @@ export function AdminShell({
               <p className="truncate text-sm font-semibold text-foreground">{current?.label ?? "Operations"}</p>
             </div>
             <div className="ml-auto flex items-center gap-3">
+              <TatvaAppsLauncher opsOrigin={opsOrigin} tone="admin" />
               <AdminJumpPalette choices={choices} />
               <Link href="/feed" className="text-sm font-medium text-ops-link hover:underline">
                 Back to network
@@ -186,6 +231,7 @@ export function AdminShell({
             </div>
           </header>
           <main id="main-content" className="min-w-0 flex-1 px-4 py-5 md:px-6 lg:px-8">
+            {ad && pathname !== "/admin" ? <div className="mb-5">{ad}</div> : null}
             {children}
           </main>
         </div>

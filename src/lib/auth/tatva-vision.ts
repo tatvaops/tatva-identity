@@ -126,8 +126,22 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 function pickString(...values: unknown[]) {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) return value.trim();
+    const record = asRecord(value);
+    const oid = record && typeof record.$oid === "string" ? record.$oid.trim() : "";
+    if (oid) return oid;
   }
   return null;
+}
+
+function nestedUser(payload: unknown, depth = 0): Record<string, unknown> | null {
+  if (depth > 4) return null;
+  const obj = asRecord(payload);
+  if (!obj) return null;
+  const direct = asRecord(obj.user);
+  if (direct && pickString(direct._id, direct.id)) return direct;
+  const nested = nestedUser(obj.user, depth + 1) ?? nestedUser(obj.data, depth + 1);
+  if (nested) return nested;
+  return pickString(obj._id, obj.id) ? obj : null;
 }
 
 function headerToken(headers?: Headers | null) {
@@ -140,7 +154,7 @@ function headerToken(headers?: Headers | null) {
 export function parseVisionProfile(payload: unknown, headers?: Headers | null): VisionProfile {
   const root = asRecord(payload) ?? {};
   const data = asRecord(root.data) ?? root;
-  const user = asRecord(data.user) ?? asRecord(root.user) ?? asRecord(data) ?? {};
+  const user = nestedUser(payload) ?? asRecord(data.user) ?? asRecord(root.user) ?? asRecord(data) ?? {};
   return {
     token: pickString(
       root.token,

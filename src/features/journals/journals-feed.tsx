@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { DIRECTORY_STRETCH } from "@/components/cards/directory-list";
 import { DirectoryMasthead } from "@/features/identiti/directory-masthead";
 import { cn } from "@/lib/utils";
-import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { SiteJournalProject } from "@/lib/domain/site-journal";
 import { NEW_SITE_JOURNAL_PATH, SITE_JOURNALS_PATH, siteJournalPath } from "@/lib/domain/site-journal-routes";
 
@@ -46,33 +45,35 @@ function JournalRow({ journal }: Readonly<{ journal: SiteJournalProject }>) {
     (item): item is string => Boolean(item),
   );
   return (
-    <article className="group relative min-w-0 overflow-hidden rounded-2xl border border-border bg-[#0b1224] shadow-[var(--shadow-card)]">
-      <PhotoFrame
-        src={journal.mediaCover}
-        alt=""
-        className="aspect-[4/3] w-full"
-        fallbackLabel={initialsFromName(journal.title)}
-        fallbackHue={hueFromId(journal.id)}
-        fallbackTone="site"
-      />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-3.5 pb-3.5 pt-16">
+    <article className="group relative flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-[var(--shadow-md)]">
+      {journal.mediaCover ? (
+        <PhotoFrame src={journal.mediaCover} alt="" className="aspect-[16/9] w-full" />
+      ) : (
+        <div className="flex items-center justify-between border-b border-border bg-surface-muted px-3.5 py-2.5 sm:px-4">
+          <span className="text-xs font-semibold uppercase tracking-[0.14em] text-brand">{journal.city || "Site"}</span>
+          <span className="text-xs text-muted-foreground">{journal.projectType || "Journal"}</span>
+        </div>
+      )}
+      <div className="flex flex-1 flex-col p-3.5 sm:p-4">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <HealthChip health={journal.health} />
           <DemoBadge id={journal.id} />
           {journal.featured ? (
-            <span className="rounded-sm bg-white/15 px-1.5 py-0.5 text-[11px] font-medium text-white">Featured</span>
+            <span className="rounded-sm border border-border bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-foreground">
+              Featured
+            </span>
           ) : null}
         </div>
         <h2 className="min-w-0">
           <Link
             href={siteJournalPath(journal.slug)}
-            className={cn(DIRECTORY_STRETCH, "pointer-events-auto line-clamp-2 font-display text-lg font-medium leading-tight text-white")}
+            className={cn(DIRECTORY_STRETCH, "line-clamp-2 font-display text-lg font-medium leading-tight text-foreground group-hover:text-brand")}
           >
             {journal.title}
           </Link>
         </h2>
-        <p className="mt-1 line-clamp-1 text-xs text-white/75">{facts.join(" · ")}</p>
-        <p className="mt-1 line-clamp-2 text-xs leading-5 text-white/65">
+        <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">{facts.join(" · ")}</p>
+        <p className="mt-2 line-clamp-2 text-sm leading-6 text-text-secondary">
           {journal.updatePreview || "No weekly entry yet."}
         </p>
       </div>
@@ -88,6 +89,7 @@ export function JournalsFeedView({
   signedIn,
   filters,
   mine,
+  unavailable = false,
 }: Readonly<{
   journals: SiteJournalProject[];
   cities: string[];
@@ -97,6 +99,7 @@ export function JournalsFeedView({
   filters: { q?: string; city?: string; projectType?: string; risk?: string };
   /** The signed-in member's own journals and invitations (rendered on the server). */
   mine?: React.ReactNode;
+  unavailable?: boolean;
 }>) {
   const router = useRouter();
   const filtered = Boolean(
@@ -107,15 +110,7 @@ export function JournalsFeedView({
     : `/auth/sign-in?next=${encodeURIComponent(NEW_SITE_JOURNAL_PATH)}`;
   const startLabel = signedIn ? "Start a journal" : "Sign in to start";
   const mastheadAction = (
-    <Button
-      asChild
-      variant={signedIn ? "default" : "outline"}
-      className={
-        signedIn
-          ? "bg-white text-ink shadow-none hover:bg-white/90"
-          : "border-white/30 bg-transparent text-white hover:bg-white/10"
-      }
-    >
+    <Button asChild variant={signedIn ? "default" : "outline"}>
       <Link href={startHref}>{startLabel}</Link>
     </Button>
   );
@@ -157,7 +152,7 @@ export function JournalsFeedView({
       <form
         role="search"
         aria-label="Filter site journals"
-        className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-white/95 p-3 shadow-[var(--shadow-xs)] sm:mb-5 sm:p-3.5 lg:flex-row lg:items-end lg:gap-2.5"
+        className="mb-4 flex flex-col gap-3 rounded-2xl border border-border bg-white p-3 shadow-[var(--shadow-xs)] sm:mb-5 sm:p-3.5 lg:flex-row lg:items-end lg:gap-2.5"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -226,7 +221,7 @@ export function JournalsFeedView({
             </select>
           </div>
         </div>
-        <Button type="submit" className="h-10 w-full shrink-0 px-5 lg:w-auto">
+        <Button type="submit" className="h-10 w-full shrink-0 px-5 sm:w-auto">
           Filter
         </Button>
       </form>
@@ -245,7 +240,17 @@ export function JournalsFeedView({
         </div>
       ) : null}
 
-      {journals.length === 0 ? (
+      {unavailable ? (
+        <EmptyState
+          title="Site journals could not be loaded"
+          body="The directory is unavailable right now. Try again in a moment."
+          action={
+            <Button asChild variant="outline" className="h-11 sm:h-9">
+              <Link href={SITE_JOURNALS_PATH}>Reload journals</Link>
+            </Button>
+          }
+        />
+      ) : journals.length === 0 ? (
         filtered ? (
           <EmptyState
             title="No journals match"
@@ -264,7 +269,7 @@ export function JournalsFeedView({
           />
         )
       ) : (
-        <ul aria-label="Published site journals" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <ul aria-label="Published site journals" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {journals.map((journal) => (
             <li key={journal.id} className="min-w-0">
               <JournalRow journal={journal} />

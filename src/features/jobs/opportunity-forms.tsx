@@ -77,7 +77,7 @@ function FormFooter({ pending, error, label, pendingLabel }: { pending: boolean;
 
 function NeedsOrganisation({ noun }: { noun: "Jobs" | "Gigs" }) {
   return (
-    <div className="mx-auto max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
+    <div className="w-full rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <p className="type-card">Create an organisation first</p>
       <p className="mt-2 text-sm leading-6 text-text-secondary">
         {noun} are posted from a business passport, not a personal profile. Once you run an organisation on IDENTITI
@@ -105,7 +105,7 @@ export function JobCreateForm({
     return <NeedsOrganisation noun="Jobs" />;
   }
   return (
-    <div className="mx-auto max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
+    <div className="w-full rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
         className="space-y-4 sm:space-y-5"
         onSubmit={(event) => {
@@ -280,7 +280,7 @@ export function GigCreateForm({
     ? gig!.duration!
     : "1_shift";
   return (
-    <div className="mx-auto max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
+    <div className="w-full rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
         className="space-y-4 sm:space-y-5"
         onSubmit={(event) => {

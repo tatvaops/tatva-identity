@@ -34,8 +34,10 @@ import { AvailabilityBadge, VerificationBadge } from "@/components/identity/veri
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MarketingHeroSection } from "@/features/marketing/marketing-hero";
+import { TatvaOpsHomeAd, TatvaOpsHomeMidAd } from "@/features/marketing/tatvaops-ad";
 import { SearchBox } from "@/features/search/search-box";
 import { brandPublicHref, isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
+import { visibleTatvaEcosystemApps } from "@/lib/tatva-ops/ecosystem";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { flagsFromProfile, headerFlags } from "@/lib/domain/verification";
@@ -167,6 +169,7 @@ export function MarketingHome({
   jobs = [],
   gigs = [],
   posts = [],
+  opsOrigin,
 }: Readonly<{
   serviceBrands: IdentitiBrand[];
   productBrands: IdentitiBrand[];
@@ -176,6 +179,7 @@ export function MarketingHome({
   jobs?: JobPost[];
   gigs?: GigPost[];
   posts?: Post[];
+  opsOrigin: string;
 }>) {
   const featured = professionals[0] ?? gigWorkers[0] ?? null;
   const supportingPeople = [
@@ -258,9 +262,11 @@ export function MarketingHome({
         visual={<HeroProof project={heroProject} person={featured} />}
       />
 
+      <TatvaOpsHomeAd opsOrigin={opsOrigin} />
+
       {/* --------------------------------------------------------- Explore */}
       <section aria-labelledby="home-explore" className="border-b border-border/70">
-        <div className="page-wrap px-4 py-8 sm:px-6 md:py-11">
+        <div className="page-wrap px-4 py-8 sm:px-6 md:py-11 lg:px-8">
           <SectionHead
             id="home-explore"
             eyebrow="Explore"
@@ -274,7 +280,7 @@ export function MarketingHome({
               <li key={item.href} className="min-w-0">
                 <Link
                   href={item.href}
-                  className="group pressable flex h-full min-h-11 flex-col gap-3 rounded-2xl border border-border bg-white/95 p-3.5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:shadow-[var(--shadow-md)] motion-reduce:transition-none sm:p-4"
+                  className="group pressable flex h-full min-h-11 flex-col gap-3 rounded-2xl border border-border bg-white p-3.5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-200 hover:border-border-strong hover:shadow-[var(--shadow-md)] motion-reduce:transition-none sm:p-4"
                 >
                   <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-secondary text-brand ring-1 ring-border/80">
                     <item.icon className="size-4" aria-hidden />
@@ -300,7 +306,7 @@ export function MarketingHome({
       </section>
 
       {/* ------------------------------------------------------------- Why */}
-      <section aria-labelledby="home-why" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+      <section aria-labelledby="home-why" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:gap-7">
           <SectionHead
             id="home-why"
@@ -323,7 +329,7 @@ export function MarketingHome({
       {/* ---------------------------------------------------- Proof of work */}
       {projects.length > 0 ? (
         <section aria-labelledby="home-proof" className="border-y border-border/70 bg-white/70">
-          <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+          <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
             <SectionHead
               id="home-proof"
               eyebrow="Proof of work"
@@ -356,7 +362,7 @@ export function MarketingHome({
 
       {/* ----------------------------------------------------------- People */}
       {hasPeople ? (
-        <section aria-labelledby="home-people" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+        <section aria-labelledby="home-people" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
           <SectionHead
             id="home-people"
             eyebrow="People"
@@ -384,7 +390,7 @@ export function MarketingHome({
 
       {/* ----------------------------------------------------- Gig workers */}
       {moreGigWorkers.length > 0 ? (
-        <section aria-labelledby="home-gig-workers" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+        <section aria-labelledby="home-gig-workers" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
           <SectionHead
             id="home-gig-workers"
             eyebrow="Gig workers"
@@ -405,9 +411,11 @@ export function MarketingHome({
       {/* ------------------------------------------------------ Opportunity */}
       <OpportunitySection jobs={jobs} gigs={gigs} />
 
+      <TatvaOpsHomeMidAd opsOrigin={opsOrigin} />
+
       {/* -------------------------------------------- Being published shelf */}
       {shelf.length > 0 ? (
-        <section aria-labelledby="home-shelf" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+        <section aria-labelledby="home-shelf" className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
           <SectionHead
             id="home-shelf"
             eyebrow="Being published"
@@ -443,7 +451,7 @@ export function MarketingHome({
       {/* ---------------------------------------------------- How it works */}
       <section
         aria-labelledby="home-how"
-        className={cn("page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11", shelf.length > 0 && "border-t border-border")}
+        className={cn("page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8", shelf.length > 0 && "border-t border-border")}
       >
         <SectionHead
           id="home-how"
@@ -472,7 +480,7 @@ export function MarketingHome({
 
       {/* -------------------------------------------------------- Final CTA */}
       <section aria-labelledby="home-start" className="ink-wash text-white">
-        <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+        <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
           <div className="max-w-2xl">
             <p className="type-micro text-white/65">IDENTITI</p>
             <h2 id="home-start" className="type-display mt-2 text-[1.55rem] text-white sm:mt-2.5 sm:text-[2rem]">
@@ -500,7 +508,7 @@ export function MarketingHome({
 
       {/* ----------------------------------------------------------- Footer */}
       <footer className="border-t border-border/70 bg-white/80">
-        <div className="page-wrap px-4 pt-7 pb-7 sm:px-6 sm:pt-10 sm:pb-9 md:pt-12">
+        <div className="page-wrap px-4 pt-7 pb-7 sm:px-6 sm:pt-10 sm:pb-9 md:pt-12 lg:px-8">
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8">
             <div className="min-w-0">
               <p className="type-micro text-brand">Tatva</p>
@@ -516,7 +524,7 @@ export function MarketingHome({
                 <ArrowRight className="size-3.5" aria-hidden />
               </Link>
             </div>
-            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3 sm:gap-y-6 lg:grid-cols-5">
+            <nav aria-label="Footer" className="grid grid-cols-2 gap-x-5 gap-y-5 sm:grid-cols-3 sm:gap-y-6 lg:grid-cols-6">
               {FOOTER_COLUMNS.map((column) => (
                 <div key={column.title} className="min-w-0">
                   <h2 className="type-micro">{column.title}</h2>
@@ -534,6 +542,25 @@ export function MarketingHome({
                   </ul>
                 </div>
               ))}
+              <div className="min-w-0">
+                <h2 className="type-micro">Tatva apps</h2>
+                <ul className="mt-2 space-y-0.5 sm:mt-3 sm:space-y-1">
+                  {visibleTatvaEcosystemApps(opsOrigin)
+                    .filter((app) => app.href)
+                    .map((app) => (
+                      <li key={app.id}>
+                        <a
+                          href={app.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-10 items-center text-sm text-text-secondary hover:text-foreground focus-visible:text-foreground focus-visible:outline-none sm:min-h-8"
+                        >
+                          {app.name}
+                        </a>
+                      </li>
+                    ))}
+                </ul>
+              </div>
             </nav>
           </div>
           <p className="type-meta mt-4 border-t border-border pt-3 sm:mt-5 sm:pt-3.5">
@@ -552,7 +579,7 @@ function BrandsSection({
 }: Readonly<{ serviceBrands: IdentitiBrand[]; productBrands: IdentitiBrand[] }>) {
   return (
     <section aria-labelledby="home-brands" className="border-y border-border/70 bg-white/65">
-      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
         <SectionHead
           id="home-brands"
           eyebrow="Brands"
@@ -603,7 +630,7 @@ function BrandsSection({
 function OpportunitySection({ jobs, gigs }: Readonly<{ jobs: JobPost[]; gigs: GigPost[] }>) {
   return (
     <section aria-labelledby="home-opportunity" className="border-y border-border/70 bg-white/65">
-      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11">
+      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:px-8">
         <SectionHead
           id="home-opportunity"
           eyebrow="Opportunity"
@@ -666,7 +693,7 @@ function OpportunitySection({ jobs, gigs }: Readonly<{ jobs: JobPost[]; gigs: Gi
 function ActivitySection({ posts }: Readonly<{ posts: Post[] }>) {
   return (
     <section className="border-y border-border/70 bg-white/65">
-      <div className="page-wrap grid gap-5 px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-8">
+      <div className="page-wrap grid gap-5 px-4 py-7 sm:px-6 sm:py-9 md:py-11 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:gap-8 lg:px-8">
         <section aria-labelledby="home-activity" className="min-w-0">
           <SectionHead id="home-activity" eyebrow="From the feed" title="Network activity" href="/feed" action="View feed" />
           {posts.length === 0 ? (

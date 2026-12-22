@@ -28,7 +28,7 @@ function FilterPanel({
   children,
 }: Readonly<{ title: string; intro: ReactNode; children: ReactNode }>) {
   return (
-    <form method="get" className="h-fit space-y-3.5 rounded-lg border border-border bg-white p-3.5 text-sm sm:space-y-4 sm:p-4">
+    <form method="get" className="h-fit space-y-3.5 rounded-2xl border border-border bg-white p-3.5 text-sm shadow-[var(--shadow-xs)] sm:space-y-4 sm:p-4">
       <div>
         <p className="type-card text-foreground">{title}</p>
         <div className="mt-1 space-y-1 leading-6 text-muted-foreground sm:mt-1.5 sm:space-y-1.5">{intro}</div>
@@ -173,7 +173,7 @@ export async function JobsView({
             />
           )
         ) : isCareers ? (
-          <div className="border-t border-border">
+          <div className="grid gap-3">
             {jobs.data.map((j, i) => (
               <CareerJobRow
                 key={j.id}

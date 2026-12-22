@@ -144,7 +144,7 @@ const SEARCH_TARGETS: ReadonlyArray<{ group: AdminJumpGroup; label: string; href
   {
     group: "Search",
     label: "Search forums for",
-    href: (q) => `/admin/forums`,
+    href: () => `/admin/forums`,
   },
   {
     group: "Search",

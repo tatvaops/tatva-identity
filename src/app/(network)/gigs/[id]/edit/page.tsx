@@ -18,7 +18,7 @@ export default async function EditGigPage({ params }: { params: Promise<{ id: st
     listOptedInProjects(session.userId),
   ]);
   return (
-    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Edit gig"

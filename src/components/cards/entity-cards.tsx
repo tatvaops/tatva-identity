@@ -208,20 +208,30 @@ export function CareerJobRow({
   const facts = [job.city, employmentLabel(job.employmentType), job.experienceLabel, job.salaryLabel].filter(
     (item): item is string => Boolean(item),
   );
+  const org = organisationName ?? "Organisation";
+  const mark = org
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
   return (
     <Link
       href={`${hrefBase}/${job.id}`}
-      className="group grid gap-2 border-b border-border py-3 motion-safe:transition-colors hover:bg-surface-muted/40 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-5 sm:py-4"
+      className="group grid gap-3 rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-brand/25 hover:shadow-[var(--shadow-md)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start sm:gap-4 sm:p-5"
     >
+      <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-secondary text-sm font-semibold text-brand">
+        {mark || "OR"}
+      </span>
       <div className="min-w-0">
-        <p className="type-micro truncate text-brand">{organisationName ?? "Organisation"}</p>
+        <p className="type-micro truncate text-brand">{org}</p>
         <p className="mt-1 break-words text-base font-semibold tracking-tight text-foreground transition-colors group-hover:text-brand sm:text-lg">
           {job.title}
         </p>
         {facts.length > 0 ? (
           <ul className="mt-2 flex flex-wrap gap-1.5">
             {facts.map((fact, index) => (
-              <li key={`${index}-${fact}`} className="rounded-full border border-border bg-white px-2 py-0.5 text-xs text-text-secondary">
+              <li key={`${index}-${fact}`} className="rounded-full border border-border bg-surface-muted px-2 py-0.5 text-xs text-text-secondary">
                 {fact}
               </li>
             ))}
@@ -246,7 +256,7 @@ export function CareerJobRow({
           <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
         </span>
         <p className="type-meta">Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}</p>
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 sm:opacity-100">
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-sm font-medium text-white">
           View role
           <ChevronRight className="size-3.5" aria-hidden />
         </span>

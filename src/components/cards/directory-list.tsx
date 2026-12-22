@@ -16,7 +16,7 @@ export function DirectoryList({
     <ul
       aria-label={ariaLabel}
       className={cn(
-        "directory-list divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-white/95 shadow-[var(--shadow-card)]",
+        "directory-list divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-white shadow-[var(--shadow-card)]",
         className,
       )}
     >

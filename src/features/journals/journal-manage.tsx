@@ -461,25 +461,35 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
   const confirmCopy = peopleConfirmCopy(target);
 
   return (
-    <section aria-labelledby="journal-people" className="rounded-lg border border-border bg-white p-4 sm:p-4">
+    <section aria-labelledby="journal-people" className="rounded-2xl border border-border bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
       <h2 id="journal-people" className="type-section">
         People on this journal
       </h2>
-      <ul className="mt-3 divide-y divide-border">
+      <ul className="mt-4 divide-y divide-border">
         {journal.contributors.map((person) => (
-          <li key={person.identityKey} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-            <div className="min-w-0">
-              {person.href ? (
-                <Link href={person.href} className="text-sm font-medium text-foreground underline-offset-4 hover:underline">
-                  {person.name}
-                </Link>
-              ) : (
-                <span className="text-sm font-medium text-foreground">{person.name}</span>
-              )}
-              <p className="text-xs text-muted-foreground">
-                {person.badge}
-                {person.role ? ` · ${person.role}` : ""}
-              </p>
+          <li key={person.identityKey} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-brand">
+                {person.name
+                  .split(" ")
+                  .filter(Boolean)
+                  .slice(0, 2)
+                  .map((part) => part[0]?.toUpperCase() ?? "")
+                  .join("")}
+              </span>
+              <div className="min-w-0">
+                {person.href ? (
+                  <Link href={person.href} className="text-sm font-semibold text-foreground underline-offset-4 hover:underline">
+                    {person.name}
+                  </Link>
+                ) : (
+                  <span className="text-sm font-semibold text-foreground">{person.name}</span>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  {person.badge}
+                  {person.role ? ` · ${person.role}` : ""}
+                </p>
+              </div>
             </div>
             {owner && journal.canManageContributors && person.badge !== "Owner" ? (
               <button
