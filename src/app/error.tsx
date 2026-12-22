@@ -13,10 +13,10 @@ export default function RootError({ error, reset }: Readonly<{ error: Error & { 
   }, [error]);
 
   return (
-    <main id="main-content" tabIndex={-1} className="flex min-h-[100dvh] flex-col px-4 py-4 focus:outline-none sm:px-6 sm:py-5">
+    <main id="main-content" tabIndex={-1} className="flex min-h-[100dvh] w-full flex-col px-4 py-4 focus:outline-none sm:px-6 sm:py-5 lg:px-8">
       {/* A failed render must never be indexed as an empty page. React moves it into <head> when the client renders. */}
       <meta name="robots" content="noindex" />
-      <div className="page-wrap flex items-center">
+      <div className="flex w-full items-center">
         <Wordmark />
       </div>
       <div className="flex flex-1 items-center justify-center py-10 sm:py-16" role="alert">

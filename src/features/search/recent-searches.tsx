@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { History } from "lucide-react";
 import { rememberSearch, type RecentSearch } from "@/lib/domain/recents";
 
 const KEY = "identiti.recent-searches";
+const CHANGE_EVENT = "identiti.recent-searches";
+const NO_SEARCHES: RecentSearch[] = [];
+
+let cachedRaw = "";
+let cachedItems: RecentSearch[] = NO_SEARCHES;
 
 function read(): RecentSearch[] {
   try {
@@ -19,21 +24,45 @@ function read(): RecentSearch[] {
   }
 }
 
+function subscribe(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener(CHANGE_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener(CHANGE_EVENT, onStoreChange);
+  };
+}
+
+function getSnapshot() {
+  let raw = "";
+  try {
+    raw = window.localStorage.getItem(KEY) ?? "";
+  } catch {
+    // Storage can be blocked (strict cookie settings); then there is simply no list.
+  }
+  if (raw !== cachedRaw) {
+    cachedRaw = raw;
+    cachedItems = read();
+  }
+  return cachedItems;
+}
+
+function getServerSnapshot(): RecentSearch[] {
+  return NO_SEARCHES;
+}
+
 export function RecentSearches({ query }: Readonly<{ query: string }>) {
-  const [items, setItems] = useState<RecentSearch[]>([]);
+  const stored = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   useEffect(() => {
     const next = rememberSearch(read(), query, 6);
     try {
       window.localStorage.setItem(KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(CHANGE_EVENT));
     } catch {
       // The search itself does not depend on this list.
     }
-    // Read after paint: localStorage is an external store the server render cannot see.
-    const frame = window.requestAnimationFrame(() => {
-      setItems(next.filter((item) => item.query.toLowerCase() !== query.trim().toLowerCase()));
-    });
-    return () => window.cancelAnimationFrame(frame);
   }, [query]);
+  const items = stored.filter((item) => item.query.toLowerCase() !== query.trim().toLowerCase());
   if (items.length === 0) return null;
   return (
     <div className="-mx-4 mt-3 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">

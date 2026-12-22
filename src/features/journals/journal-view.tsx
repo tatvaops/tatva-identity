@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Info, MapPin, Sparkles } from "lucide-react";
+import { ChevronRight, ClipboardList, HardHat, Info, MapPin, ShieldAlert, Sparkles } from "lucide-react";
 import { PhotoFrame } from "@/components/identity/media-photo";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { YoutubeEmbed } from "@/components/identity/youtube-embed";
@@ -116,7 +116,7 @@ function TimelineEntryItem({
         className={cn("absolute left-1 top-5 size-3.5 rounded-full border-2 ring-4 ring-background sm:left-3", risk.marker)}
         aria-hidden
       />
-      <article className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
+      <article className="rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-semibold text-foreground">Week {entry.weekNumber}</span>
           <span className="text-border-strong" aria-hidden>
@@ -139,7 +139,7 @@ function TimelineEntryItem({
             {posted ? <span>Posted {posted}</span> : null}
           </p>
         ) : null}
-        <p className="mt-3 whitespace-pre-line break-words text-sm leading-6 text-text-secondary">{entry.content}</p>
+        <p className="mt-3 max-w-3xl whitespace-pre-line break-words text-sm leading-6 text-text-secondary">{entry.content}</p>
         {entry.tags.length > 0 ? (
           <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Tags">
             {entry.tags.map((tag) => (
@@ -214,17 +214,17 @@ export function SiteJournalView({
   const placeLine = [journal.city, journal.region, openingFactValue(journal.budgetRange)].filter(Boolean).join(" · ");
   const entryCount = journal.timelineEntries.length;
   const signals = [
-    { label: "Procurement", value: journal.procurementSignal },
-    { label: "Execution", value: journal.executionStatus },
-    { label: "Latest high-risk entry", value: journal.aiRiskPulse },
+    { label: "Procurement", value: journal.procurementSignal, icon: ClipboardList },
+    { label: "Execution", value: journal.executionStatus, icon: HardHat },
+    { label: "Latest high-risk entry", value: journal.aiRiskPulse, icon: ShieldAlert },
   ];
 
   return (
-    <div id="journal-reading-root" className="mx-auto max-w-5xl space-y-4 pb-8 sm:space-y-5 sm:pb-10">
+    <div id="journal-reading-root" className="space-y-5 pb-8 sm:space-y-6 sm:pb-10">
       <JournalReadingProgress targetId="journal-reading-root" />
       {/* Hero card: the journal's own cover (or its first entry photo) beside the title; the
           shared light surface stands in when the journal has no photo yet. */}
-      <header className="grid overflow-hidden rounded-xl border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
+      <header className="grid overflow-hidden rounded-2xl border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500 sm:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <PhotoFrame
           src={journal.mediaCover}
           alt={journal.mediaCover ? `${journal.title} site journal cover` : ""}
@@ -256,10 +256,10 @@ export function SiteJournalView({
       {journal.viewerRole === "invited" ? <InvitationBanner journal={journal} /> : null}
 
       <aside
-        className="flex gap-2.5 rounded-lg border border-border bg-surface-muted px-3.5 py-2.5 text-sm leading-6 text-text-secondary sm:gap-3 sm:px-4 sm:py-3"
+        className="flex gap-2.5 rounded-2xl border border-border bg-white px-4 py-3 text-sm leading-6 text-text-secondary shadow-[var(--shadow-xs)]"
         aria-label="What this page is"
       >
-        <Info className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <Info className="mt-1 size-4 shrink-0 text-brand" aria-hidden />
         <p>
           <span className="font-medium text-foreground">Execution diary, not a verified project.</span> Weekly notes are
           written by the journal owner and contributors. IDENTITI has not verified the work, and this page does not hire
@@ -268,9 +268,9 @@ export function SiteJournalView({
       </aside>
 
       {journal.description && placeLine ? (
-        <section>
+        <section className="rounded-2xl border border-border bg-white p-5 shadow-[var(--shadow-card)] sm:p-6">
           <h2 className="type-micro">About this site</h2>
-          <p className="type-lead mt-1.5 max-w-3xl whitespace-pre-line break-words sm:mt-2">{journal.description}</p>
+          <p className="type-lead mt-2 max-w-3xl whitespace-pre-line break-words">{journal.description}</p>
         </section>
       ) : null}
 
@@ -280,7 +280,7 @@ export function SiteJournalView({
             <Sparkles className="size-3.5" aria-hidden />
             AI-assisted summary
           </h2>
-          <p className="mt-1.5 text-sm leading-6 text-text-secondary sm:mt-2">{journal.aiSummary}</p>
+          <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-secondary sm:mt-2">{journal.aiSummary}</p>
           <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">Generated only from journal fields and weekly entries.</p>
         </section>
       ) : null}
@@ -289,11 +289,14 @@ export function SiteJournalView({
         <h2 id="journal-signals" className="sr-only">
           Latest signals
         </h2>
-        <dl className="grid gap-px overflow-hidden rounded-lg border border-border bg-border md:grid-cols-3">
+        <dl className="grid gap-3 md:grid-cols-3">
           {signals.map((signal) => (
-            <div key={signal.label} className="min-w-0 bg-white px-3.5 py-3 sm:px-5 sm:py-4">
-              <dt className="type-micro">{signal.label}</dt>
-              <dd className="mt-1 break-words text-sm leading-6 text-foreground sm:mt-1.5">{signal.value}</dd>
+            <div key={signal.label} className="min-w-0 rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+              <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <signal.icon className="size-3.5 text-brand" aria-hidden />
+                {signal.label}
+              </dt>
+              <dd className="mt-2 break-words text-[15px] font-medium leading-6 text-foreground">{signal.value}</dd>
             </div>
           ))}
         </dl>

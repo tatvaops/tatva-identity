@@ -61,7 +61,7 @@ function HeaderFrame({ mode, children }: Readonly<{ mode: ChromeMode; children: 
       )}
     >
       <div className="page-wrap">
-        <div className="flex h-14 min-w-0 items-center gap-2 px-4 md:gap-3 md:px-6">{children}</div>
+        <div className="flex h-14 min-w-0 items-center gap-2 px-4 md:gap-3 md:px-6 lg:px-8">{children}</div>
       </div>
     </header>
   );
@@ -230,7 +230,7 @@ export function FocusBar() {
   return (
     <header className={HEADER_SURFACE}>
       <div className="page-wrap">
-        <div className="flex h-14 min-w-0 items-center gap-3 px-4 md:px-6">
+        <div className="flex h-14 min-w-0 items-center gap-3 px-4 md:px-6 lg:px-8">
           <ShellBrand href={userId ? MEMBER_HOME_HREF : "/"} />
           <div id={FOCUS_BAR_SLOT_ID} className="flex min-w-0 flex-1 items-center justify-end gap-2" />
           {userId ? (

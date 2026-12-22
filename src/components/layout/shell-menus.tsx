@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { ChevronDown, Compass, Gauge, IdCard, LogIn, LogOut, Menu, PenLine, Settings, SquarePen, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Compass, Gauge, IdCard, LogIn, LogOut, Menu, PenLine, Settings, SquarePen, type LucideIcon } from "lucide-react";
 import { useFeature } from "@/components/providers/feature-flags-provider";
 import { useSession } from "@/components/providers/session-provider";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,7 @@ import {
   linkIcon,
   useSignOut,
 } from "@/components/layout/shell-parts";
+import { useTatvaAppLinks } from "@/components/layout/tatva-ecosystem-launcher";
 import { SURFACE_FLAGS } from "@/lib/features/surfaces";
 import { cn } from "@/lib/utils";
 
@@ -276,6 +277,26 @@ function ExploreSections({ groups, onNavigate }: Readonly<{ groups: ShellLinkGro
   );
 }
 
+/** The other Tatva apps, in new tabs. Nothing while the launcher switch is off or no origin is known. */
+function TatvaAppsSection({ onNavigate }: Readonly<{ onNavigate: () => void }>) {
+  const apps = useTatvaAppLinks();
+  if (apps.length === 0) return null;
+  return (
+    <SheetSection title="Tatva apps">
+      {apps.map((app) => (
+        <a key={app.id} href={app.href} target="_blank" rel="noopener noreferrer" onClick={onNavigate} className={SHEET_ROW}>
+          <ArrowUpRight className="size-[18px] shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 truncate">
+            {app.name}
+            {app.soon ? " · Soon" : ""}
+          </span>
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ))}
+    </SheetSection>
+  );
+}
+
 const SHEET_TRIGGER =
   "grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground outline-none transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none md:hidden";
 
@@ -358,6 +379,9 @@ export function MemberSheet() {
 
             <ExploreSections groups={groups} onNavigate={close} />
 
+
+            <TatvaAppsSection onNavigate={close} />
+
             <section className="border-t border-border pt-3">
               <div className="grid gap-0.5">
                 {isPlatformAdmin ? <SheetLink href="/admin" icon={Gauge} label="Operations" onNavigate={close} /> : null}
@@ -406,6 +430,8 @@ export function VisitorSheet() {
           </DrawerDescription>
           <div className="mt-4 space-y-4">
             <ExploreSections groups={groups} onNavigate={close} />
+
+            <TatvaAppsSection onNavigate={close} />
             <div className="grid gap-2 border-t border-border pt-4">
               <Button asChild size="touch">
                 <Link href={BUILD_PASSPORT_HREF} onClick={close}>

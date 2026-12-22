@@ -8,7 +8,7 @@
  * -----------------------------------------------------------------
  * Drawn2 primary #c24400 (terracotta)  → Identiti --brand / --primary (vivid navy #1f35d8)
  * Drawn2 ring #ff7043                  → Identiti --ring (navy glow #4f63ff)
- * Drawn2 stage #f9fafb→#fff1ec→#ffe4d9 → Identiti warm paper + peach/navy washes
+ * Drawn2 stage #f9fafb→#fff1ec→#ffe4d9 → Identiti cool paper + navy wash
  * Drawn2 fg stone-950 #0f172a          → Identiti --foreground / --ink
  * Drawn2 muted stone-600 #4b5563       → Identiti --muted-foreground
  * Drawn2 CTA pill + orange glow        → Identiti pill CTA + navy glow (--shadow-cta)
@@ -71,13 +71,13 @@
 }
 
 :root {
-  /* Calm neutral paper: content and real imagery carry the colour, not the stage. */
-  --background: #f7f7f5;
+  /* Cool paper stage — navy identity, no peach wash. Content and real imagery carry the colour. */
+  --background: #f4f6f8;
   --foreground: #0f172a;
   --ink: #0b1224;
   --ink-soft: #161f36;
-  --paper: #f2f2ef;
-  --peach: #ffe4d9;
+  --paper: #eef1f5;
+  --peach: #e8edf7;
   --card: #ffffff;
   --card-foreground: #0f172a;
   --popover: #ffffff;
@@ -87,9 +87,9 @@
   --primary-foreground: #ffffff;
   --secondary: #eef0fb;
   --secondary-foreground: #1a2bb8;
-  --muted: #f2f2ef;
+  --muted: #eef1f5;
   --muted-foreground: #4b5563;
-  --accent: #f1f3fb;
+  --accent: #eef0fb;
   --accent-foreground: #0f172a;
   --destructive: #be123c;
   --border: color-mix(in srgb, #0f172a 9%, white);
@@ -103,7 +103,7 @@
   --brand: #1f35d8;
   --brand-hover: #1829b4;
   --surface: #ffffff;
-  --surface-muted: #f4f4f1;
+  --surface-muted: #eef1f5;
   --surface-elevated: #ffffff;
   --text-secondary: #374151;
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -154,15 +154,11 @@
     text-rendering: optimizeLegibility;
     letter-spacing: -0.011em;
     background-color: var(--background);
-    /* Flat paper with one faint brand wash behind the masthead. It scrolls with the
-       page (not fixed) so long pages never show a seam and nothing repaints on scroll. */
-    background-image: radial-gradient(
-      ellipse 70% 100% at 12% 0%,
-      color-mix(in srgb, var(--brand) 5%, transparent),
-      transparent 70%
-    );
-    background-size: 100% 420px;
-    background-repeat: no-repeat;
+    /* Cool paper stage: one faint navy wash at the top left, no peach. */
+    background-image:
+      radial-gradient(ellipse 80% 55% at 0% -8%, color-mix(in srgb, var(--brand) 8%, transparent), transparent 58%),
+      linear-gradient(180deg, #f7f8fb 0%, #f4f6f8 100%);
+    background-attachment: fixed;
   }
   ::selection {
     background: color-mix(in srgb, var(--brand) 18%, white);
@@ -223,18 +219,19 @@
 }
 
 @utility page-wrap {
-  margin-inline: auto;
   width: 100%;
-  max-width: 1280px;
+  max-width: none;
 }
 
 @utility content-wrap {
-  margin-inline: auto;
   width: 100%;
-  max-width: 1080px;
+  max-width: none;
 }
 
-/** Directory masthead shared by people, journals, careers and projects. */
+/**
+ * Light search masthead (the /hire search card): dark type and form fields sit on it, so it stays
+ * a light surface with a faint navy wash.
+ */
 @utility passport-directory-hero {
   background-color: var(--surface);
   background-image: radial-gradient(
@@ -258,24 +255,25 @@
 @utility ink-wash {
   background:
     radial-gradient(ellipse 80% 60% at 12% 0%, color-mix(in srgb, var(--brand) 34%, transparent), transparent 55%),
-    radial-gradient(ellipse 50% 40% at 95% 20%, color-mix(in srgb, #ff8a5c 14%, transparent), transparent 50%),
+    radial-gradient(ellipse 50% 40% at 95% 20%, color-mix(in srgb, var(--brand) 18%, transparent), transparent 50%),
     var(--ink);
 }
 
 /**
- * Full-bleed marketing hero — Drawn2 light stage (cream→peach), not empty navy.
+ * Full-bleed marketing hero — cool paper with a navy wash, on the faint drafting grid that
+ * MarketingHeroSection's "stage" variant promises.
  * Pair with dark type + navy CTAs.
  */
 @utility marketing-hero {
   position: relative;
   isolation: isolate;
-  background-color: #fbfbfa;
+  background-color: #f7f8fb;
   background-image:
-    radial-gradient(ellipse 70% 70% at 6% 0%, color-mix(in srgb, var(--brand) 9%, transparent), transparent 60%),
-    radial-gradient(ellipse 50% 60% at 100% 0%, color-mix(in srgb, var(--brand) 4%, transparent), transparent 60%),
+    radial-gradient(ellipse 70% 60% at 8% 0%, color-mix(in srgb, var(--brand) 12%, transparent), transparent 55%),
     linear-gradient(to right, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 3%, transparent) 1px, transparent 1px),
+    linear-gradient(180deg, #f7f8fb 0%, #eef1f5 100%);
+  background-size: 100% 100%, 32px 32px, 32px 32px, 100% 100%;
 }
 
 @utility chrome-float {
@@ -291,7 +289,7 @@
   background-color: var(--ops-rail);
   background-image:
     radial-gradient(ellipse 90% 70% at 0% 0%, color-mix(in srgb, var(--ops-accent) 34%, transparent), transparent 58%),
-    radial-gradient(ellipse 50% 40% at 100% 100%, color-mix(in srgb, #ff8a5c 12%, transparent), transparent 55%),
+    radial-gradient(ellipse 50% 40% at 100% 100%, color-mix(in srgb, var(--brand) 16%, transparent), transparent 55%),
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
   background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;

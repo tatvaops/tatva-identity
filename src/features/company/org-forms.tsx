@@ -145,7 +145,7 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
   const [savedHref, setSavedHref] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
-    <div className="mx-auto max-w-2xl rounded-xl border border-border bg-white p-4 sm:p-6">
+    <div className="w-full rounded-xl border border-border bg-white p-4 sm:p-6">
       <form
         className="space-y-5 sm:space-y-6"
         onChange={() => {

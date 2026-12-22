@@ -25,7 +25,7 @@ export default async function EditGigPage({ params }: { params: Promise<{ id: st
   const projects: NetworkProject[] =
     linked?.data && !opted.data.some((project) => project.id === linked.data?.id) ? [linked.data, ...opted.data] : opted.data;
   return (
-    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <PageHeader
         eyebrow="IDENTITI"
         title="Edit gig"

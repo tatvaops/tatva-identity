@@ -40,7 +40,7 @@ describe("AdminEnvRow", () => {
         label: "WhatsApp sign-in codes",
         ok: false,
         statusLabel: "Paused",
-        detail: "Switched off at Features (off by default)",
+        detail: "Paused at Features: no WhatsApp codes are sent, so members cannot sign in with their mobile number.",
         href: "/admin/features#area-settings",
         linkLabel: "Open the switch on Features",
       }),

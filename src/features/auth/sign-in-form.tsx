@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useDictionary } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,13 +33,20 @@ const TEXT_ACTION =
 const EYEBROW = MASTHEAD_EYEBROW;
 const TITLE = cn(MASTHEAD_TITLE, "mt-1.5");
 
-async function postJson(url: string, body: Record<string, string>) {
+async function postJson(url: string, body: Record<string, string | undefined>) {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json().catch(() => null)) as { error?: string; code?: string; dev_otp?: string } | null;
+  const payload = (await response.json().catch(() => null)) as {
+    error?: string;
+    code?: string;
+    dev_otp?: string;
+    sessionReady?: boolean;
+    retryable?: boolean;
+    continuationToken?: string;
+  } | null;
   return { response, payload };
 }
 
@@ -56,9 +63,10 @@ const LOCAL_CODE_COPY = {
   codeResent: "A new code is shown below.",
 } as const;
 
-/** The three error lines that name WhatsApp, reworded for on-screen codes (same development-only case). */
+/** The error lines that name WhatsApp, reworded for on-screen codes (same development-only case). */
 const LOCAL_CODE_ERRORS = {
   invalidCode: "Enter the 6-digit code shown on screen.",
+  wrongOrExpired: "That code is wrong or expired. Request a new one.",
   providerUnavailable: "Sign-in codes are not available right now. Try again in a few minutes.",
   linkExpired: "That sign-in link is invalid or expired. Request a sign-in code instead.",
 } as const;
@@ -76,7 +84,6 @@ export function SignInForm({
   otpBoxes = true,
   channel = "whatsapp",
 }: Readonly<{ otpBoxes?: boolean; channel?: SignInChannel }>) {
-  const router = useRouter();
   const search = useSearchParams();
   const copy = useDictionary();
   const t =
@@ -97,6 +104,8 @@ export function SignInForm({
     search.get("error") === "link" ? "linkExpired" : null,
   );
   const [notice, setNotice] = useState<string | null>(null);
+  /** The server's own words, for a rate limit or a failure on its side. */
+  const [serverError, setServerError] = useState<string | null>(null);
   const [devOtp, setDevOtp] = useState<string | null>(null);
   /** Sign-in was switched off after this page loaded: show the paused panel instead of "try again". */
   const [pausedNow, setPausedNow] = useState(false);
@@ -107,6 +116,8 @@ export function SignInForm({
   const pausedPanelRef = useRef<HTMLDivElement>(null);
   const previousStep = useRef(step);
   const boxesRef = useRef<OtpBoxesHandle>(null);
+  /** The last code sent for checking, so a complete code is submitted on its own only once. */
+  const submittedOtp = useRef<string | null>(null);
   const busy = pending !== null;
 
   useEffect(() => {
@@ -139,6 +150,7 @@ export function SignInForm({
   async function requestCode(kind: "send" | "resend") {
     if (busy) return;
     setErrorKey(null);
+    setServerError(null);
     setNotice(null);
     if (!digits) {
       setErrorKey("invalidPhone");
@@ -150,13 +162,15 @@ export function SignInForm({
       if (!response.ok) {
         const key = sendOtpErrorKey(response.status, payload?.code);
         if (key === "paused") setPausedNow(true);
-        setErrorKey(key);
+        if (response.status === 429 && payload?.error) setServerError(payload.error);
+        else setErrorKey(key);
         return;
       }
       setDevOtp(payload?.dev_otp ?? null);
       setSecondsLeft(RESEND_COOLDOWN_SECONDS);
       if (kind === "resend") {
         setCode("");
+        submittedOtp.current = null;
         setNotice(t.codeResent);
         setFocusRequest((value) => value + 1);
       }
@@ -168,27 +182,48 @@ export function SignInForm({
     }
   }
 
-  async function verifyCode(submitted?: string) {
-    if (busy) return;
+  /**
+   * Checks the code, or with `continuationToken` finishes a sign-in whose code TatvaOps
+   * already accepted but whose session did not start (no new code needed).
+   */
+  async function verifyCode(continuationToken?: string, attempt = 0) {
+    if (busy && !continuationToken) return;
     setErrorKey(null);
+    setServerError(null);
     setNotice(null);
     if (!digits) {
       setErrorKey("invalidPhone");
       return;
     }
-    const otp = extractOtp(submitted ?? code);
-    if (!/^\d{6}$/.test(otp)) {
+    const otp = extractOtp(code);
+    if (!continuationToken && !/^\d{6}$/.test(otp)) {
       setErrorKey("invalidCode");
       return;
     }
+    if (!continuationToken) submittedOtp.current = otp;
     setPending("verify");
     let signedIn = false;
     try {
-      const { response, payload } = await postJson("/api/auth/whatsapp/verify-otp", { phone: digits, code: otp });
+      const body = continuationToken ? { phone: digits, continuationToken } : { phone: digits, code: otp };
+      const { response, payload } = await postJson("/api/auth/whatsapp/verify-otp", body);
+      if (response.ok && payload?.sessionReady === false) {
+        if (payload.retryable && payload.continuationToken && attempt < 2) {
+          await verifyCode(payload.continuationToken, attempt + 1);
+          signedIn = true;
+          return;
+        }
+        // Never move on as if signed in while the server says the session did not start.
+        setErrorKey("verifyFailed");
+        return;
+      }
       if (!response.ok) {
         const key = verifyOtpErrorKey(response.status, payload?.code);
         if (key === "paused") setPausedNow(true);
-        setErrorKey(key);
+        if (key !== "paused" && payload?.error && (response.status === 429 || response.status >= 500)) {
+          setServerError(payload.error);
+        } else {
+          setErrorKey(key);
+        }
         if (otpBoxes && key === "wrongOrExpired") {
           // Start the boxes over so the next attempt is a clean six digits.
           setCode("");
@@ -197,8 +232,8 @@ export function SignInForm({
         return;
       }
       signedIn = true;
-      router.replace(next);
-      router.refresh();
+      // A full page load, so every page reads the new session cookies; replace keeps this form out of Back.
+      window.location.replace(next);
     } catch {
       setErrorKey("network");
     } finally {
@@ -206,6 +241,16 @@ export function SignInForm({
       if (!signedIn) setPending(null);
     }
   }
+
+  useEffect(() => {
+    if (step !== "code" || busy) return;
+    const otp = extractOtp(code);
+    if (!/^\d{6}$/.test(otp) || submittedOtp.current === otp) return;
+    submittedOtp.current = otp;
+    void verifyCode();
+    // Auto-submit once for each complete 6-digit code, typed, pasted or filled in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, step, busy]);
 
   let submitLabel = t.verify;
   if (step === "phone") submitLabel = pending === "send" ? t.sendingCode : t.sendCode;
@@ -225,7 +270,7 @@ export function SignInForm({
 
   const helpText =
     step === "phone" ? t.phoneHelp : formatMessage(t.codeHelp, { phone: formatIndianMobile(digits ?? phone) });
-  const errorText = errorKey ? t.errors[errorKey] : null;
+  const errorText = serverError ?? (errorKey ? t.errors[errorKey] : null);
   const describedBy = errorText ? "sign-in-help sign-in-error" : "sign-in-help";
 
   if (channel === "off" || pausedNow) {
@@ -303,7 +348,6 @@ export function SignInForm({
                   setCode(value);
                   if (errorKey === "invalidCode" || errorKey === "wrongOrExpired") setErrorKey(null);
                 }}
-                onComplete={(value) => void verifyCode(value)}
                 label={t.codeLabel}
                 describedBy={describedBy}
                 invalid={errorKey === "invalidCode" || errorKey === "wrongOrExpired"}
@@ -360,8 +404,10 @@ export function SignInForm({
             onClick={() => {
               setStep("phone");
               setCode("");
+              submittedOtp.current = null;
               setDevOtp(null);
               setErrorKey(null);
+              setServerError(null);
               setNotice(null);
               setSecondsLeft(0);
             }}

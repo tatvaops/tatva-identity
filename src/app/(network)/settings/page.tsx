@@ -111,7 +111,7 @@ export default async function SettingsPage() {
   const publicHref = handleIsGenerated(profile.handle) ? null : personPublicHref(profile.handle, profile.occupationMode);
 
   return (
-    <div className={rail ? "mx-auto max-w-5xl" : "mx-auto max-w-2xl"}>
+    <div className="w-full">
       <PageHeader
         eyebrow="IDENTITI"
         title="Settings"

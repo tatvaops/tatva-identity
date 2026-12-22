@@ -109,7 +109,7 @@ export function SiteJournalCreateForm() {
   const showPreview = useFeature(PROJECT_FLAGS.journalCreatePreview);
   const [preview, setPreview] = useState<JournalPreviewValues>(EMPTY_JOURNAL_PREVIEW);
   const formCard = (
-    <div className={cn("rounded-lg border border-border bg-white p-3.5 sm:p-4", !showPreview && "mx-auto max-w-3xl")}>
+    <div className="w-full rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <form
         className="grid gap-4 sm:gap-5 md:grid-cols-2"
         onInput={(event) => {
@@ -250,7 +250,7 @@ export function SiteJournalCreateForm() {
   );
   if (!showPreview) return formCard;
   return (
-    <div className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8">
+    <div className="grid w-full gap-5 lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-8">
       {formCard}
       <div className="lg:sticky lg:top-20">
         <JournalCreatePreview values={preview} cover={cover} coverUploaded={cover !== "" && cover === uploadedCover} />

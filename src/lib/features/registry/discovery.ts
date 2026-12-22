@@ -35,4 +35,20 @@ export const DISCOVERY_FEATURES: readonly FeatureDef[] = [
     surface: "/feed",
     sensitive: "Changes the header, phone tab bar and footer on every page, for members and visitors.",
   },
+  {
+    key: "discovery-tatvaops-ads",
+    area: "discovery",
+    label: "TatvaOps ads",
+    description:
+      "Ads labelled Ad that open TatvaOps in a new tab, on this deployment's TatvaOps stack (production TatvaOps only on the production site): a panel after the content of network pages (not onboarding or the inbox), the ads on the home page, and a strip and a panel in the operations console. Off: no TatvaOps ad anywhere.",
+    surface: "/",
+  },
+  {
+    key: "discovery-tatva-apps-launcher",
+    area: "discovery",
+    label: "Tatva apps launcher",
+    description:
+      "The Tatva apps button in the header, which opens a panel of the Tatva apps (IDENTITI marked as the current one, Ops on this deployment's TatvaOps stack), and the Tatva apps links in the site footer, the phone menu and the operations console. Off: no launcher button and no Tatva apps links.",
+    surface: "/professionals",
+  },
 ];

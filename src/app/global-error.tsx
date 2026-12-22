@@ -11,7 +11,7 @@ import { product } from "@/lib/config";
 const CSS = `
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
-  background:linear-gradient(165deg,#f9fafb 0%,#fff6f1 48%,#ffe8dc 100%);color:#0f172a;
+  background:#f4f6f8;color:#0f172a;
   font-family:Manrope,"Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-0.011em}
 .ge-card{width:100%;max-width:460px;background:#fff;border:1px solid rgba(15,23,42,.09);border-radius:16px;padding:28px 24px;
   box-shadow:0 1px 2px rgba(15,23,42,.05),0 24px 56px -16px rgba(15,23,42,.2);text-align:center}

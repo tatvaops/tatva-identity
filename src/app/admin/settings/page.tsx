@@ -39,13 +39,13 @@ export default async function AdminSettingsPage() {
   const vendors = tatvaVendorsEnvStatus();
   const projects = tatvaProjectsEnvStatus();
   // Codes go out only when both hold (chooseSignInChannel). Tatva Vision being configured is not enough
-  // on its own: the sign-in switch is off by default, and then mobile sign-in is paused.
+  // on its own: the sign-in switch is on by default, but an operator can pause it, and then mobile sign-in is paused.
   const whatsappSending = whatsappSwitchOn && vision.enabled;
   const whatsappDetail =
     whatsappSwitchOverride() ??
     (whatsappSwitchOn
-      ? "Switched on at Features: members get their sign-in code on WhatsApp."
-      : "Switched off at Features (off by default): no WhatsApp codes are sent, so members cannot sign in with their mobile number.");
+      ? "On at Features (on by default): members get their sign-in code on WhatsApp."
+      : "Paused at Features: no WhatsApp codes are sent, so members cannot sign in with their mobile number.");
   return (
     <div>
       <AdminHeader
@@ -185,12 +185,20 @@ export default async function AdminSettingsPage() {
           <AdminEnvRow
             label="Service token"
             ok={vendors.serviceTokenConfigured}
-            detail={vendors.serviceTokenConfigured ? "TATVA_SERVICE_TOKEN set (vendor catalog, as Bearer)" : "Not set — vendor catalog unavailable"}
+            detail={
+              vendors.serviceTokenConfigured
+                ? "TATVA_SERVICE_TOKEN set (vendor list, vendor detail, service catalog; as Bearer)"
+                : "Not set — vendor detail stays closed; list/catalog still try this stack"
+            }
           />
           <AdminEnvRow
             label="Vendor-service key"
             ok={vendors.vendorKeyConfigured}
-            detail={vendors.vendorKeyConfigured ? "TATVA_VENDOR_API_KEY set (vendor address, as x-api-key)" : "Not set — vendor address lookup unavailable"}
+            detail={
+              vendors.vendorKeyConfigured
+                ? "TATVA_VENDOR_API_KEY set (vendor address and image delete; as x-api-key)"
+                : "Not set — vendor address lookup and image delete unavailable"
+            }
           />
           <AdminEnvRow
             label="Users API key"

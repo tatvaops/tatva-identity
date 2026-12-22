@@ -20,6 +20,16 @@ export const HANDLE_NUDGE_FEATURE = "settings-handle-nudge";
 /** Existing switches the shell follows: an open chat fills a phone screen; Careers is the one roles board. */
 export const IMMERSIVE_THREAD_FEATURE = "messaging-immersive-thread";
 export const SINGLE_BOARD_FEATURE = "posting-single-board";
+/**
+ * The Tatva apps button in the header and the Tatva apps links (footer, phone menu, operations
+ * console). Off: none of them. Both shells and the console follow it.
+ */
+export const TATVA_APPS_LAUNCHER_FEATURE = "discovery-tatva-apps-launcher";
+/**
+ * The TatvaOps ads: after network pages (see showsShellAd), on the home page and in the
+ * operations console. Off: no TatvaOps ad anywhere.
+ */
+export const TATVAOPS_ADS_FEATURE = "discovery-tatvaops-ads";
 
 /** Set to the member's profile id when they dismiss the public link callout. */
 export const HANDLE_NUDGE_COOKIE = "identiti-handle-nudge";
@@ -167,6 +177,16 @@ export function showsShellNotice(pathname: string | null | undefined, mode: Chro
   if (mode !== "app") return false;
   const path = normaliseShellPath(pathname);
   return path !== "/passport" && !within(path, "/messages") && !within(path, "/settings");
+}
+
+/**
+ * Where the shell puts the TatvaOps ad after the page: public pages and the member's own pages,
+ * but not onboarding (focus mode keeps the member on one task) and not the inbox (its panes are
+ * sized to the screen, and an open chat fills a phone screen).
+ */
+export function showsShellAd(pathname: string | null | undefined): boolean {
+  const path = normaliseShellPath(pathname);
+  return chromeModeForPath(path) !== "focus" && !within(path, "/messages");
 }
 
 /* ------------------------------------------------------------------------------------------ */

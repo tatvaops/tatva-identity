@@ -8,6 +8,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { getViewerConnections } from "@/lib/data/network";
 import { getAuthContext } from "@/lib/data/query";
 import { getFeatureFlags } from "@/lib/features/flags";
+import { currentTatvaOpsAppOrigin } from "@/lib/tatva-ops/stack";
 
 export const revalidate = 60;
 
@@ -26,13 +27,16 @@ export default async function HomePage() {
     // As in the (network) layout, so the member navigation's Network dot shows here too.
     getViewerConnections(),
   ]);
+  // This deployment's TatvaOps web host (production only on the production stack), for the Tatva
+  // apps launcher, the footer list and the TatvaOps ads.
+  const opsOrigin = currentTatvaOpsAppOrigin();
   return (
     <SessionProvider value={session}>
       {/* Same switch context as the (network) layout, so header and footer links honour /admin/features here too. */}
       <FeatureFlagsProvider value={flags}>
         <ViewerConnectionsProvider value={connections}>
-          <AppShell bleed>
-            <MarketingHome {...payload} signedIn={Boolean(session.userId)} />
+          <AppShell bleed opsOrigin={opsOrigin}>
+            <MarketingHome {...payload} signedIn={Boolean(session.userId)} opsOrigin={opsOrigin} />
           </AppShell>
         </ViewerConnectionsProvider>
       </FeatureFlagsProvider>

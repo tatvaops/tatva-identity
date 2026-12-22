@@ -32,7 +32,9 @@ const MASTHEAD_ACTION = cn(
  * The one page masthead of the public directories and boards: eyebrow, display
  * title, one lead (optionally opened by a live count), the page's actions, and
  * tabs that tie sibling directories together. It sits directly on the page (no
- * band, no dark panel) so the listing starts high on the screen.
+ * band, no dark panel) so the listing starts high on the screen. The page is
+ * full width, so the title and lead keep a readable measure while the actions
+ * stay at the right edge.
  *
  * DirectoryHead (directory-kit) and OpeningsMasthead (jobs) are thin wrappers.
  * The count must come from live rows only (countLive / countLiveRows with
@@ -79,7 +81,7 @@ export function DirectoryMasthead({
           rule && !tabs ? "border-b border-border pb-4 sm:pb-5" : "",
         )}
       >
-        <div className="min-w-0">
+        <div className="min-w-0 max-w-3xl">
           <p className={MASTHEAD_EYEBROW}>{micro}</p>
           <h1 className={cn(MASTHEAD_TITLE, "mt-1.5")}>{title}</h1>
           {lead ? (

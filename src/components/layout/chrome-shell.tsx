@@ -99,7 +99,7 @@ export function ChromeShell({
         className={cn(
           "min-w-0 flex-[1_0_auto] focus:outline-none",
           enterAnimation && "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
-          bleed ? "w-full" : "page-wrap px-4 py-5 sm:py-6 md:px-6 md:py-8",
+          bleed ? "w-full" : "page-wrap px-4 py-5 sm:py-6 md:px-6 md:py-8 lg:px-8",
         )}
       >
         {showNotice ? notice : null}

@@ -14,7 +14,7 @@ export default async function DocumentsPage() {
   // A failed or unconfigured load is not an empty vault: say so and leave out the counts.
   const loadFailed = Boolean(documents.meta.error) || !documents.meta.configured;
   return (
-    <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
+    <div className="w-full space-y-4 sm:space-y-5">
       <div>
         <Link
           href="/passport"

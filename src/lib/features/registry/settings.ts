@@ -3,15 +3,16 @@ import type { FeatureDef } from "@/lib/features/types";
 /** Operator-switchable features for this area. Keys are stable: renaming one resets its switch. */
 export const SETTINGS_FEATURES: readonly FeatureDef[] = [
   {
-    // Off by default: Tatva Vision WhatsApp delivery was unreliable. Bring it back with this
-    // switch, with IDENTITI_WHATSAPP_SIGNIN=on, or see docs/whatsapp-sign-in.md.
+    // On by default: sign-in goes through the TatvaOps stack this deployment belongs to. Pause it with
+    // this switch when WhatsApp delivery is unreliable; IDENTITI_WHATSAPP_SIGNIN=off|on overrides it.
+    // See docs/whatsapp-sign-in.md.
     key: "settings-signin-whatsapp",
     area: "settings",
     label: "WhatsApp sign-in codes",
     description:
       "Send mobile sign-in codes over WhatsApp through Tatva Vision. Off: WhatsApp is not used and mobile sign-in is paused, except on a developer's own machine that opts in to on-screen codes (IDENTITI_LOCAL_OTP=on).",
     surface: "/auth/sign-in",
-    defaultEnabled: false,
+    defaultEnabled: true,
     sensitive: "This changes how everyone signs in with a mobile number, on every page that asks them to sign in.",
   },
   {

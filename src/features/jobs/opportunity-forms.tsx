@@ -205,9 +205,9 @@ function FormFooter({
 
 function NeedsOrganisation({ noun }: { noun: "Jobs" | "Gigs" }) {
   return (
-    <div className="max-w-2xl rounded-lg border border-border bg-white p-3.5 sm:p-4">
+    <div className="w-full rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <p className="type-card">Create an organisation first</p>
-      <p className="mt-2 text-sm leading-6 text-text-secondary">
+      <p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
         {noun} are posted from a business passport, not a personal profile. Once you run an organisation on IDENTITI
         you can publish {noun.toLowerCase()} from here.
       </p>
@@ -285,8 +285,8 @@ function PostingLayout({
   return (
     <div className="space-y-3">
       {draft}
-      {/* Without the aside the form keeps the header's left edge instead of floating centred. */}
-      <div className={cn("grid gap-4 lg:items-start lg:gap-5", aside ? "lg:grid-cols-[minmax(0,1fr)_340px]" : "max-w-3xl")}>
+      {/* Without the aside the form spans the page width, like the full-width layout around it. */}
+      <div className={cn("grid gap-4 lg:items-start lg:gap-5", aside ? "lg:grid-cols-[minmax(0,1fr)_340px]" : "w-full")}>
         {/* Form first in the DOM so desktop focus and reading order match the columns. */}
         <div className="min-w-0 rounded-lg border border-border bg-white p-3.5 sm:p-5">{children}</div>
         {aside ? (

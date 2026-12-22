@@ -28,7 +28,7 @@ export default async function ForumNewPage({
   if ("url" in started) redirect(started.url);
   const missingKey = /signing key is not configured/i.test(started.error);
   return (
-    <div className="mx-auto max-w-xl rounded-lg border border-border bg-white p-4 sm:p-5">
+    <div className="w-full rounded-lg border border-border bg-white p-4 sm:p-5">
       <p className="type-micro text-brand">Vantage Forums</p>
       <h1 className="type-card mt-2 text-foreground sm:text-xl">Cannot start this discussion yet</h1>
       <p className="mt-2 text-sm leading-6 text-text-secondary">

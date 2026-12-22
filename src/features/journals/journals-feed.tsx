@@ -522,7 +522,7 @@ export function JournalsFeedView({
             ? `${count(journals.length, "journal", "journals")} ${journals.length === 1 ? "matches" : "match"}`
             : `${count(journals.length, "journal", "journals")}, most recently updated first`}
         </p>
-        <ul aria-label="Site journals" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+        <ul aria-label="Site journals" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-4">
           {cards.map(({ journal, photos }) => (
             <li key={journal.id} className="min-w-0">
               <JournalCard journal={journal} photos={photos} withMedia={withMedia} onPhotoBroken={markBroken} />

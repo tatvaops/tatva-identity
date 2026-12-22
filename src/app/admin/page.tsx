@@ -10,6 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { requireOperatorPage } from "@/lib/admin/access";
 import { discussHandoffConfigured } from "@/lib/domain/forum-env";
+import { TatvaOpsAd } from "@/features/marketing/tatvaops-ad";
+import { currentTatvaOpsAppOrigin } from "@/lib/tatva-ops/stack";
 
 export const metadata: Metadata = { title: "Operations overview" };
 
@@ -47,6 +49,9 @@ export default async function AdminOverviewPage() {
           before relying on them.
         </p>
       ) : null}
+      <div className="mb-6">
+        <TatvaOpsAd placement="admin" variant="panel" opsOrigin={currentTatvaOpsAppOrigin()} />
+      </div>
       <AdminHealthStrip chips={health} />
       <AdminNextSteps queues={queues} />
       <section className="mb-6" aria-labelledby="verification-preview">

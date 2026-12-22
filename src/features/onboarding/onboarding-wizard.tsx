@@ -458,7 +458,7 @@ export function OnboardingWizard({
   const previewCount = previewProgress(previewChecklist(previewData));
 
   return (
-    <div className={showPreview ? "mx-auto max-w-5xl" : "mx-auto max-w-xl"}>
+    <div className="w-full">
       <div
         className={
           showPreview ? "lg:grid lg:grid-cols-[minmax(0,1fr)_19.5rem] lg:items-start lg:gap-10 xl:gap-14" : undefined

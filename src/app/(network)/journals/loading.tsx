@@ -26,7 +26,7 @@ export default function Loading() {
         </div>
       </div>
       <SkeletonPulse className="mb-3 h-3.5 w-56" />
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3" aria-hidden>
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3 2xl:grid-cols-4" aria-hidden>
         {CARDS.map((key) => (
           <div key={key} className="overflow-hidden rounded-xl border border-border bg-white">
             <div className="p-3.5 sm:p-4">

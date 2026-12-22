@@ -22,7 +22,7 @@ export default async function ForumGoPage({
   if (existing) redirect(existing);
   const session = await getAuthContext();
   return (
-    <div className="mx-auto max-w-xl overflow-hidden rounded-lg border border-border bg-white">
+    <div className="w-full overflow-hidden rounded-lg border border-border bg-white">
       <div className="flex items-center gap-3 border-b border-border px-3.5 py-3.5 sm:px-5 sm:py-4">
         <InitialsAvatar
           initials={orgInitials(target.brand.name)}

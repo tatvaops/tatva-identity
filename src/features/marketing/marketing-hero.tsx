@@ -28,7 +28,7 @@ export function MarketingHeroSection({
     <section aria-labelledby={labelledBy} className={cn("border-b border-border/70", stage && "marketing-hero")}>
       <div
         className={cn(
-          "page-wrap grid px-4 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-12 lg:pb-16 lg:pt-14",
+          "page-wrap grid px-4 sm:px-6 lg:px-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-12 lg:pb-16 lg:pt-14",
           stage ? "gap-7 pb-10 pt-6 sm:gap-9 sm:pb-12 sm:pt-10" : "gap-8 pb-9 pt-8 sm:pb-12 sm:pt-11",
         )}
       >

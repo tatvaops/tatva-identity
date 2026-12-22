@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  WHATSAPP_SIGNIN_FLAG,
   chooseSignInChannel,
   forwardedFromElsewhere,
   localCodePhoneAllowed,
   localCodePhones,
   localCodesOptedIn,
+  whatsappSignInEnabled,
   whatsappSwitchOverrideNote,
 } from "@/lib/auth/whatsapp-switch";
+import { FEATURE_REGISTRY } from "@/lib/features/registry";
+import { featureEnabled, resolveFeatureFlags } from "@/lib/features/resolve";
 
 const localDev = { whatsappSwitch: false, visionConfigured: true, nodeEnv: "development", localOptIn: true, forwarded: false };
 
@@ -15,6 +19,25 @@ function headerBag(values: Record<string, string>) {
   const lower = Object.fromEntries(Object.entries(values).map(([key, value]) => [key.toLowerCase(), value]));
   return { get: (name: string) => lower[name.toLowerCase()] ?? null };
 }
+
+describe("WhatsApp sign-in switch", () => {
+  it("is on by default, so sign-in works until an operator pauses it", () => {
+    const entry = FEATURE_REGISTRY.find((feature) => feature.key === WHATSAPP_SIGNIN_FLAG);
+    assert.equal(entry?.defaultEnabled, true);
+    assert.ok(entry?.sensitive, "the console asks before changing it and an area's All on / All off leaves it alone");
+    assert.equal(featureEnabled(resolveFeatureFlags([], FEATURE_REGISTRY), WHATSAPP_SIGNIN_FLAG), true);
+    assert.equal(
+      featureEnabled(resolveFeatureFlags([{ key: WHATSAPP_SIGNIN_FLAG, enabled: false }], FEATURE_REGISTRY), WHATSAPP_SIGNIN_FLAG),
+      false,
+    );
+  });
+
+  it("lets the environment force it either way without reading the stored switch", async () => {
+    assert.equal(await whatsappSignInEnabled({ IDENTITI_WHATSAPP_SIGNIN: "off" }), false);
+    assert.equal(await whatsappSignInEnabled({ IDENTITI_WHATSAPP_SIGNIN: " OFF " }), false);
+    assert.equal(await whatsappSignInEnabled({ IDENTITI_WHATSAPP_SIGNIN: "on" }), true);
+  });
+});
 
 describe("sign-in channel", () => {
   it("uses WhatsApp only when the switch is on and Tatva Vision is configured", () => {

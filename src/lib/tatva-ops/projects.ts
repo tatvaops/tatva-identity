@@ -7,12 +7,21 @@ import {
   tatvaUserProjectsFullPath,
   tatvaUserProjectsGridPath,
 } from "@/lib/tatva-ops/paths";
-import { resolveTatvaApiBaseUrl, tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
+import { TATVA_DEV_API_ORIGIN, TATVA_PROD_API_ORIGIN, resolveTatvaApiBaseUrl, tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
 
 /**
  * Project and PM-user reads use the WhatsApp OTP access token as Bearer.
  * Never send a token minted by another stack (check issuer before calling).
  */
+/** The host an issuer names: the hostname of a URL or a bare host, else the value itself. */
+function issuerHost(iss: string): string {
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//.test(iss) ? iss : `https://${iss}`).hostname.toLowerCase();
+  } catch {
+    return iss;
+  }
+}
+
 export function assertSameStackToken(accessToken: string, env: Record<string, string | undefined> = process.env): boolean {
   const expected = tatvaIdentityIssuer(env);
   try {
@@ -21,13 +30,14 @@ export function assertSameStackToken(accessToken: string, env: Record<string, st
     const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")) as { iss?: unknown };
     if (typeof payload.iss !== "string" || !payload.iss.trim()) return true;
     const iss = payload.iss.trim().toLowerCase();
-    // iss may be a hostname or a logical name; reject when it clearly names the other host
-    const other =
-      expected.includes("opsapi") && !expected.includes("devopsapi")
-        ? "devopsapi.withtatva.ai"
-        : "opsapi.withtatva.ai";
-    if (iss.includes(other)) return false;
-    return true;
+    // iss may be a URL, a hostname or a logical name. Refuse it only when its host is the other
+    // stack's API host (or a subdomain of it). A substring test is not enough:
+    // "devopsapi.withtatva.ai" contains "opsapi.withtatva.ai", so it refused Dev's own tokens on Dev.
+    const devHost = new URL(TATVA_DEV_API_ORIGIN).hostname;
+    const prodHost = new URL(TATVA_PROD_API_ORIGIN).hostname;
+    const other = expected === devHost ? prodHost : devHost;
+    const host = issuerHost(iss);
+    return host !== other && !host.endsWith(`.${other}`);
   } catch {
     return true;
   }

@@ -112,6 +112,11 @@ export function tatvaAppOrigin(stack: TatvaStack): string {
   return stack === "prod" ? TATVA_PROD_APP_ORIGIN : TATVA_DEV_APP_ORIGIN;
 }
 
+/** TatvaOps web origin for links on this deployment. */
+export function currentTatvaOpsAppOrigin(env: Env = process.env): string {
+  return tatvaAppOrigin(resolveTatvaStack(env));
+}
+
 /** Names (never values) of TatvaOps URL vars that point at a different host than `origin`. */
 export function ignoredTatvaUrlVariables(env: Env, origin: string): string[] {
   const expected = hostOf(origin);

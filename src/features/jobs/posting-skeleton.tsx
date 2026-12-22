@@ -3,7 +3,7 @@ import { SkeletonPulse } from "@/components/states/skeletons";
 /** Loading state for the job and gig create / edit pages: header, form and side panel. */
 export function PostingFormSkeleton({ label }: Readonly<{ label: string }>) {
   return (
-    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-5" aria-busy="true" aria-label={label}>
+    <div className="w-full space-y-4 sm:space-y-5" aria-busy="true" aria-label={label}>
       <div className="space-y-2">
         <SkeletonPulse className="h-3 w-20" />
         <SkeletonPulse className="h-8 w-48 sm:h-9" />

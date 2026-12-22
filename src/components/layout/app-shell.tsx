@@ -6,7 +6,11 @@
  * With discovery-member-nav on (the default) it is the member shell in chrome-shell.tsx: a
  * member app (Home, Work, Inbox, Network, Me), a visitor site (Discover, People, Work, Sign in)
  * and one chrome mode per route (site, app, focus, immersive; see shell-nav.ts).
- * Switched off, it is the previous shell below, unchanged.
+ * Switched off, it is the previous shell below.
+ *
+ * Both run the full width of the window. Both carry the Tatva apps button in the header and the
+ * Tatva apps links (footer, phone menu) while discovery-tatva-apps-launcher is on, and the
+ * TatvaOps ad the server passes, after the page, while discovery-tatvaops-ads is on.
  */
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,7 +33,8 @@ import { useDictionary } from "@/components/providers/locale-provider";
 import { Wordmark } from "@/components/brand/identiti-mark";
 import { ChromeShell } from "@/components/layout/chrome-shell";
 import { SkipLink } from "@/components/layout/page-nav";
-import { MEMBER_NAV_FEATURE, SINGLE_BOARD_FEATURE } from "@/components/layout/shell-nav";
+import { MEMBER_NAV_FEATURE, SINGLE_BOARD_FEATURE, TATVAOPS_ADS_FEATURE, showsShellAd } from "@/components/layout/shell-nav";
+import { TatvaAppsLauncher, TatvaOpsOriginProvider, useTatvaAppLinks } from "@/components/layout/tatva-ecosystem-launcher";
 import { CommandPalette } from "@/features/command/command-palette";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { signOut } from "@/lib/actions/network";
@@ -64,7 +69,7 @@ function notificationsLabel(label: string, unread: number) {
   return unread > 0 ? `${label}, ${unread} unread` : label;
 }
 
-/** The previous header (discovery-member-nav off). `launcher` is an optional Tatva apps button. */
+/** The previous header (discovery-member-nav off). `launcher` is the Tatva apps button. */
 export function GlobalHeader({ launcher }: Readonly<{ launcher?: ReactNode }> = {}) {
   const pathname = usePathname();
   const router = useRouter();
@@ -100,8 +105,8 @@ export function GlobalHeader({ launcher }: Readonly<{ launcher?: ReactNode }> = 
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-md supports-[backdrop-filter]:bg-white/80 max-lg:[html[data-immersive=chat]_&]:hidden">
-      <div className="page-wrap">
-        <div className="flex h-14 min-w-0 items-center gap-2.5 px-4 sm:gap-4 md:px-6">
+      <div className="w-full">
+        <div className="flex h-14 min-w-0 items-center gap-2.5 px-4 sm:gap-4 md:px-6 lg:px-8">
           <Wordmark />
           <nav className="hidden min-w-0 flex-1 items-center xl:flex" aria-label="Primary">
             {primary.map((item) => {
@@ -298,6 +303,8 @@ export function GlobalHeader({ launcher }: Readonly<{ launcher?: ReactNode }> = 
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { unreadMessageCount } = useSession();
+  // Empty while the Tatva apps launcher switch is off; Ops follows this deployment's stack.
+  const tatvaApps = useTatvaAppLinks();
   const items = [
     { href: "/", label: "Discover", icon: Compass, match: (path: string) => path === "/" },
     {
@@ -391,6 +398,21 @@ export function MobileBottomNav() {
               <DropdownMenuItem asChild>
                 <Link href="/settings">Settings</Link>
               </DropdownMenuItem>
+              {tatvaApps.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Tatva apps</DropdownMenuLabel>
+                  {tatvaApps.map((app) => (
+                    <DropdownMenuItem key={app.id} asChild>
+                      <a href={app.href} target="_blank" rel="noopener noreferrer">
+                        {app.name}
+                        {app.soon ? " · Soon" : ""}
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                    </DropdownMenuItem>
+                  ))}
+                </>
+              ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
         </li>
@@ -413,14 +435,18 @@ const FOOTER_LINKS: [string, string][] = [
   ["/forums", "Brand forum"],
 ];
 
+const FOOTER_LINK =
+  "inline-flex min-h-11 min-w-11 items-center text-[13px] font-medium text-text-secondary transition-colors duration-150 hover:text-foreground sm:min-h-0 sm:min-w-0";
+
 function SiteFooter() {
   const hirePages = useFeature(SURFACE_FLAGS.hirePages);
+  const tatvaApps = useTatvaAppLinks();
   const links: [string, string][] = hirePages
     ? [...FOOTER_LINKS.slice(0, 2), ["/hire", "Hire by trade"], ...FOOTER_LINKS.slice(2)]
     : FOOTER_LINKS;
   return (
     <footer className="mt-6 border-t border-border bg-white sm:mt-10 max-lg:[html[data-immersive=chat]_&]:hidden">
-      <div className="page-wrap flex flex-col gap-4 px-4 py-6 sm:flex-row sm:items-end sm:justify-between md:px-6 sm:py-8">
+      <div className="flex w-full flex-col gap-4 px-4 py-6 sm:flex-row sm:items-end sm:justify-between md:px-6 sm:py-8 lg:px-8">
         <div>
           <p className="font-display text-lg tracking-[-0.02em] text-foreground">Tatva IDENTITI</p>
           <p className="mt-1 max-w-sm text-[13px] leading-5 text-muted-foreground">
@@ -429,16 +455,26 @@ function SiteFooter() {
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-0 sm:gap-y-2">
           {links.map(([href, label]) => (
-            <Link
-              key={href}
-              href={href}
-              className="inline-flex min-h-11 min-w-11 items-center text-[13px] font-medium text-text-secondary transition-colors duration-150 hover:text-foreground sm:min-h-0 sm:min-w-0"
-            >
+            <Link key={href} href={href} className={FOOTER_LINK}>
               {label}
             </Link>
           ))}
         </nav>
       </div>
+      {tatvaApps.length > 0 ? (
+        <nav
+          aria-label="Tatva apps"
+          className="flex w-full flex-wrap gap-x-5 gap-y-0 border-t border-border px-4 py-3 sm:gap-y-2 md:px-6 sm:py-4 lg:px-8"
+        >
+          {tatvaApps.map((app) => (
+            <a key={app.id} href={app.href} target="_blank" rel="noopener noreferrer" className={cn(FOOTER_LINK, "gap-1.5")}>
+              {app.name}
+              {app.soon ? <span className="text-xs font-normal text-muted-foreground">Soon</span> : null}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          ))}
+        </nav>
+      ) : null}
     </footer>
   );
 }
@@ -447,7 +483,8 @@ export function AppShell({
   children,
   bleed = false,
   notice,
-  launcher,
+  opsOrigin,
+  ad,
 }: Readonly<{
   children: ReactNode;
   /** Full-bleed content (the home page): no page padding and no footer. */
@@ -457,25 +494,40 @@ export function AppShell({
    * shell shows it above the page on the member's own pages only; the previous shell ignores it.
    */
   notice?: ReactNode;
-  /** Slot for a Tatva apps launcher button, first on the right of the header. */
-  launcher?: ReactNode;
+  /**
+   * This deployment's TatvaOps web origin: currentTatvaOpsAppOrigin() on the server. The Tatva
+   * apps button and links need it; without it they are left out rather than linking a default
+   * stack.
+   */
+  opsOrigin?: string;
+  /** A TatvaOps ad from the server, after the page while the ads switch is on (see showsShellAd). */
+  ad?: ReactNode;
 }>) {
+  const pathname = usePathname();
   const memberNav = useFeature(MEMBER_NAV_FEATURE);
-  if (memberNav) {
-    return (
-      <ChromeShell bleed={bleed} notice={notice} launcher={launcher}>
-        {children}
-      </ChromeShell>
-    );
-  }
+  const adsOn = useFeature(TATVAOPS_ADS_FEATURE);
+  // First on the right of the header. It renders nothing while its switch is off.
+  const launcher = opsOrigin ? <TatvaAppsLauncher opsOrigin={opsOrigin} /> : null;
+  // A sibling after the page (never a wrapper around it), so the page keeps its place in the tree.
+  const adSlot = ad && adsOn && showsShellAd(pathname) ? <div className={cn(!bleed && "mt-8")}>{ad}</div> : null;
   return (
-    <LegacyShell bleed={bleed} launcher={launcher}>
-      {children}
-    </LegacyShell>
+    <TatvaOpsOriginProvider value={opsOrigin}>
+      {memberNav ? (
+        <ChromeShell bleed={bleed} notice={notice} launcher={launcher}>
+          {children}
+          {adSlot}
+        </ChromeShell>
+      ) : (
+        <LegacyShell bleed={bleed} launcher={launcher}>
+          {children}
+          {adSlot}
+        </LegacyShell>
+      )}
+    </TatvaOpsOriginProvider>
   );
 }
 
-/** The shell as it was before discovery-member-nav. */
+/** The shell as it was before discovery-member-nav, now full width. */
 function LegacyShell({
   children,
   bleed,
@@ -504,7 +556,7 @@ function LegacyShell({
         className={cn(
           "min-w-0 flex-[1_0_auto] focus:outline-none",
           enterAnimation && "motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200",
-          bleed ? "w-full" : "page-wrap px-4 py-5 sm:py-6 md:px-6 md:py-8",
+          bleed ? "w-full" : "w-full px-4 py-5 sm:py-6 md:px-6 md:py-8 lg:px-8",
         )}
       >
         {children}

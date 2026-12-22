@@ -19,8 +19,8 @@ export function PeopleDirectorySkeleton({ tall = false }: Readonly<{ tall?: bool
         <SkeletonPulse className="hidden h-11 flex-1 rounded-lg md:block" />
         <SkeletonPulse className="h-11 w-24 rounded-lg md:w-20" />
       </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, index) => (
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({ length: 12 }).map((_, index) => (
           <div key={index} className="overflow-hidden rounded-xl border border-border bg-white">
             <div className="flex gap-3 p-4">
               <SkeletonPulse className="size-14 shrink-0 rounded-full" />

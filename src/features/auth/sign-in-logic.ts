@@ -83,6 +83,7 @@ export function verifyOtpErrorKey(status: number, code?: string | null): SignInE
   if (status === 503 && code === SIGN_IN_PAUSED_CODE) return "paused";
   if (status === 403 && code === LOCAL_PHONE_NOT_LISTED_CODE) return "localPhoneNotListed";
   if (status === 400) return "invalidCode";
+  if (status === 409) return "identityConflict";
   if (status === 401 || status === 403 || status === 410) return "wrongOrExpired";
   if (status === 429) return "tooManyAttempts";
   return "verifyFailed";

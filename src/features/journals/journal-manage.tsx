@@ -463,7 +463,10 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
   const confirmCopy = peopleConfirmCopy(target);
 
   return (
-    <section aria-labelledby="journal-people" className="rounded-xl border border-border bg-white px-4 py-3 sm:px-5 sm:py-3.5">
+    <section
+      aria-labelledby="journal-people"
+      className="rounded-2xl border border-border bg-white px-4 py-3 shadow-[var(--shadow-card)] sm:px-5 sm:py-3.5"
+    >
       <h2 id="journal-people" className="type-micro">
         People on this journal
       </h2>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
@@ -30,32 +30,37 @@ function shortcutLabel() {
     : "Ctrl K";
 }
 
+function subscribeShortcut() {
+  return () => undefined;
+}
+
 export function AdminJumpPalette({ choices }: Readonly<{ choices: AdminJumpChoices }>) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [shortcut, setShortcut] = useState("Ctrl K");
+  const shortcut = useSyncExternalStore(subscribeShortcut, shortcutLabel, () => "Ctrl K");
 
   const baseItems = useMemo(() => buildAdminJumpBaseItems(), []);
   const recordItems = useMemo(() => buildAdminJumpRecordItems(choices), [choices]);
 
   useEffect(() => {
-    setShortcut(shortcutLabel());
-  }, []);
-
-  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey)) return;
       event.preventDefault();
-      setOpen((value) => !value);
+      setOpen((value) => {
+        const next = !value;
+        if (!next) setQuery("");
+        return next;
+      });
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  useEffect(() => {
-    if (!open) setQuery("");
-  }, [open]);
+  const setPaletteOpen = (next: boolean) => {
+    setOpen(next);
+    if (!next) setQuery("");
+  };
 
   const groups = useMemo(() => {
     const matched = filterAdminJumpItems([...baseItems, ...recordItems], query);
@@ -75,7 +80,7 @@ export function AdminJumpPalette({ choices }: Readonly<{ choices: AdminJumpChoic
   }, [baseItems, recordItems, query]);
 
   const go = (href: string) => {
-    setOpen(false);
+    setPaletteOpen(false);
     router.push(href);
     const hash = href.includes("#") ? href.slice(href.indexOf("#") + 1) : "";
     if (!hash || typeof document === "undefined") return;
@@ -91,7 +96,7 @@ export function AdminJumpPalette({ choices }: Readonly<{ choices: AdminJumpChoic
         variant="outline"
         size="sm"
         className="hidden gap-2 text-muted-foreground sm:inline-flex"
-        onClick={() => setOpen(true)}
+        onClick={() => setPaletteOpen(true)}
         aria-keyshortcuts="Control+K Meta+K"
       >
         <Search className="size-3.5" aria-hidden />
@@ -105,14 +110,14 @@ export function AdminJumpPalette({ choices }: Readonly<{ choices: AdminJumpChoic
         variant="outline"
         size="sm"
         className="sm:hidden"
-        onClick={() => setOpen(true)}
+        onClick={() => setPaletteOpen(true)}
         aria-label="Jump to a section or record"
       >
         <Search className="size-3.5" aria-hidden />
       </Button>
       <Command.Dialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={setPaletteOpen}
         label="Jump in operations"
         shouldFilter={false}
         loop

@@ -87,6 +87,7 @@ describe("OTP error keys", () => {
     assert.equal(verifyOtpErrorKey(401), "wrongOrExpired");
     assert.equal(verifyOtpErrorKey(403, "local_phone_not_listed"), "localPhoneNotListed");
     assert.equal(verifyOtpErrorKey(403), "wrongOrExpired");
+    assert.equal(verifyOtpErrorKey(409), "identityConflict");
     assert.equal(verifyOtpErrorKey(429), "tooManyAttempts");
     assert.equal(verifyOtpErrorKey(500), "verifyFailed");
     assert.equal(verifyOtpErrorKey(503), "verifyFailed");

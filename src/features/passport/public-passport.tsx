@@ -408,7 +408,7 @@ export async function PublicPassportView({
   }
 
   return (
-    <div id="passport-top" className="mx-auto max-w-3xl scroll-mt-24 space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
+    <div id="passport-top" className="w-full scroll-mt-24 space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
       {header}
 
       {isOwner && notOnPage.length > 0 ? (

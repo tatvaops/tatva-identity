@@ -22,13 +22,13 @@ export default async function NewCompanyPage() {
     <Feature
       flag="company-live-preview"
       fallback={
-        <div className="mx-auto max-w-3xl space-y-4 sm:space-y-5">
+        <div className="w-full space-y-4 sm:space-y-5">
           {header}
           <OrganisationForm />
         </div>
       }
     >
-      <div className="mx-auto max-w-5xl space-y-4 sm:space-y-5">
+      <div className="w-full space-y-4 sm:space-y-5">
         {header}
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
           <div id="company-create-form" className="order-2 min-w-0 lg:order-1 [&>div]:max-w-none">

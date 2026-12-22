@@ -224,7 +224,7 @@ export function CompanyCard({ org }: { org: Organisation; following?: boolean })
   );
 }
 
-/** Editorial careers listing row — divider-led. */
+/** Careers listing card: the organisation's monogram, the role and its facts, and a View role action. */
 export function CareerJobRow({
   job,
   organisationName,
@@ -243,8 +243,10 @@ export function CareerJobRow({
   return (
     <Link
       href={`${hrefBase}/${job.id}`}
-      className="group grid gap-2 border-b border-border py-3 motion-safe:transition-colors hover:bg-surface-muted/40 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-5 sm:py-4"
+      className="group grid gap-3 rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] hover:border-brand/25 hover:shadow-[var(--shadow-md)] sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-start sm:gap-4 sm:p-5"
     >
+      {/* The shared OrgMonogram, so an organisation reads the same on every page. */}
+      <OrgMonogram name={organisationName} size={48} />
       <div className="min-w-0">
         <p className={ORG_LINE}>{organisationName ?? "Organisation"}</p>
         <p className="mt-0.5 break-words text-base font-semibold tracking-[-0.015em] text-foreground transition-colors group-hover:text-brand sm:text-[17px]">
@@ -278,7 +280,7 @@ export function CareerJobRow({
           <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
         </span>
         <p className="type-meta">Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}</p>
-        <span className="inline-flex items-center gap-1 text-sm font-medium text-brand opacity-0 transition-opacity group-hover:opacity-100 sm:opacity-100">
+        <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-sm font-medium text-white">
           View role
           <ChevronRight className="size-3.5" aria-hidden />
         </span>

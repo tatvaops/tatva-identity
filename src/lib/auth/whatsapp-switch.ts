@@ -4,12 +4,12 @@ import { normalizeIndianMobile } from "@/lib/auth/phone";
 import { visionOtpEnabled } from "@/lib/auth/tatva-vision";
 
 /**
- * WhatsApp sign-in is switched off by default (see docs/whatsapp-sign-in.md).
- * To bring it back, use any one of:
- *   1. /admin/features → "WhatsApp sign-in codes" → on
- *   2. IDENTITI_WHATSAPP_SIGNIN=on in the environment (wins over the switch; "off" forces it off)
- *   3. insert into public.platform_feature_flags (key, enabled) values ('settings-signin-whatsapp', true)
- *      on conflict (key) do update set enabled = true;
+ * WhatsApp sign-in is on by default (see docs/whatsapp-sign-in.md). To pause
+ * it, or turn it back on, use any one of:
+ *   1. /admin/features → "WhatsApp sign-in codes" → off (or on)
+ *   2. IDENTITI_WHATSAPP_SIGNIN=off in the environment (wins over the switch; "on" forces it on)
+ *   3. select public.console_set_feature_flags(array['settings-signin-whatsapp'], false, null, '{"scope":"sql"}'::jsonb);
+ *      (true to turn it back on; writes the switch and its audit row together)
  * Tatva Vision must also be configured (TATVA_VISION_OTP_ENABLED not "false").
  *
  * While it is off, a developer can still sign in on their own machine with

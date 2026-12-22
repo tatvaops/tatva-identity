@@ -48,6 +48,11 @@ describe("ADMIN-FLAGS-1: settings reports whether WhatsApp codes really go out",
     assert.doesNotMatch(settingsPage, /label="OTP enabled"/);
     assert.match(settingsPage, /label="Tatva Vision configured"\s+ok=\{vision\.enabled\}/);
   });
+
+  it("describes the switch as on by default, so 'Paused' always means an operator or the environment paused it", () => {
+    assert.doesNotMatch(settingsPage, /off by default/i);
+    assert.match(settingsPage, /on by default/);
+  });
 });
 
 describe("ADMIN-FLAGS-2: the edit-person form is never reset after a save", () => {

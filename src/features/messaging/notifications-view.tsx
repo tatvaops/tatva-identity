@@ -129,7 +129,7 @@ export function NotificationsView({ items }: Readonly<{ items: NotificationRow[]
   );
 
   return (
-    <div className="min-w-0">
+    <div className="w-full min-w-0">
       <div
         className="-mx-4 mb-3 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
         role="group"

@@ -51,6 +51,7 @@ Apply these after the September migrations, in filename order. Database tests (`
 | `20261207090000_trust_and_listings.sql` | Contributors cannot write other people's projects. Project–organisation links need the other side to confirm. Review labels come from evidence; one review per organisation. Recruiters cannot edit the organisation; the last owner cannot be removed. Operators can take down jobs and gigs. **Demonstration listings refuse real applications** |
 | `20261207091000_social_and_journals.sql` | Blocks apply in both directions. Viewer and searcher identities stay private (aggregate counts only). Hidden profiles and organisations hide their child records. Recommendations can be edited and removed. Journal contributor invitations, owner editing, and operator-only journal fields are pinned |
 | `20261207120000_identiti_signup_scope.sql` | `profiles` rows are created only for IDENTITI accounts, so other apps on a shared Supabase project are left alone |
+| `20261222150000_tatva_pm_identity.sql` | **Applied status not recorded: confirm with the owner before relying on the number-to-TatvaOps-id binding.** TatvaOps WhatsApp identity and encrypted token store. `tatva_pm_identities` records, per profile, the TatvaOps PM user id and the API host that issued it, so Dev and production ids never mix; sign-in refuses a number already bound to a different PM id. `tatva_ops_token_store` keeps TatvaOps access and refresh tokens, encrypted with `TATVA_TOKEN_ENCRYPTION_KEY`. RLS on; anon and authenticated cannot read either table (service role only). Until it is applied, sign-in still works but records neither. Safe to re-run |
 | `20261222170000_crew_invites.sql` | **Not applied yet: needs the owner's approval.** Crew join links (`organisation_invites`; only a sha256 hash of each link's secret is stored), a team roster, and `professional_experiences.confirmed_at`. Members can no longer mark their own role `organisation_verified`; only the organisation named on the role can confirm it, through `crew_confirm_role`, once the business has a checked GST or KYC record. Leaving a team ends the open role there. **One-time cleanup:** `organisation_verified` labels that no organisation gave go back to `self_declared` (seeded demonstration rows are untouched). Safe to re-run |
 | `20261222200000_work_confirmations.sql` | **Not applied yet: needs the owner's approval.** Work confirmations by link (`work_confirmations`). Only a sha256 hash of each link token is stored. Answers go through `answer_work_confirmation` only. Editing a confirmed role or photo lapses its confirmation, and a block between the two people hides it. Safe to re-run |
 | `20261223090000_opening_alerts.sql` | **Not applied yet: needs the owner's approval.** Job and gig alerts (`opening_alerts`, `opening_alert_deliveries`), owner-only RLS, no anon grant. A trigger on new `job_posts`/`gig_posts` sends `opening_alert` notifications: 5 a day per member then one summary; 3 alerting openings a day per organisation without a checked KYC or GST record, 20 once one is checked; none from such an organisation in its first day. `notify_profile` is unchanged, so members cannot send this kind. Publishing never fails because of alerts. Safe to re-run |
@@ -311,7 +312,9 @@ select public.seed_identiti_media_connect();
 
 ### 4.4 Local sign-in without WhatsApp
 
-Set `TATVA_VISION_OTP_ENABLED=false`. In development the send-OTP API returns `dev_otp` in the JSON response and the sign-in form shows it. In production this mode requires `OTP_HMAC_SECRET` or `REDIS_URL`.
+Set `TATVA_VISION_OTP_ENABLED=false`. In development the send-OTP API returns `dev_otp` in the JSON response and the sign-in form shows it. Production builds and Vercel runtimes never issue on-screen codes: there, mobile sign-in is paused instead (`503`, `code: "signin_paused"`).
+
+On-screen codes also need `IDENTITI_LOCAL_OTP=on` and your own number in `IDENTITI_LOCAL_OTP_PHONES` in `.env.local`, on a development server reached from the same machine (`npm run dev` binds to `127.0.0.1`). See section 5.3 and [`docs/whatsapp-sign-in.md`](docs/whatsapp-sign-in.md), which also covers the operator switch for WhatsApp sign-in (`settings-signin-whatsapp`, on by default).
 
 ### 4.5 Scripts
 
@@ -352,12 +355,14 @@ Copy `.env.example` → `.env.local`. **Never commit `.env.local`** (it is git-i
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Admin console, OTP user create, storage as operator, forum links. Also fallback HMAC secret for local OTP. Never `NEXT_PUBLIC_` |
 | `TATVA_STACK` | server | Optional kill switch. `dev` forces devopsapi even on production Identiti. Cannot force opsapi from a non-prod deployment |
 | `TATVA_USERS_API_BASE_URL` | server | **Ignored for host selection** (Drawn2 rule). Host is `devopsapi.withtatva.ai` unless production Supabase (`ridivwybxpmryutaublg`) + `NODE_ENV`/`VERCEL_ENV=production` and `TATVA_STACK` is not `dev`, then `opsapi.withtatva.ai`. Both hosts are in CSP `connect-src` |
-| `TATVA_SERVICE_TOKEN` | server | TatvaOps service token, sent as `Bearer`: vendor list and vendor detail |
-| `TATVA_VENDOR_API_KEY` | server | Vendor-service key, sent as `x-api-key` only: vendor address. Never falls back to another credential |
+| `TATVA_SERVICE_TOKEN` | server | Vendor list, vendor detail, and service catalog (`Authorization: Bearer`) |
+| `TATVA_VENDOR_API_KEY` | server | Vendor address and vendor image delete (`x-api-key`, never Bearer) |
+| `TATVA_PM_USERS_API_KEY` | server | Signed-in user's own address (`x-api-key`, never Bearer) |
 | `TATVA_MEDIA_HOSTS` | server | Extra public hosts TatvaOps pictures may come from. Production accepts none until its CloudFront host is confirmed |
-| `TATVA_PM_USERS_API_KEY` | server | Optional users-service key for address fallbacks (`x-api-key`, never Bearer) |
-| `TATVA_VISION_OTP_ENABLED` | server | Anything but `false` ⇒ use TatvaOps Users API. `false` ⇒ local OTP codes |
+| `TATVA_VISION_OTP_ENABLED` | server | Anything but `false` ⇒ WhatsApp codes through the TatvaOps Users API. `false` ⇒ no WhatsApp codes: mobile sign-in is paused, except for on-screen codes on an opted-in development server (section 4.4) |
 | `NEXT_PUBLIC_APP_ORIGIN` | public | This deployment's origin: JWT `return_url`, webhook host, canonical/OpenGraph URLs |
+
+The three TatvaOps credentials (`TATVA_SERVICE_TOKEN`, `TATVA_VENDOR_API_KEY`, `TATVA_PM_USERS_API_KEY`) never stand in for one another, and each belongs to one TatvaOps stack: never set a Dev value on production.
 
 Optional: `SUPABASE_DB_URL` (CLI/local use only; not read by the app).
 
@@ -366,7 +371,11 @@ Optional: `SUPABASE_DB_URL` (CLI/local use only; not read by the app).
 | Variable | Purpose |
 | --- | --- |
 | `REDIS_URL` | Shared state for OTP and rate limits across Vercel instances. Without it, an in-memory `Map` is used (per instance, lost on cold start) |
-| `OTP_HMAC_SECRET` | HMAC key for local OTP hashes. **Required in production if `TATVA_VISION_OTP_ENABLED=false`** and no `REDIS_URL` |
+| `OTP_HMAC_SECRET` | **Server only.** Signs the short-lived proof that a sign-in code was accepted, and keys on-screen codes on a developer machine. Set it in production; development falls back to a dev-only value. Production never issues on-screen codes |
+| `TATVA_TOKEN_ENCRYPTION_KEY` | **Server only.** Encrypts the TatvaOps access and refresh tokens and the short-lived sign-in records the server keeps (AES-256-GCM). Use 32 random bytes as hex or base64. In production, without it, none of these are stored; outside production a development key is derived instead |
+| `IDENTITI_WHATSAPP_SIGNIN` | Overrides the operator switch `settings-signin-whatsapp` (WhatsApp sign-in codes; on by default, and an operator can pause it at `/admin/features`): `on` forces it on, `off` forces it off, unset leaves it to the switch. See [`docs/whatsapp-sign-in.md`](docs/whatsapp-sign-in.md) |
+| `IDENTITI_LOCAL_OTP` | `on` lets a development server show the site's own sign-in codes on screen, to requests from the same machine only, while WhatsApp codes are not in use. No effect in production builds. **Never set it on Vercel or any shared server** |
+| `IDENTITI_LOCAL_OTP_PHONES` | Required with `IDENTITI_LOCAL_OTP`: the only mobile numbers that can get an on-screen code (comma or semicolon separated). Unset or empty refuses every number. List only your own |
 
 ### 5.4 Operations
 
@@ -589,14 +598,17 @@ Request:
 { "phone": "9876543210" }
 ```
 
-`phone` is 10–16 chars; it is normalised by `normalizeIndianMobile()` (accepts `+91…`, `91…`, leading `0`; must match `^[6-9]\d{9}$`).
+`phone` is 10–20 chars; it is normalised by `normalizeIndianMobile()` (accepts `+91…`, `91…`, leading `0`; must match `^[6-9]\d{9}$`).
 
 | Status | Body | When |
 | --- | --- | --- |
-| 200 | `{ "ok": true, "provider": "tatva-vision" \| "local" }` (+ `"dev_otp": "123456"` outside production in local mode) | Sent |
+| 200 | `{ "ok": true, "provider": "tatva-otp" \| "local" }` (+ `"dev_otp": "123456"` only for on-screen codes on an opted-in development server reached at localhost) | Sent |
 | 400 | `{ "error": "Enter a 10-digit Indian mobile number." }` | Bad JSON or number |
-| 429 | `{ "error": "Too many codes requested. Wait a few minutes." }` | > 5 sends / 15 min per phone **or** per IP |
-| 500 | `{ "error": "Could not send the WhatsApp code. Try again in a moment." }` | Provider failure, or local mode unconfigured in production |
+| 403 | `{ "error": "…", "code": "local_phone_not_listed" }` | On-screen codes for a number not in `IDENTITI_LOCAL_OTP_PHONES`. A cross-site request also gets 403, with no `code` |
+| 415 | `{ "error": "Send the request as JSON." }` | Not sent as JSON |
+| 429 | `{ "error": "Too many codes requested. Wait a few minutes.", "code": "OTP_RATE_LIMITED", "retryAfterSeconds": n }` + `Retry-After` | More than 3 sends in 10 minutes or 10 a day per phone, or 20 an hour per IP |
+| 502 | `{ "error": "Could not send the WhatsApp code. Try again in a moment." }` | Provider failure |
+| 503 | `{ "error": "Mobile sign-in is paused on this site.", "code": "signin_paused" }` | WhatsApp sign-in paused (switch, `IDENTITI_WHATSAPP_SIGNIN=off` or `TATVA_VISION_OTP_ENABLED=false`) and no on-screen codes here |
 
 ### 8.2 `POST /api/auth/whatsapp/verify-otp`
 
@@ -606,15 +618,21 @@ Request:
 { "phone": "9876543210", "code": "123456" }
 ```
 
-`code` must match `^\d{6}$`. Rate limit: 10 attempts / 15 min per `phone + IP`.
+`code` must match `^\d{6}$`. The body may carry `continuationToken` instead of `code`. Rate limit: 10 attempts per 15 minutes per phone and 10 per IP (429 with `code: "OTP_RATE_LIMITED"` and `Retry-After`).
 
 | Status | Body | When |
 | --- | --- | --- |
-| 200 | `{ "ok": true, "provider": "…" }` + `Set-Cookie` Supabase session cookies | Verified; session created |
+| 200 | `{ "ok": true, "sessionReady": true, "provider": "tatva-otp" \| "local", … }` + `Set-Cookie` Supabase session cookies | Verified; session created |
+| 200 | `{ "ok": true, "sessionReady": false, "retryable": true, "continuationToken": "…" }` | TatvaOps accepted the code but the session did not start; post the token back to finish without a new code |
 | 400 | `{ "error": "Enter a valid phone number and 6-digit code." }` | Invalid input |
-| 401 | `{ "error": "That code is wrong or expired. Request a new one." }` | Wrong/expired OTP |
+| 401 | `{ "error": "This WhatsApp code was already used or expired. Tap Resend and enter the latest 6 digits." }` (on-screen codes: `"That code is wrong or expired. Request a new one."`) | Wrong or expired code, or a used or expired continuation token |
+| 401 | `{ "error": "TatvaOps did not return a user id for this number.", "code": "pm_identity_required" }` | TatvaOps accepted the code but sent no user id |
+| 403 | as in 8.1 (`local_phone_not_listed`) | On-screen codes for an unlisted number, or a cross-site request |
+| 409 | `{ "error": "This number is already linked to a different account." \| "This number is linked to an account that needs a manual check. Contact support to sign in." }` | The number or TatvaOps user id is bound to another account, or an older account for the number needs a manual check |
+| 415 | as in 8.1 | Not sent as JSON |
 | 429 | `{ "error": "Too many attempts. Wait a few minutes." }` | Rate limited |
 | 500 | `{ "error": "Could not create your profile." \| "Could not start a session." \| "Sign-in is not configured." }` | Session creation failed |
+| 503 | as in 8.1 (`signin_paused`) | Mobile sign-in paused |
 
 See section 10 for the full flow.
 
@@ -862,8 +880,8 @@ Limits are backed by Redis when available; without it they are per-instance only
 
 1. **`/auth/sign-in`** → `SignInForm` collects the phone, calls `POST /api/auth/whatsapp/send-otp`.
 2. **Send** (`lib/auth/phone-otp.ts → sendPhoneOtp`):
-   - `TATVA_VISION_OTP_ENABLED !== "false"` → `visionSendOtp` → `POST {BASE}/users/api/auth/send-otp` with `{ phoneNumber }` (8 s timeout). `BASE` follows the TatvaOps stack (`src/lib/tatva-ops/stack.ts`); retired `/users/api/auth/vision/*` paths 404.
-   - Else **local OTP**: 6-digit `randomInt`, stored as `HMAC-SHA256(secret, "digits:otp")` in KV for **5 minutes**; `dev_otp` returned outside production. In production it refuses unless `OTP_HMAC_SECRET` or `REDIS_URL` is set.
+   - WhatsApp sign-in not paused (`lib/auth/whatsapp-switch.ts`) and `TATVA_VISION_OTP_ENABLED !== "false"` → `visionSendOtp` → `POST {BASE}/users/api/auth/send-otp` with `{ phoneNumber, countryCode: "+91" }` (15 s timeout; tried up to 3 times while TatvaOps answers 502, 503 or 504). `BASE` follows the TatvaOps stack (`src/lib/tatva-ops/stack.ts`); retired `/users/api/auth/vision/*` paths 404.
+   - Else **local OTP**: 6-digit `randomInt`, stored as `HMAC-SHA256(secret, "digits:otp")` in KV for **5 minutes**; `dev_otp` returned outside production. Production and Vercel runtimes never issue local codes.
 3. User enters the 6-digit code → `POST /api/auth/whatsapp/verify-otp`.
 4. **Verify** (`verifyPhoneOtp`):
    - Vision: `POST {BASE}/users/api/auth/verify-otp` with `{ phoneNumber, otp }`. If the response has a token but incomplete profile, `visionFetchMe` tries `/users/api/auth/me`, then `/users/api/users/me`, `/users/api/user/me`. Access/refresh tokens are bound to the stack issuer in httpOnly cookies (never cross-stack).
@@ -1194,9 +1212,9 @@ Occupation: Professional (`white_collar`), Freelancer, Gig / site worker (`blue_
 
 Defined in `src/app/globals.css` (Tailwind v4 `@theme inline` + CSS variables).
 
-- **Palette**: background `#f4f5f8`, foreground/navy `#111a42`, ink `#0b1028` / `#1a2248`, primary/brand `#2437d4`, card white. Semantic tokens: `verify`, `success`, `warning`, `info`, `destructive`, `surface*`, `border-strong`, `text-secondary`. Theme colour meta `#111a42`.
+- **Palette**: cool paper, no peach wash: background `#f4f6f8`, paper and `surface-muted` `#eef1f5`, foreground `#0f172a`, ink `#0b1224` / `#161f36`, primary/brand `#1f35d8`, card white. Semantic tokens: `verify`, `success`, `warning`, `info`, `destructive`, `surface*`, `border-strong`, `text-secondary`. Theme colour meta `#1f35d8`.
 - **Typography**: Inter for UI, Source Serif 4 for display. Utilities `type-display`, `type-page`, `type-section`, `type-card`, `type-meta`, `type-micro` (uppercase eyebrow), `type-lead`.
-- **Layout utilities**: `page-wrap` (max 1480 px), `content-wrap` (max 1120 px), `surface-card/plain/panel`, `ink-wash` and `identiti-grid` (dark brand moments), `media-hover`, `pressable`, `lift`, `hairline`, `skeleton-shimmer`.
+- **Layout utilities**: `page-wrap` and `content-wrap` (full width, no max width: the shell and pages pad with `px-4 sm:px-6 lg:px-8`; long text keeps a readable measure such as `max-w-prose`), `surface-card/plain/panel`, `ink-wash` and `identiti-grid` (dark brand moments), `media-hover`, `pressable`, `lift`, `hairline`, `skeleton-shimmer`.
 - **Radii**: 4 / 6 / 8 / 12 px.
 - **Principles**: proof-led, editorial, restrained borders, labelled verification, honest empty/loading/unavailable states. Visual redesigns must not invent data or move product boundaries.
 
@@ -1525,8 +1543,8 @@ git diff --check
 | `/api/health` returns 503 | App is up; the database probe failed. Latency and `database.error` are in the JSON; no row data |
 | `/api/cron/keepalive` returns 401 | `CRON_SECRET` missing or the `Authorization: Bearer` header does not match |
 | "Supabase is not configured" / `QueryNotice` | `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` missing |
-| Sign-in: "Could not send the WhatsApp code" | TatvaOps unreachable for this stack (`devopsapi` / `opsapi`); try `TATVA_VISION_OTP_ENABLED=false` locally |
-| Sign-in: "Local sign-in codes are not configured" | Local OTP in production without `OTP_HMAC_SECRET` or `REDIS_URL` |
+| Sign-in: "Could not send the WhatsApp code" | TatvaOps unreachable for this stack (`devopsapi` / `opsapi`); for local work, use on-screen codes (section 4.4) |
+| Sign-in: "Mobile sign-in is paused on this site" | WhatsApp sign-in is paused: `settings-signin-whatsapp` off, `IDENTITI_WHATSAPP_SIGNIN=off`, or `TATVA_VISION_OTP_ENABLED=false`. See `docs/whatsapp-sign-in.md` |
 | OTP works locally but fails on Vercel | In-memory KV is per instance — set `REDIS_URL` |
 | Redirect loop to `/onboarding` | Profile name is still "New professional"; complete the wizard |
 | `/admin` shows "operators only" | You are not in `platform_admins` and not listed for bootstrap (`PLATFORM_ADMIN_USER_IDS` / first-operator handle); or `SUPABASE_SERVICE_ROLE_KEY` is missing / for the wrong project |

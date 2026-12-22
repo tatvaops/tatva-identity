@@ -121,7 +121,8 @@ export function ErrorState({
       data-error-state=""
       data-variant={variant}
       className={cn(
-        "mb-4 flex max-w-xl items-start gap-3 rounded-xl border border-border bg-white px-3.5 py-3.5 text-left shadow-[0_1px_2px_rgb(15_23_42/0.04)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 sm:px-4",
+        // Spans the content column, like the rest of the full-width layout; the text keeps its measure.
+        "mb-4 flex w-full items-start gap-3 rounded-xl border border-border bg-white px-4 py-4 text-left shadow-[0_1px_2px_rgb(15_23_42/0.04)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 sm:px-5",
         // Full-page layout: explicit, or auto inside a <main> that has no visible h1 of its own.
         "[&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:mx-auto [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:mb-0 [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:min-h-[max(22rem,calc(100dvh-24.5rem))] [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:max-w-none [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:flex-col [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:items-center [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:justify-center [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:gap-0 [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:rounded-none [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:border-0 [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:bg-transparent [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:px-0 [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:py-8 [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:text-center [&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:shadow-none md:[&:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])]:min-h-[max(24rem,calc(100dvh-18.75rem))]",
         className,
@@ -147,7 +148,7 @@ export function ErrorState({
           },
           heading,
         )}
-        <p className="mt-0.5 text-sm leading-6 text-text-secondary [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:mx-auto [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:mt-3 [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:max-w-md [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:text-[15px] [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:leading-7">
+        <p className="mt-0.5 max-w-2xl text-sm leading-6 text-text-secondary [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:mx-auto [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:mt-3 [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:max-w-md [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:text-[15px] [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:leading-7">
           {publicErrorMessage(message)}
         </p>
         <div className="mt-2.5 flex flex-wrap items-center gap-2 [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:mt-6 [:is([data-variant=page],main:not(:has(h1:not(.sr-only)))_[data-variant=auto])_&]:justify-center">

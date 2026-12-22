@@ -54,7 +54,7 @@ async function ActionableNotifications({ viewerId, searchParams }: Readonly<{ vi
   const total = inbox.data.length;
   const filter = parseNotificationFilter(Array.isArray(params.filter) ? params.filter[0] : params.filter);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-2xl">
+    <div className="w-full min-w-0">
       <header className="mb-3 flex min-w-0 items-end justify-between gap-3 sm:mb-4">
         <div className="min-w-0">
           <h1 className="type-display text-[1.625rem] text-foreground sm:text-[2rem]">Notifications</h1>
@@ -88,7 +88,7 @@ async function PlainNotifications({ viewerId }: Readonly<{ viewerId: string }>) 
   // A failed read is said as one, not drawn as an empty inbox with "0 unread".
   if (items.meta.error) {
     return (
-      <div className="mx-auto w-full min-w-0 max-w-3xl">
+      <div className="w-full min-w-0">
         <UtilityHead
           eyebrow="Notifications"
           title="Your notifications"
@@ -101,7 +101,7 @@ async function PlainNotifications({ viewerId }: Readonly<{ viewerId: string }>) 
   const unread = items.data.filter((item) => !item.readAt).length;
   const total = items.data.length;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl">
+    <div className="w-full min-w-0">
       <UtilityHead
         eyebrow="Notifications"
         title="Your notifications"

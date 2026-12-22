@@ -50,6 +50,7 @@ import {
 } from "@/features/marketing/home-model";
 import { PassportSpecimenCard } from "@/features/marketing/passport-specimen";
 import type { PassportSpecimen } from "@/features/marketing/specimen";
+import { TatvaOpsHomeAd, TatvaOpsHomeMidAd } from "@/features/marketing/tatvaops-ad";
 import { SearchBox } from "@/features/search/search-box";
 import { brandPublicHref, isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
@@ -58,12 +59,21 @@ import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { POST_TYPE_LABEL } from "@/lib/domain/post-types";
 import { flagsFromProfile, headerFlags } from "@/lib/domain/verification";
 import type { IdentitiBrand, IdentitiProject } from "@/lib/data/identiti";
+import { TATVA_APPS_LABEL, visibleTatvaEcosystemApps } from "@/lib/tatva-ops/ecosystem";
 import type { GigPost, JobPost, Organisation, Post, PublicProfile } from "@/lib/types/identity";
 import { cn } from "@/lib/utils";
 
 /* ---------------------------------------------------------------- Tokens */
 
-const WRAP = "page-wrap px-4 py-9 sm:px-6 sm:py-12 lg:py-14";
+/*
+ * Operator switches (src/lib/features/registry), on unless an operator turns them off: the
+ * TatvaOps ads, and the Tatva apps launcher, whose footer list this page carries.
+ */
+const TATVAOPS_ADS_FEATURE = "discovery-tatvaops-ads";
+const TATVA_APPS_FEATURE = "discovery-tatva-apps-launcher";
+
+/** Full-width sections: the same side padding as the header and footer (px-4, sm:px-6, lg:px-8). */
+const WRAP = "page-wrap px-4 py-9 sm:px-6 sm:py-12 lg:px-8 lg:py-14";
 const CARD =
   "rounded-xl border border-border bg-white shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-200 ease-out motion-reduce:transition-none";
 const CARD_HOVER = "hover:border-border-strong hover:shadow-[var(--shadow-md)]";
@@ -305,6 +315,7 @@ export function MarketingHome({
   specimen = null,
   samples = NO_SAMPLES,
   features = HOME_FEATURES_OFF,
+  opsOrigin,
 }: Readonly<{
   serviceBrands: IdentitiBrand[];
   productBrands: IdentitiBrand[];
@@ -327,6 +338,11 @@ export function MarketingHome({
   samples?: HomeSamples;
   /** Operator switches, read on the server. Off: the page as it was. */
   features?: HomeFeatures;
+  /**
+   * This deployment's TatvaOps web origin (currentTatvaOpsAppOrigin on the server), for the ads and
+   * the Tatva apps list. Required, so a production page never falls back to the Dev host.
+   */
+  opsOrigin: string;
 }>) {
   const revamp = features.passportSpecimen;
   const cta = startCta(signedIn, revamp);
@@ -342,6 +358,17 @@ export function MarketingHome({
     <OpportunitySection jobs={jobs} gigs={gigs} samples={samples} counts={counts} down={down} lookups={lookups} />
   );
   const feed = <FeedSection posts={posts} samples={samples.posts} down={down.has("posts")} lookups={lookups} rail={revamp} />;
+  // TatvaOps ads, behind their switch: a billboard under the hero and a panel after the openings.
+  const opsAd = (
+    <ClientFeature flag={TATVAOPS_ADS_FEATURE}>
+      <TatvaOpsHomeAd opsOrigin={opsOrigin} />
+    </ClientFeature>
+  );
+  const opsMidAd = (
+    <ClientFeature flag={TATVAOPS_ADS_FEATURE}>
+      <TatvaOpsHomeMidAd opsOrigin={opsOrigin} />
+    </ClientFeature>
+  );
 
   if (revamp) {
     const hire = hireHref(features.hirePages);
@@ -362,6 +389,7 @@ export function MarketingHome({
             )
           }
         />
+        {opsAd}
         <FindBand counts={counts} />
         {proof}
         <NetworkSection
@@ -375,9 +403,10 @@ export function MarketingHome({
         {/* The specimen shows the three labels; without one, they are explained here instead. */}
         {specimen ? null : <VerificationSection />}
         {opportunity}
+        {opsMidAd}
         {feed}
         <StartSection cta={cta} hire={hire} />
-        <HomeFooter />
+        <HomeFooter opsOrigin={opsOrigin} />
       </div>
     );
   }
@@ -392,6 +421,7 @@ export function MarketingHome({
         stats={stats}
         visual={<HeroRecords project={projects[0] ?? null} person={heroPerson} brand={heroBrand} />}
       />
+      {opsAd}
       <ExploreSection counts={counts} />
       {proof}
       <PeopleSection professionals={professionals} gigWorkers={gigWorkers} counts={counts} down={down} cta={cta} />
@@ -405,9 +435,10 @@ export function MarketingHome({
       <AudiencesSection />
       <VerificationSection />
       {opportunity}
+      {opsMidAd}
       {feed}
       <ClassicStartSection cta={cta} />
-      <HomeFooter />
+      <HomeFooter opsOrigin={opsOrigin} />
     </div>
   );
 }
@@ -478,7 +509,7 @@ function SpecimenHero({
 function FindBand({ counts }: Readonly<{ counts: HomeCounts }>) {
   return (
     <section aria-labelledby="home-find" className="border-b border-border/70 bg-white/60">
-      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-10">
+      <div className="page-wrap px-4 py-7 sm:px-6 sm:py-10 lg:px-8">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-end lg:gap-10">
           <div className="min-w-0">
             <h2 id="home-find" className="type-micro text-brand">
@@ -1839,10 +1870,39 @@ function ClassicFooterNav() {
   );
 }
 
-function HomeFooter() {
+/** The other Tatva apps, as the Tatva apps launcher lists them. Each opens in a new tab. */
+function TatvaAppsFooterNav({ opsOrigin }: Readonly<{ opsOrigin: string }>) {
+  const apps = visibleTatvaEcosystemApps(opsOrigin).filter((app) => app.href);
+  if (apps.length === 0) return null;
+  return (
+    <nav aria-labelledby="home-tatva-apps" className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-6">
+      <h2 id="home-tatva-apps" className="type-micro shrink-0">
+        {TATVA_APPS_LABEL}
+      </h2>
+      <ul className="flex flex-wrap gap-x-5">
+        {apps.map((app) => (
+          <li key={app.id}>
+            <a
+              href={app.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm text-text-secondary underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-none motion-reduce:transition-none sm:min-h-8"
+            >
+              {app.name}
+              {app.soon ? <span className="text-xs text-muted-foreground">Soon</span> : null}
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
+function HomeFooter({ opsOrigin }: Readonly<{ opsOrigin: string }>) {
   return (
     <footer className="border-t border-border/70 bg-white/80">
-      <div className="page-wrap px-4 pb-7 pt-8 sm:px-6 sm:pb-9 sm:pt-10">
+      <div className="page-wrap px-4 pb-7 pt-8 sm:px-6 sm:pb-9 sm:pt-10 lg:px-8">
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-10">
           <div className="min-w-0">
             <p className="type-micro text-brand">Tatva</p>
@@ -1856,10 +1916,15 @@ function HomeFooter() {
             <FooterDirectoryNav />
           </ClientFeature>
         </div>
-        <p className="mt-7 border-t border-border pt-4 text-[13px] leading-5 text-muted-foreground">
-          Records marked Demo are demonstration data that show how IDENTITI works. They are not real people,
-          companies, projects or openings.
-        </p>
+        <div className="mt-7 space-y-3 border-t border-border pt-4">
+          <ClientFeature flag={TATVA_APPS_FEATURE}>
+            <TatvaAppsFooterNav opsOrigin={opsOrigin} />
+          </ClientFeature>
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            Records marked Demo are demonstration data that show how IDENTITI works. They are not real people,
+            companies, projects or openings.
+          </p>
+        </div>
       </div>
     </footer>
   );

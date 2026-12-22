@@ -6,6 +6,7 @@ import { ViewerConnectionsProvider } from "@/components/providers/viewer-connect
 import { getViewerConnections } from "@/lib/data/network";
 import { getAuthContext } from "@/lib/data/query";
 import { getFeatureFlags } from "@/lib/features/flags";
+import { currentTatvaOpsAppOrigin } from "@/lib/tatva-ops/stack";
 import { NotFoundBody } from "./(network)/not-found-body";
 
 /** Without this the tab keeps the site name, as if the address had loaded. */
@@ -22,7 +23,7 @@ export default async function NotFound() {
     <SessionProvider value={session}>
       <FeatureFlagsProvider value={flags}>
         <ViewerConnectionsProvider value={connections}>
-          <AppShell>
+          <AppShell opsOrigin={currentTatvaOpsAppOrigin()}>
             <div className="flex items-center justify-center py-8 sm:py-14">
               <NotFoundBody />
             </div>

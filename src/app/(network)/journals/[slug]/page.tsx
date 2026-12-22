@@ -39,7 +39,7 @@ export default async function SiteJournalPage({ params }: PageProps) {
       const invitation = invitations.data.filter((item) => item.slug === slug);
       if (invitation.length > 0) {
         return (
-          <div className="mx-auto max-w-3xl">
+          <div className="w-full">
             <PageHeader
               eyebrow="Site journal invitation"
               title={invitation[0].title}

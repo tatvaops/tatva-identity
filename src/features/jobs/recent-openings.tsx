@@ -7,6 +7,8 @@ import { rememberRecent } from "@/lib/domain/recents";
 import { cn } from "@/lib/utils";
 
 const KEY = "identiti.recent-openings";
+/** Sent on this tab after a write: the browser's "storage" event only reaches other tabs. */
+const CHANGE_EVENT = "identiti.recent-openings";
 
 /** Switch in /admin/features. Off: nothing is recorded and the strip and rail are not shown. */
 export const RECENT_OPENINGS_FEATURE = "posting-recently-viewed";
@@ -29,7 +31,11 @@ function readRaw(): string {
 
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
-  return () => window.removeEventListener("storage", onChange);
+  window.addEventListener(CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(CHANGE_EVENT, onChange);
+  };
 }
 
 function parse(raw: string): RecentOpening[] {
@@ -50,6 +56,7 @@ function read(): RecentOpening[] {
 function write(items: RecentOpening[]) {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(items));
+    window.dispatchEvent(new Event(CHANGE_EVENT));
   } catch {
     // Storage can be full or blocked. The listing still works.
   }

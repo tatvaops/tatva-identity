@@ -79,14 +79,14 @@ const CARD =
 const CARD_LINK =
   "rounded-sm outline-none after:absolute after:inset-0 after:z-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring";
 
-const GRID = "grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3";
+const GRID = "grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-4 xl:grid-cols-3 2xl:grid-cols-4";
 
 /** Proof card surface: the shared card utility (hairline, 12px radius, card shadow) and the shared hover lift. */
 const PROOF_CARD =
   "group relative flex h-full min-w-0 flex-col overflow-hidden surface-card lift focus-within:border-border-strong";
 
-/** Compact proof cards: one column on phones, two on tablets, three from laptop width. */
-const PROOF_GRID = "grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3";
+/** Compact proof cards: one column on phones, two on tablets, three from laptop width, four on very wide screens. */
+const PROOF_GRID = "grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3 2xl:grid-cols-4";
 
 /** Skill chips on a proof card; the rest are counted ("+2 more"). */
 const SKILL_CHIP_LIMIT = 3;
@@ -464,7 +464,7 @@ export function DirectoryPersonCard({
   );
 }
 
-/** Shared grid for person cards: one column on phones, two on tablets, three on desktop. */
+/** Shared grid for person cards: one column on phones, two on tablets, three on desktop, four on very wide screens. */
 export const PEOPLE_GRID_CLASS = GRID;
 
 function ProfessionalCard({
