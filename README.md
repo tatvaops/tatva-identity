@@ -313,8 +313,9 @@ Copy `.env.example` → `.env.local`. **Never commit `.env.local`** (it is git-i
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Admin console, OTP user create, storage as operator, forum links. Also fallback HMAC secret for local OTP. Never `NEXT_PUBLIC_` |
 | `TATVA_STACK` | server | Optional kill switch. `dev` forces devopsapi even on production Identiti. Cannot force opsapi from a non-prod deployment |
 | `TATVA_USERS_API_BASE_URL` | server | **Ignored for host selection** (Drawn2 rule). Host is `devopsapi.withtatva.ai` unless production Supabase (`ridivwybxpmryutaublg`) + `NODE_ENV`/`VERCEL_ENV=production` and `TATVA_STACK` is not `dev`, then `opsapi.withtatva.ai`. Both hosts are in CSP `connect-src` |
-| `TATVA_VENDOR_API_KEY` | server | Vendor catalog + vendor address (`x-api-key`). Optional fallback: `TATVA_SERVICE_TOKEN` |
-| `TATVA_PM_USERS_API_KEY` | server | Optional users-service key for address fallbacks (`x-api-key`, never Bearer) |
+| `TATVA_SERVICE_TOKEN` | server | Vendor list, vendor detail, and service catalog (`Authorization: Bearer`) |
+| `TATVA_VENDOR_API_KEY` | server | Vendor address and vendor image delete (`x-api-key`, never Bearer) |
+| `TATVA_PM_USERS_API_KEY` | server | Signed-in user's own address (`x-api-key`, never Bearer) |
 | `TATVA_VISION_OTP_ENABLED` | server | Anything but `false` ⇒ use TatvaOps Users API. `false` ⇒ local OTP codes |
 | `NEXT_PUBLIC_APP_ORIGIN` | public | This deployment's origin: JWT `return_url`, webhook host, canonical/OpenGraph URLs |
 

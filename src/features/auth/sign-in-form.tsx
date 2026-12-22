@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useDictionary } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 import {
   RESEND_COOLDOWN_SECONDS,
   extractOtp,
-  formatIndianMobile,
   normalisePhoneInput,
   sendOtpErrorKey,
   toIndianMobile,
@@ -27,18 +26,23 @@ const FIELD =
 const TEXT_ACTION =
   "min-h-10 rounded-sm text-[13px] font-medium text-white/85 underline-offset-4 hover:text-white hover:underline focus-visible:ring-white focus-visible:ring-offset-ink disabled:cursor-not-allowed disabled:text-white/45 disabled:no-underline sm:min-h-9";
 
-async function postJson(url: string, body: Record<string, string>) {
+async function postJson(url: string, body: Record<string, string | undefined>) {
   const response = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const payload = (await response.json().catch(() => null)) as { error?: string; dev_otp?: string } | null;
+  const payload = (await response.json().catch(() => null)) as {
+    error?: string;
+    dev_otp?: string;
+    sessionReady?: boolean;
+    retryable?: boolean;
+    continuationToken?: string;
+  } | null;
   return { response, payload };
 }
 
 export function SignInForm() {
-  const router = useRouter();
   const search = useSearchParams();
   const copy = useDictionary();
   const t = copy.signIn;
@@ -51,10 +55,12 @@ export function SignInForm() {
     search.get("error") === "link" ? "linkExpired" : null,
   );
   const [notice, setNotice] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [devOtp, setDevOtp] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [focusRequest, setFocusRequest] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
+  const submittedOtp = useRef<string | null>(null);
   const busy = pending !== null;
 
   useEffect(() => {
@@ -72,6 +78,7 @@ export function SignInForm() {
   async function requestCode(kind: "send" | "resend") {
     if (busy) return;
     setErrorKey(null);
+    setServerError(null);
     setNotice(null);
     if (!digits) {
       setErrorKey("invalidPhone");
@@ -81,13 +88,15 @@ export function SignInForm() {
     try {
       const { response, payload } = await postJson("/api/auth/whatsapp/send-otp", { phone: digits });
       if (!response.ok) {
-        setErrorKey(sendOtpErrorKey(response.status));
+        if (response.status === 429 && payload?.error) setServerError(payload.error);
+        else setErrorKey(sendOtpErrorKey(response.status));
         return;
       }
       setDevOtp(payload?.dev_otp ?? null);
       setSecondsLeft(RESEND_COOLDOWN_SECONDS);
       if (kind === "resend") {
         setCode("");
+        submittedOtp.current = null;
         setNotice(t.codeResent);
         setFocusRequest((value) => value + 1);
       }
@@ -99,30 +108,39 @@ export function SignInForm() {
     }
   }
 
-  async function verifyCode() {
-    if (busy) return;
+  async function verifyCode(continuationToken?: string, attempt = 0) {
+    if (busy && !continuationToken) return;
     setErrorKey(null);
+    setServerError(null);
     setNotice(null);
     if (!digits) {
       setErrorKey("invalidPhone");
       return;
     }
     const otp = extractOtp(code);
-    if (!/^\d{6}$/.test(otp)) {
+    if (!continuationToken && !/^\d{6}$/.test(otp)) {
       setErrorKey("invalidCode");
       return;
     }
     setPending("verify");
     let signedIn = false;
     try {
-      const { response } = await postJson("/api/auth/whatsapp/verify-otp", { phone: digits, code: otp });
+      const body = continuationToken
+        ? { phone: digits, continuationToken }
+        : { phone: digits, code: otp };
+      const { response, payload } = await postJson("/api/auth/whatsapp/verify-otp", body);
+      if (response.ok && payload?.sessionReady === false && payload.retryable && payload.continuationToken && attempt < 2) {
+        await verifyCode(payload.continuationToken, attempt + 1);
+        signedIn = true;
+        return;
+      }
       if (!response.ok) {
-        setErrorKey(verifyOtpErrorKey(response.status));
+        if (response.status === 429 && payload?.error) setServerError(payload.error);
+        else setErrorKey(verifyOtpErrorKey(response.status));
         return;
       }
       signedIn = true;
-      router.replace(next);
-      router.refresh();
+      window.location.assign(next);
     } catch {
       setErrorKey("network");
     } finally {
@@ -147,9 +165,18 @@ export function SignInForm() {
         : t.resendReadyAnnouncement;
   }
 
-  const helpText =
-    step === "phone" ? t.phoneHelp : formatMessage(t.codeHelp, { phone: formatIndianMobile(digits ?? phone) });
-  const errorText = errorKey ? t.errors[errorKey] : null;
+  useEffect(() => {
+    if (step !== "code" || busy) return;
+    const otp = extractOtp(code);
+    if (!/^\d{6}$/.test(otp) || submittedOtp.current === otp) return;
+    submittedOtp.current = otp;
+    void verifyCode();
+    // Auto-submit once for each complete 6-digit code.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [code, step, busy]);
+
+  const helpText = step === "phone" ? t.phoneHelp : t.codeHelp;
+  const errorText = serverError ?? (errorKey ? t.errors[errorKey] : null);
   const describedBy = errorText ? "sign-in-help sign-in-error" : "sign-in-help";
 
   return (
@@ -242,6 +269,7 @@ export function SignInForm() {
             onClick={() => {
               setStep("phone");
               setCode("");
+              submittedOtp.current = null;
               setDevOtp(null);
               setErrorKey(null);
               setNotice(null);

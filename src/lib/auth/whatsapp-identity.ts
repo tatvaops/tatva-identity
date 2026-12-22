@@ -3,12 +3,12 @@ import type { VisionProfile } from "@/lib/auth/tatva-vision";
 
 export type VerifiedPhone = {
   ok: true;
-  provider: "tatva-vision" | "local";
+  provider: "tatva-otp" | "tatva-vision" | "local";
   digits: string;
   profile: VisionProfile;
 };
 
-export type VerifyFailure = { ok: false; error: string; status: number };
+export type VerifyFailure = { ok: false; error: string; status: number; code?: string };
 
 export function emptyVisionProfile(): VisionProfile {
   return {
@@ -33,5 +33,16 @@ export function sessionUserMeta(verified: VerifiedPhone) {
     authProvider: "whatsapp-otp",
     avatarUrl: verified.profile.avatarUrl,
     tatvaEmail: verified.profile.email,
+  };
+}
+
+/** Public user fields only. Tokens never leave the server. */
+export function publicTatvaUser(profile: VisionProfile) {
+  return {
+    _id: profile.userId,
+    fullName: profile.displayName,
+    phone: profile.phone,
+    email: profile.email,
+    profilePicture: profile.avatarUrl,
   };
 }

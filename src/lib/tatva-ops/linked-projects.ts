@@ -1,6 +1,6 @@
+import { isTatvaObjectId } from "@/lib/tatva-ops/paths";
 import { fetchTatvaUserProjectsFull, fetchTatvaUserProjectsGrid } from "@/lib/tatva-ops/projects";
-import { readTatvaOpsSession } from "@/lib/tatva-ops/session-cookies";
-import { visionRefreshToken, parseVisionProfile } from "@/lib/auth/tatva-vision";
+import { loadTatvaCallerSession } from "@/lib/tatva-ops/session";
 
 export type LinkedTatvaProject = {
   id: string;
@@ -34,7 +34,7 @@ function projectsFromPayload(payload: unknown): LinkedTatvaProject[] {
     const project = asRecord(row.project) ?? row;
     const id = pickString(project._id, project.id, row._id, row.id);
     const name = pickString(project.name, project.projectName, project.title, row.name);
-    if (!id || !name) continue;
+    if (!id || !name || !isTatvaObjectId(id)) continue;
     out.push({
       id,
       name,
@@ -55,25 +55,16 @@ export async function loadLinkedTatvaProjects(): Promise<{
   userId: string | null;
   source: "tatva-ops" | "none";
 }> {
-  const session = await readTatvaOpsSession();
+  const session = await loadTatvaCallerSession();
   if (!session?.userId) return { projects: [], userId: null, source: "none" };
 
-  let accessToken = session.accessToken;
-  if (session.refreshToken) {
-    const refreshed = await visionRefreshToken(session.refreshToken);
-    if (refreshed.ok) {
-      const next = parseVisionProfile(refreshed.json);
-      if (next.token) accessToken = next.token;
-    }
-  }
-
-  const grid = await fetchTatvaUserProjectsGrid(session.userId, accessToken);
+  const grid = await fetchTatvaUserProjectsGrid(session.userId, session.accessToken);
   if (grid && typeof grid === "object" && "error" in grid && grid.error === "rejected") {
     return { projects: [], userId: session.userId, source: "none" };
   }
   let projects = projectsFromPayload(grid);
   if (projects.length === 0) {
-    const full = await fetchTatvaUserProjectsFull(session.userId, accessToken);
+    const full = await fetchTatvaUserProjectsFull(session.userId, session.accessToken);
     if (full && !(typeof full === "object" && "error" in full)) {
       projects = projectsFromPayload(full);
     }

@@ -80,6 +80,7 @@ describe("OTP error keys", () => {
   it("maps verify-otp statuses", () => {
     assert.equal(verifyOtpErrorKey(400), "invalidCode");
     assert.equal(verifyOtpErrorKey(401), "wrongOrExpired");
+    assert.equal(verifyOtpErrorKey(409), "identityConflict");
     assert.equal(verifyOtpErrorKey(429), "tooManyAttempts");
     assert.equal(verifyOtpErrorKey(500), "verifyFailed");
   });

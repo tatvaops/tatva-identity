@@ -12,7 +12,7 @@ const securityHeaders = [
       "default-src 'self'",
       `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"}`,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://i.ytimg.com",
+      "img-src 'self' data: blob: https://images.unsplash.com https://*.supabase.co https://i.ytimg.com https://*.cloudfront.net",
       "media-src 'self' blob: https://*.supabase.co",
       "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://devopsapi.withtatva.ai https://opsapi.withtatva.ai",
       "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
@@ -71,6 +71,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "images.unsplash.com" },
       { protocol: "https", hostname: "i.ytimg.com" },
       { protocol: "https", hostname: "*.supabase.co", pathname: "/storage/v1/object/public/**" },
+      { protocol: "https", hostname: "*.cloudfront.net" },
     ],
   },
   headers: async () => [

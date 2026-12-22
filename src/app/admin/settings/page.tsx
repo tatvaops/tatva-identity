@@ -159,9 +159,22 @@ export default async function AdminSettingsPage() {
           <AdminEnvRow label="Refresh" ok detail={vision.refreshPath} />
           <AdminEnvRow label="Me" ok detail={vision.mePath} />
           <AdminEnvRow
+            label="Service token"
+            ok={vendors.serviceTokenConfigured}
+            detail={
+              vendors.serviceTokenConfigured
+                ? "TATVA_SERVICE_TOKEN set (vendor list, vendor detail, service catalog)"
+                : "Not set — vendor detail stays closed; list/catalog still try this stack"
+            }
+          />
+          <AdminEnvRow
             label="Vendor API key"
             ok={vendors.vendorKeyConfigured}
-            detail={vendors.vendorKeyConfigured ? "TATVA_VENDOR_API_KEY (or TATVA_SERVICE_TOKEN) set" : "Not set — vendor address lookup unavailable"}
+            detail={
+              vendors.vendorKeyConfigured
+                ? "TATVA_VENDOR_API_KEY set (vendor address and image delete)"
+                : "Not set — vendor address lookup unavailable"
+            }
           />
           <AdminEnvRow
             label="Users API key"

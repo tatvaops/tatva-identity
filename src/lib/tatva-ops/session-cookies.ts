@@ -40,7 +40,7 @@ export function attachTatvaOpsSessionCookies(
   },
 ) {
   const access = session.accessToken?.trim() ?? "";
-  if (access.length < 20) return response;
+  if (access.length < 20 || access.length > 3500) return response;
   const issuer = (session.issuer ?? tatvaIdentityIssuer()).toLowerCase();
   const opts = cookieOptions();
   response.cookies.set(TATVA_OPS_ACCESS_COOKIE, access, opts);

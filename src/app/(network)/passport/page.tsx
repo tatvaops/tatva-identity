@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { PassportView } from "@/features/passport/passport-view";
 import { TatvaOpsProjectsPanel } from "@/features/passport/tatva-ops-projects";
+import { TatvaOpsNearbyVendors, TatvaOpsVendorPanel } from "@/features/passport/tatva-ops-vendor";
 import { getAuthContext } from "@/lib/data/query";
 import { listPortfolio, listSkillFacts } from "@/lib/data/identiti";
 import { listEducation, listEvidence, listIncomingRecommendationRequests, listProfileServices } from "@/lib/data/workspace";
@@ -13,6 +14,7 @@ import {
   listRecommendations,
 } from "@/lib/data/network";
 import { loadLinkedTatvaProjects } from "@/lib/tatva-ops/linked-projects";
+import { loadLinkedTatvaVendor, loadNearbyTatvaVendors } from "@/lib/tatva-ops/linked-vendor";
 
 export default async function PassportPage({
   searchParams,
@@ -23,7 +25,7 @@ export default async function PassportPage({
   const session = await getAuthContext();
   if (!session.userId) redirect("/auth/sign-in?next=/passport");
   if (!session.profile) redirect("/onboarding");
-  const [experiences, skills, certs, projects, recs, education, portfolio, facts, services, evidence, requests, tatvaProjects] =
+  const [experiences, skills, certs, projects, recs, education, portfolio, facts, services, evidence, requests, tatvaProjects, tatvaVendor, nearbyVendors] =
     await Promise.all([
       listExperiences(session.profile.id),
       listProfileSkills(session.profile.id),
@@ -37,11 +39,15 @@ export default async function PassportPage({
       listEvidence(session.profile.id),
       listIncomingRecommendationRequests(session.profile.id),
       loadLinkedTatvaProjects(),
+      loadLinkedTatvaVendor(),
+      loadNearbyTatvaVendors(),
     ]);
   return (
     <div className="space-y-4 sm:space-y-5">
       <RecommendationRequestsInbox requests={requests.data} />
+      <TatvaOpsVendorPanel workspace={tatvaVendor} />
       <TatvaOpsProjectsPanel projects={tatvaProjects.projects} source={tatvaProjects.source} />
+      <TatvaOpsNearbyVendors vendors={nearbyVendors} />
       <PassportView
       profile={session.profile}
       section={section}

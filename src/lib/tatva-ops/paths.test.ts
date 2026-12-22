@@ -8,15 +8,20 @@ import {
   TATVA_VERIFY_OTP_PATH,
   TATVA_VENDOR_LIST_PATH,
   isSafeTatvaId,
+  isTatvaObjectId,
   tatvaProjectAddressPath,
+  tatvaServiceListPath,
   tatvaUserAddressPath,
   tatvaUserPath,
   tatvaUserProjectsFullPath,
   tatvaUserProjectsGridPath,
   tatvaVendorAddressPath,
+  tatvaVendorImagesPath,
   tatvaVendorListPath,
   tatvaVendorPath,
 } from "@/lib/tatva-ops/paths";
+
+const ID = "6aabc6b4807b2da6c9fb0cb9";
 
 describe("tatva-ops path builders", () => {
   it("keeps Drawn2 auth paths", () => {
@@ -32,23 +37,26 @@ describe("tatva-ops path builders", () => {
   });
 
   it("builds project and address paths with encoded ids", () => {
-    const id = "6aabc6b4807b2da6c9fb0cb9";
-    assert.equal(tatvaUserPath(id), `/users/api/users/${id}`);
+    assert.equal(tatvaUserPath(ID), `/users/api/users/${ID}`);
     assert.equal(
-      tatvaUserProjectsGridPath(id, 2, 9),
-      `/users/api/users/projects/user/${id}/grid?page=2&limit=9`,
+      tatvaUserProjectsGridPath(ID, 2, 9),
+      `/users/api/users/projects/user/${ID}/grid?page=2&limit=9`,
     );
-    assert.equal(tatvaUserProjectsFullPath(id), `/users/api/users/projects/user/${id}?view=full`);
-    assert.equal(tatvaUserAddressPath(id), `/users/api/address/user/${id}`);
-    assert.equal(tatvaProjectAddressPath(id), `/users/api/address/project/${id}`);
+    assert.equal(tatvaUserProjectsFullPath(ID), `/users/api/users/projects/user/${ID}?view=full`);
+    assert.equal(tatvaUserAddressPath(ID), `/users/api/address/user/${ID}`);
+    assert.equal(tatvaProjectAddressPath(ID), `/users/api/address/project/${ID}`);
   });
 
-  it("builds vendor paths and rejects unsafe ids", () => {
+  it("builds vendor, catalog, and image paths and rejects non-ObjectIds", () => {
     assert.equal(TATVA_VENDOR_LIST_PATH, "/vendor/api/vendors");
     assert.equal(tatvaVendorListPath(1, 100), "/vendor/api/vendors?page=1&limit=100");
-    assert.equal(tatvaVendorPath("abc123"), "/vendor/api/vendors/abc123");
-    assert.equal(tatvaVendorAddressPath("abc123"), "/vendor/api/address/vendor/abc123");
-    assert.equal(isSafeTatvaId("abc123"), true);
+    assert.equal(tatvaVendorPath(ID), `/vendor/api/vendors/${ID}`);
+    assert.equal(tatvaVendorAddressPath(ID), `/vendor/api/address/vendor/${ID}`);
+    assert.equal(tatvaServiceListPath(1, 100), "/admin/api/services?page=1&limit=100");
+    assert.equal(tatvaVendorImagesPath({ vendorId: ID }), `/vendor/api/vendor-service-images?vendorId=${ID}`);
+    assert.equal(isTatvaObjectId(ID), true);
+    assert.equal(isSafeTatvaId(ID), true);
+    assert.equal(isSafeTatvaId("abc123"), false);
     assert.equal(isSafeTatvaId("../evil"), false);
     assert.equal(isSafeTatvaId(""), false);
   });

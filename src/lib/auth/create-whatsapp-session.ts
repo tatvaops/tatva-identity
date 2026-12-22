@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { sessionUserMeta, type VerifiedPhone } from "@/lib/auth/whatsapp-identity";
+import { publicTatvaUser, sessionUserMeta, type VerifiedPhone } from "@/lib/auth/whatsapp-identity";
 import { errorFields, logEvent } from "@/lib/observability/log";
 import { createAdminSupabase } from "@/lib/supabase/admin";
 import {
@@ -9,6 +9,13 @@ import {
   authConflict,
   randomUnusablePassword,
 } from "@/lib/auth/session-adoption";
+import {
+  bindPmIdentity,
+  findPmIdentity,
+  findPmIdentityByPhone,
+  storeTatvaTokens,
+} from "@/lib/auth/pm-identity";
+import { e164India } from "@/lib/auth/phone";
 import { attachTatvaOpsSessionCookies } from "@/lib/tatva-ops/session-cookies";
 import { tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
@@ -38,6 +45,46 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
 
   const meta = sessionUserMeta(verified);
   const expected = { email: meta.email, phone: meta.phone, identityKey: meta.identityKey };
+  const issuer = tatvaIdentityIssuer();
+  const pmUserId = verified.profile.userId?.trim() || null;
+  const tatvaLogin = verified.provider !== "local";
+
+  if (tatvaLogin && !pmUserId) {
+    return NextResponse.json(
+      { error: "TatvaOps did not return a user id for this number.", code: "pm_identity_required" },
+      { status: 401 },
+    );
+  }
+
+  let loginEmail = meta.email;
+  let pmProfileId: string | null = null;
+  if (tatvaLogin && pmUserId) {
+    const byPm = await findPmIdentity(admin, issuer, pmUserId);
+    const byPhone = await findPmIdentityByPhone(admin, e164India(verified.digits));
+    if (byPm !== "unavailable" && byPhone !== "unavailable") {
+      if (byPhone && byPm && byPhone.profile_id !== byPm.profile_id) {
+        return NextResponse.json(
+          { error: "This number is already linked to a different account." },
+          { status: 409 },
+        );
+      }
+      if (byPhone && (byPhone.pm_user_id !== pmUserId || byPhone.pm_issuer !== issuer)) {
+        return NextResponse.json(
+          { error: "This number is already linked to a different account." },
+          { status: 409 },
+        );
+      }
+      if (byPm) {
+        const existing = await admin.auth.admin.getUserById(byPm.profile_id);
+        const email = existing.data.user?.email?.trim();
+        if (!email) {
+          return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
+        }
+        loginEmail = email;
+        pmProfileId = byPm.profile_id;
+      }
+    }
+  }
   const userMetadata = {
     full_name: meta.fullName,
     phone: meta.phone,
@@ -50,31 +97,24 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
   const appMetadata = appMetadataMarker(meta.identityKey);
 
   let createdId: string | null = null;
-  const created = await admin.auth.admin.createUser({
-    email: meta.email,
-    email_confirm: true,
-    phone: meta.phone,
-    phone_confirm: true,
-    user_metadata: userMetadata,
-    app_metadata: appMetadata,
-  });
-  if (!created.error) {
-    createdId = created.data.user?.id ?? null;
-  } else if (authConflict(created.error) !== "email") {
-    // The phone is held by another row, or phone accounts are unavailable:
-    // create the email-keyed account alone (still marked).
-    const emailOnly = await admin.auth.admin.createUser({
+  if (!pmProfileId) {
+    const created = await admin.auth.admin.createUser({
       email: meta.email,
       email_confirm: true,
+      phone: meta.phone,
+      phone_confirm: true,
       user_metadata: userMetadata,
       app_metadata: appMetadata,
     });
-    if (!emailOnly.error) {
-      createdId = emailOnly.data.user?.id ?? null;
-    } else if (authConflict(emailOnly.error) !== "email") {
+    if (!created.error) {
+      createdId = created.data.user?.id ?? null;
+    } else if (authConflict(created.error) === "phone") {
+      logEvent("warn", "auth.session_phone_conflict", { provider: verified.provider });
+      return NextResponse.json({ error: "This number is already linked to a different account." }, { status: 409 });
+    } else if (authConflict(created.error) !== "email") {
       logEvent("error", "auth.session_create_user_failed", {
         provider: verified.provider,
-        ...errorFields(emailOnly.error),
+        ...errorFields(created.error),
       });
       return NextResponse.json({ error: "Could not create your profile." }, { status: 500 });
     }
@@ -83,7 +123,7 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
   const redirectTo = `${request.nextUrl.origin}/auth/callback`;
   const generated = await admin.auth.admin.generateLink({
     type: "magiclink",
-    email: meta.email,
+    email: loginEmail,
     options: { redirectTo },
   });
   if (generated.error || !generated.data.properties.hashed_token || !generated.data.user?.id) {
@@ -97,12 +137,17 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
   let link = generated.data;
   const linkedUser = generated.data.user;
 
+  if (pmProfileId && linkedUser.id !== pmProfileId) {
+    logEvent("warn", "auth.session_pm_mismatch", { provider: verified.provider });
+    return NextResponse.json({ error: "This number is already linked to a different account." }, { status: 409 });
+  }
+
   if (createdId) {
     if (linkedUser.id !== createdId) {
       logEvent("error", "auth.session_user_mismatch", { provider: verified.provider });
       return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
     }
-  } else {
+  } else if (!pmProfileId) {
     const decision = assessExistingAuthUser(linkedUser, expected);
     if (decision === "refuse") {
       logEvent("warn", "auth.session_adoption_refused", { provider: verified.provider, user_id: linkedUser.id });
@@ -124,7 +169,7 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       }
       logEvent("info", "auth.session_legacy_account_repaired", { provider: verified.provider, user_id: linkedUser.id });
       // Issue the session from a link generated after the repair.
-      const fresh = await admin.auth.admin.generateLink({ type: "magiclink", email: meta.email, options: { redirectTo } });
+      const fresh = await admin.auth.admin.generateLink({ type: "magiclink", email: loginEmail, options: { redirectTo } });
       if (fresh.error || !fresh.data.properties.hashed_token || fresh.data.user?.id !== linkedUser.id) {
         logEvent("error", "auth.session_link_failed", { provider: verified.provider, ...errorFields(fresh.error) });
         return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
@@ -160,7 +205,30 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
     }
   }
 
-  const body = NextResponse.json({ ok: true, provider: verified.provider });
+  if (tatvaLogin && pmUserId) {
+    await bindPmIdentity(admin, {
+      profileId: linkedUser.id,
+      issuer,
+      pmUserId,
+      phoneE164: e164India(verified.digits),
+    });
+    if (verified.profile.token) {
+      await storeTatvaTokens(admin, {
+        issuer,
+        pmUserId,
+        accessToken: verified.profile.token,
+        refreshToken: verified.profile.refreshToken,
+      });
+    }
+  }
+
+  const body = NextResponse.json({
+    ok: true,
+    sessionReady: true,
+    provider: verified.provider === "local" ? "local" : "tatva-otp",
+    pmUserId,
+    tatvaUser: tatvaLogin ? publicTatvaUser(verified.profile) : null,
+  });
   const supabase = createServerClient(url, anon, {
     cookies: {
       getAll() {
@@ -189,12 +257,12 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
 
   // Bind TatvaOps OTP tokens to this deployment's stack issuer so project /
   // address reads never send a devopsapi token to opsapi (or the reverse).
-  if (verified.provider === "tatva-vision" && verified.profile.token) {
+  if (tatvaLogin && verified.profile.token) {
     attachTatvaOpsSessionCookies(body, {
       accessToken: verified.profile.token,
       refreshToken: verified.profile.refreshToken,
       userId: verified.profile.userId,
-      issuer: tatvaIdentityIssuer(),
+      issuer,
     });
   }
 

@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { listAdminGigApplications, listAdminJobApplications, listAdminVendorContacts } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
-import { listTatvaVendors, tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
+import { listAllTatvaVendors, tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
 import { resolveTatvaApiBaseUrl, resolveTatvaStack } from "@/lib/tatva-ops/stack";
 
 export const metadata: Metadata = { title: "Contacts" };
@@ -35,7 +35,7 @@ export default async function AdminContactsPage({
     listAdminVendorContacts(),
     listAdminJobApplications(),
     listAdminGigApplications(),
-    vendorEnv.vendorKeyConfigured ? listTatvaVendors(1, 100) : Promise.resolve(null),
+    listAllTatvaVendors(),
   ]);
   const contacts = needle
     ? contactsAll.filter((row) =>
@@ -105,15 +105,18 @@ export default async function AdminContactsPage({
           <Card className="mb-4 p-4">
             <p className="text-sm font-semibold">TatvaOps vendor catalog</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Read-only lookup from {resolveTatvaApiBaseUrl()} ({resolveTatvaStack()}). Addresses use{" "}
-              <code className="text-xs">x-api-key</code>, not the WhatsApp user token. This is not Vertex quote.
+              Read-only lookup from {resolveTatvaApiBaseUrl()} ({resolveTatvaStack()}). Directory calls use the service
+              token when it is set. Addresses use <code className="text-xs">x-api-key</code>, never the service token as
+              Bearer. This is not Vertex quote.
             </p>
-            {!vendorEnv.vendorKeyConfigured ? (
-              <p className="mt-2 text-sm text-amber-800">Set TATVA_VENDOR_API_KEY to load the catalog.</p>
-            ) : tatvaVendors && tatvaVendors.ok ? (
+            {tatvaVendors.ok ? (
               <p className="mt-2 text-sm">
-                {tatvaVendors.items.filter((v) => !v.archived).length} active vendors on page 1
-                {tatvaVendors.items[0]?.name ? ` · e.g. ${tatvaVendors.items[0].name}` : ""}.
+                {tatvaVendors.items.filter((v) => !v.isArchived).length} active vendors
+                {tatvaVendors.items[0]?.companyName || tatvaVendors.items[0]?.fullName
+                  ? ` · e.g. ${tatvaVendors.items[0].companyName || tatvaVendors.items[0].fullName}`
+                  : ""}
+                . Service token {vendorEnv.serviceTokenConfigured ? "set" : "unset"}; vendor key{" "}
+                {vendorEnv.vendorKeyConfigured ? "set" : "unset"}.
               </p>
             ) : (
               <p className="mt-2 text-sm text-rose-700">Could not load vendors from TatvaOps right now.</p>

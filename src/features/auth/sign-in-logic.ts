@@ -64,6 +64,7 @@ export function sendOtpErrorKey(status: number): SignInErrorKey {
 /** Error key for a failed POST /api/auth/whatsapp/verify-otp. */
 export function verifyOtpErrorKey(status: number): SignInErrorKey {
   if (status === 400) return "invalidCode";
+  if (status === 409) return "identityConflict";
   if (status === 401 || status === 403 || status === 410) return "wrongOrExpired";
   if (status === 429) return "tooManyAttempts";
   return "verifyFailed";

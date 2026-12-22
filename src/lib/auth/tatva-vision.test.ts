@@ -5,6 +5,8 @@ import {
   VISION_REFRESH_PATH,
   VISION_SEND_OTP_PATH,
   VISION_VERIFY_OTP_PATH,
+  accessTokenNeedsRefresh,
+  localOtpAllowed,
   parseVisionProfile,
   visionEnvStatus,
   visionVerificationAccepted,
@@ -90,5 +92,36 @@ describe("parseVisionProfile", () => {
     assert.equal(profile.userId, "u1");
     assert.equal(profile.displayName, "Asha");
     assert.equal(parseVisionProfile("not json").token, null);
+  });
+
+  it("reads jwt and a bearer header when the body has no token key", () => {
+    assert.equal(parseVisionProfile({ jwt: "headerless" }).token, "headerless");
+    const headers = new Headers({ authorization: "Bearer from-header" });
+    assert.equal(parseVisionProfile({ success: true }, headers).token, "from-header");
+  });
+});
+
+describe("access token refresh window", () => {
+  it("refreshes inside the last 30 seconds", () => {
+    const exp = Math.floor(Date.now() / 1000) + 10;
+    const payload = Buffer.from(JSON.stringify({ exp })).toString("base64url");
+    assert.equal(accessTokenNeedsRefresh(`aaa.${payload}.sig`), true);
+  });
+
+  it("leaves a token that still has more than 30 seconds", () => {
+    const exp = Math.floor(Date.now() / 1000) + 120;
+    const payload = Buffer.from(JSON.stringify({ exp })).toString("base64url");
+    assert.equal(accessTokenNeedsRefresh(`aaa.${payload}.sig`), false);
+  });
+});
+
+describe("localOtpAllowed", () => {
+  it("never allows a fake code on a deployed runtime", () => {
+    assert.equal(localOtpAllowed({ TATVA_VISION_OTP_ENABLED: "false", NODE_ENV: "production" }), false);
+    assert.equal(
+      localOtpAllowed({ TATVA_VISION_OTP_ENABLED: "false", NODE_ENV: "development", VERCEL_ENV: "preview" }),
+      false,
+    );
+    assert.equal(localOtpAllowed({ TATVA_VISION_OTP_ENABLED: "false", NODE_ENV: "development" }), true);
   });
 });
