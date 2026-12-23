@@ -56,6 +56,24 @@ export async function findPmIdentityByPhone(
   return (data as PmIdentityRow | null) ?? null;
 }
 
+/** The TatvaOps user bound to a profile at WhatsApp sign-in. "unavailable" when the table is missing or the read failed. */
+export async function findPmIdentityForProfile(
+  admin: SupabaseClient,
+  profileId: string,
+): Promise<PmIdentityRow | null | "unavailable"> {
+  const { data, error } = await admin
+    .from("tatva_pm_identities")
+    .select("profile_id, pm_issuer, pm_user_id, phone_e164")
+    .eq("profile_id", profileId)
+    .maybeSingle();
+  if (error) {
+    if (missingRelation(error)) return "unavailable";
+    logEvent("warn", "auth.pm_profile_lookup_failed", { error_code: error.code ?? null });
+    return "unavailable";
+  }
+  return (data as PmIdentityRow | null) ?? null;
+}
+
 export async function bindPmIdentity(
   admin: SupabaseClient,
   row: { profileId: string; issuer: string; pmUserId: string; phoneE164: string },
@@ -120,5 +138,17 @@ export async function loadTatvaTokens(
     return { accessToken: parsed.accessToken, refreshToken: parsed.refreshToken ?? null };
   } catch {
     return null;
+  }
+}
+
+/** Forget one TatvaOps user's stored tokens, at sign-out. A missing table is not an error. */
+export async function deleteTatvaTokens(admin: SupabaseClient, issuer: string, pmUserId: string) {
+  const { error } = await admin
+    .from("tatva_ops_token_store")
+    .delete()
+    .eq("pm_issuer", issuer)
+    .eq("pm_user_id", pmUserId);
+  if (error && !missingRelation(error)) {
+    logEvent("warn", "auth.tatva_token_delete_failed", { error_code: error.code ?? null });
   }
 }

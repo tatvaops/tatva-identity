@@ -188,6 +188,22 @@ export function parseVisionProfile(payload: unknown, headers?: Headers | null): 
 }
 
 /**
+ * The TatvaOps user an answer names explicitly: a `user` record's _id or id,
+ * or a userId / user_id field, at the nestings parseVisionProfile accepts.
+ * Unlike parseVisionProfile's userId, a bare _id on the answer itself does not
+ * count: a refresh answer's own _id may be its token record's, not a user's.
+ */
+export function visionExplicitUserId(payload: unknown, depth = 0): string | null {
+  if (depth > 4) return null;
+  const obj = asRecord(payload);
+  if (!obj) return null;
+  const user = asRecord(obj.user);
+  const named = (user ? pickString(user._id, user.id) : null) ?? pickString(obj.userId, obj.user_id);
+  if (named) return named;
+  return visionExplicitUserId(obj.user, depth + 1) ?? visionExplicitUserId(obj.data, depth + 1);
+}
+
+/**
  * Did TatvaOps confirm the call? A 2xx status is required, and a body that
  * explicitly reports failure is treated as a rejection even when the status is 2xx.
  */

@@ -9,6 +9,7 @@ import {
   localOtpAllowed,
   parseVisionProfile,
   visionEnvStatus,
+  visionExplicitUserId,
   visionVerificationAccepted,
 } from "@/lib/auth/tatva-vision";
 import { PRODUCTION_SUPABASE_REF, TATVA_DEV_API_ORIGIN, TATVA_PROD_API_ORIGIN } from "@/lib/tatva-ops/stack";
@@ -106,6 +107,34 @@ describe("parseVisionProfile", () => {
       parseVisionProfile({ data: { data: { user: { _id: "6aad08e3674a0e84b6a26aa2" } } } }).userId,
       "6aad08e3674a0e84b6a26aa2",
     );
+  });
+});
+
+describe("visionExplicitUserId", () => {
+  const user = "6aad08e3674a0e84b6a26aa2";
+  const other = "7bbe19f4785b1f95c7b37bb3";
+
+  it("reads a user record at the usual nestings, Mongo-style ids included", () => {
+    assert.equal(visionExplicitUserId({ user: { _id: user } }), user);
+    assert.equal(visionExplicitUserId({ data: { user: { id: user } } }), user);
+    assert.equal(visionExplicitUserId({ data: { data: { user: { _id: { $oid: user } } } } }), user);
+  });
+
+  it("reads a userId or user_id field", () => {
+    assert.equal(visionExplicitUserId({ data: { accessToken: "a", userId: user } }), user);
+    assert.equal(visionExplicitUserId({ user_id: user, token: "a" }), user);
+  });
+
+  it("ignores a bare _id or id on the answer itself, which may be a token record", () => {
+    assert.equal(visionExplicitUserId({ data: { _id: other, accessToken: "a", refreshToken: "r" } }), null);
+    assert.equal(visionExplicitUserId({ _id: other, id: other, token: "a" }), null);
+    assert.equal(parseVisionProfile({ data: { _id: other, accessToken: "a" } }).userId, other);
+  });
+
+  it("names nobody for answers without a user", () => {
+    assert.equal(visionExplicitUserId({ success: true, data: { accessToken: "a" } }), null);
+    assert.equal(visionExplicitUserId("not json"), null);
+    assert.equal(visionExplicitUserId(null), null);
   });
 });
 

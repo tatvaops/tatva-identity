@@ -3,13 +3,12 @@ import { z } from "zod";
 import { createWhatsAppSession } from "@/lib/auth/create-whatsapp-session";
 import {
   OTP_ACCEPTED_COOKIE,
-  acceptedCodeMatches,
   acceptedCookieOptions,
+  claimAcceptedLogin,
   consumeContinuationToken,
   issueContinuationToken,
-  recallAcceptedLogin,
-  rememberAcceptedLogin,
   signAcceptedCode,
+  startSessionOnce,
 } from "@/lib/auth/otp-continuation";
 import { enforceOtpVerifyLimits } from "@/lib/auth/otp-limits";
 import { normalizeIndianMobile } from "@/lib/auth/phone";
@@ -35,7 +34,16 @@ function attachAcceptedCookie(response: NextResponse, digits: string, code: stri
 }
 
 async function finishSession(request: NextRequest, verified: VerifiedPhone, code?: string) {
-  const session = await createWhatsAppSession(request, verified);
+  const start = () => createWhatsAppSession(request, verified);
+  // A TatvaOps code starts one session at most: once one has started, the login remembered for it is gone.
+  const session = verified.provider === "local" ? await start() : await startSessionOnce(verified, code, start);
+  if (session.status < 400) {
+    // The code is dead now, so this browser's proof that it had the code accepted goes too.
+    if (request.cookies.has(OTP_ACCEPTED_COOKIE)) {
+      session.cookies.set(OTP_ACCEPTED_COOKIE, "", { ...acceptedCookieOptions(), maxAge: 0 });
+    }
+    return session;
+  }
   if (session.status < 500) return attachAcceptedCookie(session, verified.digits, code);
 
   if (verified.provider === "local") return session;
@@ -112,13 +120,15 @@ export async function POST(request: NextRequest) {
           { status: 401 },
         );
       }
-      return finishSession(request, { ok: true, provider: "tatva-otp", digits, profile });
+      return await finishSession(request, { ok: true, provider: "tatva-otp", digits, profile });
     }
 
-    const cached = code ? await recallAcceptedLogin(digits, code) : null;
+    // Only the browser that had this code accepted holds its signed cookie, and only one of its
+    // retries gets the remembered login. Any other request goes to TatvaOps, which refuses a used code.
     const acceptedCookie = request.cookies.get(OTP_ACCEPTED_COOKIE)?.value;
-    if (cached && code && (acceptedCodeMatches(acceptedCookie, digits, code) || cached.userId)) {
-      return finishSession(request, { ok: true, provider: "tatva-otp", digits, profile: cached }, code);
+    const cached = code ? await claimAcceptedLogin(digits, code, acceptedCookie) : null;
+    if (cached && code) {
+      return await finishSession(request, { ok: true, provider: "tatva-otp", digits, profile: cached }, code);
     }
 
     const verified = await verifyPhoneOtp(digits, code!, { provider, clientIp: ip });
@@ -129,14 +139,7 @@ export async function POST(request: NextRequest) {
         { status: verified.status },
       );
     }
-    if (verified.provider !== "local" && code) {
-      try {
-        await rememberAcceptedLogin(digits, code, verified.profile);
-      } catch (error) {
-        logEvent("warn", "otp.accepted_cache_failed", errorFields(error));
-      }
-    }
-    return finishSession(request, verified, code);
+    return await finishSession(request, verified, code);
   } catch (error) {
     logEvent("error", "otp.verify_failed", errorFields(error));
     return NextResponse.json({ error: "Could not verify the code. Try again in a moment." }, { status: 500 });

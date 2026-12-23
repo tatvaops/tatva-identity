@@ -2,17 +2,23 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { kvDel, kvGet, kvSet } from "@/lib/auth/kv";
 import { decryptTatvaSecret, encryptTatvaSecret } from "@/lib/auth/tatva-token-crypto";
 import type { VisionProfile } from "@/lib/auth/tatva-vision";
+import { errorFields, logEvent } from "@/lib/observability/log";
 import { tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
 
 export const OTP_ACCEPTED_COOKIE = "tatva_otp_accepted";
 const ACCEPTED_TTL_MS = 5 * 60 * 1000;
-const CACHE_TTL_MS = 10 * 60 * 1000;
+/** How long the browser that had a code accepted may retry it after a session that did not start. */
+const CACHE_TTL_MS = 2 * 60 * 1000;
 
 type AcceptedRecord = {
   codeHash: string;
   profile: VisionProfile;
 };
 
+/**
+ * Keys the accepted-code proof. Production has no fallback: without OTP_HMAC_SECRET it signs
+ * no accepted cookie and remembers no login, and every code is checked with TatvaOps.
+ */
 function proofSecret(env: Record<string, string | undefined> = process.env) {
   const secret = env.OTP_HMAC_SECRET?.trim();
   if (secret) return secret;
@@ -73,19 +79,77 @@ export function acceptedCodeMatches(cookie: string | undefined, digits: string, 
   return hashesEqual(mac, expected);
 }
 
+/** Remembers a login TatvaOps just accepted, for a short retry from the same browser. Off without a proof secret. */
 export async function rememberAcceptedLogin(digits: string, code: string, profile: VisionProfile) {
-  const secret = proofSecret() ?? "tatva-otp-proof-dev-only";
+  const secret = proofSecret();
+  if (!secret) return;
   const sealed = await seal({ codeHash: codeHash(digits, code, secret), profile } satisfies AcceptedRecord);
   if (!sealed) return;
   await kvSet(acceptedKey(digits), sealed, CACHE_TTL_MS);
 }
 
-export async function recallAcceptedLogin(digits: string, code: string): Promise<VisionProfile | null> {
-  const secret = proofSecret() ?? "tatva-otp-proof-dev-only";
+/**
+ * The remembered login, only for the browser that had this code accepted: it must send the
+ * signed accepted cookie for this phone and code. Anyone else who knows the code gets null,
+ * so the code goes to TatvaOps, which refuses a used one.
+ */
+export async function recallAcceptedLogin(
+  digits: string,
+  code: string,
+  acceptedCookie: string | undefined,
+): Promise<VisionProfile | null> {
+  const secret = proofSecret();
+  if (!secret || !acceptedCodeMatches(acceptedCookie, digits, code)) return null;
   const record = await unseal<AcceptedRecord>(await kvGet(acceptedKey(digits)));
   if (!record?.profile || !record.codeHash) return null;
   if (!hashesEqual(record.codeHash, codeHash(digits, code, secret))) return null;
   return record.profile;
+}
+
+/** Removes the login remembered for this phone. True only for the caller that removed it (atomic on Redis). */
+function forgetAcceptedLogin(digits: string) {
+  return kvDel(acceptedKey(digits));
+}
+
+/**
+ * The remembered login (see recallAcceptedLogin), taken out of the store so it starts one session
+ * at most: of retries sent together only the one that removes it gets it, and the rest go to
+ * TatvaOps, which refuses a used code. startSessionOnce puts it back if no session starts.
+ */
+export async function claimAcceptedLogin(
+  digits: string,
+  code: string,
+  acceptedCookie: string | undefined,
+): Promise<VisionProfile | null> {
+  const profile = await recallAcceptedLogin(digits, code, acceptedCookie);
+  if (!profile || !(await forgetAcceptedLogin(digits))) return null;
+  return profile;
+}
+
+/**
+ * Runs `start`, the session step for a phone TatvaOps verified, then settles the login remembered
+ * for it. Once a session has started (a status below 400) it is forgotten, so the code is dead even
+ * in the browser that had it accepted. While none has, the login is remembered with its code for
+ * that browser's retry with the same code.
+ */
+export async function startSessionOnce<T extends { status: number }>(
+  verified: { digits: string; profile: VisionProfile },
+  code: string | undefined,
+  start: () => Promise<T>,
+): Promise<T> {
+  let started = false;
+  try {
+    const session = await start();
+    started = session.status < 400;
+    return session;
+  } finally {
+    try {
+      if (started) await forgetAcceptedLogin(verified.digits);
+      else if (code) await rememberAcceptedLogin(verified.digits, code, verified.profile);
+    } catch (error) {
+      logEvent("warn", "otp.accepted_cache_failed", errorFields(error));
+    }
+  }
 }
 
 export async function issueContinuationToken(digits: string, profile: VisionProfile): Promise<string | null> {

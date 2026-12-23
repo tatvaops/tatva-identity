@@ -1,7 +1,7 @@
 import { fetchTatvaUserAddress } from "@/lib/tatva-ops/projects";
 import { fetchTatvaVendorImages, listTatvaVendorDisputes, tatvaImageWritesAllowed } from "@/lib/tatva-ops/images";
 import { listAllTatvaServices, type TatvaCatalogService } from "@/lib/tatva-ops/services";
-import { loadTatvaCallerSession } from "@/lib/tatva-ops/session";
+import { loadTatvaCallerSession, type TatvaCallerSession } from "@/lib/tatva-ops/session";
 import {
   fetchTatvaVendor,
   fetchTatvaVendorAddress,
@@ -97,21 +97,37 @@ function parseUserAddress(payload: unknown): TatvaVendorAddress | null {
   };
 }
 
+/** What loadNearbyTatvaVendors reads, passed in so tests need no request or network. */
+export type NearbyTatvaVendorDeps = {
+  loadSession: () => Promise<TatvaCallerSession | null>;
+  fetchAddress: typeof fetchTatvaUserAddress;
+  listVendors: typeof listAllTatvaVendors;
+};
+
 /**
  * Nearby vendors for the signed-in customer. Uses that customer's address and
  * the vendor directory on this stack. Does not invent vendor ids.
  */
-export async function loadNearbyTatvaVendors(limit = 8): Promise<NearbyTatvaVendor[]> {
-  const session = await loadTatvaCallerSession();
-  if (!session) return [];
-  const payload = await fetchTatvaUserAddress(session.userId, {
+export async function loadNearbyTatvaVendors(
+  limit = 8,
+  deps: NearbyTatvaVendorDeps = {
+    loadSession: loadTatvaCallerSession,
+    fetchAddress: fetchTatvaUserAddress,
+    listVendors: listAllTatvaVendors,
+  },
+): Promise<NearbyTatvaVendor[]> {
+  const session = await deps.loadSession();
+  // Only the TatvaOps user bound to the signed-in member is looked up. The users
+  // API key can read anyone's address, so without a binding nothing is asked.
+  if (!session?.profileId) return [];
+  const payload = await deps.fetchAddress(session.userId, {
     accessToken: session.accessToken,
     useUsersKey: true,
   });
   const origin = coordsOf(parseUserAddress(payload));
   if (!origin) return [];
 
-  const listed = await listAllTatvaVendors();
+  const listed = await deps.listVendors();
   if (!listed.ok) return [];
 
   const nearby: NearbyTatvaVendor[] = [];

@@ -9,7 +9,11 @@ describe("tatva token crypto", () => {
     assert.ok(sealed);
     assert.equal(decryptTatvaSecret(sealed, env), "access-token-value");
     const parts = sealed.split(".");
-    parts[2] = `${parts[2]?.slice(0, -2)}aa`;
+    // Flip one bit of the 16-byte tag, so the tampered tag never equals the real one.
+    const tag = Buffer.from(parts[2] ?? "", "base64url");
+    assert.equal(tag.length, 16);
+    tag[0] ^= 0x01;
+    parts[2] = tag.toString("base64url");
     assert.equal(decryptTatvaSecret(parts.join("."), env), null);
   });
 

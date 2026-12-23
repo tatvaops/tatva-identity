@@ -11,6 +11,10 @@ import { canReadConversation, isUuid } from "@/lib/domain/messaging-rules";
 import { isPostType, POST_BODY_MAX } from "@/lib/domain/post-types";
 import { isReportEntityKind, parseReportReason, reportRefusalMessage } from "@/lib/domain/reports";
 import { isOwnObjectPath } from "@/lib/media/upload-rules";
+import { ORG_STAFF_ROLES, orgStaffMembershipFilter, orgStaffRecipients } from "@/lib/domain/org-staff-recipients";
+import { errorFields, logEvent } from "@/lib/observability/log";
+import { createAdminSupabase } from "@/lib/supabase/admin";
+import { signOutWithTatvaOps } from "@/lib/tatva-ops/session-cookies";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 async function notifyOrgStaff(
@@ -22,13 +26,42 @@ async function notifyOrgStaff(
   href: string,
 ) {
   if (!organisationId) return;
-  const members = await supabase
-    .from("organisation_members")
-    .select("profile_id")
-    .eq("organisation_id", organisationId)
-    .eq("invite_status", "active")
-    .in("org_role", ["owner", "admin", "recruiter"]);
-  const ids = [...new Set((members.data ?? []).map((row) => row.profile_id).filter(Boolean))];
+  // Staff are read with the service role: row level security hides members whose
+  // visibility is private from the applicant, and they must still be told.
+  let ids: string[] | null = null;
+  const admin = createAdminSupabase();
+  if (admin) {
+    try {
+      const [org, actor] = await Promise.all([
+        admin.from("organisations").select("created_by").eq("id", organisationId).maybeSingle(),
+        supabase.auth.getUser(),
+      ]);
+      const createdBy = typeof org.data?.created_by === "string" ? org.data.created_by : null;
+      const members = await admin
+        .from("organisation_members")
+        .select("profile_id, org_role, invite_status")
+        .eq("organisation_id", organisationId)
+        .eq("invite_status", "active")
+        .or(orgStaffMembershipFilter(createdBy));
+      if (members.error) {
+        logEvent("warn", "notify.org_staff_read_failed", errorFields(members.error));
+      } else {
+        ids = orgStaffRecipients({ members: members.data ?? [], createdBy, actorId: actor.data.user?.id ?? null });
+      }
+    } catch (error) {
+      logEvent("warn", "notify.org_staff_read_failed", errorFields(error));
+    }
+  }
+  if (!ids) {
+    // No service role here, or its read failed: the staff the applicant can see, as before.
+    const members = await supabase
+      .from("organisation_members")
+      .select("profile_id")
+      .eq("organisation_id", organisationId)
+      .eq("invite_status", "active")
+      .in("org_role", [...ORG_STAFF_ROLES]);
+    ids = [...new Set((members.data ?? []).map((row) => row.profile_id).filter(Boolean))];
+  }
   for (const id of ids) {
     await notify(supabase, id, kind, title, body, href);
   }
@@ -573,7 +606,9 @@ export async function updateProfileAbout(formData: FormData): Promise<ActionResu
 export async function signOut(): Promise<ActionResult> {
   const supabase = await createServerSupabase();
   if (!supabase) return fail("Supabase is not configured.");
-  const { error } = await supabase.auth.signOut();
+  // The TatvaOps cookies and stored token go first, while the member is still
+  // known. A cleanup failure is logged and never blocks sign-out.
+  const { error } = await signOutWithTatvaOps(supabase.auth);
   if (error) return fail(error.message);
   revalidatePath("/");
   return { ok: true };

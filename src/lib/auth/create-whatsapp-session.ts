@@ -16,7 +16,7 @@ import {
   storeTatvaTokens,
 } from "@/lib/auth/pm-identity";
 import { e164India } from "@/lib/auth/phone";
-import { attachTatvaOpsSessionCookies } from "@/lib/tatva-ops/session-cookies";
+import { attachTatvaOpsSessionCookies, clearTatvaOpsSessionCookies } from "@/lib/tatva-ops/session-cookies";
 import { tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
 import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import type { EmailOtpType } from "@supabase/supabase-js";
@@ -269,6 +269,11 @@ export async function createWhatsAppSession(request: NextRequest, verified: Veri
       return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
     }
   }
+
+  // Any sign-in first clears the TatvaOps cookies, so it never inherits the last
+  // member's tokens on a shared phone. Cookies are kept by name, so each cookie
+  // set below replaces its clearing entry; one with no value here stays cleared.
+  clearTatvaOpsSessionCookies(body);
 
   // Bind TatvaOps OTP tokens to this deployment's stack issuer so project /
   // address reads never send a devopsapi token to opsapi (or the reverse).
