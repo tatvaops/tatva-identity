@@ -3,32 +3,34 @@
 import { useEffect, useState } from "react";
 import { Building2, CalendarClock, Eye, Factory, MapPin, Users } from "lucide-react";
 import { InitialsAvatar, orgInitials } from "@/components/identity/visuals";
+import { useFeature } from "@/components/providers/feature-flags-provider";
+import { legacyRequestLabel } from "@/features/company/company-actions";
 import { ProfileCover } from "@/features/identiti/identiti-chrome";
+import { ENQUIRIES_FEATURE } from "@/lib/domain/enquiry";
+import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { hueFromId } from "@/lib/domain/passport-strength";
-import { websiteLabel } from "@/lib/domain/company-ui-profile";
 
 type PreviewFields = {
   name: string;
   tagline: string;
   type: string;
+  /** The form's page style: "service_brand", "product_brand" or "other" (a company page). */
+  passportKind: string;
   industry: string;
   city: string;
-  locality: string;
   foundedYear: string;
   teamSizeLabel: string;
-  website: string;
 };
 
 const FIELD_NAMES: (keyof PreviewFields)[] = [
   "name",
   "tagline",
   "type",
+  "passportKind",
   "industry",
   "city",
-  "locality",
   "foundedYear",
   "teamSizeLabel",
-  "website",
 ];
 
 function readForm(form: HTMLFormElement, previous: PreviewFields): PreviewFields {
@@ -42,11 +44,22 @@ function readForm(form: HTMLFormElement, previous: PreviewFields): PreviewFields
 }
 
 /**
- * Feature "company-live-preview": a live replica of the company page header beside the
- * create / edit form. It listens to the form's own input events (the form is untouched),
- * shows the real uploaded logo and cover, and falls back to the branded monogram and
- * drafting-grid cover when none is uploaded. Nothing is invented: empty fields show a
- * clearly marked hint instead of sample content.
+ * The page's main request button as a visitor sees it. With the company-enquiries switch off,
+ * each page keeps its earlier contact button and that button's label.
+ */
+function requestButtonLabel(brandKind: "service_brand" | "product_brand" | null, type: string, requestsOn: boolean): string {
+  if (brandKind === "product_brand") return requestsOn ? "Ask the brand" : "Contact this brand";
+  if (brandKind === "service_brand") return requestsOn ? "Request a callback" : "Request this vendor";
+  return requestsOn ? "Request a callback" : legacyRequestLabel(type);
+}
+
+/**
+ * Feature "company-live-preview": a live replica of the public page header beside the
+ * create / edit form, for the page style chosen in the form: a brand page or a company page,
+ * with the label, details and visitor buttons that page shows. It listens to the form's own
+ * input events (the form is untouched), shows the real uploaded logo and cover, and falls
+ * back to the branded monogram and drafting-grid cover when none is uploaded. Nothing is
+ * invented: empty fields show a clearly marked hint instead of sample content.
  */
 export function CompanyLivePreview({
   formContainerId,
@@ -54,6 +67,7 @@ export function CompanyLivePreview({
   initial,
   logoPath,
   coverPath,
+  categoryLabel = null,
 }: {
   /** Element that wraps the organisation form whose fields feed the preview. */
   formContainerId: string;
@@ -62,18 +76,20 @@ export function CompanyLivePreview({
   initial: Partial<PreviewFields>;
   logoPath?: string | null;
   coverPath?: string | null;
+  /** The category a brand page prints above its name instead of "Service brand" or "Product brand". */
+  categoryLabel?: string | null;
 }) {
   const [fields, setFields] = useState<PreviewFields>(() => ({
     name: initial.name ?? "",
     tagline: initial.tagline ?? "",
     type: initial.type ?? "employer",
+    passportKind: initial.passportKind ?? "other",
     industry: initial.industry ?? "",
     city: initial.city ?? "",
-    locality: initial.locality ?? "",
     foundedYear: initial.foundedYear ?? "",
     teamSizeLabel: initial.teamSizeLabel ?? "",
-    website: initial.website ?? "",
   }));
+  const requestsOn = useFeature(ENQUIRIES_FEATURE);
 
   useEffect(() => {
     const container = document.getElementById(formContainerId);
@@ -89,15 +105,26 @@ export function CompanyLivePreview({
   }, [formContainerId]);
 
   const name = fields.name.trim();
-  const place = [fields.locality.trim(), fields.city.trim()].filter(Boolean).join(", ");
+  const brandKind = fields.passportKind === "service_brand" || fields.passportKind === "product_brand" ? fields.passportKind : null;
+  const brandLabel = brandKind === "product_brand" ? "Product brand" : "Service brand";
+  // As the visitor's page prints it: a brand page names its category (or its kind) and shows
+  // only its city; a company page names its type and shows industry, city, founding year and team size.
+  const eyebrow = brandKind ? categoryLabel?.trim() || brandLabel : organisationTypeLabel(fields.type);
+  const city = fields.city.trim() || null;
   const founded = /^\d{4}$/.test(fields.foundedYear.trim()) ? `Founded ${fields.foundedYear.trim()}` : null;
-  const site = websiteLabel(fields.website);
-  const meta = [
-    { key: "industry", icon: Factory, text: fields.industry.trim() || null },
-    { key: "place", icon: MapPin, text: place || null },
-    { key: "founded", icon: CalendarClock, text: founded },
-    { key: "team", icon: Users, text: fields.teamSizeLabel.trim() || null },
-  ].filter((item) => item.text);
+  const meta = (
+    brandKind
+      ? [{ key: "city", icon: MapPin, text: city }]
+      : [
+          { key: "industry", icon: Factory, text: fields.industry.trim() || null },
+          { key: "city", icon: MapPin, text: city },
+          { key: "founded", icon: CalendarClock, text: founded },
+          { key: "team", icon: Users, text: fields.teamSizeLabel.trim() || null },
+        ]
+  ).filter((item) => item.text);
+  // A visitor's first two buttons on that page.
+  const requestLabel = requestButtonLabel(brandKind, fields.type, requestsOn);
+  const secondLabel = brandKind ? "Save" : "Follow";
 
   return (
     <section aria-label="Live preview of your organisation page" className="min-w-0">
@@ -129,7 +156,7 @@ export function CompanyLivePreview({
               </span>
             )}
           </div>
-          <p className="type-micro mt-2 capitalize text-brand">{fields.type.replaceAll("_", " ")}</p>
+          <p className="type-micro mt-2 text-brand">{eyebrow}</p>
           <p
             className={
               name
@@ -154,13 +181,12 @@ export function CompanyLivePreview({
               ))}
             </ul>
           ) : null}
-          {site ? <p className="mt-2 truncate text-xs font-medium text-brand">{site}</p> : null}
           <div className="mt-3 grid grid-cols-2 gap-2" aria-hidden>
             <span className="inline-flex h-8 items-center justify-center rounded-full bg-brand text-xs font-medium text-primary-foreground">
-              Contact
+              {requestLabel}
             </span>
             <span className="inline-flex h-8 items-center justify-center rounded-full border border-border text-xs font-medium text-foreground">
-              Follow
+              {secondLabel}
             </span>
           </div>
         </div>

@@ -56,7 +56,7 @@ describe("passport summary rows", () => {
       }),
     );
     const verified = row(summary, "verified");
-    assert.deepEqual(texts(verified.items), ["identity", "trade", "2 credentials"]);
+    assert.deepEqual(texts(verified.items), ["Identity check", "Trade check", "2 credentials"]);
     assert.equal(verified.count, 4);
     assert.equal(verified.source, `Checked by ${OPERATOR_NAME}.`);
     assert.equal(verified.empty, null);
@@ -75,7 +75,7 @@ describe("passport summary rows", () => {
       }),
     );
     const verified = row(summary, "verified");
-    assert.deepEqual(texts(verified.items), ["employment check", "2 employer-confirmed roles", "2 work photos"]);
+    assert.deepEqual(texts(verified.items), ["Employment check", "2 employer-confirmed roles", "2 work photos"]);
     assert.equal(verified.source, `Checked by ${OPERATOR_NAME}, employers, site supervisors and brands.`);
     assert.deepEqual(texts(row(summary, "claimed").items), ["1 role", "1 work photo"]);
   });
@@ -104,6 +104,18 @@ describe("passport summary rows", () => {
     assert.equal(evidence.source, "Backed by named project records, people who worked with Ananya and supervisor reviews. Not a check.");
     assert.doesNotMatch(evidence.source ?? "", /verif|checked by/i);
     assert.deepEqual(texts(row(summary, "verified").items), ["1 project"]);
+  });
+
+  it("never counts a demonstration project on a live member's passport", () => {
+    const demoProject = { id: "b2100000-0000-4000-8000-00000000001e", verified: false };
+    const liveProject = { id: "9c4e2f1a-6b3d-4e8f-a1b2-c3d4e5f60718", verified: false };
+    const live = buildPassportSummary(input({ projects: [demoProject, liveProject] }));
+    assert.deepEqual(texts(row(live, "evidence_backed").items), ["1 project"]);
+    const onlyDemo = buildPassportSummary(input({ projects: [demoProject] }));
+    assert.equal(row(onlyDemo, "evidence_backed").empty, "None yet");
+    // A demonstration record lists its own sample projects, as its other rows do.
+    const demo = buildPassportSummary(input({ profileId: DEMO, projects: [demoProject] }));
+    assert.deepEqual(texts(row(demo, "evidence_backed").items), ["1 project"]);
   });
 
   it("keeps self-declared records in Claimed and leaves expired and revoked credentials out", () => {
@@ -152,7 +164,7 @@ describe("passport summary rows", () => {
       }),
     );
     const verified = row(summary, "verified");
-    assert.deepEqual(texts(verified.items), ["identity"]);
+    assert.deepEqual(texts(verified.items), ["Identity check"]);
     assert.equal(verified.count, null, "a total with credentials unread would be wrong");
     assert.equal(verified.partial, true);
     const evidence = row(summary, "evidence_backed");

@@ -15,6 +15,7 @@ import {
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { OrgMonogram } from "@/components/identity/visuals";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateOrganisationForm } from "@/features/admin/admin-create-forms";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
@@ -49,7 +50,7 @@ export default async function AdminOrganisationsPage({
     <div>
       <AdminHeader
         title="Organisations"
-        body="Add a live company or brand, upload cover and logo, then hide from discovery if needed. This is not Vertex company operations."
+        body="Add companies and brands, upload logos and covers, and hide a page from discovery when needed."
       />
       <AdminCreateOrganisationForm defaultOpen={openCreate} />
       <AdminStatusTabs
@@ -123,34 +124,40 @@ export default async function AdminOrganisationsPage({
           }
         />
       ) : (
-        <AdminTable caption="Organisations" headers={["Organisation", "Type", "Location", "Hidden", "Created", "Actions"]}>
+        <AdminTable caption="Organisations" headers={["Organisation", "Type", "Location", "Visibility", "Created", "Actions"]}>
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link href={`/admin/organisations/${row.id}`} className="font-medium hover:text-primary">
-                    {row.name}
-                  </Link>
-                  <DemoBadge id={row.id} />
+                {/* As on People: min-w-52 keeps the one-line Created date and buttons from squeezing this column. */}
+                <div className="flex min-w-52 items-center gap-2.5">
+                  <OrgMonogram name={row.name} size={32} src={row.logo_path} loading="lazy" />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link href={`/admin/organisations/${row.id}`} className="font-medium hover:text-primary">
+                        {row.name}
+                      </Link>
+                      <DemoBadge id={row.id} />
+                    </div>
+                    {/* As on People: from md up a long slug wraps inside the column; phones scroll and keep it whole. */}
+                    <p className="text-xs text-muted-foreground md:[overflow-wrap:anywhere]">
+                      /{row.slug} ·{" "}
+                      <Link href={adminOrganisationPublicHref(row.passport_kind, row.slug)} className="whitespace-nowrap text-primary hover:underline">
+                        Public page
+                      </Link>
+                    </p>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  /{row.slug} ·{" "}
-                  <Link href={adminOrganisationPublicHref(row.passport_kind, row.slug)} className="text-primary hover:underline">
-                    Public page
-                  </Link>
-                </p>
               </td>
               <td className="px-3 py-3">
                 {row.organisation_type ? organisationTypeLabel(row.organisation_type) : "—"}
               </td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
               <td className="px-3 py-3">{row.admin_hidden ? <Badge variant="warning">Hidden</Badge> : "Visible"}</td>
-              <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap items-center justify-end gap-1">
+                <div className="flex flex-nowrap items-center justify-end gap-1">
                   <AdminActionButton
                     label={row.admin_hidden ? "Unhide" : "Hide"}
-                    variant={row.admin_hidden ? "outline" : "destructive"}
                     action={adminHideOrganisation.bind(null, row.id, !row.admin_hidden)}
                     confirm={row.admin_hidden ? `Return ${row.name} to public discovery?` : `Hide ${row.name} from public discovery?`}
                     confirmBody={
@@ -160,7 +167,7 @@ export default async function AdminOrganisationsPage({
                     }
                     successMessage={row.admin_hidden ? "Organisation visible again" : "Organisation hidden"}
                   />
-                  <Button asChild size="sm" variant="outline">
+                  <Button asChild size="sm" variant="outline" className="h-11 sm:h-8">
                     <Link href={`/admin/organisations/${row.id}`}>Manage</Link>
                   </Button>
                 </div>

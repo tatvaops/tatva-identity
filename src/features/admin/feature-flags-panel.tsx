@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useDeferredValue, useMemo, useState, useTransition } from "react";
+import { useDeferredValue, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
-import { ExternalLink, Search, ShieldAlert, ToggleLeft, ToggleRight, TriangleAlert } from "lucide-react";
+import { ChevronRight, ExternalLink, Search, ShieldAlert, ToggleLeft, ToggleRight, TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { AdminStat, adminDate } from "@/features/admin/admin-chrome";
 import { adminSetFeatureAreaEnabled, adminSetFeatureEnabled } from "@/lib/admin/feature-flag-actions";
@@ -18,6 +18,22 @@ const switchId = (key: string) => `feature-switch-${key}`;
 function focusSwitch(key: string) {
   document.getElementById(switchId(key))?.focus();
 }
+
+/**
+ * The address hash, so a link such as /admin/features#area-settings (from
+ * Settings) opens that area. The server has no hash; the browser's value
+ * arrives right after hydration, and again on every hash change.
+ */
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  window.addEventListener("popstate", onChange);
+  return () => {
+    window.removeEventListener("hashchange", onChange);
+    window.removeEventListener("popstate", onChange);
+  };
+}
+const readHash = () => window.location.hash;
+const serverHash = () => "";
 
 function FeatureSwitch({
   id,
@@ -82,7 +98,14 @@ export function FeatureFlagsPanel({
   const [pending, startTransition] = useTransition();
   /** A sensitive switch waiting for the operator to confirm the change. */
   const [confirming, setConfirming] = useState<{ key: string; next: boolean } | null>(null);
+  /** Areas the operator opened or closed by hand. Each new search, On / Off filter or area pick clears them. */
+  const [openedByHand, setOpenedByHand] = useState<Readonly<Record<string, boolean>>>({});
+  const hash = useSyncExternalStore(subscribeToHash, readHash, serverHash);
   const deferredQuery = useDeferredValue(query);
+  // Areas start closed, so the page lists eight headers, not every switch. A search, the On / Off
+  // filter or the area select opens every area with a match, and a link to #area-… opens its area.
+  const narrowed = deferredQuery.trim() !== "" || filter !== "all" || area !== "all";
+  const isOpen = (id: string) => openedByHand[id] ?? (narrowed || hash === `#area-${id}`);
 
   // Every saved change revalidates this page, so fresh rows (with the real time and
   // operator name) arrive as new props. Adopt them once no change is in flight; until
@@ -161,7 +184,7 @@ export function FeatureFlagsPanel({
   }
 
   function toggleArea(areaId: string, areaLabel: string, enabled: boolean) {
-    // Sensitive switches (sign-in) are never part of a bulk change; the server action skips them too.
+    // Sensitive switches (such as sign-in) are never part of a bulk change; the server action skips them too.
     const keys = features.filter((feature) => feature.area === areaId && !feature.sensitive).map((feature) => feature.key);
     apply(keys, enabled, () => adminSetFeatureAreaEnabled(areaId, enabled), `Every ${areaLabel.toLowerCase()} feature`);
   }
@@ -197,7 +220,12 @@ export function FeatureFlagsPanel({
           <Input
             type="search"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              const next = event.target.value;
+              // A new search opens every area with a match, including one opened and closed by hand before.
+              if (next.trim() !== query.trim()) setOpenedByHand({});
+              setQuery(next);
+            }}
             placeholder="Search by name, key or page"
             className="h-11 pl-9 text-base sm:text-sm"
           />
@@ -208,7 +236,10 @@ export function FeatureFlagsPanel({
               key={value}
               type="button"
               aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
+              onClick={() => {
+                if (value !== filter) setOpenedByHand({});
+                setFilter(value);
+              }}
               className={cn(
                 "h-11 rounded-full border px-4 text-sm font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 filter === value ? "border-ink bg-ink text-white" : "border-border bg-white text-text-secondary hover:border-border-strong",
@@ -222,7 +253,10 @@ export function FeatureFlagsPanel({
           <span className="sr-only">Area</span>
           <select
             value={area}
-            onChange={(event) => setArea(event.target.value)}
+            onChange={(event) => {
+              setOpenedByHand({});
+              setArea(event.target.value);
+            }}
             className="h-11 w-full rounded-md border border-input bg-white px-3 text-base sm:text-sm"
           >
             <option value="all">All areas</option>
@@ -236,7 +270,7 @@ export function FeatureFlagsPanel({
       </div>
 
       <p className="sr-only" aria-live="polite">
-        {visible.length} features shown
+        {visible.length === 1 ? "1 feature matches" : `${visible.length} features match`}
       </p>
 
       {areas.map((group) => {
@@ -246,18 +280,48 @@ export function FeatureFlagsPanel({
         const bulk = all.filter((feature) => !feature.sensitive);
         const allOn = bulk.every((feature) => feature.enabled);
         const allOff = bulk.every((feature) => !feature.enabled);
-        const heldBack = all.length - bulk.length;
+        // The header note names the sensitive switches All on / All off skip: they are not all about sign-in.
+        const heldBack = all.filter((feature) => feature.sensitive).map((feature) => `“${feature.label}”`);
+        const heldBackNames =
+          heldBack.length > 1 ? `${heldBack.slice(0, -1).join(", ")} and ${heldBack.at(-1)}` : heldBack[0];
+        const open = isOpen(group.id);
+        const listId = `area-${group.id}-switches`;
         return (
           <section key={group.id} aria-labelledby={`area-${group.id}`} className="overflow-hidden rounded-md border border-border bg-surface">
-            <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-surface-muted/40 px-4 py-2.5">
-              <div>
-                <h2 id={`area-${group.id}`} className="text-sm font-semibold text-ink">
-                  {group.label}
+            <header
+              className={cn(
+                "flex flex-wrap items-center justify-between gap-2 bg-surface-muted/40 px-4 py-1.5",
+                open && "border-b border-border",
+              )}
+            >
+              <div className="min-w-0">
+                <h2 id={`area-${group.id}`} className="scroll-mt-24 text-sm font-semibold text-ink">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    onClick={() => setOpenedByHand((current) => ({ ...current, [group.id]: !open }))}
+                    className="-mx-1 inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+                        open && "rotate-90",
+                      )}
+                    />
+                    <span>
+                      {group.label}
+                      <span className="font-normal text-muted-foreground tabular-nums">
+                        {" "}
+                        · {all.filter((feature) => feature.enabled).length} of {all.length} on
+                      </span>
+                    </span>
+                  </button>
                 </h2>
-                <p className="text-xs text-muted-foreground tabular-nums">
-                  {all.filter((feature) => feature.enabled).length} of {all.length} on
-                  {heldBack > 0 ? ` · All on / All off leave ${heldBack === 1 ? "the sign-in switch" : `${heldBack} sign-in switches`} alone` : ""}
-                </p>
+                {heldBack.length > 0 ? (
+                  <p className="pb-1 text-xs text-muted-foreground">All on / All off leave {heldBackNames} alone</p>
+                ) : null}
               </div>
               <div className={cn("flex gap-1.5", bulk.length === 0 && "hidden")}>
                 <button
@@ -278,7 +342,7 @@ export function FeatureFlagsPanel({
                 </button>
               </div>
             </header>
-            <ul className="divide-y divide-border">
+            <ul id={listId} hidden={!open} className="divide-y divide-border">
               {rows.map((feature) => (
                 <li key={feature.key} className="flex items-start gap-3 px-4 py-3">
                   <div className="min-w-0 flex-1">
@@ -302,7 +366,7 @@ export function FeatureFlagsPanel({
                     {feature.override ? (
                       <p role="note" className="mt-2 flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm text-ink">
                         <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
-                        <span>{feature.override}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{feature.override}</span>
                       </p>
                     ) : null}
                     {feature.sensitive && confirming?.key === feature.key ? (

@@ -14,7 +14,7 @@ import {
   listStaffOrganisations,
 } from "@/lib/data/workspace";
 import { listExperiences, listPublicCertifications, listOptedInProjects, listProfileSkills, listRecommendations } from "@/lib/data/profile";
-import { calculatePassportStrength } from "@/lib/domain/passport-strength";
+import { CHECKED_SKILL_LEVELS, calculatePassportStrength } from "@/lib/domain/passport-strength";
 import { isNamedProfile } from "@/lib/domain/unnamed-profile";
 
 export default async function InsightsPage() {
@@ -55,11 +55,15 @@ export default async function InsightsPage() {
     experienceCount: experiences.data.length,
     educationCount: education.data.length,
     employerConfirmedCount: experiences.data.filter((e) => e.source === "organisation_verified").length,
+    // The checks behind the verified labels on /passport, so the breakdown's Verified count agrees with them.
+    verifiedSkillCount: skills.data.filter((skill) => CHECKED_SKILL_LEVELS.has(skill.verificationLevel)).length,
+    tradeVerified: session.profile.tradeVerified,
+    verifiedCredentialCount: certs.data.filter((cert) => cert.verificationState === "verified").length,
+    verifiedProjectCount: projects.data.filter((project) => project.verified).length,
   });
   return (
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
-        eyebrow="IDENTITI"
         title="Insights"
         body="Counts come from real events only. Nothing is estimated."
       />

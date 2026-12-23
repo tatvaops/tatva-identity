@@ -19,7 +19,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     id: "home",
     label: null,
-    items: [{ href: "/admin", label: "Overview", description: "Command center — queues and health", keywords: ["home", "dashboard", "command"] }],
+    items: [{ href: "/admin", label: "Overview", description: "Queues and health", keywords: ["home", "dashboard", "command"] }],
   },
   {
     id: "queues",
@@ -28,7 +28,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
       { href: "/admin/verifications", label: "Verifications", description: "File or review passport checks", keywords: ["passport", "identity", "approve"] },
       { href: "/admin/site-journals", label: "Site journals", description: "Review weekly execution diaries", keywords: ["journals", "diary", "publish"] },
       { href: "/admin/moderation", label: "Moderation", description: "Publish posts, hide rows, reports", keywords: ["reports", "posts", "feed"] },
-      { href: "/admin/contacts", label: "Contacts / inbox", description: "Enquiries, messages and applications", keywords: ["inbox", "messages", "applications", "enquiries", "vendors"] },
+      { href: "/admin/contacts", label: "Inbox", description: "Enquiries, messages and applications", keywords: ["contacts", "inbox", "messages", "applications", "enquiries", "vendors"] },
     ],
   },
   {
@@ -38,7 +38,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
       { href: "/admin/people", label: "People", description: "Passports, photos, flags and hide", keywords: ["passports", "profiles", "members"] },
       {
         href: "/admin/organisations",
-        label: "Organisations / brands",
+        label: "Organisations",
         description: "Companies, brands, media and credentials",
         keywords: ["brands", "companies", "orgs"],
       },
@@ -51,7 +51,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
       },
       {
         href: "/admin/opportunities",
-        label: "Careers / jobs",
+        label: "Jobs & gigs",
         description: "Publish or close jobs and gigs",
         keywords: ["jobs", "gigs", "listings", "careers", "hiring"],
       },

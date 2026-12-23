@@ -7,7 +7,8 @@ import { EmptyState } from "@/components/states/empty-state";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge } from "@/components/identity/verification";
 import { EndorsementQuote } from "@/features/identiti/endorsement-quote";
-import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { calculatePassportStrength, hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { isNamedProfile } from "@/lib/domain/unnamed-profile";
 import { IdentitiNetworkBar } from "@/features/identiti/identiti-network-bar";
 import { DirectoryList, DirectoryListItem, DirectoryMeta } from "@/components/cards/directory-list";
 import {
@@ -23,7 +24,7 @@ import {
 } from "@/features/identiti/identiti-chrome";
 import { RecommendForm } from "@/features/profile/recommend-form";
 import { ProfileShareButton } from "@/features/profile/profile-share";
-import { ProfileCompletenessMeter } from "@/features/profile/profile-completeness";
+import { PassportProgressCard } from "@/features/passport/passport-progress";
 import { ProfileAudiencePreview } from "@/features/profile/profile-audience-preview";
 import { ProfileExperienceTimeline } from "@/features/profile/profile-experience-timeline";
 import { ProfileSkillsGrouped } from "@/features/profile/profile-skills-grouped";
@@ -31,14 +32,13 @@ import { ProfilePrintSheet } from "@/features/profile/profile-print-sheet";
 import { ProfilePrintButton } from "@/features/profile/profile-print-portal";
 import { availabilityLabel, isOpenToWork } from "@/lib/domain/availability";
 import { showAvailability, viewerFromNetwork } from "@/lib/domain/visibility";
-import type { Experience, Post, ProfileService, ProfileSkill, PublicProfile, RecommendationRow } from "@/lib/types/identity";
+import type { Experience, Post, ProfileCertification, ProfileEducation, ProfileService, ProfileSkill, PublicProfile, RecommendationRow } from "@/lib/types/identity";
 import { isDemoRecordId, noChecksLabel } from "@/lib/domain/demo";
 import { SKILL_LEVEL_LABEL } from "@/lib/domain/verification";
-import { cn } from "@/lib/utils";
 import { personMessageHref, personPublicHref } from "@/lib/domain/identiti-routes";
 import { PRO_HERO_SENTINEL_ID } from "@/lib/domain/pro-ui-hero";
 import { passportEditHref } from "@/lib/domain/passport-links";
-import { publicHandleLabel } from "@/lib/domain/public-handle";
+import { personHandleLabel } from "@/lib/domain/public-handle";
 import { OPERATOR_NAME } from "@/lib/trust/content";
 import { ProHireBar } from "@/features/identiti/pro-hire-bar";
 import { isFeatureEnabled } from "@/lib/features/flags";
@@ -64,7 +64,10 @@ import {
 
 /** Sections whose read failed. Each renders a "couldn't load" notice, never an empty state. */
 export type GigWorkerFailedSections = Partial<
-  Record<"portfolio" | "reviews" | "facts" | "experiences" | "posts" | "skills" | "services" | "recommendations", boolean>
+  Record<
+    "portfolio" | "reviews" | "facts" | "experiences" | "posts" | "skills" | "services" | "recommendations" | "credentials" | "projects" | "education",
+    boolean
+  >
 >;
 
 type PortfolioItem = {
@@ -85,10 +88,26 @@ type SupervisorReview = {
   reviewer_name: string;
   reviewer_designation: string | null;
   company_name: string | null;
+  /** Kept on the row but never shown: a score typed in the console is not evidence. */
   quality_rating: number | null;
   body: string | null;
   verified_relationship: boolean;
+  /** True when the Tatva team typed the review in from what the supervisor said. Absent before that column exists. */
+  operator_entered?: boolean | null;
 };
+
+/** The label of anything the Tatva team typed in, as brand pages word it. */
+const RECORDED_BY_TEAM = `Recorded by ${OPERATOR_NAME}, not independently verified`;
+
+/**
+ * A supervisor review's words. One the Tatva team typed in is their record of what the supervisor
+ * said, so it is never set in quotation marks as if the supervisor wrote it.
+ */
+function ReviewWords({ review, className }: Readonly<{ review: SupervisorReview; className: string }>) {
+  if (!review.body) return null;
+  if (review.operator_entered) return <p className={className}>{review.body}</p>;
+  return <blockquote className={className}>“{review.body}”</blockquote>;
+}
 
 type SkillFact = {
   id: string;
@@ -115,6 +134,9 @@ export async function GigWorkerView({
   skills = [],
   services = [],
   recommendations = [],
+  credentials,
+  projects,
+  education,
   connectionState = "connect",
   following = false,
   signedIn = false,
@@ -137,6 +159,17 @@ export async function GigWorkerView({
   skills?: ProfileSkill[];
   services?: ProfileService[];
   recommendations?: RecommendationRow[];
+  /**
+   * Public credentials and opted-in projects. This page has no section for them: they are
+   * counted in the passport summary only, so it reads the same as on the skill passport.
+   */
+  credentials?: ProfileCertification[];
+  projects?: readonly Readonly<{ id: string; verified: boolean }>[];
+  /**
+   * Education and training, for the owner's progress card only. It is optional there and never in
+   * the share; absent or unread, the card leaves out its "Add education" suggestion.
+   */
+  education?: ProfileEducation[];
   connectionState?: "connect" | "pending" | "incoming" | "connected";
   following?: boolean;
   signedIn?: boolean;
@@ -165,7 +198,9 @@ export async function GigWorkerView({
   const headlineAvailability = availability && (isOwner || profile.availabilityStatus !== "not_looking") ? availability : null;
   const showEmpty = showEmptySection(isOwner);
   // A failed read means the counts and the owner's checklist would be wrong: hold them back.
-  const incomplete = anySectionFailed(failed);
+  // Credentials, projects and education have no section here. The passport summary and the owner's
+  // progress card read them and check their own failed reads; the earlier layout does not use them.
+  const incomplete = anySectionFailed({ ...failed, credentials: false, projects: false, education: false });
   // The printed one-pager and the header strip each name the failed sections they draw on.
   const printMissing = failedSectionNames(failed, { experiences: "work history", skills: "skills" });
   const evidenceMissing = failedSectionNames(failed, { portfolio: "work photos", reviews: "supervisor reviews" });
@@ -180,14 +215,13 @@ export async function GigWorkerView({
     !incomplete &&
     !about &&
     portfolio.length + facts.length + reviews.length + experiences.length + skills.length + services.length + recommendations.length + posts.length === 0;
-  const rated = reviews.filter((item) => item.quality_rating != null);
-  const rating = rated.reduce((sum, item) => sum + (item.quality_rating ?? 0), 0) / Math.max(1, rated.length);
-  const hasRating = rated.length > 0;
   const [featuredReview, ...otherReviews] = reviews;
   const cover = profile.coverPath || portfolio[0]?.image_url;
-  const trade = profile.preferredRoles[0] ?? profile.classification ?? null;
+  // The member's own preferred role. Their classification is a workforce arrangement, not a trade.
+  const trade = profile.preferredRoles[0] ?? null;
   const verifiedPhotos = portfolio.filter((item) => item.supervisor_verified || item.brand_verified).length;
-  // The bar is client-gated by the same flag; reserve its space only when it can actually render.
+  // The bar is client-gated by the same flag. It keeps its own room at the end of the page
+  // (useContactBarRoom), after the ad and the footer, so the page adds no bottom padding for it.
   const showHireBar = !isOwner && !blocked && (await isFeatureEnabled("posting-pro-hire-bar"));
   // The passport summary layout. Off: the earlier header, evidence strip and At a glance card.
   const summaryLayout = await isFeatureEnabled(PROFILE_PASSPORT_SUMMARY_KEY);
@@ -278,9 +312,7 @@ export async function GigWorkerView({
       ) : featuredReview ? (
         <IdentitiSection boxed eyebrow="On-site feedback" title="Supervisor reviews">
           <figure className="rounded-lg border border-border p-4 sm:p-4">
-            {featuredReview.body ? (
-              <blockquote className="text-[15px] leading-7 text-text-secondary sm:text-base">“{featuredReview.body}”</blockquote>
-            ) : null}
+            <ReviewWords review={featuredReview} className="text-[15px] leading-7 text-text-secondary sm:text-base" />
             <figcaption className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <span className="type-card">{featuredReview.reviewer_name}</span>
               {featuredReview.reviewer_designation || featuredReview.company_name ? (
@@ -288,8 +320,8 @@ export async function GigWorkerView({
                   {[featuredReview.reviewer_designation, featuredReview.company_name].filter(Boolean).join(" · ")}
                 </span>
               ) : null}
-              {featuredReview.quality_rating != null ? <Badge variant="outline">Quality {featuredReview.quality_rating}/5</Badge> : null}
               {featuredReview.verified_relationship ? <Badge variant="verify">Verified relationship</Badge> : null}
+              {featuredReview.operator_entered ? <span className="type-meta basis-full">{RECORDED_BY_TEAM}</span> : null}
             </figcaption>
           </figure>
           {otherReviews.length > 0 ? (
@@ -297,11 +329,11 @@ export async function GigWorkerView({
               {otherReviews.map((review) => (
                 <DirectoryListItem key={review.id}>
                   <figure className="flex min-w-0 flex-col gap-2 px-3.5 py-3 sm:px-4 sm:py-3.5">
-                    {review.body ? <blockquote className="line-clamp-3 text-sm leading-6 text-text-secondary">“{review.body}”</blockquote> : null}
+                    <ReviewWords review={review} className="line-clamp-3 text-sm leading-6 text-text-secondary" />
                     <figcaption className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-semibold text-foreground">{review.reviewer_name}</span>
-                      {review.quality_rating != null ? <Badge variant="outline">Quality {review.quality_rating}/5</Badge> : null}
                       {review.verified_relationship ? <Badge variant="verify">Verified relationship</Badge> : null}
+                      {review.operator_entered ? <span className="type-meta basis-full">{RECORDED_BY_TEAM}</span> : null}
                     </figcaption>
                   </figure>
                 </DirectoryListItem>
@@ -429,7 +461,7 @@ export async function GigWorkerView({
             {recommendations.length === 0 ? (
               <p className="text-sm text-muted-foreground">No endorsements yet. If you have worked with this person, you can write the first one.</p>
             ) : null}
-            {signedIn && !isOwner ? <RecommendForm toProfileId={profile.id} /> : null}
+            {signedIn && !isOwner ? <RecommendForm toProfileId={profile.id} noun="endorsement" /> : null}
           </div>
         </IdentitiSection>
       ) : null}
@@ -468,29 +500,36 @@ export async function GigWorkerView({
     </ProfileSectionAnchor>
   );
 
+  // The owner's progress, counted from the same reads as /passport and /insights. Credentials and
+  // projects count toward it, so with either unread no figure is shown: it would be a guess.
+  const ownerStrength =
+    isOwner && !incomplete && credentials && projects && !failed.credentials && !failed.projects
+      ? calculatePassportStrength({
+          identityVerified: profile.identityVerified,
+          employmentVerified: profile.employmentVerified,
+          skillCount: skills.length,
+          publicCredentialCount: credentials.length,
+          projectCount: projects.length,
+          recommendationCount: recommendations.length,
+          hasName: isNamedProfile(profile.fullName),
+          hasPhoto: Boolean(profile.avatarPath),
+          hasHeadline: Boolean(profile.headline),
+          hasLocation: Boolean(profile.city),
+          experienceCount: experiences.length,
+          educationCount: education?.length ?? 0,
+          employerConfirmedCount: experiences.filter((e) => e.source === "organisation_verified").length,
+        })
+      : null;
+  // Education is optional and never in the share. Unread, it is left out rather than suggested as missing.
+  const ownerProgress =
+    ownerStrength && (!education || failed.education)
+      ? { ...ownerStrength, components: ownerStrength.components.filter((item) => item.id !== "education") }
+      : ownerStrength;
+
   const ownerPanels = (
     <>
-      <ProfileCompletenessMeter
-        isOwner={isOwner && !incomplete}
-        profile={profile}
-        skillCount={skills.length}
-        experienceCount={experiences.length}
-        projectCount={portfolio.length}
-        credentialCount={0}
-        educationCount={0}
-        recommendationCount={recommendations.length}
-        // This page loads work photos, not projects, certifications or education:
-        // only count what is really known here, and say what the photo item measures.
-        omit={["credentials", "education"]}
-        overrides={{
-          projects: {
-            label: "A work photo",
-            cta: "Upload a work photo",
-            why: "Photos of finished work are evidence. A profile without work is only a claim.",
-            href: passportEditHref("evidence"),
-          },
-        }}
-      />
+      {/* The same progress reading as /passport and /insights, so the owner sees one model. */}
+      {ownerProgress && (await isFeatureEnabled("profile-completeness-meter")) ? <PassportProgressCard strength={ownerProgress} /> : null}
       {isOwner ? <ProfileAudiencePreview profile={profile} isOwner={isOwner} /> : null}
     </>
   );
@@ -574,26 +613,38 @@ export async function GigWorkerView({
       operatorName: OPERATOR_NAME,
       roles: failed.experiences ? null : experiences,
       skills: failed.skills ? null : skills,
+      // Counted as the skill passport counts them, and listed there, not here.
+      credentials: failed.credentials ? null : credentials,
+      projects: failed.projects ? null : projects,
       photos: failed.portfolio ? null : portfolio,
       reviews: failed.reviews ? null : reviews.length,
       endorsements: failed.recommendations ? null : recommendations.length,
       confirmations: confirmationCount,
-      // Links only to sections that render for every viewer when they have rows.
+      // Links only to sections that render for every viewer when they have rows. Credentials and
+      // projects open the skill passport (the page "Open skill passport" goes to) where it lists them.
       anchors: {
         photos: portfolio.length > 0 ? "#work-photos" : undefined,
         roles: experiences.length > 0 ? "#experience" : undefined,
         skills: skills.length > 0 ? "#skills" : undefined,
         reviews: reviews.length > 0 ? "#reviews" : undefined,
         endorsements: recommendations.length > 0 ? "#recommendations" : undefined,
+        credentials: credentials && credentials.length > 0 ? `/passport/${profile.handle}#credentials` : undefined,
+        projects: projects && projects.length > 0 ? `/passport/${profile.handle}#projects` : undefined,
       },
     });
+    // Credentials and projects have no section here, only summary items. Decide from what the
+    // summary counts (it leaves out expired and revoked credentials, and demonstration projects on
+    // a live member): the quiet note stays off while it lists any, or could not read them.
+    const summaryCountsUnlisted = summary.rows.some((row) => row.items.some((item) => item.key === "credentials" || item.key === "projects"));
+    const summaryQuietNote = summaryCountsUnlisted || failed.credentials || failed.projects ? null : quietNote;
     const requestCheck = isOwner ? (
       <Link href={passportEditHref("verification")} className="hit-area text-sm font-medium text-brand underline-offset-4 hover:underline">
         Request a check
       </Link>
     ) : null;
+    // Each label uses its section heading's words ("Completed work", not "Work photos"), so a jump lands where it said.
     const navLinks = sectionLinks([
-      { id: "work-photos", label: "Work photos", show: Boolean(failed.portfolio) || portfolio.length > 0 || showEmpty },
+      { id: "work-photos", label: "Completed work", show: Boolean(failed.portfolio) || portfolio.length > 0 || showEmpty },
       { id: "about", label: "About", show: Boolean(aboutSection) },
       { id: "on-site", label: "On site", show: Boolean(failed.facts) || facts.length > 0 },
       { id: "reviews", label: "Supervisor reviews", show: Boolean(failed.reviews) || reviews.length > 0 },
@@ -602,17 +653,14 @@ export async function GigWorkerView({
       { id: "services", label: "Services", show: Boolean(failed.services) || services.length > 0 },
       {
         id: "recommendations",
-        label: "Endorsements",
+        label: "Peer endorsements",
         show: Boolean(failed.recommendations) || recommendations.length > 0 || (signedIn && !isOwner),
       },
       { id: "posts", label: "Posts", show: Boolean(failed.posts) || posts.length > 0 || showEmpty },
     ]);
     // The header carries trade, city, experience, handle and languages; the card keeps the rest.
+    // No supervisor rating: a score is typed in the console, not given by the supervisor here, so it is not evidence.
     const glance: GlanceRow[] = [
-      {
-        label: "Supervisor rating",
-        value: hasRating ? `${rating.toFixed(1)}/5 · average of ${rated.length} rated ${rated.length === 1 ? "review" : "reviews"}` : null,
-      },
       {
         label: "Stated experience",
         value:
@@ -626,7 +674,9 @@ export async function GigWorkerView({
     const hasGlanceRows = glance.some((row) => Boolean(row.value));
 
     return (
-      <div className={cn("content-wrap pb-8 sm:pb-10", showHireBar && "pb-28 sm:pb-28 md:pb-10")}>
+      // No bottom padding on phones: the shell's ad slot (mt-8) or <main>'s own padding ends the page, as on
+      // job and gig pages. The hire bar keeps its own room at the end of the page (useContactBarRoom).
+      <div className="content-wrap sm:pb-10">
         <ProfilePrintSheet profile={profile} experiences={experiences} skills={skills} incompleteSections={printMissing} />
         <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0 space-y-4 sm:space-y-5">
@@ -650,7 +700,7 @@ export async function GigWorkerView({
               idLine={
                 <MetaLine
                   items={[
-                    { key: "handle", content: publicHandleLabel(profile.handle) },
+                    { key: "handle", content: personHandleLabel(profile.id, profile.handle) },
                     { key: "city", icon: <MapPin />, content: profile.city },
                     { key: "languages", icon: <Languages />, content: profile.languages.length > 0 ? profile.languages.join(", ") : null },
                   ]}
@@ -689,11 +739,12 @@ export async function GigWorkerView({
               {servicesSection}
               {recommendationsSection}
               {postsSection}
-              {quietNote}
+              {summaryQuietNote}
             </div>
           </div>
 
-          <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-0.5">
+          {/* The rail flows with the page: as a fixed-height scroll box it cut its last card off at the fold. */}
+          <aside className="min-w-0 space-y-4 sm:space-y-5">
             <PassportSummaryPanel
               summary={summary}
               variant="card"
@@ -722,8 +773,9 @@ export async function GigWorkerView({
     );
   }
 
-  return (
-    <div className={cn("content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10", showHireBar && "pb-28 sm:pb-28 md:pb-10")}>
+  // No bottom padding on phones, as in the summary layout above.
+  const page = (
+    <div className="content-wrap space-y-4 sm:space-y-5 sm:pb-10">
       <ProfilePrintSheet profile={profile} experiences={experiences} skills={skills} incompleteSections={printMissing} />
       <IdentityHeader
         cover={cover}
@@ -806,13 +858,8 @@ export async function GigWorkerView({
                   value: verifiedPhotos ? String(verifiedPhotos) : null,
                   hint: "Supervisor or brand checked",
                 },
-                hasRating
-                  ? {
-                      label: "Supervisor rating",
-                      value: `${rating.toFixed(1)}/5`,
-                      hint: `Average of ${rated.length} rated ${rated.length === 1 ? "review" : "reviews"}`,
-                    }
-                  : { label: "Supervisor reviews", value: reviews.length ? String(reviews.length) : null },
+                // A count, never an average score: a score typed in the console is not evidence.
+                { label: "Supervisor reviews", value: reviews.length ? String(reviews.length) : null },
               ]}
             />
             {/* Figures from a failed read are absent above (their lists are empty); say so. */}
@@ -857,7 +904,14 @@ export async function GigWorkerView({
           {proofGuide}
         </aside>
       </div>
-      {hireBar}
     </div>
+  );
+
+  return (
+    <>
+      {page}
+      {/* After the page, not its last child: there the fixed bar gave the grid a space-y margin before the ad. */}
+      {hireBar}
+    </>
   );
 }

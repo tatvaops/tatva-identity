@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/states/empty-state";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { AvailabilityBadge } from "@/components/identity/verification";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { EndorsementQuote } from "@/features/identiti/endorsement-quote";
 import { calculatePassportStrength, hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { isNamedProfile } from "@/lib/domain/unnamed-profile";
@@ -17,7 +18,7 @@ import {
   DirectoryMeta,
   DirectoryTrailing,
   DIRECTORY_ROW_LINKED,
-  DIRECTORY_TITLE,
+  DIRECTORY_TITLE_WRAP,
 } from "@/components/cards/directory-list";
 import {
   ActionRow,
@@ -51,7 +52,7 @@ import { SKILL_LEVEL_LABEL } from "@/lib/domain/verification";
 import { professionalTitleLabel } from "@/lib/domain/professional-titles";
 import { PRO_HERO_SENTINEL_ID } from "@/lib/domain/pro-ui-hero";
 import { passportEditHref } from "@/lib/domain/passport-links";
-import { publicHandleLabel } from "@/lib/domain/public-handle";
+import { personHandleLabel } from "@/lib/domain/public-handle";
 import { CREDENTIAL_STATE_LABEL } from "@/lib/domain/credentials";
 import { OPERATOR_NAME } from "@/lib/trust/content";
 import { ProHireBar } from "@/features/identiti/pro-hire-bar";
@@ -207,7 +208,8 @@ export async function ProfessionalView({
     !incomplete &&
     !about &&
     projects.length + experiences.length + skills.length + services.length + certifications.length + education.length + recommendations.length + posts.length === 0;
-  // The bar is client-gated by the same flag; reserve its space only when it can actually render.
+  // The bar is client-gated by the same flag. It keeps its own room at the end of the page
+  // (useContactBarRoom), after the ad and the footer, so the page adds no bottom padding for it.
   const showHireBar = !isOwner && !blocked && (await isFeatureEnabled("posting-pro-hire-bar"));
   // The passport summary layout. Off: the earlier header, evidence strip and At a glance card.
   const summaryLayout = await isFeatureEnabled(PROFILE_PASSPORT_SUMMARY_KEY);
@@ -312,13 +314,14 @@ export async function ProfessionalView({
                     </div>
                     <div className="min-w-0 flex-1">
                       {project.type ? <p className="type-micro">{project.type}</p> : null}
-                      <h3 className={cn(DIRECTORY_TITLE, project.type && "mt-0.5")}>{project.name}</h3>
+                      {/* Two lines on phones, as other row lists: one cut "Whitefield campus expansi…" mid-word. */}
+                      <h3 className={cn(DIRECTORY_TITLE_WRAP, project.type && "mt-0.5")}>{project.name}</h3>
                       <DirectoryMeta items={[project.city, project.valueLabel]} />
-                      {project.verified ? (
-                        <Badge variant="verify" className="mt-1.5">
-                          Verified project
-                        </Badge>
-                      ) : null}
+                      {/* A demonstration project is labelled here as everywhere else; a live member's summary does not count it. */}
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                        <DemoBadge id={project.id} />
+                        {project.verified ? <Badge variant="verify">Verified project</Badge> : null}
+                      </div>
                     </div>
                     <DirectoryTrailing />
                   </Link>
@@ -509,7 +512,7 @@ export async function ProfessionalView({
             {recommendations.length === 0 ? (
               <p className="text-sm text-muted-foreground">No endorsements yet. If you have worked with this person, you can write the first one.</p>
             ) : null}
-            {signedIn && !isOwner ? <RecommendForm toProfileId={profile.id} /> : null}
+            {signedIn && !isOwner ? <RecommendForm toProfileId={profile.id} noun="endorsement" /> : null}
           </div>
         </IdentitiSection>
       ) : null}
@@ -684,7 +687,9 @@ export async function ProfessionalView({
     const hasGlanceRows = glance.some((row) => Boolean(row.value));
 
     return (
-      <div className={cn("content-wrap pb-8 sm:pb-10", showHireBar && "pb-28 sm:pb-28 md:pb-10")}>
+      // No bottom padding on phones: the shell's ad slot (mt-8) or <main>'s own padding ends the page, as on
+      // job and gig pages. The hire bar keeps its own room at the end of the page (useContactBarRoom).
+      <div className="content-wrap sm:pb-10">
         <ProfilePrintSheet
           profile={profile}
           experiences={experiences}
@@ -718,7 +723,7 @@ export async function ProfessionalView({
               idLine={
                 <MetaLine
                   items={[
-                    { key: "handle", content: publicHandleLabel(profile.handle) },
+                    { key: "handle", content: personHandleLabel(profile.id, profile.handle) },
                     { key: "city", icon: <MapPin />, content: profile.city },
                     { key: "languages", icon: <Languages />, content: profile.languages.length > 0 ? profile.languages.join(", ") : null },
                   ]}
@@ -763,7 +768,8 @@ export async function ProfessionalView({
             </div>
           </div>
 
-          <aside className="min-w-0 space-y-4 sm:space-y-5 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:p-0.5">
+          {/* The rail flows with the page: as a fixed-height scroll box it cut its last card off at the fold. */}
+          <aside className="min-w-0 space-y-4 sm:space-y-5">
             <PassportSummaryPanel
               summary={summary}
               variant="card"
@@ -792,8 +798,9 @@ export async function ProfessionalView({
     );
   }
 
-  return (
-    <div className={cn("content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10", showHireBar && "pb-28 sm:pb-28 md:pb-10")}>
+  // No bottom padding on phones, as in the summary layout above.
+  const page = (
+    <div className="content-wrap space-y-4 sm:space-y-5 sm:pb-10">
       <ProfilePrintSheet
         profile={profile}
         experiences={experiences}
@@ -939,7 +946,14 @@ export async function ProfessionalView({
           {careerPassportCard}
         </aside>
       </div>
-      {hireBar}
     </div>
+  );
+
+  return (
+    <>
+      {page}
+      {/* After the page, not its last child: there the fixed bar gave the grid a space-y margin before the ad. */}
+      {hireBar}
+    </>
   );
 }

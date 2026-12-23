@@ -19,6 +19,21 @@
 --   placeholder values are null (and the organisation_videos and work_portfolio_items inserts
 --   are gone), so a re-seed no longer writes them. create or replace keeps the owner and the execute grants set by
 --   20261206090000_security_hardening.sql and 20261208120000_identiti_network_seed.sql.
+--   seed_demo_data() also writes Ananya Iyer and Priya Sharma as an interior designer and a site
+--   documentation lead (with their skills, role and opening) instead of software staff; writes
+--   Ananya's post, the two comments under it, her comment on the transit deck post, Kabir Singh's
+--   recommendation of her, the Whitefield campus summary and her message to Kabir as site talk
+--   instead of talk about this app; and prints "Salary on request" instead of "Public band on
+--   request" on its jobs. Their two catalogue skills take the seed-only names "Interior design
+--   (demo)" and "Site documentation (demo)", like the "(demo)" certifications: a seeded skill is
+--   hidden while demonstration data is hidden, so the plain names stay members' own.
+--   seed_identiti_marketplace() names its apartment project "Sarjapur Tower Residence"
+--   (sarjapur-tower-residence) instead of "Sobha Royal Pavilion", a real developer's name, and its
+--   two project summaries no longer open with "Demonstration" (the closing label stays).
+--   seed_identiti_media_connect() is not redefined here and still writes the old name into one
+--   product use's location; 20261223110000_clear_mismatched_demo_media.sql rewrites the rows
+--   already stored and wraps that function so a re-seed writes the new name and does not bring
+--   back the photos that migration clears.
 -- 4 removes the values already stored, on demonstration rows only (seed_manifest). It is the
 --   same statement set as supabase/proposals/remove_placeholder_demo_videos.sql, is idempotent,
 --   and does nothing on a database where that proposal has been applied or no demo data exists.
@@ -127,12 +142,12 @@ begin
 
   update public.profiles set
     handle = 'seed-ananya', full_name = 'Ananya Iyer',
-    headline = 'Product designer for workplace and identity tools',
-    about = 'Designs hiring and identity flows for professional networks. Demonstration profile — not a real person.',
+    headline = 'Interior designer for workplace fit-outs',
+    about = 'Plans workplace layouts, finishes and fit-out drawings for campus offices. Demonstration profile — not a real person.',
     occupation_mode = 'white_collar', current_organisation_id = o1, city = 'Bengaluru', state = 'Karnataka', locality = 'Indiranagar',
     languages = array['English','Kannada','Hindi'], preferred_work_locations = array['Bengaluru','Hyderabad'],
     availability_status = 'open_to_opportunities', willing_to_relocate = false, willing_to_travel = true,
-    arrangement = 'hybrid', preferred_roles = array['Product designer','Design lead'],
+    arrangement = 'hybrid', preferred_roles = array['Interior designer','Design lead'],
     identity_verified = true, employment_verified = true
   where id = p1;
   update public.profiles set
@@ -219,17 +234,17 @@ begin
   where id = p9;
   update public.profiles set
     handle = 'seed-priya', full_name = 'Priya Sharma',
-    headline = 'Workplace researcher and content lead',
-    about = 'Documents how teams actually work on site and in offices. Demonstration profile — not a real person.',
+    headline = 'Site documentation and snagging lead',
+    about = 'Keeps site photo records, snag lists and handover files for interior and campus work. Demonstration profile — not a real person.',
     occupation_mode = 'freelancer', city = 'Jaipur', state = 'Rajasthan', locality = 'Malviya Nagar',
     languages = array['Hindi','English'], preferred_work_locations = array['Jaipur','Remote'],
-    availability_status = 'open_to_opportunities', arrangement = 'remote', preferred_roles = array['Researcher'],
+    availability_status = 'open_to_opportunities', arrangement = 'remote', preferred_roles = array['Site documentation'],
     identity_verified = true
   where id = p10;
 
   insert into public.organisation_members (organisation_id, profile_id, role_title, department, member_kind, visibility)
   values
-    (o1, p1, 'Design lead', 'Product', 'leadership', 'public'),
+    (o1, p1, 'Design lead', 'Design', 'leadership', 'public'),
     (o1, p8, 'Project controls', 'Delivery', 'employee', 'public'),
     (o2, p2, 'Site engineer', 'Projects', 'employee', 'public'),
     (o3, p4, 'Principal', 'Studio', 'leadership', 'public'),
@@ -243,7 +258,7 @@ begin
   select 'org_member', id from public.organisation_members where organisation_id in (o1,o2,o3,o4,o5,o6);
 
   insert into public.skills (id, name, category) values
-    (s1, 'Product design', 'design'),
+    (s1, 'Interior design (demo)', 'design'),
     (s2, 'Site engineering', 'construction'),
     (s3, 'Electrical supervision', 'trades'),
     (s4, 'Architecture', 'design'),
@@ -252,7 +267,7 @@ begin
     (s7, 'Interior contracting', 'construction'),
     (s8, 'Project controls', 'delivery'),
     (s9, 'HSE', 'safety'),
-    (s10, 'Workplace research', 'research'),
+    (s10, 'Site documentation (demo)', 'construction'),
     (s11, 'Revit', 'software'),
     (s12, 'Bar bending schedule', 'construction')
   on conflict (id) do nothing;
@@ -296,7 +311,7 @@ begin
 
   insert into public.professional_experiences (profile_id, title, organisation_id, organisation_name_text, location_label, start_date, end_date, source, responsibilities)
   values
-    (p1, 'Product designer', o1, 'Meridian Axis Infra', 'Bengaluru', '2022-02-01', null, 'organisation_verified', array['Identity flows','Hiring screens']),
+    (p1, 'Interior designer', o1, 'Meridian Axis Infra', 'Bengaluru', '2022-02-01', null, 'organisation_verified', array['Workplace layouts','Fit-out drawings']),
     (p2, 'Site engineer', o2, 'Coastal Grid Erectors', 'Mumbai', '2020-08-01', null, 'organisation_verified', array['Look-ahead planning','Contractor coordination']),
     (p3, 'Electrical supervisor', o5, 'Dakshin Operations', 'Hyderabad', '2019-04-01', null, 'organisation_verified', array['Crew briefing','Permit to work']),
     (p4, 'Principal architect', o3, 'Lumen Atelier', 'Pune', '2016-05-01', null, 'self_declared', array['Workplace programmes','Adaptive reuse']),
@@ -307,7 +322,7 @@ begin
 
   insert into public.network_projects (id, slug, name, summary, project_type, status, city, state, locality, client_organisation_id, main_contractor_id, verified, start_date, end_date)
   values
-    (pr1, 'whitefield-campus-expansion', 'Whitefield campus expansion', 'Workplace campus block with opted-in professional identities. Demonstration project.', 'campus', 'in_progress', 'Bengaluru', 'Karnataka', 'Whitefield', o1, o2, true, '2025-01-15', null),
+    (pr1, 'whitefield-campus-expansion', 'Whitefield campus expansion', 'Workplace campus block: structure, campus electrical and the workplace programme. Demonstration project.', 'campus', 'in_progress', 'Bengaluru', 'Karnataka', 'Whitefield', o1, o2, true, '2025-01-15', null),
     (pr2, 'vashi-transit-deck', 'Vashi transit deck', 'Steel deck package beside a transit node. Demonstration project.', 'transit', 'completed', 'Mumbai', 'Maharashtra', 'Vashi', o1, o2, true, '2023-03-01', '2024-11-30'),
     (pr3, 'kalyani-workplace-refresh', 'Kalyani workplace refresh', 'Interior refresh for a design studio. Demonstration project.', 'interior', 'handover', 'Pune', 'Maharashtra', 'Kalyani Nagar', o3, o3, true, '2024-06-01', '2025-02-28'),
     (pr4, 'chakan-component-line', 'Chakan component line', 'Prefabrication line commissioning. Demonstration project.', 'plant', 'in_progress', 'Pune', 'Maharashtra', 'Chakan', o6, o4, true, '2025-09-01', null)
@@ -347,11 +362,11 @@ begin
 
   insert into public.job_posts (id, organisation_id, recruiter_profile_id, title, city, state, locality, employment_type, experience_label, salary_label, skills, description, responsibilities, requirements, easy_apply)
   values
-    (job1, o1, p5, 'Senior product designer', 'Bengaluru', 'Karnataka', 'Whitefield', 'permanent', '5+ years', 'Public band on request', array['Product design'], 'Design identity and hiring surfaces. Demonstration job.', array['Ship flows with engineering'], array['Portfolio of workplace tools'], true),
+    (job1, o1, p5, 'Senior interior designer — workplace fit-outs', 'Bengaluru', 'Karnataka', 'Whitefield', 'permanent', '5+ years', 'Salary on request', array['Interior design'], 'Lead the interior design of workplace fit-outs on campus blocks, from layouts to handover drawings. Demonstration job.', array['Plan layouts and finishes','Coordinate fit-out drawings with the site team'], array['Portfolio of workplace fit-outs'], true),
     (job2, o2, p2, 'Site engineer — steel', 'Mumbai', 'Maharashtra', 'Vashi', 'contract', '3+ years', 'Contract rate', array['Site engineering'], 'Own a steel package. Demonstration job.', array['Coordinate erection'], array['Site experience'], false),
-    (job3, o5, p5, 'Electrical supervisor', 'Hyderabad', 'Telangana', 'HITEC City', 'permanent', '4+ years', 'Public band on request', array['Electrical supervision'], 'Lead campus electrical crews. Demonstration job.', array['Permits and briefing'], array['Supervisory licence'], true),
-    (job4, o3, p4, 'Interior architect', 'Pune', 'Maharashtra', 'Kalyani Nagar', 'permanent', '4+ years', 'Public band on request', array['Architecture'], 'Workplace interiors. Demonstration job.', array['Draw and coordinate'], array['Portfolio'], false),
-    (job5, o4, p5, 'HSE officer', 'Ahmedabad', 'Gujarat', 'Naroda', 'permanent', '3+ years', 'Public band on request', array['HSE'], 'Crew safety partner. Demonstration job.', array['Briefings and observation'], array['Recognised safety certificate'], true)
+    (job3, o5, p5, 'Electrical supervisor', 'Hyderabad', 'Telangana', 'HITEC City', 'permanent', '4+ years', 'Salary on request', array['Electrical supervision'], 'Lead campus electrical crews. Demonstration job.', array['Permits and briefing'], array['Supervisory licence'], true),
+    (job4, o3, p4, 'Interior architect', 'Pune', 'Maharashtra', 'Kalyani Nagar', 'permanent', '4+ years', 'Salary on request', array['Architecture'], 'Workplace interiors. Demonstration job.', array['Draw and coordinate'], array['Portfolio'], false),
+    (job5, o4, p5, 'HSE officer', 'Ahmedabad', 'Gujarat', 'Naroda', 'permanent', '3+ years', 'Salary on request', array['HSE'], 'Crew safety partner. Demonstration job.', array['Briefings and observation'], array['Recognised safety certificate'], true)
   on conflict (id) do nothing;
   perform public.mark_seed('job', job1); perform public.mark_seed('job', job2); perform public.mark_seed('job', job3);
   perform public.mark_seed('job', job4); perform public.mark_seed('job', job5);
@@ -401,7 +416,7 @@ begin
 
   insert into public.recommendations (from_profile_id, to_profile_id, relationship, body)
   values
-    (p8, p1, 'Worked together on Whitefield campus', 'Ananya kept identity and hiring screens honest. Demonstration recommendation.'),
+    (p8, p1, 'Worked together on Whitefield campus', 'Ananya kept the fit-out drawings and the site look-ahead in step. Demonstration recommendation.'),
     (p2, p6, 'Same steel package', 'Arjun showed up prepared and left a clean joint. Demonstration recommendation.'),
     (p5, p3, 'Campus operations', 'Fatima ran occupied-site electrical without drama. Demonstration recommendation.')
   ;
@@ -425,7 +440,7 @@ begin
 
   insert into public.posts (id, post_type, author_profile_id, author_organisation_id, body, linked_project_id, created_at)
   values
-    (post1, 'update', p1, null, 'Shipped a quieter hiring flow for campus roles. Demonstration post — not a real update.', pr1, now() - interval '2 days'),
+    (post1, 'update', p1, null, 'Signed off the reception and wayfinding layouts for the Whitefield campus. Demonstration post.', pr1, now() - interval '2 days'),
     (post2, 'site_progress', p2, null, 'Transit deck bolt-up closed on the last grid. Demonstration post.', pr2, now() - interval '5 days'),
     (post3, 'skill_achievement', p3, null, 'Completed occupied-site electrical briefing with the campus team. Demonstration post.', pr1, now() - interval '1 day'),
     (post4, 'case_study', p4, null, 'Workplace refresh handed over with a smaller furniture set. Demonstration post.', pr3, now() - interval '8 days'),
@@ -439,10 +454,10 @@ begin
   perform public.mark_seed('post', post7); perform public.mark_seed('post', post8);
 
   insert into public.comments (post_id, author_profile_id, body, created_at) values
-    (post1, p8, 'The empty states on hiring were the right call. Demonstration comment.', now() - interval '1 day'),
-    (post1, p10, 'Would use this copy in onboarding. Demonstration comment.', now() - interval '20 hours'),
+    (post1, p8, 'The wayfinding drawings match the block B look-ahead. Demonstration comment.', now() - interval '1 day'),
+    (post1, p10, 'Reception signage can go in after the paint snags close. Demonstration comment.', now() - interval '20 hours'),
     (post2, p6, 'Grid 12 was clean when we left. Demonstration comment.', now() - interval '4 days'),
-    (post2, p1, 'Photos of the deck would help the passport page. Demonstration comment.', now() - interval '4 days'),
+    (post2, p1, 'Good to see the last grid closed. Demonstration comment.', now() - interval '4 days'),
     (post3, p5, 'Campus team confirmed the briefing window. Demonstration comment.', now() - interval '10 hours'),
     (post4, p7, 'Joinery set arrived in one load. Demonstration comment.', now() - interval '7 days'),
     (post5, p6, 'I can take the first three nights. Demonstration comment.', now() - interval '8 hours'),
@@ -469,7 +484,7 @@ begin
   on conflict do nothing;
   insert into public.messages (conversation_id, sender_id, body, created_at) values
     (conv1, p8, 'Block B look-ahead is in the shared folder. Demonstration message.', now() - interval '2 days'),
-    (conv1, p1, 'I will mark the hiring screens that still look empty. Demonstration message.', now() - interval '1 day');
+    (conv1, p1, 'I will mark the fit-out drawings that still need site measurements. Demonstration message.', now() - interval '1 day');
 
   insert into public.notifications (profile_id, kind, title, body, href)
   values
@@ -574,8 +589,8 @@ begin
     customer_verified, cover_image_url
   ) values
     (
-      sobha_id, 'sobha-royal-pavilion', 'Sobha Royal Pavilion',
-      'Demonstration apartment interiors for a Bengaluru tower. Labelled sample data.',
+      sobha_id, 'sarjapur-tower-residence', 'Sarjapur Tower Residence',
+      'Apartment interiors for a Bengaluru tower. Labelled sample data.',
       'interior', 'completed', 'Bengaluru', 'Karnataka', 'Sarjapur',
       aurum_id, aurum_id, true, '2024-01-10', '2024-11-20',
       '3 BHK · 1,860 sq ft', '₹42L interiors', '10 months',
@@ -586,7 +601,7 @@ begin
     ),
     (
       villa_id, 'courtyard-villa', 'Courtyard Villa',
-      'Demonstration villa interiors with courtyard joinery. Labelled sample data.',
+      'Villa interiors with courtyard joinery. Labelled sample data.',
       'villa', 'completed', 'Bengaluru', 'Karnataka', 'Whitefield',
       aurum_id, aurum_id, true, '2023-02-01', '2024-03-15',
       'Villa · 4,200 sq ft', '₹1.1Cr interiors', '13 months',

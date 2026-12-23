@@ -108,6 +108,7 @@ export function ServiceBrandView({
   operatingYears = null,
   delivery,
   ownerPanel = null,
+  catalogue = null,
   unavailable = {},
   enquiry = null,
 }: {
@@ -136,6 +137,8 @@ export function ServiceBrandView({
   delivery?: BrandProjectDelivery | null;
   /** Owner checklist, rendered on the server only for an owner or admin. */
   ownerPanel?: ReactNode;
+  /** The services and credentials listed on the edit page, rendered on the server (BrandCatalogueSections). */
+  catalogue?: ReactNode;
   /** Sections whose read failed. Each shows a notice with retry, never its empty state. */
   unavailable?: BrandSectionFailures;
   /** The request button's data and reply time (getEnquiryPageContext). Without it, the earlier contact dialog. */
@@ -267,8 +270,10 @@ export function ServiceBrandView({
         ? `Completed projects with ${brand.name} as main contractor.`
         : `Projects that name ${brand.name} as client or main contractor.`;
 
-  return (
-    <div className={cn("content-wrap space-y-4 sm:space-y-5", showBar ? "pb-24 md:pb-10" : "pb-8 sm:pb-10")}>
+  // No bottom padding on phones: the shell's ad slot (mt-8) or <main>'s own padding ends the page, as on
+  // job and gig pages. BrandContactBar keeps its room at the end of the page (useContactBarRoom).
+  const page = (
+    <div className="content-wrap space-y-4 sm:space-y-5 sm:pb-10">
       <IdentityHeader
         cover={hero}
         demoId={brand.id}
@@ -363,11 +368,7 @@ export function ServiceBrandView({
                   value: performance?.onTimePct != null ? `${performance.onTimePct}%` : null,
                   hint: performanceHint,
                 },
-                {
-                  label: "Quality rating",
-                  value: performance?.qualityRating != null ? `${performance.qualityRating}/5` : null,
-                  hint: performanceHint,
-                },
+                // No typed quality score: the only rating on the page is the one worked out from verified reviews.
                 { label: "Typical project", value: range },
               ]}
             />
@@ -380,13 +381,18 @@ export function ServiceBrandView({
           <div className="mt-3 space-y-3">
             <StarRating value={brand.averageRating} count={brand.verifiedReviewCount || null} />
             {brand.capabilityChips.length > 0 ? (
-              <ul className="flex flex-wrap gap-1.5" aria-label="Capabilities">
-                {brand.capabilityChips.map((chip) => (
-                  <li key={chip}>
-                    <IdentitiChip>{chip}</IdentitiChip>
-                  </li>
-                ))}
-              </ul>
+              // The brand's own list, under its own label so it never reads as one of the trust labels above.
+              // Not "Services": that is the title of the brand's own service list further down.
+              <div>
+                <p className="type-micro text-muted-foreground">Capabilities</p>
+                <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Capabilities">
+                  {brand.capabilityChips.map((chip) => (
+                    <li key={chip}>
+                      <IdentitiChip>{chip}</IdentitiChip>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -464,6 +470,8 @@ export function ServiceBrandView({
             ) : null}
           </IdentitiSection>
 
+          {catalogue}
+
           {showFit ? (
             <IdentitiSection
               boxed
@@ -491,7 +499,9 @@ export function ServiceBrandView({
                   </li>
                 ))}
               </ul>
-              {requestsOn && enquiry && !ownsPage && requirementLabel ? (
+              {/* With a request already open the hero's "Request sent · View" leads to it: this button
+                  would read the same and claim a request about this requirement that was never sent. */}
+              {requestsOn && enquiry && !ownsPage && requirementLabel && !enquiry.state.open ? (
                 <div className="mt-3 empty:hidden">
                   <EnquiryCta
                     target={{ kind: "organisation", id: brand.id, name: brand.name }}
@@ -519,7 +529,7 @@ export function ServiceBrandView({
               boxed
               id="strengths"
               title="Strengths this brand highlights"
-              description="Stated by the brand or recorded by TatvaOps operations. Each row says who stands behind it."
+              description="Stated by the brand or recorded by the Tatva team. Each row says who stands behind it."
             >
               <DirectoryList>
                 {strengths.map((item) => {
@@ -604,7 +614,7 @@ export function ServiceBrandView({
                 ) : null}
                 {trust.insufficient && !trustPartial ? (
                   <p className="mt-3 rounded-md bg-surface-muted px-3 py-2 text-sm text-muted-foreground">
-                    Not enough labelled evidence yet. This is not a hidden score.
+                    Not enough labelled evidence yet.
                   </p>
                 ) : null}
               </>
@@ -656,7 +666,7 @@ export function ServiceBrandView({
               {pulse.state === "operator_note" ? (
                 <>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 id="service-ai-pulse" className="type-card">Operator note</h2>
+                    <h2 id="service-ai-pulse" className="type-card">A note from the Tatva team</h2>
                     <IdentitiChip>{pulse.sourceLabel}</IdentitiChip>
                   </div>
                   <p className="mt-3 text-[15px] leading-7 text-text-secondary">{pulse.summary}</p>
@@ -714,12 +724,18 @@ export function ServiceBrandView({
           ) : null}
         </aside>
       </div>
+    </div>
+  );
 
+  return (
+    <>
+      {page}
+      {/* After the page, not its last child: there the fixed bar gave the last section a space-y margin before the ad. */}
       {showBar ? (
         <BrandContactBar watch={actionsRef} name={brand.name} logoPath={brand.logoPath} detail={brand.categoryLabel ?? brand.city}>
           {requestAction("h-11 shrink-0 px-4 sm:h-11 sm:px-4", true)}
         </BrandContactBar>
       ) : null}
-    </div>
+    </>
   );
 }

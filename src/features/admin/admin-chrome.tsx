@@ -232,60 +232,89 @@ export function AdminTable({
   children,
   minWidthClassName = "min-w-[720px]",
   stickyActions = true,
+  scrollHint = true,
+  stackOnPhones = false,
 }: {
   headers: string[];
   /** What the table lists. Read by screen readers and used to label the scroll region. */
   caption: string;
   children: ReactNode;
   minWidthClassName?: string;
-  /** Keep the last column (usually Actions) pinned while scrolling sideways. */
+  /**
+   * The last column is an Actions column: right-aligned, and pinned while scrolling sideways from md up.
+   * Phones scroll it like any other column, so it never covers the first columns. Pass false for data columns.
+   * A cell block that reads left to right (the review form) marks itself data-admin-cell-align="start",
+   * and the header then aligns left with it.
+   */
   stickyActions?: boolean;
+  /** Phone-only fade and "swipe sideways" hint. Pass false when the table fits a phone screen. */
+  scrollHint?: boolean;
+  /**
+   * Below md, each row becomes a card instead of a sideways-scrolling row: its first cell, then its last cell at
+   * full width (for the form a queue row exists for). The header and the middle cells are hidden on phones, so the
+   * page repeats what matters from them inside the first cell, marked md:hidden. Nothing scrolls, so there is no hint.
+   */
+  stackOnPhones?: boolean;
 }) {
+  const hint = scrollHint && !stackOnPhones;
   return (
-    <div className="relative">
-      <div
-        className="relative overflow-x-auto border border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-        role="region"
-        aria-label={caption}
-        tabIndex={0}
-      >
-        <table className={cn("w-full text-left text-sm", minWidthClassName)}>
-          <caption className="sr-only">{caption}</caption>
-          <thead className="sticky top-0 z-20 border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
-            <tr>
-              {headers.map((header, index) => {
-                const isAction = stickyActions && index === headers.length - 1;
-                return (
-                  <th
-                    key={`${header || "actions"}-${index}`}
-                    scope="col"
-                    className={cn(
-                      "px-3 py-2.5 font-medium",
-                      isAction && "sticky right-0 z-30 bg-surface-muted text-right shadow-[-6px_0_8px_-6px_rgba(17,26,66,0.12)]",
-                    )}
-                  >
-                    {header || <span className="sr-only">Actions</span>}
-                  </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody
-            className={cn(
-              "divide-y divide-border [&_tr:hover]:bg-surface-muted",
-              stickyActions &&
-                "[&_td:last-child]:sticky [&_td:last-child]:right-0 [&_td:last-child]:z-10 [&_td:last-child]:bg-white [&_td:last-child]:shadow-[-6px_0_8px_-6px_rgba(17,26,66,0.1)] [&_tr:hover_td:last-child]:bg-surface-muted",
-            )}
-          >
-            {children}
-          </tbody>
-        </table>
+    <div>
+      {/* The fade is positioned on the scroll region alone, so it ends at the table's border, not beside the hint. */}
+      <div className="relative">
+        <div
+          className="relative overflow-x-auto border border-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          role="region"
+          aria-label={caption}
+          tabIndex={0}
+        >
+          <table className={cn("w-full text-left text-sm", minWidthClassName, stackOnPhones && "max-md:block max-md:min-w-0")}>
+            <caption className="sr-only">{caption}</caption>
+            <thead
+              className={cn(
+                "sticky top-0 z-20 border-b border-border bg-surface-muted text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase",
+                stackOnPhones && "max-md:hidden",
+              )}
+            >
+              <tr>
+                {headers.map((header, index) => {
+                  const isAction = stickyActions && index === headers.length - 1;
+                  return (
+                    <th
+                      key={`${header || "actions"}-${index}`}
+                      scope="col"
+                      className={cn(
+                        "px-3 py-2.5 font-medium",
+                        isAction &&
+                          "text-right md:sticky md:right-0 md:z-30 md:bg-surface-muted md:shadow-[-6px_0_8px_-6px_rgba(17,26,66,0.12)] [table:has(td:last-child_[data-admin-cell-align=start])_&]:text-left",
+                      )}
+                    >
+                      {header || <span className="sr-only">Actions</span>}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody
+              className={cn(
+                "divide-y divide-border [&_tr:hover]:bg-surface-muted",
+                stickyActions &&
+                  "[&_td:last-child]:text-right [&_td:last-child>div]:justify-end md:[&_td:last-child]:sticky md:[&_td:last-child]:right-0 md:[&_td:last-child]:z-10 md:[&_td:last-child]:bg-white md:[&_td:last-child]:shadow-[-6px_0_8px_-6px_rgba(17,26,66,0.1)] md:[&_tr:hover_td:last-child]:bg-surface-muted",
+                stackOnPhones &&
+                  "max-md:block max-md:[&>tr]:block max-md:[&>tr>td]:block max-md:[&>tr>td:not(:first-child):not(:last-child)]:hidden max-md:[&>tr>td:first-child]:pb-0 max-md:[&>tr>td:last-child]:text-left",
+              )}
+            >
+              {children}
+            </tbody>
+          </table>
+        </div>
+        {hint ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-px right-px w-6 bg-gradient-to-l from-white to-transparent md:hidden"
+          />
+        ) : null}
       </div>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-y-px right-px w-6 bg-gradient-to-l from-white to-transparent md:hidden"
-      />
-      <p className="mt-1 text-xs text-muted-foreground md:hidden">Swipe sideways — actions stay pinned on the right.</p>
+      {hint ? <p className="mt-1 text-xs text-muted-foreground md:hidden">Swipe sideways for more columns.</p> : null}
     </div>
   );
 }

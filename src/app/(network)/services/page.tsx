@@ -161,7 +161,11 @@ export default async function ServicesPage({
 
   const all = services.data;
   const live = await liveServiceCount(all, Boolean(query), Boolean(noticeError));
-  const count = liveCountLead(live, "service", all.some(isDemoService));
+  const loaded = fold ? partitionSamples(all).primary.length : all.length;
+  // The services the summary counts, less the live ones: the Demo ones listed beside them, named so the numbers agree.
+  // Only when every service was loaded; at the cap the live count is a head count of the whole directory.
+  const demoListed = typeof live === "number" && all.length < LOADER_CAP ? loaded - live : null;
+  const count = liveCountLead(live, "service", all.some(isDemoService), demoListed);
 
   const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
   const matching = all.filter((service) => {
@@ -172,7 +176,6 @@ export default async function ServicesPage({
   const filtered = Boolean(query || city || pricing);
   // Live and curated services are listed; machine-made sample services fold below them while the switch is on.
   const { primary, samples } = partitionSamples(matching, { enabled: fold });
-  const loaded = fold ? partitionSamples(all).primary.length : all.length;
   // Services that say what they are (a description or pricing of their own) lead; the rest follow A to Z.
   const ordered = orderServicesDetailFirst(primary);
   const paged = pageSlice(ordered, parsePageParam(params.page), PAGE_SIZE);

@@ -14,6 +14,7 @@ import {
   type JournalStatus,
   type SiteJournalRow,
 } from "@/lib/domain/site-journal";
+import { isDemoRecordId } from "@/lib/domain/demo";
 import { reportTarget, type ReportTargetRow } from "@/lib/domain/reports";
 import { ENQUIRY_MESSAGE_PREFIXES, isEnquiryStatus, maskPhones, type EnquiryStatus } from "@/lib/domain/enquiry";
 import { itemLabel, parseSnapshot, WORK_CONFIRMATIONS_KEY, type ConfirmationStatus } from "@/lib/domain/work-confirmation";
@@ -40,7 +41,10 @@ export type AdminStats = {
   gigApplications: number;
   pendingSiteJournals: number;
   forumMappings: number;
-  /** Visible people without avatar + visible brands without logo/cover + projects without cover. */
+  /**
+   * Visible people without a photo + visible organisations without a logo + projects without a cover: the main
+   * image of each, as the Media coverage report counts it, so the overview and that report agree.
+   */
   missingMedia: number;
   /** Counts whose query failed on this load. They read 0 above, so pages must not present them as real zeros. */
   unavailable?: string[];
@@ -119,12 +123,12 @@ export async function loadAdminStats(): Promise<AdminStats | null> {
       .select("id", { count: "exact", head: true })
       .eq("admin_hidden", false)
       .is("avatar_path", null),
+    // A missing logo is a gap even when a cover is set: Media coverage counts organisations by their logo.
     admin
       .from("organisations")
       .select("id", { count: "exact", head: true })
       .eq("admin_hidden", false)
-      .is("logo_path", null)
-      .is("cover_path", null),
+      .is("logo_path", null),
     admin.from("network_projects").select("id", { count: "exact", head: true }).is("cover_image_url", null),
   ]);
   // Keyed like AdminStats, so a page can tell a failed count from a real zero.
@@ -203,7 +207,7 @@ export async function listAdminPeople(
   let q = admin
     .from("profiles")
     .select(
-      "id, handle, full_name, headline, city, occupation_mode, identity_verified, employment_verified, trade_verified, admin_hidden, created_at",
+      "id, handle, full_name, headline, city, occupation_mode, identity_verified, employment_verified, trade_verified, admin_hidden, created_at, avatar_path",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -357,7 +361,7 @@ export async function listAdminOrganisations(
   const { from, to } = adminPageRange(page, ADMIN_PAGE_SIZE);
   let q = admin
     .from("organisations")
-    .select("id, slug, name, organisation_type, passport_kind, city, industry, admin_hidden, created_at", { count: "exact" })
+    .select("id, slug, name, organisation_type, passport_kind, city, industry, admin_hidden, created_at, logo_path", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
   if (visibility === "hidden") q = q.eq("admin_hidden", true);
@@ -468,16 +472,146 @@ export async function listAdminForumLinks() {
     .select("id, entity_type, entity_id, brand_id, thread_slug, canonical_url, status, updated_at")
     .order("updated_at", { ascending: false })
     .limit(80);
-  return data ?? [];
+  const links = data ?? [];
+  // Each mapping's brand or product by name, so a card says which one it is instead of showing an id.
+  const productIds = [...new Set(links.filter((link) => link.entity_type === "product").map((link) => link.entity_id))];
+  const products = productIds.length
+    ? await admin.from("brand_products").select("id, name, organisation_id").in("id", productIds)
+    : { data: [] as { id: string; name: string; organisation_id: string }[], error: null };
+  const orgIds = [
+    ...new Set([
+      ...links.filter((link) => link.entity_type !== "product").map((link) => link.entity_id),
+      ...(products.data ?? []).map((product) => product.organisation_id),
+    ]),
+  ];
+  const orgs = orgIds.length
+    ? await admin.from("organisations").select("id, name, logo_path").in("id", orgIds)
+    : { data: [] as { id: string; name: string; logo_path: string | null }[], error: null };
+  const productById = new Map((products.data ?? []).map((row) => [row.id, row]));
+  const orgById = new Map((orgs.data ?? []).map((row) => [row.id, row]));
+  return links.map((link) => {
+    if (link.entity_type === "product") {
+      const product = productById.get(link.entity_id);
+      const brand = product ? orgById.get(product.organisation_id) : undefined;
+      return {
+        ...link,
+        entityName: product?.name ?? null,
+        brandName: brand?.name ?? null,
+        /** The brand a product belongs to. */
+        ownerId: product?.organisation_id ?? null,
+        logoPath: brand?.logo_path ?? null,
+        // Only a read that worked and found nothing says the record is gone.
+        entityMissing: !products.error && !product,
+      };
+    }
+    const org = orgById.get(link.entity_id);
+    return {
+      ...link,
+      entityName: org?.name ?? null,
+      brandName: null,
+      ownerId: null,
+      logoPath: org?.logo_path ?? null,
+      entityMissing: !orgs.error && !org,
+    };
+  });
 }
 
+export type AdminForumTargetType = "service_brand" | "product_brand" | "product";
+
+/** A brand or product a forum mapping can point at. */
+export type AdminForumTarget = {
+  id: string;
+  name: string;
+  /** For a product, the brand it belongs to. */
+  brandName: string | null;
+  /** Hidden from discovery by an operator (for a product, its brand is). */
+  hidden: boolean;
+  /** A demonstration record (for a product, it or its brand is). */
+  demo: boolean;
+};
+
+/** The most brands, and the most products, the mapping form lists. */
+const FORUM_TARGET_LIMIT = 1000;
+
+/**
+ * The brands or products of one type, A to Z. Null when the list could not be read, and "too_many" when there
+ * are more than the form lists. Either way the form asks for the record's ID, so a short list is never offered
+ * as the whole catalogue.
+ */
+export type AdminForumTargetList = AdminForumTarget[] | "too_many" | null;
+
+/**
+ * What a forum mapping can point at, grouped the way the public Forums page groups it: brands by their passport
+ * kind, and brand products.
+ */
+export async function listAdminForumTargets(): Promise<Record<AdminForumTargetType, AdminForumTargetList>> {
+  const admin = await adminClient();
+  if (!admin) return { service_brand: null, product_brand: null, product: null };
+  const [brands, products] = await Promise.all([
+    admin
+      .from("organisations")
+      .select("id, name, passport_kind, admin_hidden", { count: "exact" })
+      .in("passport_kind", ["service_brand", "product_brand"])
+      .order("name")
+      .limit(FORUM_TARGET_LIMIT),
+    admin
+      .from("brand_products")
+      .select("id, name, organisation_id", { count: "exact" })
+      .order("name")
+      .limit(FORUM_TARGET_LIMIT),
+  ]);
+  // A read is cut short when it holds fewer rows than it counted, or, with no count, when it filled the limit.
+  const cutShort = (rows: number, count: number | null) => (count === null ? rows >= FORUM_TARGET_LIMIT : count > rows);
+  const brandRows = brands.error ? null : (brands.data ?? []);
+  const brandTargets = (kind: "service_brand" | "product_brand"): AdminForumTargetList => {
+    if (!brandRows) return null;
+    // One read holds both brand kinds, so when it is cut short neither kind's list is whole.
+    if (cutShort(brandRows.length, brands.count)) return "too_many";
+    return brandRows
+      .filter((row) => row.passport_kind === kind)
+      .map((row) => ({
+        id: row.id,
+        name: row.name,
+        brandName: null,
+        hidden: Boolean(row.admin_hidden),
+        demo: isDemoRecordId(row.id),
+      }));
+  };
+  const productsCutShort = !products.error && cutShort(products.data?.length ?? 0, products.count);
+  let productTargets: AdminForumTargetList = productsCutShort ? "too_many" : null;
+  if (!products.error && !productsCutShort) {
+    const rows = products.data ?? [];
+    const owners = new Map<string, { name: string; admin_hidden: boolean | null }>(
+      (brandRows ?? []).map((row) => [row.id, row]),
+    );
+    const missing = [...new Set(rows.map((row) => row.organisation_id).filter((id) => id && !owners.has(id)))];
+    if (missing.length) {
+      const extra = await admin.from("organisations").select("id, name, admin_hidden").in("id", missing);
+      for (const row of extra.data ?? []) owners.set(row.id, row);
+    }
+    productTargets = rows.map((row) => {
+      const owner = owners.get(row.organisation_id);
+      return {
+        id: row.id,
+        name: row.name,
+        brandName: owner?.name ?? null,
+        hidden: Boolean(owner?.admin_hidden),
+        demo: isDemoRecordId(row.id) || isDemoRecordId(row.organisation_id),
+      };
+    });
+  }
+  return { service_brand: brandTargets("service_brand"), product_brand: brandTargets("product_brand"), product: productTargets };
+}
+
+/** Null when the list could not be read, so a failed read is never shown as "none minted". */
 export async function listAdminCredentials() {
   const admin = await adminClient();
-  if (!admin) return [];
-  const { data } = await admin
+  if (!admin) return null;
+  const { data, error } = await admin
     .from("api_credentials")
     .select("id, name, scopes, expires_at, revoked_at, last_used_at, created_at")
     .order("created_at", { ascending: false });
+  if (error) return null;
   return data ?? [];
 }
 
@@ -919,6 +1053,115 @@ export async function listAdminOperators() {
   }));
 }
 
+/**
+ * Audit entity kinds whose record has a name, and where it is kept, so the log can show the name instead of an
+ * id. The aliases are the older kind names auditEntityHref also accepts.
+ */
+const AUDIT_ENTITY_NAME_SOURCES: Readonly<Record<string, { table: string; column: string }>> = {
+  profile: { table: "profiles", column: "full_name" },
+  person: { table: "profiles", column: "full_name" },
+  organisation: { table: "organisations", column: "name" },
+  org: { table: "organisations", column: "name" },
+  project: { table: "network_projects", column: "name" },
+  network_project: { table: "network_projects", column: "name" },
+  job: { table: "job_posts", column: "title" },
+  gig: { table: "gig_posts", column: "title" },
+  site_journal: { table: "site_journals", column: "title" },
+  journal: { table: "site_journals", column: "title" },
+};
+
+/** Names of the audit rows' records, keyed `${entity_kind}:${entity_id}`. A record that is gone, or a failed read, has none. */
+async function loadAuditEntityNames(
+  admin: NonNullable<Awaited<ReturnType<typeof adminClient>>>,
+  rows: ReadonlyArray<{ entity_kind: string | null; entity_id: string | null }>,
+): Promise<Map<string, string>> {
+  const idsByKind = new Map<string, Set<string>>();
+  for (const row of rows) {
+    if (!row.entity_kind || !row.entity_id) continue;
+    if (!Object.prototype.hasOwnProperty.call(AUDIT_ENTITY_NAME_SOURCES, row.entity_kind)) continue;
+    const ids = idsByKind.get(row.entity_kind) ?? new Set<string>();
+    ids.add(row.entity_id);
+    idsByKind.set(row.entity_kind, ids);
+  }
+  const names = new Map<string, string>();
+  await Promise.all(
+    [...idsByKind].map(async ([kind, ids]) => {
+      const { table, column } = AUDIT_ENTITY_NAME_SOURCES[kind];
+      const { data, error } = await admin.from(table).select(`id, ${column}`).in("id", [...ids]);
+      if (error || !data) return;
+      for (const record of data as unknown as Record<string, unknown>[]) {
+        const name = record[column];
+        if (typeof record.id === "string" && typeof name === "string" && name.trim()) {
+          names.set(`${kind}:${record.id}`, name.trim());
+        }
+      }
+    }),
+  );
+  return names;
+}
+
+/**
+ * Actions whose stored key does not read well as words. Any other action is humanised ("hide_profile" shows as
+ * "Hide profile"). The audit page shows these labels and its search matches them, so what the Action column
+ * says can be searched for.
+ */
+export const AUDIT_ACTION_LABELS: Readonly<Record<string, string>> = {
+  bootstrap_operator_by_id: "Became operator via bootstrap profile ID",
+  bootstrap_operator_by_handle: "Became operator via bootstrap handle",
+  grant_operator: "Grant operator access",
+  revoke_operator: "Remove operator access",
+  set_identity_verified: "Mark identity verified",
+  set_employment_verified: "Mark employment verified",
+  set_trade_verified: "Mark trade verified",
+  clear_identity_verified: "Remove identity verified mark",
+  clear_employment_verified: "Remove employment verified mark",
+  clear_trade_verified: "Remove trade verified mark",
+  verify_project: "Mark project verified",
+  unverify_project: "Remove project verified mark",
+  record_gst_verified: "Mark GST verified",
+  record_kyc_verified: "Mark KYC verified",
+  revoke_gst_verified: "Remove GST verified mark",
+  revoke_kyc_verified: "Remove KYC verified mark",
+  verification_approved: "Approve verification request",
+  verification_declined: "Decline verification request",
+  takedown_job: "Take down job",
+  takedown_gig: "Take down gig",
+  takedown_post: "Take down reported post",
+  takedown_profile: "Take down reported profile",
+  takedown_organisation: "Take down reported organisation",
+  report_actioned: "Close report as actioned",
+  report_dismissed: "Dismiss report",
+  mint_api_credential: "Create API credential",
+  save_forum_link: "Save forum mapping",
+  create_person_refused_existing_number: "Add person refused: number already has an account",
+  patch_site_journal: "Update site journal",
+  patch_site_journal_entry: "Update site journal entry",
+  publish_site_journal_with_ai: "Publish site journal with AI summary",
+};
+
+/**
+ * Record kinds whose stored key reads wrong as words. Any other kind is humanised ("site_journal_entry" →
+ * "Site journal entry"). Like the action labels, the audit search matches these.
+ */
+export const AUDIT_ENTITY_KIND_LABELS: Readonly<Record<string, string>> = {
+  org: "Organisation",
+  network_project: "Project",
+  forum_entity_link: "Forum mapping",
+  feature_flag: "Feature switch",
+};
+
+/** Lower-case letters and digits only, so a label and a search for it compare word for word. */
+function auditSearchWords(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** The stored keys whose label holds the searched words: "take down" finds takedown_job and takedown_gig. */
+function auditKeysLabelled(labels: Readonly<Record<string, string>>, search: string): string[] {
+  const words = auditSearchWords(search);
+  if (!words) return [];
+  return Object.keys(labels).filter((key) => auditSearchWords(labels[key]).includes(words));
+}
+
 export async function listAdminAudit(page = 1, query = "") {
   const admin = await adminClient();
   if (!admin) return { rows: [], total: 0 };
@@ -928,15 +1171,32 @@ export async function listAdminAudit(page = 1, query = "") {
     .select("id, actor_id, action, entity_kind, entity_id, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
-  const term = adminSearchTerm(query).replaceAll(" ", "_");
-  if (term) q = q.or(`action.ilike.%${term}%,entity_kind.ilike.%${term}%`);
+  const search = adminSearchTerm(query);
+  const term = search.replaceAll(" ", "_");
+  if (term) {
+    // The stored keys, and the keys whose label holds the words, since the page shows "Take down job" for takedown_job.
+    const filters = [`action.ilike.%${term}%`, `entity_kind.ilike.%${term}%`];
+    const actions = auditKeysLabelled(AUDIT_ACTION_LABELS, search);
+    const kinds = auditKeysLabelled(AUDIT_ENTITY_KIND_LABELS, search);
+    if (actions.length) filters.push(`action.in.(${actions.join(",")})`);
+    if (kinds.length) filters.push(`entity_kind.in.(${kinds.join(",")})`);
+    q = q.or(filters.join(","));
+  }
   const { data, count } = await q;
   const rows = data ?? [];
   const ids = [...new Set(rows.map((row) => row.actor_id).filter(Boolean))] as string[];
-  const people = ids.length ? await admin.from("profiles").select("id, handle, full_name").in("id", ids) : { data: [] };
-  const byId = new Map((people.data ?? []).map((row) => [row.id, row]));
+  const [people, entityNames] = await Promise.all([
+    ids.length ? admin.from("profiles").select("id, handle, full_name").in("id", ids) : null,
+    loadAuditEntityNames(admin, rows),
+  ]);
+  const byId = new Map((people?.data ?? []).map((row) => [row.id, row]));
   return {
-    rows: rows.map((row) => ({ ...row, actor: row.actor_id ? byId.get(row.actor_id) ?? null : null })),
+    rows: rows.map((row) => ({
+      ...row,
+      actor: row.actor_id ? byId.get(row.actor_id) ?? null : null,
+      /** The record's name when it still has one; null shows the start of its id instead. */
+      entity_name: row.entity_id ? entityNames.get(`${row.entity_kind}:${row.entity_id}`) ?? null : null,
+    })),
     total: count ?? 0,
   };
 }
@@ -992,7 +1252,9 @@ export async function loadAdminSiteJournals(
     .select("*", { count: "exact" })
     .order("updated_at", { ascending: false })
     .range(from, to);
-  if (isJournalStatus(filters.status)) query = query.eq("status", filters.status);
+  // "to_publish" lists the rows stats.pendingSiteJournals counts: drafts and pending reviews.
+  if (filters.status === "to_publish") query = query.in("status", ["draft", "pending_review"]);
+  else if (isJournalStatus(filters.status)) query = query.eq("status", filters.status);
   const term = sanitizeJournalSearchTerm(filters.q ?? "");
   if (term) query = query.or(`title.ilike.%${term}%,city.ilike.%${term}%`);
   const { data, count, error } = await query;

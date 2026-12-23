@@ -6,13 +6,13 @@ import { GigWorkerView } from "@/features/identiti/gig-worker-view";
 import { QueryNotice } from "@/components/states/empty-state";
 import { getProfileByHandle, nameRecommendationAuthors } from "@/lib/data/profile";
 import { recordIdentitiEvent } from "@/lib/data/identiti";
-import { getConnectionState, isFollowing, listExperiences, listPersonPortfolio, listPersonSkillFacts, listPersonSupervisorReviews, listPostsByAuthor, listProfileSkills, listRecommendations } from "@/lib/data/network";
+import { getConnectionState, isFollowing, listExperiences, listOptedInProjects, listPersonPortfolio, listPersonSkillFacts, listPersonSupervisorReviews, listPostsByAuthor, listProfileSkills, listPublicCertifications, listRecommendations } from "@/lib/data/network";
 import { isRetryRender, loadFailed, sectionState } from "@/features/profile/section-load";
 import { getAuthContext } from "@/lib/data/query";
 import { viewerIsRecruiter } from "@/lib/data/privacy";
-import { applyProfilePrivacy, showActivity, showExperience, viewerFromNetwork } from "@/lib/domain/visibility";
+import { applyProfilePrivacy, showActivity, showExperience, showProjects, viewerFromNetwork } from "@/lib/domain/visibility";
 import { isSaved, isPersonBlocked,
-  isPersonMuted, listProfileServices, recordProfileView } from "@/lib/data/workspace";
+  isPersonMuted, listEducation, listProfileServices, recordProfileView } from "@/lib/data/workspace";
 import { isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
 import { missingRecordMetadata } from "@/lib/domain/seo";
 import { personMetadata } from "@/lib/seo/metadata";
@@ -55,7 +55,8 @@ export default async function GigWorkerPage({ params, searchParams }: PageProps)
   // Work confirmations by link: hidden until switched on and migrated; never fails the page.
   const confirmationsLiveRead = workConfirmationsLive().catch(() => false);
   const confirmationsRead = listPublicConfirmations(profile.data).catch(() => NO_CONFIRMATIONS);
-  const [portfolio, reviews, facts, experiences, posts, skills, services, recommendations, connectionState, following, saved, blocked, muted, enquiryContext] = await Promise.all([
+  const isOwner = session.userId === profile.data.id;
+  const [portfolio, reviews, facts, experiences, posts, skills, services, certifications, projects, education, recommendations, connectionState, following, saved, blocked, muted, enquiryContext] = await Promise.all([
     listPersonPortfolio(profile.data.id),
     listPersonSupervisorReviews(profile.data.id),
     listPersonSkillFacts(profile.data.id),
@@ -63,6 +64,11 @@ export default async function GigWorkerPage({ params, searchParams }: PageProps)
     listPostsByAuthor(profile.data.id),
     listProfileSkills(profile.data.id),
     listProfileServices(profile.data.id),
+    // Not listed on this page: the passport summary counts them, read as the skill passport reads them.
+    listPublicCertifications(profile.data.id),
+    listOptedInProjects(profile.data.id),
+    // Only the owner's progress card uses education, so visitors do not wait for it.
+    isOwner ? listEducation(profile.data.id) : null,
     recommendationsRead,
     session.userId ? getConnectionState(session.userId, profile.data.id) : Promise.resolve("connect" as const),
     session.userId ? isFollowing(session.userId, { personId: profile.data.id }) : Promise.resolve(false),
@@ -79,12 +85,12 @@ export default async function GigWorkerPage({ params, searchParams }: PageProps)
     countVisit ? recordIdentitiEvent("gig_worker_profile_view", "profile", profile.data.id) : undefined,
     countVisit ? recordProfileView(profile.data.id, session.userId) : undefined,
   ]);
-  const isOwner = session.userId === profile.data.id;
   const isRecruiter = session.userId ? await viewerIsRecruiter() : false;
   const relation = viewerFromNetwork({ isOwner, connectionState, isRecruiter });
   // Privacy first: a section this viewer may not see is withheld, and never reports a failure.
   const experienceState = sectionState(experiences, showExperience(profile.data, relation));
   const postState = sectionState(posts, showActivity(profile.data, relation));
+  const projectState = sectionState(projects, showProjects(profile.data, relation));
   const nameAuthors = await authorsRead;
   const [confirmationsLive, confirmations] = await Promise.all([confirmationsLiveRead, confirmationsRead]);
   const request = personRequestProps({
@@ -107,6 +113,9 @@ export default async function GigWorkerPage({ params, searchParams }: PageProps)
       facts={facts.data}
       experiences={experienceState === "ready" ? experiences.data : []}
       posts={postState === "ready" ? posts.data : []}
+      credentials={certifications.data}
+      projects={projectState === "ready" ? projects.data : []}
+      education={education?.data}
       // A failed read is carried to the view so it is never shown as "nothing yet".
       failed={{
         portfolio: loadFailed(portfolio.meta),
@@ -117,6 +126,9 @@ export default async function GigWorkerPage({ params, searchParams }: PageProps)
         skills: loadFailed(skills.meta),
         services: loadFailed(services.meta),
         recommendations: loadFailed(recommendations.meta),
+        credentials: loadFailed(certifications.meta),
+        projects: projectState === "failed",
+        education: education ? loadFailed(education.meta) : false,
       }}
       skills={skills.data}
       services={services.data}

@@ -4,7 +4,7 @@ import { ProjectProfileView } from "@/features/projects/project-profile";
 import { ProjectProfileScroll } from "@/features/projects/project-profile-scroll";
 import { PROJECT_PENDING_MENTIONS_KEY, PROJECT_SINGLE_SCROLL_KEY } from "@/features/projects/project-flags";
 import { RecordProjectView } from "@/features/projects/record-project-view";
-import { getProjectBySlug } from "@/lib/data/network";
+import { getProjectBySlug, getProjectTestimonialOperatorEntered } from "@/lib/data/network";
 import { getSiteJournalBySlug } from "@/lib/data/site-journals";
 import { listProductUsesForProject } from "@/lib/data/identiti";
 import { isSaved, listProjectCompanies, listProjectMedia, listProjectMilestones, listProjectPeople } from "@/lib/data/workspace";
@@ -51,7 +51,7 @@ export default async function ProjectPage({ params }: PageProps) {
       isFeatureEnabled(PROJECT_SINGLE_SCROLL_KEY),
       isFeatureEnabled(PROJECT_PENDING_MENTIONS_KEY),
     ]);
-    const [contributors, companies, updates, gallery, products, saved, mentions, milestones, credits] = await Promise.all([
+    const [contributors, companies, updates, gallery, products, saved, mentions, milestones, credits, testimonialOperatorEntered] = await Promise.all([
       listProjectPeople(current.id),
       listProjectCompanies(current),
       readUpdates(current.id, session.userId),
@@ -63,6 +63,8 @@ export default async function ProjectPage({ params }: PageProps) {
       // Only the single-scroll page shows milestones and the role of each organisation and person.
       singleScroll ? listProjectMilestones(current.id) : Promise.resolve(null),
       singleScroll ? readProjectCreditFacts(current.id) : Promise.resolve(null),
+      // Whether the Tatva team typed the client note in; only read when there is a note.
+      current.testimonial ? getProjectTestimonialOperatorEntered(current.id) : Promise.resolve(null),
     ]);
     const mention = mentions.find((row) => row.project.id === current.id) ?? null;
     // A failed sub-read comes back as an empty list. Carry which ones failed so the
@@ -94,6 +96,7 @@ export default async function ProjectPage({ params }: PageProps) {
             milestones={milestones?.data ?? []}
             organisationLinks={credits?.links ?? null}
             contributorFacts={credits?.contributors ?? null}
+            testimonialOperatorEntered={testimonialOperatorEntered}
             saved={saved}
             signedIn={Boolean(session.userId)}
             unavailable={{ ...unavailable, milestones: milestones ? readFailed(milestones.meta) : false }}
@@ -109,6 +112,7 @@ export default async function ProjectPage({ params }: PageProps) {
             updateContexts={updates.contexts}
             gallery={gallery.data}
             products={products.data}
+            testimonialOperatorEntered={testimonialOperatorEntered}
             saved={saved}
             signedIn={Boolean(session.userId)}
             unavailable={unavailable}

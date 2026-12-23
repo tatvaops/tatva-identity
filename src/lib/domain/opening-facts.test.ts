@@ -4,6 +4,7 @@ import {
   gigDurationText,
   gigFacts,
   jobFacts,
+  keepTimesWhole,
   leadingFacts,
   openingFactValue,
   openingPosterable,
@@ -40,6 +41,15 @@ describe("openingFactValue", () => {
     assert.equal(openingFactValue("5-8 years"), "5-8 years");
     // "demo" inside a real word is not filler.
     assert.equal(openingFactValue("Demolition crew"), "Demolition crew");
+  });
+});
+
+describe("keepTimesWhole", () => {
+  it("ties a time to its am or pm and leaves other words alone", () => {
+    assert.equal(keepTimesWhole("Night, 8 pm to 4 am"), "Night, 8\u00a0pm to 4\u00a0am");
+    assert.equal(keepTimesWhole("8 a.m. to 4 P.M."), "8\u00a0a.m. to 4\u00a0P.M.");
+    assert.equal(keepTimesWhole("8 amps"), "8 amps");
+    assert.equal(keepTimesWhole("Day shift"), "Day shift");
   });
 });
 
@@ -115,6 +125,12 @@ describe("gigFacts", () => {
     assert.equal(facts.distance, "6 km");
     assert.equal(facts.seats, "All seats filled");
     assert.equal(facts.full, true);
+  });
+
+  it("keeps each typed time whole in the shift and start", () => {
+    const facts = gigFacts({ ...seed, shiftLabel: "Night, 8 pm to 4 am", startLabel: "Tomorrow, 7 am" });
+    assert.equal(facts.shift, "Night, 8\u00a0pm to 4\u00a0am");
+    assert.equal(facts.start, "Tomorrow, 7\u00a0am");
   });
 });
 

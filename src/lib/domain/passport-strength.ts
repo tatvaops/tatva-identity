@@ -1,5 +1,5 @@
 import { passportEditHref, passportSectionHref } from "@/lib/domain/passport-links";
-import type { PublicProfile } from "@/lib/types/identity";
+import type { PublicProfile, SkillVerificationLevel } from "@/lib/types/identity";
 
 export type PassportItemStatus = "verified" | "present" | "not_provided";
 
@@ -28,6 +28,16 @@ export type PassportStrength = {
 
 /** Items that never count toward the progress reading: they are worth adding, not missing. */
 export const PASSPORT_OPTIONAL_ITEMS: ReadonlySet<string> = new Set(["education", "references"]);
+
+/**
+ * Skill levels that record a check by someone other than the member: the ones behind the "Skill
+ * verified" label on /passport. A peer endorsement is an opinion, not a check, so it is not one.
+ */
+export const CHECKED_SKILL_LEVELS: ReadonlySet<SkillVerificationLevel> = new Set([
+  "employer_verified",
+  "certification_verified",
+  "tatva_verified",
+]);
 
 const ACTIONS = {
   photo: {
@@ -69,6 +79,9 @@ const ACTIONS = {
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** A check counts only against rows that were read, like employer confirmations against roles. */
+const checkedAmong = (verified: number | undefined, listed: number) => Math.min(verified ?? 0, listed) > 0;
+
 export function calculatePassportStrength(input: {
   identityVerified: boolean;
   /** The operator-recorded employment check (profiles.employment_verified). It names no organisation. */
@@ -85,6 +98,16 @@ export function calculatePassportStrength(input: {
   educationCount?: number;
   /** Roles an organisation confirmed (source organisation_verified). Only these read "employer confirmed". */
   employerConfirmedCount?: number;
+  // The checks behind the Skill, Trade, Credential and Project verified labels on /passport. Each marks
+  // its section verified; a caller that leaves them out gets "added" there, never a guessed check.
+  /** Listed skills at a CHECKED_SKILL_LEVELS level. */
+  verifiedSkillCount?: number;
+  /** The trade check (profiles.trade_verified). It confirms the primary trade, so it counts for skills. */
+  tradeVerified?: boolean;
+  /** Public credentials in the verified state. */
+  verifiedCredentialCount?: number;
+  /** Opted-in projects marked verified. */
+  verifiedProjectCount?: number;
 }): PassportStrength {
   const item = (complete: boolean, verified: boolean): PassportItemStatus =>
     verified ? "verified" : complete ? "present" : "not_provided";
@@ -95,6 +118,9 @@ export function calculatePassportStrength(input: {
   const experienceCount = input.experienceCount ?? 0;
   const educationCount = input.educationCount ?? 0;
   const employerConfirmed = Math.max(0, Math.min(input.employerConfirmedCount ?? 0, experienceCount));
+  const skillsChecked = checkedAmong(input.verifiedSkillCount, input.skillCount) || Boolean(input.tradeVerified);
+  const credentialsChecked = checkedAmong(input.verifiedCredentialCount, input.publicCredentialCount);
+  const projectsChecked = checkedAmong(input.verifiedProjectCount, input.projectCount);
   const identityComplete = named && photo;
   const employmentComplete = experienceCount > 0 || input.employmentVerified;
   const components: PassportComponent[] = [
@@ -134,7 +160,7 @@ export function calculatePassportStrength(input: {
       id: "skills",
       label: "Skills",
       complete: input.skillCount > 0,
-      status: item(input.skillCount > 0, false),
+      status: item(input.skillCount > 0, skillsChecked),
       detail: input.skillCount > 0 ? `${input.skillCount} listed` : "Missing",
       action: input.skillCount > 0 ? undefined : ACTIONS.skills,
     },
@@ -142,7 +168,7 @@ export function calculatePassportStrength(input: {
       id: "projects",
       label: "Projects",
       complete: input.projectCount > 0,
-      status: item(input.projectCount > 0, false),
+      status: item(input.projectCount > 0, projectsChecked),
       detail: input.projectCount > 0 ? `${input.projectCount} opted in` : "Missing",
       action: input.projectCount > 0 ? undefined : ACTIONS.projects,
     },
@@ -150,7 +176,7 @@ export function calculatePassportStrength(input: {
       id: "credentials",
       label: "Credentials",
       complete: input.publicCredentialCount > 0,
-      status: item(input.publicCredentialCount > 0, false),
+      status: item(input.publicCredentialCount > 0, credentialsChecked),
       detail: input.publicCredentialCount > 0 ? `${input.publicCredentialCount} public` : "Missing",
       action: input.publicCredentialCount > 0 ? undefined : ACTIONS.credentials,
     },

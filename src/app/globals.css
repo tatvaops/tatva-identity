@@ -126,8 +126,9 @@
   --ops-rail: var(--ink);
   --ops-rail-soft: var(--ink-soft);
   --ops-rail-fg: #ffffff;
-  --ops-rail-muted: color-mix(in srgb, white 42%, transparent);
-  --ops-rail-faint: color-mix(in srgb, white 35%, transparent);
+  /* Small rail text on --ink: 65% is about 8.2:1 and 58% about 6.7:1 (5.9:1 on the active row), both above AA's 4.5:1. */
+  --ops-rail-muted: color-mix(in srgb, white 65%, transparent);
+  --ops-rail-faint: color-mix(in srgb, white 58%, transparent);
   --ops-rail-border: color-mix(in srgb, white 10%, transparent);
   --ops-accent: var(--brand);
   --ops-link: var(--brand);
@@ -196,6 +197,21 @@
   textarea,
   select {
     font-size: 16px;
+  }
+}
+
+/*
+ * React Flow's zoom and fit buttons (the work graph) are 26px squares. On touch screens they
+ * become 44px targets. Two classes deep, so this wins over the library's stylesheet in any order.
+ */
+@media (pointer: coarse) {
+  .react-flow__controls .react-flow__controls-button {
+    width: 44px;
+    height: 44px;
+  }
+  .react-flow__controls .react-flow__controls-button svg {
+    max-width: 16px;
+    max-height: 16px;
   }
 }
 

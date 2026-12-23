@@ -20,6 +20,7 @@ import {
   adminUpdatePerson,
 } from "@/lib/admin/create-actions";
 import { isValidHandle } from "@/lib/admin/create-helpers";
+import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import { AdminMediaField } from "@/features/admin/admin-media-field";
 import { AdminInput, AdminSelect, AdminTextarea, adminFormGrid, adminSpan, adminSubmit } from "@/features/admin/admin-field";
@@ -302,7 +303,7 @@ export function AdminEditPersonForm({
         <option value="open_to_gigs">Open to gigs</option>
         <option value="available_immediately">Available immediately</option>
         <option value="not_looking">Not looking</option>
-        <option value="engaged">Engaged</option>
+        <option value="engaged">On assignment</option>
         <option value="on_leave">On leave</option>
       </AdminSelect>
       <AdminInput name="website" label="Website" optional defaultValue={profile.website ?? ""} placeholder="https://" inputMode="url" wrapClassName={adminSpan} />
@@ -363,7 +364,7 @@ export function AdminCreateOrganisationForm({ defaultOpen = true }: Readonly<{ d
         <Select name="type" label="Organisation type">
           {organisationTypes.map((type) => (
             <option key={type} value={type}>
-              {type.replaceAll("_", " ")}
+              {organisationTypeLabel(type)}
             </option>
           ))}
         </Select>
@@ -549,11 +550,11 @@ export function AdminCreateJobForm({
         </Select>
         <CreateInput name="city" placeholder="City" aria-label="City" />
         <Select name="employmentType" label="Type" defaultValue="permanent">
-          <option value="permanent">permanent</option>
-          <option value="contract">contract</option>
-          <option value="part_time">part time</option>
-          <option value="temporary">temporary</option>
-          <option value="internship">internship</option>
+          <option value="permanent">Permanent</option>
+          <option value="contract">Contract</option>
+          <option value="part_time">Part time</option>
+          <option value="temporary">Temporary</option>
+          <option value="internship">Internship</option>
         </Select>
         <AdminMoreFields label="More fields (description & pay)">
           <CreateInput name="experienceLabel" placeholder="Experience label" aria-label="Experience" />
@@ -664,7 +665,7 @@ export function AdminCreateGigForm({
             <option value="4_hours">4 hours</option>
             <option value="3_days">3 days</option>
             <option value="1_week">1 week</option>
-            <option value="project">project</option>
+            <option value="project">Project</option>
           </Select>
           <Select name="projectId" label="Linked project">
             <option value="">No linked project</option>
@@ -766,11 +767,11 @@ export function AdminCreatePostForm({
           ))}
         </Select>
         <Select name="postType" label="Post type">
-          <option value="update">update</option>
-          <option value="project_update">project update</option>
-          <option value="hiring">hiring</option>
-          <option value="gig">gig</option>
-          <option value="announcement">announcement</option>
+          <option value="update">Update</option>
+          <option value="project_update">Project update</option>
+          <option value="hiring">Hiring</option>
+          <option value="gig">Gig</option>
+          <option value="announcement">Announcement</option>
         </Select>
         <Textarea name="body" required placeholder="What should the network see?" className="min-h-24" aria-label="Post body" />
         <AdminMediaField name="imagePath" label="Post image" />
@@ -808,7 +809,7 @@ export function AdminCreateVerificationForm({
     <CreateCard
       defaultOpen={defaultOpen}
       title="File a verification request"
-      body="Creates a pending check for a reviewer. Approval sets the matching public flag. This does not mint a Vertex credential."
+      body="Creates a pending check for a reviewer. Approval sets the matching public flag."
     >
       <form
         className="grid gap-2 md:grid-cols-3"
@@ -837,9 +838,9 @@ export function AdminCreateVerificationForm({
           ))}
         </Select>
         <Select name="kind" label="Kind">
-          <option value="identity">identity</option>
-          <option value="employment">employment</option>
-          <option value="trade">trade</option>
+          <option value="identity">Identity</option>
+          <option value="employment">Employment</option>
+          <option value="trade">Trade</option>
         </Select>
         <Button type="submit" disabled={pending} className={adminSubmit}>
           {pending ? "Filing…" : "File request"}

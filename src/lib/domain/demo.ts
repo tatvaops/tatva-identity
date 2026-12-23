@@ -68,3 +68,26 @@ export const DEMO_CHECKS_NOTE = "Demonstration record, so no checks are shown. L
 export function noChecksLabel(ownerId: string | null | undefined, live: string): string {
   return isDemoRecordId(ownerId) ? DEMO_CHECKS_NOTE : live;
 }
+
+/**
+ * The label sentence that closes seeded demonstration text ("… Demonstration post.", "… Demonstration
+ * post — not a real update.", "… Labelled sample data."), when it is a sentence of its own at the very
+ * end. The capture keeps the full stop of the sentence before it. No lookbehind: client components
+ * import this file, and older Safari cannot parse one.
+ */
+const DEMO_NOTE =
+  /(^|[.!?])\s*(?:Demonstration (?:post|comment|project|QC note|testimonial)(?:\s*[—–-][^.]*)?|Labelled sample data)\.\s*$/;
+
+/** The label sentence that opens a seeded note on how a product was used ("Demonstration use. Kota laid …"). */
+const LEADING_DEMO_NOTE = /^\s*Demonstration use\.\s*/;
+
+/**
+ * Demonstration text without its label sentence: the closing one above, or the opening "Demonstration
+ * use." of a product-use note. Use it only where the record already shows the Demo chip (DemoBadge keyed
+ * on the same id), which then carries the label; everywhere else the sentence stays. Live records come
+ * back unchanged. Null when nothing is left.
+ */
+export function withoutDemoNote(id: string | null | undefined, text: string | null | undefined): string | null {
+  if (!text || !isDemoRecordId(id)) return text ?? null;
+  return text.replace(LEADING_DEMO_NOTE, "").replace(DEMO_NOTE, "$1").trim() || null;
+}

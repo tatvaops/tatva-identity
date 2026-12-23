@@ -244,17 +244,18 @@ function RowOrganisation({ name }: Readonly<{ name: string | null }>) {
 }
 
 /**
- * Demo label, pay and posted date on one line. Phones only; wider screens show the label beside
- * the title and the rest in the right column. The label sits here because this line has room to
- * spare, so the organisation line and the facts above stay whole.
+ * Demo label, pay and posted date. Phones only; wider screens show the label beside the title and
+ * the rest in the right column. The label sits here because this line has room to spare, so the
+ * organisation line and the facts above stay whole. Pay is never cut: when the three do not fit on
+ * one line, "Posted …" moves to the next, and a pay longer than the line wraps.
  */
 function PhoneFootLine({ id, pay, posted }: Readonly<{ id: string; pay: string | null; posted: string | null }>) {
   if (!pay && !posted && !isDemoRecordId(id)) return null;
   return (
-    <p className="mt-1.5 flex items-center gap-x-2 overflow-hidden whitespace-nowrap text-[13px] leading-5 sm:hidden">
+    <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] leading-5 sm:hidden">
       <DemoBadge id={id} />
-      {pay ? <span className="min-w-0 truncate font-semibold tabular-nums text-foreground">{pay}</span> : null}
-      {posted ? <span className="shrink-0 text-muted-foreground">Posted {posted.toLowerCase()}</span> : null}
+      {pay ? <span className="min-w-0 font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">{pay}</span> : null}
+      {posted ? <span className="whitespace-nowrap text-muted-foreground">Posted {posted.toLowerCase()}</span> : null}
     </p>
   );
 }

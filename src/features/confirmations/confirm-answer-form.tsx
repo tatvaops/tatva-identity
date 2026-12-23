@@ -12,6 +12,7 @@ import { CheckRow, controlClass, Field, invalid, selectClass } from "@/features/
 import { answerConfirmation, type ConfirmationAnswerResult } from "@/lib/actions/work-confirmations";
 import {
   answerFromForm,
+  CHECKS_RECORDED_BY,
   confirmFormSchema,
   kindWord,
   NOTE_MAX,
@@ -287,7 +288,7 @@ export function ConfirmAnswerForm({
         ) : null}
         <p className="mt-1.5 text-xs leading-5 text-muted-foreground">
           Your answer shows as &ldquo;Confirmed by {viewerName}&rdquo; with a link to your passport. It is your statement, not a
-          check by TatvaOps operations.
+          check by {CHECKS_RECORDED_BY}.
         </p>
       </div>
 

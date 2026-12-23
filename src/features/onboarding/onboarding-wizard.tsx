@@ -34,6 +34,7 @@ import { usePublicHost } from "@/features/settings/public-host";
 import { PassportPreviewCard, type PassportPreviewData } from "@/features/onboarding/passport-preview-card";
 import { DraftResumeBanner, DraftSavedNote, useOnboardingDraft } from "@/features/onboarding/onboarding-draft";
 import { PROFESSIONAL_TITLES } from "@/lib/domain/professional-titles";
+import { availabilityLabel } from "@/lib/domain/availability";
 import type { AvailabilityStatus, OccupationMode, ProfessionalTitle, PublicProfile } from "@/lib/types/identity";
 import type { ActionResult } from "@/lib/actions/shared";
 
@@ -447,9 +448,7 @@ export function OnboardingWizard({
     suggestedHandle: suggested,
     publicBase: `${host}${personPublicHref("", occupationMode)}`,
     titleLabel: PROFESSIONAL_TITLES.find((title) => title.id === professionalTitle)?.label ?? null,
-    availabilityLabel:
-      AVAILABILITY.find((item) => item.value === availability)?.label ??
-      availability.charAt(0).toUpperCase() + availability.slice(1).replaceAll("_", " "),
+    availabilityLabel: AVAILABILITY.find((item) => item.value === availability)?.label ?? availabilityLabel(availability),
     kindLabel:
       accountKind === "organisation"
         ? "Organisation passport next"
@@ -466,11 +465,12 @@ export function OnboardingWizard({
       >
         <div className="min-w-0 space-y-4 sm:space-y-5">
           <header>
-            <p className="type-micro text-brand">Tatva</p>
-            <p className="type-display mt-1 text-[1.85rem] tracking-[0.02em] text-foreground sm:mt-1.5 sm:text-[2.25rem]">
+            {/* On phones the focus bar right above already shows the logo; the large wordmark returns from sm. */}
+            <p className="type-micro hidden text-brand sm:block">Tatva</p>
+            <p className="type-display hidden tracking-[0.02em] text-foreground sm:mt-1.5 sm:block sm:text-[2.25rem]">
               IDENTITI
             </p>
-            <h1 className="mt-2 text-base font-semibold tracking-tight text-foreground sm:mt-3 sm:text-xl">
+            <h1 className="text-base font-semibold tracking-tight text-foreground sm:mt-3 sm:text-xl">
               Set up your professional passport
             </h1>
           </header>
@@ -967,7 +967,8 @@ export function OnboardingWizard({
                   {error}
                 </p>
               ) : null}
-              <div className="sticky bottom-[var(--shell-bottom-bar,calc(3.5rem+1px+env(safe-area-inset-bottom)))] z-10 -mx-5 flex items-center gap-2 border-t border-border bg-white/95 px-5 pt-3 pb-[calc(0.75rem+var(--shell-bottom-safe,0px))] backdrop-blur-md sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-2 sm:backdrop-blur-none">
+              {/* Phones: edge to edge inside the card (its p-3.5) and flush with its bottom edge. */}
+              <div className="sticky bottom-[var(--shell-bottom-bar,calc(3.5rem+1px+env(safe-area-inset-bottom)))] z-10 -mx-3.5 -mb-3.5 flex items-center gap-2 rounded-b-lg border-t border-border bg-white/95 px-3.5 pt-3 pb-[calc(0.75rem+var(--shell-bottom-safe,0px))] backdrop-blur-md sm:static sm:mx-0 sm:mb-0 sm:rounded-none sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-2 sm:backdrop-blur-none">
                 {step > 0 ? (
                   <Button
                     type="button"

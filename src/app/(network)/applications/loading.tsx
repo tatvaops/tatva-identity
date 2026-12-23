@@ -3,7 +3,7 @@ import { SkeletonPulse } from "@/components/states/skeletons";
 /** The applications page loading: head, then application cards with their stage bars. */
 export default function Loading() {
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl" aria-busy="true" aria-label="Loading your applications">
+    <div className="w-full min-w-0 max-w-3xl" aria-busy="true" aria-label="Loading your applications">
       <div className="mb-4 flex flex-col gap-3 sm:mb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div className="min-w-0 flex-1 space-y-2">
           <SkeletonPulse className="h-7 w-56 max-w-full sm:h-9 sm:w-72" />

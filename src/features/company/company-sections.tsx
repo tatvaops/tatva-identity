@@ -1,5 +1,6 @@
 import { CalendarClock, Factory, Globe, MapPin, MessageSquareReply, Quote, Star, Users } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CompanyCard, GigCard, JobCard, PersonCard, ProjectCard, ServiceCard } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
 import { InitialsAvatar, orgInitials } from "@/components/identity/visuals";
@@ -20,11 +21,12 @@ import { publicWebsiteHref } from "@/features/company/public-website";
 import { projectTypeLabel } from "@/features/projects/project-card";
 import { SectionUnavailable } from "@/features/company/section-unavailable";
 import { Feature } from "@/components/feature-gate";
-import { ActionRow, EvidenceChips, IdentityHeader, MetaLine } from "@/features/identiti/identiti-chrome";
+import { ActionRow, EvidenceChips, IdentitiSection, IdentityHeader, MetaLine } from "@/features/identiti/identiti-chrome";
 import { hueFromId } from "@/lib/domain/passport-strength";
 import { servicePricingLabel } from "@/features/company/service-pricing";
 import { isDemoRecordId, noChecksLabel } from "@/lib/domain/demo";
-import { organisationTypeLabel } from "@/lib/domain/org-config";
+import { openingFactValue } from "@/lib/domain/opening-facts";
+import { credentialStateLabel, organisationTypeLabel } from "@/lib/domain/org-config";
 import type { PostCardContexts } from "@/lib/domain/post-card-context";
 import { cn } from "@/lib/utils";
 import type {
@@ -212,47 +214,158 @@ export function ServiceCatalogue({
   }
   return (
     <DirectoryList>
-      {services.map((s) => (
-        <DirectoryListItem key={s.id}>
-          <div className="min-w-0">
-            <ServiceCard service={{ ...s, pricingModel: servicePricingLabel(s.pricingModel) }} />
-            {/* Without the organisation (the public passport) the row is a record, not an action:
-                quotes belong to Tatva Vertex, and enquiries start from the full profile. The
-                organisation's own staff never see a request button for their own services. */}
-            {organisationId && organisationName && slug && !canEdit && enquiry ? (
-              <div className="border-t border-border/70 px-3.5 py-2.5 empty:hidden sm:px-4">
-                <EnquiryCta
-                  target={{ kind: "organisation", id: organisationId, name: organisationName, serviceId: s.id }}
-                  viewerId={enquiry.viewerId}
-                  path={enquiry.path}
-                  state={enquiry.state}
-                  label="Ask about this service"
-                  defaultAsk="details"
-                  defaultNeed={s.name}
-                  variant="outline"
-                  fullWidth
-                  legacy={{ label: "Request this vendor", intent: "request", variant: "outline", fullWidth: true, className: "h-11 sm:h-9" }}
-                />
-              </div>
-            ) : organisationId && organisationName && slug && !canEdit ? (
-              <div className="border-t border-border/70 px-3.5 py-2.5 sm:px-4">
-                <VendorContactForm
-                  organisationId={organisationId}
-                  organisationName={organisationName}
-                  signedIn={Boolean(signedIn)}
-                  signInHref={`/auth/sign-in?next=${encodeURIComponent(`/companies/${slug}`)}`}
-                  label="Request this vendor"
-                  intent="request"
-                  variant="outline"
-                  fullWidth
-                  className="h-11 sm:h-9"
-                />
-              </div>
-            ) : null}
-          </div>
-        </DirectoryListItem>
-      ))}
+      {services.map((s) => {
+        const action = serviceRowAction(s, { canEdit, organisationId, organisationName, signedIn, slug, enquiry });
+        return (
+          <DirectoryListItem key={s.id}>
+            <div className="min-w-0">
+              {/* The row is the service itself, not a link to it, so its whole description shows. */}
+              <ServiceCard service={{ ...s, pricingModel: servicePricingLabel(s.pricingModel) }} fullDescription />
+              {/* empty:hidden: the request button renders nothing for the organisation's own team or a blocked pair.
+                  From sm up the button keeps its own width and starts under the service name (16px padding,
+                  44px icon, 14px gap). [&>div] is the wrapper a Demo or no-recipient button shares with its
+                  note: items-start stops it stretching that button across the row. */}
+              {action ? (
+                <div className="border-t border-border/70 px-3.5 py-2.5 empty:hidden sm:px-4 sm:pl-[4.625rem] sm:[&>div]:items-start">
+                  {action}
+                </div>
+              ) : null}
+            </div>
+          </DirectoryListItem>
+        );
+      })}
     </DirectoryList>
+  );
+}
+
+/**
+ * The action under one service row, or null. Without the organisation (the public passport)
+ * the row is a record, not an action: quotes belong to Tatva Vertex, and enquiries start from
+ * the full profile. The organisation's own staff never see a request button for their own
+ * services. A viewer with a request already open gets none either: that request is to the
+ * whole organisation and the page's own "Request sent · View" leads to it, so a row must not
+ * read as a request about this service that was never sent.
+ */
+function serviceRowAction(
+  service: OrgService,
+  {
+    canEdit,
+    organisationId,
+    organisationName,
+    signedIn,
+    slug,
+    enquiry,
+  }: Readonly<{
+    canEdit?: boolean;
+    organisationId?: string;
+    organisationName?: string;
+    signedIn?: boolean;
+    slug?: string;
+    enquiry: EnquiryButtonData | null;
+  }>,
+): ReactNode {
+  if (!organisationId || !organisationName || !slug || canEdit) return null;
+  if (enquiry?.state.open) return null;
+  // Full width on phones (a 44px target); its own width from sm up, so a wide row does not
+  // turn it into a long empty-looking bar with the label alone in the middle.
+  if (enquiry) {
+    return (
+      <EnquiryCta
+        target={{ kind: "organisation", id: organisationId, name: organisationName, serviceId: service.id }}
+        viewerId={enquiry.viewerId}
+        path={enquiry.path}
+        state={enquiry.state}
+        label="Ask about this service"
+        defaultAsk="details"
+        defaultNeed={service.name}
+        variant="outline"
+        className="w-full sm:w-auto"
+        legacy={{ label: "Request this vendor", intent: "request", variant: "outline", className: "h-11 w-full sm:h-9 sm:w-auto" }}
+      />
+    );
+  }
+  return (
+    <VendorContactForm
+      organisationId={organisationId}
+      organisationName={organisationName}
+      signedIn={Boolean(signedIn)}
+      signInHref={`/auth/sign-in?next=${encodeURIComponent(`/companies/${slug}`)}`}
+      label="Request this vendor"
+      intent="request"
+      variant="outline"
+      className="h-11 w-full sm:h-9 sm:w-auto"
+    />
+  );
+}
+
+/**
+ * A brand page's services and credentials: the rows a company page shows on its Services and
+ * Credentials tabs, so what an owner lists on the edit page shows on the brand page too.
+ * Rendered on the server and passed to the brand view (a client component), since this module
+ * holds server-only feature gates. A failed read says so. With no services, only the brand's
+ * owners and admins get the box, with its prompt to add one.
+ */
+export function BrandCatalogueSections({
+  org,
+  services,
+  credentials,
+  unavailable = {},
+  canEdit = false,
+  isStaff = false,
+  signedIn = false,
+  enquiry = null,
+}: {
+  org: Pick<Organisation, "id" | "name" | "slug">;
+  services: OrgService[];
+  credentials: OrgCredential[];
+  /** Reads that failed: each section shows a notice instead of an empty list. */
+  unavailable?: { services?: boolean; credentials?: boolean };
+  /** Owner or admin of the brand. */
+  canEdit?: boolean;
+  /** On the brand's staff (owner, admin or recruiter): no request buttons on its own services. */
+  isStaff?: boolean;
+  signedIn?: boolean;
+  /** The request button's data. Without it, the earlier contact dialog on each row. */
+  enquiry?: EnquiryButtonData | null;
+}) {
+  // Seed filler on a demonstration brand ("... Demonstration service.") says nothing about the service.
+  const rows = isDemoRecordId(org.id)
+    ? services.map((service) => ({ ...service, description: openingFactValue(service.description) }))
+    : services;
+  return (
+    <>
+      {unavailable.services || rows.length > 0 || canEdit ? (
+        <IdentitiSection boxed id="services" title="Services">
+          {unavailable.services ? (
+            <SectionUnavailable what="services" />
+          ) : (
+            <ServiceCatalogue
+              services={rows}
+              canEdit={isStaff || canEdit}
+              organisationId={org.id}
+              organisationName={org.name}
+              signedIn={signedIn}
+              slug={org.slug}
+              enquiry={enquiry}
+            />
+          )}
+        </IdentitiSection>
+      ) : null}
+      {unavailable.credentials || credentials.length > 0 ? (
+        <IdentitiSection
+          boxed
+          id="credentials"
+          title="Credentials"
+          description={unavailable.credentials ? undefined : "Each credential shows its state. Documents stay private."}
+        >
+          {unavailable.credentials ? (
+            <SectionUnavailable what="credentials" />
+          ) : (
+            <OrganisationCredentials credentials={credentials} />
+          )}
+        </IdentitiSection>
+      ) : null}
+    </>
   );
 }
 
@@ -345,8 +458,9 @@ export function OrganisationCredentials({ credentials }: { credentials: OrgCrede
                 <p className="type-card break-words">{c.name}</p>
                 {expiry ? <p className="type-meta mt-0.5 text-muted-foreground">{expiry}</p> : null}
               </div>
-              <Badge variant={expired ? "warning" : verified ? "verify" : "outline"} className="capitalize">
-                {c.verificationState.replaceAll("_", " ")}
+              {/* The same words as the owner's edit page: listed but unchecked reads "Not verified". */}
+              <Badge variant={expired ? "warning" : verified ? "verify" : "outline"}>
+                {credentialStateLabel(c.verificationState)}
               </Badge>
             </div>
           </DirectoryListItem>

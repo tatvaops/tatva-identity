@@ -27,13 +27,19 @@ const COVER_FALLBACK: CSSProperties = {
 
 /**
  * Cover band for identity headers. Fixed height (no layout shift). Without a usable
- * image it renders a quiet, light drafting grid instead of an empty dark panel.
+ * image it is a short band (64px, 80px from sm) with a quiet, light drafting grid instead
+ * of an empty dark panel; the header's logo overlap (-mt-12 / -mt-14) still clears it.
+ * An explicit height in `className` wins.
  */
 export function ProfileCover({ src, className }: { src?: string | null; className?: string }) {
   const image = publicMediaUrl(src);
   return (
     <div
-      className={cn("relative h-36 overflow-hidden border-b border-border bg-surface-muted sm:h-48 lg:h-60", className)}
+      className={cn(
+        "relative overflow-hidden border-b border-border bg-surface-muted",
+        image ? "h-36 sm:h-48 lg:h-60" : "h-16 sm:h-20",
+        className,
+      )}
       aria-hidden
     >
       <div className="absolute inset-0" style={COVER_FALLBACK} />
@@ -201,12 +207,16 @@ export function EvidenceStrip({ items, label = "Evidence summary" }: { items: Ev
   );
 }
 
-/** Mobile-first action row: two-column grid of 44px targets on phones, a wrapped row from sm up. */
+/**
+ * Mobile-first action row: two-column grid of 44px targets on phones, a wrapped row from sm up.
+ * Top-aligned from sm: every button is h-9 there, so one with a note under it (a Demo page's
+ * disabled request) keeps its top level with its neighbours.
+ */
 export function ActionRow({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div
       className={cn(
-        "grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center",
+        "grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-start",
         "[&>*]:min-w-0 [&_a]:h-11 [&_button]:h-11 sm:[&_a]:h-9 sm:[&_button]:h-9",
         "[&>a]:w-full [&>button]:w-full sm:[&>a]:w-auto sm:[&>button]:w-auto",
         // Long labels ("Sign in to connect") wrap onto two lines inside the 44px target at 320px.

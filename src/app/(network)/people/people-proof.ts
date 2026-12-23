@@ -223,9 +223,11 @@ export function experienceLabel(years: number | null | undefined): string | null
 
 /**
  * The masthead's count line. It counts live passports only, so a
- * demonstration profile is never network size. With no live passport yet but
- * sample ones listed, it says so instead of printing a number. Unknown counts
- * and filtered lists say nothing.
+ * demonstration profile is never network size. When the directory's total is
+ * known, the Demo passports it lists beside them are named too ("2 published
+ * passports, plus 7 Demo passports."), so the line agrees with the result count
+ * under it. With no live passport yet but sample ones listed, it says so
+ * instead of printing a number. Unknown counts and filtered lists say nothing.
  */
 export function directoryCountLine(
   input: Readonly<{
@@ -233,12 +235,19 @@ export function directoryCountLine(
     live: number | null | undefined;
     /** Rows the directory lists, demonstration ones included. */
     listed?: number | null;
+    /** True when `listed` is the directory's own total across every page, not one page of rows. */
+    listedIsTotal?: boolean;
     filtered: boolean;
   }>,
 ): string | null {
   if (input.filtered) return null;
   const line = formatCountLine(input.live, "published passport");
-  if (line) return `${line}.`;
+  if (line) {
+    const demo =
+      input.listedIsTotal && typeof input.listed === "number" && typeof input.live === "number" ? input.listed - input.live : 0;
+    const demoLine = formatCountLine(demo, "Demo passport");
+    return demoLine ? `${line}, plus ${demoLine}.` : `${line}.`;
+  }
   if (input.live === 0 && typeof input.listed === "number" && input.listed > 0) {
     return "Sample passports while the network opens.";
   }

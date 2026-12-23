@@ -1,3 +1,4 @@
+import { isDemoRecordId } from "@/lib/domain/demo";
 import { handleIsGenerated } from "@/lib/domain/onboarding";
 
 /**
@@ -28,6 +29,16 @@ export function publicHandle(handle: string | null | undefined): string | null {
 export function publicHandleLabel(handle: string | null | undefined): string | null {
   const chosen = publicHandle(handle);
   return chosen ? `@${chosen}` : null;
+}
+
+/**
+ * The handle printed beside a person's name: publicHandleLabel, or null for a demonstration
+ * record, whose seeded handle ("seed-…") is how the sample data was made, not one a person chose.
+ * Keyed on the record id, not the handle, so a live member's own handle always prints. Links
+ * keep using publicHandle.
+ */
+export function personHandleLabel(id: string | null | undefined, handle: string | null | undefined): string | null {
+  return isDemoRecordId(id) ? null : publicHandleLabel(handle);
 }
 
 /** True once the owner has chosen a public handle. */

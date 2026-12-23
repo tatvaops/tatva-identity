@@ -69,7 +69,7 @@ const SECTION_COPY: Record<string, { title: string; body: string }> = {
   education: { title: "Education", body: "Education and training records. Certifications can also live in Credentials." },
   references: { title: "References", body: "Written by people you have worked with." },
   availability: { title: "Availability", body: "What you are open to right now." },
-  evidence: { title: "Evidence", body: "Work photos and site skills stay claimed until a supervisor or operator confirms them." },
+  evidence: { title: "Evidence", body: "Work photos and site skills stay claimed until a supervisor or the Tatva team confirms them." },
   documents: { title: "Documents", body: "Private files for verification. Never shown on your public passport." },
 };
 
@@ -640,7 +640,7 @@ export async function PassportView({
           {portfolio.length === 0 && facts.length === 0 && evidence.length === 0 ? (
             <EmptyState
               title="Claimed evidence"
-              body={evidenceCopy?.empty ?? "Photos and site skills stay claimed until a supervisor or operator confirms them — never verified on their own."}
+              body={evidenceCopy?.empty ?? "Photos and site skills stay claimed until a supervisor or the Tatva team confirms them — never verified on their own."}
             />
           ) : (
             <div className="space-y-4 sm:space-y-5">

@@ -36,16 +36,7 @@ delete from public.organisation_strengths s
  where s.metric_label like '%verified reviews mention this%'
    and exists (select 1 from public.seed_manifest m where m.entity_kind = 'organisation' and m.entity_id = s.organisation_id);
 
--- 3. The demonstration project "Sobha Royal Pavilion" uses a real developer's name on a
---    fictional record. Rename it (and the product use that quotes it). The slug changes with
---    it; nothing in src, e2e or tests refers to the old slug.
-update public.network_projects
-   set name = 'Sarjapur Tower Residence', slug = 'sarjapur-tower-residence'
- where slug = 'sobha-royal-pavilion'
-   and exists (select 1 from public.seed_manifest m where m.entity_kind = 'project' and m.entity_id = network_projects.id);
-update public.product_project_uses
-   set location = replace(location, 'Sobha Royal Pavilion', 'Sarjapur Tower Residence')
- where location like '%Sobha Royal Pavilion%';
+-- 3. Moved: supabase/migrations/20261223110000_clear_mismatched_demo_media.sql (section 4) renames the project.
 
 -- 4. Generated demonstration jobs (ids f2100000-…): an "Internship" asking for "6–8 years",
 --    a skills list that repeats the job title, and a title city that can differ from the
@@ -81,6 +72,8 @@ update public.gig_posts
    set start_label = 'Demonstration window closed'
  where start_label = 'Completed demo window'
    and exists (select 1 from public.seed_manifest m where m.entity_kind = 'gig' and m.entity_id = gig_posts.id);
+
+-- 7. Moved: supabase/migrations/20261223110000_clear_mismatched_demo_media.sql (section 3) rewrites Ananya's post and the rest.
 
 commit;
 

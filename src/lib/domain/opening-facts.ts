@@ -5,12 +5,13 @@ import { GIG_DURATION_OPTIONS } from "./posting-ui-readiness";
  * Display rules for the facts printed on job and gig rows, detail pages and
  * search results. Pure: no data access, no formatting that depends on the clock.
  *
- * Two jobs:
+ * Three jobs:
  * 1. Seed records carry filler such as "Demonstration pay label" or
  *    "Next demonstration window". Those say nothing, so they are dropped instead
  *    of being printed as if they were facts. The record keeps its Demo label;
  *    only the empty value is hidden.
  * 2. Stored enum values ("project", "1_shift") are turned into words.
+ * 3. A typed time keeps its am or pm on the same line ("8 pm", never "8" / "pm").
  */
 
 const PLACEHOLDER = /\bdemonstration\b|\bfictional\b|\bplaceholder\b|\bdemo[- ]?net\b|\bdemo (?:window|band|pay|site)\b/i;
@@ -20,6 +21,15 @@ export function openingFactValue(value: string | null | undefined): string | nul
   const text = value?.trim();
   if (!text) return null;
   return PLACEHOLDER.test(text) ? null : text;
+}
+
+/**
+ * Ties each time to its am or pm with a no-break space ("8 pm", "4 a.m."), so a
+ * fact that wraps reads "Night, 8 pm / to 4 am" and never leaves "am" alone on a
+ * line. A word that only starts with am or pm ("8 amps") is left alone.
+ */
+export function keepTimesWhole(value: string): string {
+  return value.replace(/(\d)\s+([ap]\.?m\.?)(?![a-z])/gi, "$1\u00a0$2");
 }
 
 const DURATION_LABELS: ReadonlyMap<string, string> = new Map(GIG_DURATION_OPTIONS.map((option) => [option.value, option.label]));
@@ -87,12 +97,15 @@ export type GigFacts = {
 export function gigFacts(gig: GigFactSource): GigFacts {
   // The employer types this number; it is not measured from the reader, so it never says "away".
   const distance = gig.distanceKm != null && Number.isFinite(gig.distanceKm) && gig.distanceKm >= 0 ? `${gig.distanceKm} km` : null;
+  // Employers type times into these two ("Night, 8 pm to 4 am", "Tomorrow, 7 am"): every row, card and grid that wraps them keeps each time whole.
+  const shift = openingFactValue(gig.shiftLabel);
+  const start = openingFactValue(gig.startLabel);
   return {
     site: openingFactValue(gig.siteName),
     trade: openingFactValue(gig.trade),
-    shift: openingFactValue(gig.shiftLabel),
+    shift: shift ? keepTimesWhole(shift) : null,
     pay: openingFactValue(gig.payLabel),
-    start: openingFactValue(gig.startLabel),
+    start: start ? keepTimesWhole(start) : null,
     duration: gigDurationText(gig.duration),
     distance,
     seats: seatsLeftText(gig.seats),

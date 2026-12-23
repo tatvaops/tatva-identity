@@ -16,11 +16,13 @@ import { initialsFromName } from "@/lib/domain/passport-strength";
 import {
   entryTypeLabel,
   journalDateLabel,
+  journalWeekAt,
   type FieldNoteView,
   type SiteJournalProject,
   type SiteJournalTimelineEntry,
 } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
+import { OPERATOR_NAME } from "@/lib/trust/content";
 import { cn } from "@/lib/utils";
 
 const RISK_COPY: Record<"low" | "medium" | "high", { label: string; variant: BadgeVariant; marker: string }> = {
@@ -213,6 +215,9 @@ export function SiteJournalView({
   // Seeded journals carry a filler budget ("Demonstration range"), which says nothing: it is dropped.
   const placeLine = [journal.city, journal.region, openingFactValue(journal.budgetRange)].filter(Boolean).join(" · ");
   const entryCount = journal.timelineEntries.length;
+  // A new entry starts at the site's current week by its start date (India time); without a
+  // readable date, at the week after the latest entry.
+  const entryWeek = journalWeekAt(journal.timeline.started) ?? (entryCount > 0 ? journal.timeline.week + 1 : 1);
   const signals = [
     { label: "Procurement", value: journal.procurementSignal, icon: ClipboardList },
     { label: "Execution", value: journal.executionStatus, icon: HardHat },
@@ -241,7 +246,8 @@ export function SiteJournalView({
           {placeLine || journal.description ? <p className={MASTHEAD_BODY}>{placeLine || journal.description}</p> : null}
           <div className="mt-3.5 flex flex-wrap items-center gap-1.5 sm:mt-4">
             <DemoBadge id={journal.id} />
-            <HealthChip health={journal.health} />
+            {/* A new journal's health is the stored default, not anyone's assessment: like the week, it waits for an entry. */}
+            {entryCount > 0 ? <HealthChip health={journal.health} /> : null}
             <Chip>{statusLabel(journal.status)}</Chip>
             {member ? <Chip>{VISIBILITY_LABEL[journal.visibility]}</Chip> : null}
             {journal.projectType ? <Chip>{journal.projectType}</Chip> : null}
@@ -261,9 +267,8 @@ export function SiteJournalView({
       >
         <Info className="mt-1 size-4 shrink-0 text-brand" aria-hidden />
         <p>
-          <span className="font-medium text-foreground">Execution diary, not a verified project.</span> Weekly notes are
-          written by the journal owner and contributors. IDENTITI has not verified the work, and this page does not hire
-          or quote.
+          <span className="font-medium text-foreground">Site journal, not a verified project.</span> Written by the owner and
+          contributors; {OPERATOR_NAME} reviews journals before publishing but has not verified the work.
         </p>
       </aside>
 
@@ -285,27 +290,38 @@ export function SiteJournalView({
         </section>
       ) : null}
 
-      <section aria-labelledby="journal-signals">
-        <h2 id="journal-signals" className="sr-only">
-          Latest signals
-        </h2>
-        <dl className="grid gap-3 md:grid-cols-3">
-          {signals.map((signal) => (
-            <div key={signal.label} className="min-w-0 rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
-              <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                <signal.icon className="size-3.5 text-brand" aria-hidden />
-                {signal.label}
-              </dt>
-              <dd className="mt-2 break-words text-[15px] font-medium leading-6 text-foreground">{signal.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">Taken from the most recent weekly entries of each type.</p>
-      </section>
+      {/* The signals are read from weekly entries. Before the first one, the timeline's empty state says so once. */}
+      {entryCount > 0 ? (
+        <section aria-labelledby="journal-signals">
+          <h2 id="journal-signals" className="sr-only">
+            Latest signals
+          </h2>
+          <dl className="grid gap-3 md:grid-cols-3">
+            {signals.map((signal) => (
+              <div key={signal.label} className="min-w-0 rounded-2xl border border-border bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+                <dt className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  <signal.icon className="size-3.5 text-brand" aria-hidden />
+                  {signal.label}
+                </dt>
+                <dd className="mt-2 break-words text-[15px] font-medium leading-6 text-foreground">{signal.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-1.5 text-xs text-muted-foreground sm:mt-2">Taken from the most recent weekly entries of each type.</p>
+        </section>
+      ) : null}
 
       <JournalPeoplePanel journal={journal} />
 
-      {journal.canEdit ? <SiteJournalEntryComposer slug={journal.slug} viewerId={viewerId} /> : null}
+      {journal.canEdit ? (
+        <SiteJournalEntryComposer
+          slug={journal.slug}
+          viewerId={viewerId}
+          defaults={{ weekNumber: entryWeek, city: journal.city, region: journal.region }}
+          // The first entry is the point of a new journal; after that the timeline comes first.
+          startCollapsed={entryCount > 0}
+        />
+      ) : null}
 
       <section aria-labelledby="journal-timeline" className="space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-2">

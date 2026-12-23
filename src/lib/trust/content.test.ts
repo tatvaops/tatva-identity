@@ -21,6 +21,8 @@ import {
   GET_VERIFIED_LEAD,
   NEVER_DOES,
   OPERATOR_NAME,
+  OPERATOR_NAME_SOURCES,
+  OPERATOR_NAME_START,
   PASSPORT_CHECKS,
   PASSPORT_HREF,
   PEER_CONFIRMATION_RULE,
@@ -129,7 +131,7 @@ describe("passport checks", () => {
     assert.match(copy, /does not name an organisation/);
     assert.match(copy, /current employment/);
     assert.doesNotMatch(copy, /with the organisation|by the organisation|employer confirmed/i);
-    assert.ok(check.means.startsWith(OPERATOR_NAME));
+    assert.ok(check.means.startsWith(OPERATOR_NAME_START));
     // The badge's own explanation says the same, so /trust and the badge cannot drift apart.
     const flag = verifiedFlags().find((item) => item.kind === "employment");
     assert.match(flag?.explanation ?? "", /does not name an organisation/);
@@ -235,6 +237,11 @@ describe("demonstration, reporting and limits", () => {
     assert.ok(DEMONSTRATION.points[0].includes(DEMO_LABEL));
   });
 
+  it("opens the demonstration section with its own lead, not the chip's note", () => {
+    assert.notEqual(DEMONSTRATION.lead, DEMONSTRATION.description);
+    assert.match(DEMONSTRATION.lead, /not real people, companies, projects or openings/);
+  });
+
   it("uses the report kinds and reason limits from the report rules", () => {
     assert.deepEqual(REPORTING.kinds, REPORT_ENTITY_KINDS);
     assert.equal(REPORTING.reasonMin, REPORT_REASON_MIN);
@@ -244,8 +251,41 @@ describe("demonstration, reporting and limits", () => {
     assert.ok(faq?.answer.includes(`${REPORT_REASON_MIN} to ${REPORT_REASON_MAX} characters`));
   });
 
-  it("quotes the evidence note minimum the console enforces", () => {
-    assert.ok(NEVER_DOES.some((item) => item.body.includes(`at least ${EVIDENCE_NOTE_MIN} characters`)));
+  it("says every check needs a written evidence note, without quoting the console's length limit", () => {
+    const rule = NEVER_DOES.find((item) => item.title === "Never records a check without evidence");
+    assert.match(rule?.body ?? "", /without a written evidence note that says what was checked/);
+    assert.doesNotMatch(rule?.body ?? "", new RegExp(`\\b${EVIDENCE_NOTE_MIN} characters`));
+  });
+});
+
+describe("the team's name", () => {
+  it("has one spelling, capitalised only where it opens a sentence or a field", () => {
+    assert.equal(OPERATOR_NAME_START, OPERATOR_NAME.charAt(0).toUpperCase() + OPERATOR_NAME.slice(1));
+    const copy = [
+      ...PASSPORT_CHECKS.flatMap((check) => [check.means, check.notMean, check.grantedBy]),
+      ...[recordRules(false), recordRules(true, true)].flatMap((rules) => rules.flatMap((rule) => [rule.body, rule.grantedBy])),
+      ...CREDENTIAL_STATES.map((state) => state.note),
+      ...VERIFY_STEPS.map((step) => step.body),
+      ...DEMONSTRATION.points,
+      ...PRIVACY_POINTS.map((point) => point.body),
+      ...REPORTING.points,
+      ...NEVER_DOES.map((item) => item.body),
+      ...FAQS.map((faq) => faq.answer),
+    ];
+    assert.ok(copy.some((text) => text.includes(OPERATOR_NAME)) && copy.some((text) => text.includes(OPERATOR_NAME_START)));
+    for (const text of copy) {
+      assert.doesNotMatch(text, new RegExp(`(^|[.!?]\\s+)${OPERATOR_NAME}`), text);
+      // "Operators" was a second name for the same team on this page.
+      assert.doesNotMatch(text, /\boperators?\b/i, text);
+    }
+  });
+
+  it("is spelled the same in the client components that write it out", () => {
+    for (const file of OPERATOR_NAME_SOURCES) {
+      const source = readFileSync(join(process.cwd(), file), "utf8");
+      assert.ok(source.includes(OPERATOR_NAME) || source.includes(OPERATOR_NAME_START), `${file} no longer names ${OPERATOR_NAME}`);
+      assert.doesNotMatch(source, /TatvaOps operations|the operations team|IDENTITI operators/, `${file} uses an old name for ${OPERATOR_NAME}`);
+    }
   });
 });
 
@@ -277,7 +317,7 @@ describe("page structure", () => {
 
   it("does not present the vault or project opt-in as a route to a higher label", () => {
     const vault = VERIFY_STEPS.find((item) => item.id === "documents");
-    assert.match(vault?.body ?? "", /not sent to operators/);
+    assert.ok(vault?.body.includes(`not sent to ${OPERATOR_NAME}`));
     assert.match(vault?.body ?? "", /does not start or satisfy a check/);
     const answers = FAQS.map((faq) => faq.answer).join(" ");
     assert.doesNotMatch(answers, /verified project you opted in to,/);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useId, useState, useTransition, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,10 @@ import { AdminMediaField } from "@/features/admin/admin-media-field";
 import { AdminInput, AdminSelect, AdminTextarea, adminCheckRow, adminFormGrid, adminSpan, adminSubmit } from "@/features/admin/admin-field";
 import { AdminConfirmDialog } from "@/features/admin/admin-confirm";
 import { EVIDENCE_NOTE_MAX, EVIDENCE_NOTE_MIN, type OrganisationCheck } from "@/features/admin/admin-trust";
+import type { AdminForumTarget, AdminForumTargetList, AdminForumTargetType } from "@/lib/admin/data";
+import { CREDENTIAL_STATE_LABEL } from "@/lib/domain/credentials";
+import { labelFor } from "@/lib/domain/humanize";
+import { credentialStateLabel } from "@/lib/domain/org-config";
 
 const EVIDENCE_HINT = `What you checked and against which record (at least ${EVIDENCE_NOTE_MIN} characters). Kept in the operator audit log, never shown publicly. No Aadhaar, bank or medical details.`;
 
@@ -137,8 +141,10 @@ export function AdminReviewForm({
     });
   };
   const noteReady = note.trim().length >= EVIDENCE_NOTE_MIN;
+  // In the verifications table this fills the action column: text-left keeps the label and hint left-aligned,
+  // and data-admin-cell-align tells AdminTable to align the Review header with them.
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 text-left" data-admin-cell-align="start">
       <label htmlFor={noteId} className="block text-xs font-medium text-foreground">
         Reviewer note
       </label>
@@ -333,12 +339,34 @@ const ORG_CRED_STATES = ["verified", "pending", "expired", "not_submitted"] as c
  */
 const CONFIRM_STATES: ReadonlySet<string> = new Set(["revoked", "expired", "verified"]);
 
-export function AdminCertificationState({ id, current }: Readonly<{ id: string; current: string }>) {
-  return <AdminStateSelect id={id} current={current} options={CERT_STATES} action={adminSetCertificationState} />;
+/** A person credential's state in the words their passport and /trust use ("Not submitted"), never the stored key. */
+function credentialStateText(state: string): string {
+  return labelFor(CREDENTIAL_STATE_LABEL, state);
 }
 
+export function AdminCertificationState({ id, current }: Readonly<{ id: string; current: string }>) {
+  return (
+    <AdminStateSelect
+      id={id}
+      current={current}
+      options={CERT_STATES}
+      action={adminSetCertificationState}
+      stateLabel={credentialStateText}
+    />
+  );
+}
+
+/** An organisation credential's states read as its public page and the owner's edit page show them ("Awaiting check"). */
 export function AdminOrgCredentialState({ id, current }: Readonly<{ id: string; current: string }>) {
-  return <AdminStateSelect id={id} current={current} options={ORG_CRED_STATES} action={adminSetOrgCredentialState} />;
+  return (
+    <AdminStateSelect
+      id={id}
+      current={current}
+      options={ORG_CRED_STATES}
+      action={adminSetOrgCredentialState}
+      stateLabel={credentialStateLabel}
+    />
+  );
 }
 
 function AdminStateSelect({
@@ -346,11 +374,14 @@ function AdminStateSelect({
   current,
   options,
   action,
+  stateLabel,
 }: Readonly<{
   id: string;
   current: string;
   options: readonly string[];
   action: (id: string, state: string, evidenceNote?: string) => Promise<{ ok: true } | { ok: false; error: string }>;
+  /** The words for a stored state, as the record's public page shows it. */
+  stateLabel: (state: string) => string;
 }>) {
   const router = useRouter();
   const noteId = useId();
@@ -371,7 +402,7 @@ function AdminStateSelect({
       setValue(state);
       setProposed(null);
       setNote("");
-      toast.success(`Marked ${state.replaceAll("_", " ")}`);
+      toast.success(`Marked ${stateLabel(state).toLowerCase()}`);
       router.refresh();
     });
   };
@@ -396,7 +427,7 @@ function AdminStateSelect({
       >
         {options.map((option) => (
           <option key={option} value={option}>
-            {option.replaceAll("_", " ")}
+            {stateLabel(option)}
           </option>
         ))}
       </select>
@@ -495,27 +526,88 @@ export function AdminAiSourceForm({
   );
 }
 
+/** The kinds a forum mapping points at, as the public Forums page lists them. The stored values never change. */
+const FORUM_TARGET_TYPES: ReadonlyArray<{
+  value: AdminForumTargetType;
+  label: string;
+  choose: string;
+  none: string;
+  /** The ID field's hint when there are more records of this kind than the form lists. */
+  tooMany: string;
+}> = [
+  {
+    value: "service_brand",
+    label: "Service brand",
+    choose: "Choose a service brand",
+    none: "No service brands are listed yet.",
+    tooMany: "There are more brands than this form can list. Paste the brand's ID, the last part of its page address in Organisations.",
+  },
+  {
+    value: "product_brand",
+    label: "Product brand",
+    choose: "Choose a product brand",
+    none: "No product brands are listed yet.",
+    tooMany: "There are more brands than this form can list. Paste the brand's ID, the last part of its page address in Organisations.",
+  },
+  {
+    value: "product",
+    label: "Product",
+    choose: "Choose a product",
+    none: "No products are listed yet.",
+    tooMany: "There are more products than this form can list. Paste the product's ID.",
+  },
+];
+
+function isForumTargetType(value: unknown): value is AdminForumTargetType {
+  return value === "service_brand" || value === "product_brand" || value === "product";
+}
+
+/** A brand or product as the picker lists it: a product with its brand, hidden and demonstration records marked. */
+function forumTargetLabel(target: AdminForumTarget) {
+  const name = target.brandName ? `${target.name} · ${target.brandName}` : target.name;
+  const notes = [target.hidden ? "hidden" : null, target.demo ? "demo" : null].filter(Boolean);
+  return notes.length > 0 ? `${name} (${notes.join(", ")})` : name;
+}
+
 export function AdminForumLinkForm({
   id,
   entityType,
   entityId,
+  entityName,
   threadSlug,
   canonicalUrl,
   status,
+  targets,
 }: {
   id?: string;
   entityType?: string;
   entityId?: string;
+  /** The saved brand or product's name, so it stays selectable when its list does not hold it. */
+  entityName?: string | null;
   threadSlug?: string;
   canonicalUrl?: string;
   status?: string;
+  /** What a mapping can point at. When a list could not be read, or has too many records to show, the record is asked for by ID. */
+  targets: Readonly<Record<AdminForumTargetType, AdminForumTargetList>>;
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const savedType = isForumTargetType(entityType) ? entityType : "service_brand";
+  const [type, setType] = useState<AdminForumTargetType>(savedType);
+  const [entity, setEntity] = useState(entityId ?? "");
+  const kind = FORUM_TARGET_TYPES.find((item) => item.value === type) ?? FORUM_TARGET_TYPES[0];
+  const list = targets[type];
+  const options = Array.isArray(list) ? list : null;
+  // The saved record stays selectable even when the list for its type does not hold it.
+  const savedOption =
+    entityId && type === savedType && options && !options.some((target) => target.id === entityId)
+      ? { id: entityId, label: entityName ?? `Saved record ${entityId.slice(0, 8)}` }
+      : null;
+  const noChoices = options !== null && options.length === 0 && !savedOption;
   return (
     <form
-      className="grid gap-2 md:grid-cols-2"
+      className={adminFormGrid}
       onSubmit={(event) => {
         event.preventDefault();
         const target = event.currentTarget;
@@ -525,7 +617,7 @@ export function AdminForumLinkForm({
           const result = await adminSaveForumLink({
             id,
             entityType: String(form.get("entityType") ?? ""),
-            entityId: String(form.get("entityId") ?? ""),
+            entityId: String(form.get("entityId") ?? "").trim(),
             threadSlug: String(form.get("threadSlug") ?? ""),
             canonicalUrl: String(form.get("canonicalUrl") ?? ""),
             status: nextStatus === "active" || nextStatus === "failed" ? nextStatus : "pending",
@@ -535,26 +627,126 @@ export function AdminForumLinkForm({
             setError(null);
             toast.success(id ? "Mapping updated" : "Mapping added");
             // The blank "Add mapping" form is cleared so a second press cannot add the same mapping again.
-            if (!id) target.reset();
+            if (!id) {
+              target.reset();
+              setType("service_brand");
+              setEntity("");
+            }
             router.refresh();
           }
         });
       }}
     >
-      <Input name="entityType" defaultValue={entityType} placeholder="service_brand | product_brand | product" aria-label="Entity type" className={phoneControl} />
-      <Input name="entityId" defaultValue={entityId} placeholder="Entity UUID" aria-label="Entity id" className={phoneControl} />
-      <Input name="threadSlug" defaultValue={threadSlug} placeholder="Vantage thread slug" aria-label="Thread slug" className={phoneControl} />
-      <Input name="canonicalUrl" defaultValue={canonicalUrl} placeholder="https://vantage.withtatva.ai/forums/…" aria-label="Canonical URL" className={phoneControl} />
-      <select name="status" defaultValue={status ?? "pending"} className={`rounded-lg border border-input px-2 ${phoneControl}`} aria-label="Status">
-        <option value="pending">pending</option>
-        <option value="active">active</option>
-        <option value="failed">failed</option>
-      </select>
-      <Button type="submit" disabled={pending} className="h-11 sm:h-9">
+      <AdminSelect
+        name="entityType"
+        label="Type"
+        value={type}
+        onChange={(event) => {
+          const next = event.target.value;
+          if (!isForumTargetType(next)) return;
+          setType(next);
+          setEntity(next === savedType ? (entityId ?? "") : "");
+        }}
+      >
+        {FORUM_TARGET_TYPES.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </AdminSelect>
+      {options ? (
+        <AdminSelect
+          name="entityId"
+          label={kind.label}
+          value={entity}
+          onChange={(event) => setEntity(event.target.value)}
+          required
+          hint={noChoices ? kind.none : undefined}
+        >
+          <option value="" disabled>
+            {kind.choose}
+          </option>
+          {savedOption ? <option value={savedOption.id}>{savedOption.label}</option> : null}
+          {options.map((target) => (
+            <option key={target.id} value={target.id}>
+              {forumTargetLabel(target)}
+            </option>
+          ))}
+        </AdminSelect>
+      ) : (
+        <AdminInput
+          name="entityId"
+          label={`${kind.label} ID`}
+          value={entity}
+          onChange={(event) => setEntity(event.target.value)}
+          required
+          autoComplete="off"
+          spellCheck={false}
+          hint={list === "too_many" ? kind.tooMany : "The list could not be loaded. Paste the record's ID, or reload to try again."}
+        />
+      )}
+      <AdminInput
+        name="threadSlug"
+        label="Thread slug"
+        optional
+        defaultValue={threadSlug}
+        autoComplete="off"
+        spellCheck={false}
+        hint="Letters, numbers and hyphens, as in the thread's address on Vantage Forums."
+      />
+      <AdminInput
+        name="canonicalUrl"
+        label="Thread URL"
+        optional
+        defaultValue={canonicalUrl}
+        placeholder="https://vantage.withtatva.ai/forums/…"
+        inputMode="url"
+        autoComplete="off"
+      />
+      <AdminSelect name="status" label="Status" defaultValue={status ?? "pending"}>
+        <option value="pending">Pending</option>
+        <option value="active">Active</option>
+        <option value="failed">Failed</option>
+      </AdminSelect>
+      <Button type="submit" disabled={pending || noChoices} className={`${adminSubmit} ${adminSpan}`}>
         {id ? "Update mapping" : "Add mapping"}
       </Button>
-      {error ? <p className="text-xs text-rose-700 md:col-span-2">{error}</p> : null}
+      <AdminFormError error={error} />
     </form>
+  );
+}
+
+/**
+ * A saved mapping's edit form, mounted only once an operator opens it: each form lists every brand or product of its
+ * kind, so a form in every saved card would repeat those lists across the page. Once opened it stays mounted while
+ * hidden, so what was typed in it is kept.
+ */
+export function AdminForumLinkEditor(props: ComponentProps<typeof AdminForumLinkForm>) {
+  const formId = useId();
+  const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  return (
+    <div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-11 sm:h-8"
+        aria-expanded={open}
+        aria-controls={mounted ? formId : undefined}
+        onClick={() => {
+          setMounted(true);
+          setOpen((value) => !value);
+        }}
+      >
+        {open ? "Hide edit form" : "Edit mapping"}
+      </Button>
+      {mounted ? (
+        <div id={formId} hidden={!open} className="mt-3">
+          <AdminForumLinkForm {...props} />
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -765,7 +957,7 @@ export function AdminProjectMediaForm({
         name="testimonial"
         label="Client note"
         optional
-        hint="Shown as recorded by TatvaOps operations, not as a customer quote."
+        hint="Shown as recorded by the Tatva team, not independently verified, and never as a customer quote."
         defaultValue={testimonial ?? ""}
         className="min-h-16"
         maxLength={1000}
@@ -863,9 +1055,9 @@ export function AdminProductForm({
 }
 
 /**
- * Operator note for a brand page. Shown publicly as "Operator note, written by
- * TatvaOps operations, not AI-generated and not a customer review", with no
- * source count. The console cannot write an AI summary.
+ * Operator note for a brand page. Shown publicly as "A note from the Tatva
+ * team", typed in by the team, not AI-generated and not a customer review, with
+ * no source count. The console cannot write an AI summary.
  */
 export function AdminOperatorNoteForm({ organisationId, summary }: { organisationId: string; summary?: string | null }) {
   const router = useRouter();
@@ -889,7 +1081,7 @@ export function AdminOperatorNoteForm({ organisationId, summary }: { organisatio
       <AdminTextarea
         name="summary"
         label="Operator note"
-        hint="What TatvaOps operations wants buyers to know, in at least 20 characters. Do not paraphrase reviews as if a model summarised them."
+        hint="What the Tatva team wants buyers to know, in at least 20 characters. Do not paraphrase reviews as if a model summarised them."
         defaultValue={summary ?? ""}
         maxLength={1200}
         className="min-h-24"
@@ -959,7 +1151,7 @@ export function AdminProductUseForm({
       <AdminInput name="location" label="Location on project" optional />
       <label className={`${adminCheckRow} ${adminSpan}`}>
         <input type="checkbox" name="useConfirmed" className="size-4 shrink-0" />
-        Use confirmed by TatvaOps (shows as verified)
+        Use confirmed by the Tatva team (shows as verified)
       </label>
       <EvidenceField />
       <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
@@ -1032,13 +1224,11 @@ export function AdminPassportKindForm({ organisationId, current }: { organisatio
 export function AdminPerformanceForm({
   organisationId,
   onTimePct,
-  qualityRating,
   completedProjects,
   ongoingProjects,
 }: {
   organisationId: string;
   onTimePct?: number | null;
-  qualityRating?: number | null;
   completedProjects?: number | null;
   ongoingProjects?: number | null;
 }) {
@@ -1058,7 +1248,6 @@ export function AdminPerformanceForm({
           () =>
             adminSavePerformance(organisationId, {
               onTimePct: String(form.get("onTimePct") ?? ""),
-              qualityRating: String(form.get("qualityRating") ?? ""),
               completedProjects: String(form.get("completedProjects") ?? ""),
               ongoingProjects: String(form.get("ongoingProjects") ?? ""),
               evidenceNote: String(form.get("evidenceNote") ?? ""),
@@ -1068,10 +1257,9 @@ export function AdminPerformanceForm({
       }}
     >
       <AdminInput name="onTimePct" type="number" min={0} max={100} step="0.1" label="On-time delivery (%)" optional defaultValue={onTimePct ?? ""} />
-      <AdminInput name="qualityRating" type="number" min={0} max={5} step="0.1" label="Quality rating out of 5" optional defaultValue={qualityRating ?? ""} />
       <AdminInput name="completedProjects" type="number" min={0} step={1} label="Completed projects" optional defaultValue={completedProjects ?? ""} />
       <AdminInput name="ongoingProjects" type="number" min={0} step={1} label="Ongoing projects" optional defaultValue={ongoingProjects ?? ""} />
-      <EvidenceField hint={`Where the figures come from (for example handover certificates seen). Public pages label them "Recorded by TatvaOps operations, not independently verified". ${EVIDENCE_HINT}`} />
+      <EvidenceField hint={`Where the figures come from (for example handover certificates seen). Public pages label them "Recorded by the Tatva team, not independently verified". ${EVIDENCE_HINT}`} />
       <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>
         Save performance
       </Button>
@@ -1228,7 +1416,6 @@ export function AdminSupervisorReviewForm({ profileId }: { profileId: string }) 
               designation: String(form.get("designation") ?? ""),
               companyName: String(form.get("companyName") ?? ""),
               body: String(form.get("body") ?? ""),
-              rating: String(form.get("rating") ?? ""),
               relationshipConfirmed: form.get("relationshipConfirmed") === "on",
               evidenceNote: String(form.get("evidenceNote") ?? ""),
             }),
@@ -1239,18 +1426,17 @@ export function AdminSupervisorReviewForm({ profileId }: { profileId: string }) 
       <AdminInput name="reviewerName" label="Reviewer name" />
       <AdminInput name="designation" label="Designation" optional />
       <AdminInput name="companyName" label="Company" optional />
-      <AdminInput name="rating" type="number" min={0} max={5} step="0.1" label="Rating out of 5" optional />
       <AdminTextarea
         name="body"
         label="What the supervisor said"
-        hint="Shown as recorded by TatvaOps operations."
+        hint="Their words as you heard them. Shown as recorded by the Tatva team, never as a direct quote."
         className="min-h-16"
         maxLength={1000}
         wrapClassName={adminSpan}
       />
       <label className={`${adminCheckRow} ${adminSpan}`}>
         <input type="checkbox" name="relationshipConfirmed" className="size-4 shrink-0" />
-        Working relationship confirmed by TatvaOps (shows as verified relationship)
+        Working relationship confirmed by the Tatva team (shows as verified relationship)
       </label>
       <EvidenceField hint={`How you heard this from the supervisor and how the relationship was confirmed. ${EVIDENCE_HINT}`} />
       <Button type="submit" disabled={pending} className={`${adminSubmit} ${adminSpan}`}>

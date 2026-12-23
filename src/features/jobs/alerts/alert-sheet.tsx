@@ -222,13 +222,17 @@ export function AlertForm({
   );
 }
 
-/** Saves through the server action. The toast and refresh happen here, so every caller behaves the same. */
-export function useSaveAlert(onSaved?: () => void) {
+/**
+ * Saves through the server action. The toast and refresh happen here, so every caller behaves the same.
+ * The alerts page itself passes `manage: false`: a "Manage" button there would lead back to the same page.
+ */
+export function useSaveAlert(onSaved?: () => void, { manage = true }: Readonly<{ manage?: boolean }> = {}) {
   const router = useRouter();
   return async (draft: OpeningAlertDraft): Promise<string | null> => {
     const result = await createOpeningAlert(draft);
     if (!result.ok) return result.error;
-    toast.success(SAVED_TOAST, { action: { label: "Manage", onClick: () => router.push(OPENING_ALERTS_PATH) } });
+    const action = manage ? { label: "Manage", onClick: () => router.push(OPENING_ALERTS_PATH) } : undefined;
+    toast.success(SAVED_TOAST, { action });
     onSaved?.();
     router.refresh();
     return null;

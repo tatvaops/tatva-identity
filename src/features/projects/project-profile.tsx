@@ -38,7 +38,11 @@ import { projectTypeLabel } from "@/features/projects/project-card";
 import { PROJECT_FLAGS } from "@/lib/features/registry/projects";
 import type { IdentitiBrand } from "@/lib/data/identiti";
 import type { PostCardContexts } from "@/lib/domain/post-card-context";
+import { OPERATOR_NAME } from "@/lib/trust/content";
 import type { NetworkProject, Organisation, Post, ProjectMedia, PublicProfile } from "@/lib/types/identity";
+
+/** The label of a note the Tatva team typed in, as brand pages word it. */
+const RECORDED_BY_TEAM = `Recorded by ${OPERATOR_NAME}, not independently verified`;
 
 function orgHref(org: Organisation) {
   return brandPublicHref(org.passportKind ?? "other", org.slug);
@@ -48,7 +52,8 @@ function orgHref(org: Organisation) {
 export type ProjectSectionKey = "contributors" | "companies" | "updates" | "gallery" | "products" | "milestones";
 export type ProjectSectionFailures = Partial<Record<ProjectSectionKey, boolean>>;
 
-function EvidenceNote({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+/** A proof note. `source` says who stands behind it. */
+function EvidenceNote({ label, icon, source, children }: { label: string; icon: ReactNode; source?: string; children: ReactNode }) {
   return (
     <section className="rounded-lg border border-border bg-white p-4 sm:p-4" aria-label={label}>
       <p className="type-micro inline-flex items-center gap-1.5 text-brand [&_svg]:size-3.5">
@@ -56,6 +61,7 @@ function EvidenceNote({ label, icon, children }: { label: string; icon: ReactNod
         {label}
       </p>
       <ReadableText className="mt-2 sm:text-[15px] sm:leading-7">{children}</ReadableText>
+      {source ? <p className="type-meta mt-2">{source}</p> : null}
     </section>
   );
 }
@@ -70,6 +76,7 @@ export function ProjectProfileView({
   updateContexts = {},
   gallery,
   products,
+  testimonialOperatorEntered = null,
   saved = false,
   signedIn = false,
   unavailable = {},
@@ -90,6 +97,8 @@ export function ProjectProfileView({
     product: { id: string; slug: string; name: string } | null;
     brand: IdentitiBrand | null;
   }[];
+  /** network_projects.testimonial_operator_entered: true labels the client note as typed in by the Tatva team. Null when not read. */
+  testimonialOperatorEntered?: boolean | null;
   saved?: boolean;
   signedIn?: boolean;
   /** Sections whose read failed. A failed read returns no rows: say so, never "none yet". */
@@ -106,6 +115,7 @@ export function ProjectProfileView({
   const uploadedVideo =
     !isDemo && !youtubeVideo && Boolean(isUploadedVideoRef(project.youtubeUrl) && publicMediaUrl(project.youtubeUrl));
   const hasVideo = youtubeVideo || uploadedVideo;
+  const testimonialSource = testimonialOperatorEntered ? RECORDED_BY_TEAM : undefined;
   const tabs = [
     { value: "overview", label: "Overview" },
     { value: "updates", label: "Updates" },
@@ -117,7 +127,7 @@ export function ProjectProfileView({
   ];
 
   return (
-    <div className="content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10">
+    <div className="content-wrap space-y-4 sm:space-y-5 sm:pb-10">
       <section
         className="overflow-hidden rounded-lg border border-border bg-white motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500"
         aria-label={`${project.name} project`}
@@ -250,7 +260,7 @@ export function ProjectProfileView({
             </EvidenceNote>
           ) : null}
           {project.testimonial ? (
-            <EvidenceNote label="Client note" icon={<MessageSquareQuote aria-hidden />}>
+            <EvidenceNote label="Client note" icon={<MessageSquareQuote aria-hidden />} source={testimonialSource}>
               {project.testimonial}
             </EvidenceNote>
           ) : null}
@@ -373,7 +383,7 @@ export function ProjectProfileView({
                 </EvidenceNote>
               ) : null}
               {project.testimonial ? (
-                <EvidenceNote label="Client note" icon={<MessageSquareQuote aria-hidden />}>
+                <EvidenceNote label="Client note" icon={<MessageSquareQuote aria-hidden />} source={testimonialSource}>
                   {project.testimonial}
                 </EvidenceNote>
               ) : null}

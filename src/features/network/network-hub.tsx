@@ -50,6 +50,7 @@ import {
   orderWorkedWith,
   plural,
   sentRequestsLine,
+  withoutWorkedWith,
   type NetworkNavItem,
   type NetworkSection,
 } from "@/features/network/network-hub-model";
@@ -197,6 +198,8 @@ function Overview({
   hasOrganisation: boolean;
 }>) {
   const sentLine = sentRequestsLine(sentCount);
+  // People you have worked with are listed above with the project you share: not suggested again.
+  const suggested = suggestions ? withoutWorkedWith(suggestions.data, worked.data) : [];
   return (
     <div className="space-y-7 sm:space-y-8">
       {pending.meta.error ? <QuietNotice>We could not check for new connection requests.</QuietNotice> : null}
@@ -263,13 +266,13 @@ function Overview({
           title="Suggested for you"
           description="Ranked by what you have in common, such as skills, city and organisation."
           action={
-            suggestions.data.length > OVERVIEW_SUGGESTIONS ? <SeeAllLink href={networkHref("discover")}>See all</SeeAllLink> : null
+            suggested.length > OVERVIEW_SUGGESTIONS ? <SeeAllLink href={networkHref("discover")}>See all</SeeAllLink> : null
           }
         >
           {suggestions.meta.error ? (
             <QuietNotice>We could not load suggestions.</QuietNotice>
           ) : (
-            <SuggestedPeople userId={userId} items={suggestions.data} limit={OVERVIEW_SUGGESTIONS} />
+            <SuggestedPeople userId={userId} items={suggested} limit={OVERVIEW_SUGGESTIONS} />
           )}
         </HubSection>
       ) : null}

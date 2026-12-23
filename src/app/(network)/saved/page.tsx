@@ -54,14 +54,13 @@ export default async function SavedPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="IDENTITI"
         title="Saved"
         body="People, organisations, projects, jobs and gigs you bookmark stay on this account."
       />
       {empty ? (
         <EmptyState
           title="Nothing saved yet"
-          body="Bookmark people, brands, jobs, gigs, or projects — they stay on this account."
+          body="Tap Save on a person, brand, job, gig or project and it shows up here."
           action={
             <div className="flex flex-wrap gap-x-4">
               <Link

@@ -28,6 +28,8 @@ import { Feature } from "@/components/feature-gate";
 import { isFeatureEnabled } from "@/lib/features/flags";
 import { CompanyLivePreview } from "@/features/company/company-live-preview";
 import { COMPANY_EDIT_ANCHORS } from "@/lib/domain/company-ui-profile";
+import { publicHandle, publicHandleLabel } from "@/lib/domain/public-handle";
+import { isNamedProfile } from "@/lib/domain/unnamed-profile";
 
 type Supabase = NonNullable<Awaited<ReturnType<typeof createServerSupabase>>>;
 
@@ -51,7 +53,7 @@ type LinkRow = {
 
 /** Everything owners and admins manage. RLS returns these rows only to them. */
 async function loadAdminData(supabase: Supabase, organisationId: string) {
-  const [members, links, services, credentials] = await Promise.all([
+  const [members, links, services, credentials, brand] = await Promise.all([
     supabase
       .from("organisation_members")
       .select("id, profile_id, org_role, invite_status, role_title, visibility, public_profiles(full_name, handle)")
@@ -63,17 +65,26 @@ async function loadAdminData(supabase: Supabase, organisationId: string) {
       .eq("organisation_id", organisationId),
     supabase.from("organisation_services").select("id, name").eq("organisation_id", organisationId).order("name"),
     supabase.from("organisation_credentials").select("id, name, category, verification_state").eq("organisation_id", organisationId).order("name"),
+    // The brand page's eyebrow, for the live preview. Unreadable means the preview names the page style.
+    supabase.from("organisations").select("category_label").eq("id", organisationId).maybeSingle(),
   ]);
+  const categoryLabel: unknown = brand.data?.category_label;
 
   const memberViews: OrganisationMemberView[] = ((members.data ?? []) as unknown as MemberRow[]).flatMap((row) => {
     const role = asOrgRole(row.org_role);
     if (!role) return [];
+    // A generated signup handle ("u-...") is an internal id and is never printed; nor is the
+    // placeholder name of an account whose owner has not entered one (as on the Team page).
+    const fullName = row.public_profiles?.full_name?.trim() ?? "";
+    const named = isNamedProfile(fullName);
+    const handleLabel = publicHandleLabel(row.public_profiles?.handle);
     return [
       {
         id: row.id,
         profileId: row.profile_id,
-        name: row.public_profiles?.full_name || (row.public_profiles?.handle ? `@${row.public_profiles.handle}` : "Member"),
-        handle: row.public_profiles?.handle ?? null,
+        name: named ? fullName : (handleLabel ?? "Member"),
+        // Printed under the name, so not again when the handle already stands in for it.
+        handle: named ? publicHandle(row.public_profiles?.handle) : null,
         role,
         status: row.invite_status,
         roleTitle: row.role_title,
@@ -97,7 +108,13 @@ async function loadAdminData(supabase: Supabase, organisationId: string) {
     (credentials.data ?? []) as { id: string; name: string; category: string | null; verification_state: string | null }[]
   ).map((row) => ({ id: row.id, name: row.name, category: row.category, verificationState: row.verification_state }));
 
-  return { memberViews, linkViews, serviceItems, credentialItems };
+  return {
+    memberViews,
+    linkViews,
+    serviceItems,
+    credentialItems,
+    categoryLabel: typeof categoryLabel === "string" && categoryLabel.trim() ? categoryLabel.trim() : null,
+  };
 }
 
 export default async function EditCompanyPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -151,11 +168,12 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
   const sectionNav = await isFeatureEnabled("company-completeness-checklist");
   // Owners and admins invite the crew from the Team page once crew invites are on.
   const crewInvites = canManageMembers(role) && (await crewInvitesAvailable());
+  // Short labels, so all four tabs fit one row on a phone.
   const sections = [
     { id: COMPANY_EDIT_ANCHORS.details, label: "Details" },
-    ...(canManageMembers(role) ? [{ id: COMPANY_EDIT_ANCHORS.members, label: "Members" }] : []),
+    ...(canManageMembers(role) ? [{ id: COMPANY_EDIT_ANCHORS.members, label: crewInvites ? "Team" : "Members" }] : []),
     { id: COMPANY_EDIT_ANCHORS.projects, label: "Projects" },
-    { id: COMPANY_EDIT_ANCHORS.catalogue, label: "Services & credentials" },
+    { id: COMPANY_EDIT_ANCHORS.catalogue, label: "Catalogue" },
   ];
 
   return (
@@ -200,16 +218,16 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
                 seedId={organisation.id}
                 logoPath={organisation.logoPath}
                 coverPath={organisation.coverPath}
+                categoryLabel={data.categoryLabel}
                 initial={{
                   name: organisation.name,
                   tagline: organisation.tagline ?? "",
                   type: organisation.type,
+                  passportKind: organisation.passportKind,
                   industry: organisation.industry ?? "",
                   city: organisation.city ?? "",
-                  locality: organisation.locality ?? "",
                   foundedYear: organisation.foundedYear ? String(organisation.foundedYear) : "",
                   teamSizeLabel: organisation.teamSizeLabel ?? "",
-                  website: organisation.website ?? "",
                 }}
               />
             </div>
@@ -218,6 +236,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
       </div>
       {canManageMembers(role) ? (
         <div id={COMPANY_EDIT_ANCHORS.members} className="scroll-mt-32 space-y-4 sm:space-y-5">
+          {/* With crew invites on, the Team page holds the members list, invitations and roles: only a link here. */}
           {crewInvites ? (
             <section
               aria-labelledby="company-edit-team"
@@ -235,7 +254,7 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
                     Invite your crew by WhatsApp or QR
                   </h2>
                   <p className="mt-0.5 text-sm leading-6 text-text-secondary">
-                    Make a join link, see who joined and confirm their roles on the Team page.
+                    Make a join link, see who joined, confirm their roles and change their access on the Team page.
                   </p>
                 </div>
               </div>
@@ -243,9 +262,12 @@ export default async function EditCompanyPage({ params }: { params: Promise<{ sl
                 <Link href={`/companies/${organisation.slug}/team`}>Open Team</Link>
               </Button>
             </section>
-          ) : null}
-          <OrganisationMembersManager viewerId={session.userId} viewerRole={role} members={data.memberViews} />
-          <OrganisationInviteForm organisationId={organisation.id} viewerRole={role} />
+          ) : (
+            <>
+              <OrganisationMembersManager viewerId={session.userId} viewerRole={role} members={data.memberViews} />
+              <OrganisationInviteForm organisationId={organisation.id} viewerRole={role} />
+            </>
+          )}
         </div>
       ) : null}
       <div id={COMPANY_EDIT_ANCHORS.projects} className="scroll-mt-32 space-y-4 sm:space-y-5">

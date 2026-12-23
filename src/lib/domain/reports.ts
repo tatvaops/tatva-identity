@@ -23,9 +23,10 @@ export function isReportEntityKind(value: unknown): value is ReportEntityKind {
   return typeof value === "string" && (REPORT_ENTITY_KINDS as readonly string[]).includes(value);
 }
 
+/** What the member who filed a report sees for its status. */
 export function reportStatusLabel(status: string) {
-  if (status === "actioned") return "Actioned";
-  if (status === "dismissed") return "Dismissed";
+  if (status === "actioned") return "Action taken";
+  if (status === "dismissed") return "Closed, no action";
   return "Open";
 }
 

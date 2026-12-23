@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { Building2, ChevronRight } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
 import { AvailabilityBadge, VerificationBadge } from "@/components/identity/verification";
 import { InitialsAvatar, OrgMonogram } from "@/components/identity/visuals";
 import { PhotoFrame } from "@/components/identity/media-photo";
@@ -20,7 +19,6 @@ import {
 } from "@/components/cards/directory-list";
 import { gigFacts, jobFacts } from "@/lib/domain/opening-facts";
 import { flagsFromProfile, headerFlags } from "@/lib/domain/verification";
-import { classificationLabel } from "@/lib/domain/classification";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
 import { audienceAllows, publicViewer } from "@/lib/domain/visibility";
@@ -38,6 +36,7 @@ import { servicePricingLabel } from "@/features/company/service-pricing";
 import { meaningfulSummary, showsRealChecks } from "@/features/identiti/directory-shared";
 import { projectTypeLabel } from "@/features/projects/project-card";
 import { passportItemHref } from "@/lib/domain/passport-links";
+import { postedAgo } from "@/lib/domain/posted-ago";
 import { projectStatusLabel } from "@/lib/domain/project-directory";
 import { cn } from "@/lib/utils";
 
@@ -67,6 +66,10 @@ export const ABOVE_LINK = DIRECTORY_ABOVE;
  * Card-safe public facts for a person. Directory and list queries return
  * profiles without applying per-field visibility, so cards only show location,
  * availability and preferred roles when the member made them public.
+ *
+ * The trade is the member's first preferred role. profiles.classification is a
+ * workforce arrangement (Employee, Contract, Gig worker), not a trade, so it is
+ * never shown as one (see src/lib/hire/taxonomy.ts).
  */
 export function publicCardFacts(profile: PublicProfile) {
   const viewer = publicViewer();
@@ -76,7 +79,7 @@ export function publicCardFacts(profile: PublicProfile) {
     city: locationPublic ? profile.city : null,
     availability:
       availabilityPublic && profile.availabilityStatus !== "not_looking" ? profile.availabilityStatus : null,
-    trade: classificationLabel(profile.classification) ?? (availabilityPublic ? profile.preferredRoles[0] ?? null : null),
+    trade: availabilityPublic ? profile.preferredRoles[0] ?? null : null,
   };
 }
 
@@ -198,7 +201,8 @@ function PersonTrailing({
   if (trailing !== undefined) return <DirectoryTrailing showChevron={false}>{trailing}</DirectoryTrailing>;
   return (
     <DirectoryTrailing showChevron={!connectionState || connectionState === "connect"}>
-      <PersonRowAction profileId={profile.id} name={profile.fullName} initialState={connectionState} manage={manage} />
+      {/* Beside the text, so Message is icon-only on phones and the status chips keep one line. */}
+      <PersonRowAction profileId={profile.id} name={profile.fullName} initialState={connectionState} manage={manage} compactMessage />
     </DirectoryTrailing>
   );
 }
@@ -240,6 +244,8 @@ export function CareerJobRow({
   const facts = [known.city, employmentLabel(job.employmentType), known.experience, known.pay].filter(
     (item): item is string => Boolean(item),
   );
+  // The app's own relative time, as on the job boards: "Posted 7 hours ago", never "about".
+  const posted = postedAgo(job.createdAt);
   return (
     <Link
       href={`${hrefBase}/${job.id}`}
@@ -279,7 +285,7 @@ export function CareerJobRow({
           <DemoBadge id={job.id} />
           <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>
         </span>
-        <p className="type-meta">Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}</p>
+        {posted ? <p className="type-meta">Posted {posted.toLowerCase()}</p> : null}
         <span className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-sm font-medium text-white">
           View role
           <ChevronRight className="size-3.5" aria-hidden />
@@ -301,6 +307,8 @@ export function JobCard({
   sharedSkills?: string[];
 }>) {
   const known = jobFacts(job);
+  // Same wording as the job boards and the Saved footer ("Saved 7 hours ago"), never "about".
+  const posted = postedAgo(job.createdAt);
   return (
     <article className={cn(DIRECTORY_ROW_LINKED, "sm:items-start")}>
       {organisationName ? <RoleOrgMonogram name={organisationName} /> : null}
@@ -330,7 +338,7 @@ export function JobCard({
             {sharedSkills.length > 3 ? ` +${sharedSkills.length - 3}` : ""}
           </p>
         ) : null}
-        <p className="type-meta mt-1">Posted {formatDistanceToNow(new Date(job.createdAt), { addSuffix: true })}</p>
+        {posted ? <p className="type-meta mt-1">Posted {posted.toLowerCase()}</p> : null}
         <div className={cn("mt-1.5 empty:hidden sm:hidden", DIRECTORY_ABOVE)}>
           <DemoBadge id={job.id} />
         </div>
@@ -418,7 +426,7 @@ export function ProjectCard({ project, roleTitle }: { project: NetworkProject; r
         className="aspect-[4/3] w-16 shrink-0 rounded-lg border border-border sm:w-[4.5rem]"
       />
       <div className="min-w-0 flex-1">
-        <Link href={`/projects/${project.slug}`} className={cn(DIRECTORY_TITLE, DIRECTORY_STRETCH)}>
+        <Link href={`/projects/${project.slug}`} className={cn(DIRECTORY_TITLE_WRAP, DIRECTORY_STRETCH)}>
           {project.name}
         </Link>
         {roleTitle ? <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{roleTitle}</p> : null}
@@ -434,12 +442,23 @@ export function ProjectCard({ project, roleTitle }: { project: NetworkProject; r
   );
 }
 
-export function ServiceCard({ service }: { service: OrgService }) {
+export function ServiceCard({
+  service,
+  fullDescription = false,
+}: {
+  service: OrgService;
+  /**
+   * The whole description, wrapped, for a row that is the record itself (an organisation's
+   * own service list) rather than a link to it: there is nowhere else to read the rest.
+   */
+  fullDescription?: boolean;
+}) {
   const href = service.organisationSlug
     ? brandPublicHref(service.passportKind ?? "other", service.organisationSlug)
     : null;
   return (
-    <article className={href ? DIRECTORY_ROW_LINKED : DIRECTORY_ROW}>
+    // With a description over several lines the icon stays level with the name, as on job rows.
+    <article className={cn(href ? DIRECTORY_ROW_LINKED : DIRECTORY_ROW, fullDescription && "sm:items-start")}>
       <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-brand">
         <Building2 className="size-5" aria-hidden />
       </div>
@@ -453,7 +472,9 @@ export function ServiceCard({ service }: { service: OrgService }) {
         )}
         {service.organisationName ? <p className={ORG_LINE}>{service.organisationName}</p> : null}
         {service.description ? (
-          <p className="mt-0.5 line-clamp-1 text-sm text-text-secondary">{service.description}</p>
+          <p className={cn("mt-0.5 text-sm text-text-secondary", fullDescription ? "break-words text-pretty" : "line-clamp-1")}>
+            {service.description}
+          </p>
         ) : null}
         <DirectoryMeta
           items={[

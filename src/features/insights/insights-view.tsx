@@ -8,6 +8,10 @@ import { PassportProgressCard } from "@/features/passport/passport-progress";
 import { PROJECT_FLAGS } from "@/lib/features/registry/projects";
 import type { PassportStrength } from "@/lib/domain/passport-strength";
 import type { Organisation } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
+
+/** Desktop columns per metric count, so a group never draws empty cells. Literal strings for Tailwind. */
+const LG_COLS = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4"] as const;
 
 const LINK_CLASS =
   "inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
@@ -95,9 +99,21 @@ export function InsightsView({
               <h2 id={`insights-${group.title.toLowerCase()}`} className="type-micro mb-2">
                 {group.title}
               </h2>
-              <dl className="grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-white lg:grid-cols-4">
-                {group.rows.map((metric) => (
-                  <div key={metric.label} className="-mb-px -mr-px min-w-0 border-b border-r border-border px-3 py-2.5 sm:px-4 sm:py-3.5">
+              <dl
+                className={cn(
+                  "grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-white",
+                  LG_COLS[Math.min(group.rows.length, 4)],
+                )}
+              >
+                {group.rows.map((metric, index) => (
+                  <div
+                    key={metric.label}
+                    className={cn(
+                      "-mb-px -mr-px min-w-0 border-b border-r border-border px-3 py-2.5 sm:px-4 sm:py-3.5",
+                      // Below desktop an odd last metric fills its row instead of leaving an empty cell beside it.
+                      index === group.rows.length - 1 && index % 2 === 0 && "max-lg:col-span-2",
+                    )}
+                  >
                     <dt className="text-xs leading-5 text-muted-foreground">{metric.label}</dt>
                     <dd className="mt-1 text-lg font-semibold tracking-tight tabular-nums text-foreground sm:text-xl">
                       {metric.value.toLocaleString("en-IN")}
@@ -107,7 +123,7 @@ export function InsightsView({
               </dl>
             </section>
           ))}
-          <p className="text-xs text-muted-foreground">Metrics with no recorded events are hidden rather than shown as zero.</p>
+          <p className="text-xs text-pretty text-muted-foreground">Metrics with no recorded events are hidden rather than shown as zero.</p>
         </div>
       )}
 

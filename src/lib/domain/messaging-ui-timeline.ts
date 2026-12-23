@@ -55,13 +55,23 @@ export function dayLabel(value: string, now: Date = new Date()): string {
   });
 }
 
-/** Clock time for a bubble, e.g. "09:41". */
-export function clockTime(value: string): string {
-  const date = parse(value);
-  return date ? date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+/**
+ * "9:41 am", "11:25 pm": the 12-hour clock notifications use, in the viewer's zone. Written
+ * by hand rather than with Intl, so every browser and ICU version gives the same text.
+ */
+export function localClock(date: Date): string {
+  const hours = date.getHours();
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${((hours + 11) % 12) + 1}:${minutes} ${hours < 12 ? "am" : "pm"}`;
 }
 
-/** Full timestamp for hover / focus, e.g. "Monday 14 December 2026 at 09:41". */
+/** Clock time for a bubble, e.g. "9:41 am". */
+export function clockTime(value: string): string {
+  const date = parse(value);
+  return date ? localClock(date) : "";
+}
+
+/** Full timestamp for hover / focus, e.g. "Monday 14 December 2026 at 9:41 am". */
 export function exactTimestamp(value: string): string {
   const date = parse(value);
   if (!date) return "";

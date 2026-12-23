@@ -30,7 +30,7 @@ const ORG_TYPES: [string, string][] = [
 
 /** Sibling directories shown as tabs under every organisation masthead. */
 export const ORGANISATION_TABS = [
-  { href: "/companies", label: "All organisations" },
+  { href: "/companies", label: "All organisations", shortLabel: "All" },
   { href: "/service-brands", label: "Service brands" },
   { href: "/product-brands", label: "Product brands" },
 ] as const;
@@ -111,7 +111,7 @@ export async function CompanyDirectory({
         path="/companies"
         label="Filter organisations"
         className="mb-4"
-        search={{ name: "q", label: "Search organisations", value: query?.trim(), placeholder: "Search by name, service or industry" }}
+        search={{ name: "q", label: "Search organisations", value: query?.trim(), placeholder: "Name, service or industry" }}
         selects={[{ name: "type", label: "Organisation type", short: "Type", value: knownType, anyLabel: "Any type", options: ORG_TYPES }]}
       />
 

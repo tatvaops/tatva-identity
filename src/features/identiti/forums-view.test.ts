@@ -42,7 +42,7 @@ const SAMPLE_ORG = "b2100000-0000-4000-8000-000000000003";
 const LIVE_ORG = "3f2c1d9e-7a4b-4c1d-9e2f-5b6a7c8d9e0f";
 const LIVE_ORG_2 = "8d6e1f2a-3b4c-4d5e-8f6a-7b8c9d0e1f2a";
 
-test("the forum masthead counts live brands and products only", () => {
+test("the forum masthead counts live brands and products, and names the Demo ones apart", () => {
   assert.deepEqual(
     forumMastheadLines([
       { demoId: DEMO_ORG, mapped: true },
@@ -56,7 +56,8 @@ test("the forum masthead counts live brands and products only", () => {
       { demoId: DEMO_ORG, mapped: true },
       { demoId: LIVE_ORG, mapped: false },
     ]),
-    { count: "1 brand or product.", threads: "No thread is live yet, so the first question can be yours." },
+    { count: "1 brand or product, plus 1 Demo brand or product.", threads: "No thread is live yet, so the first question can be yours." },
+    "the filter pills count every entry, so the lead names the Demo one beside the live one",
   );
   assert.deepEqual(
     forumMastheadLines([
@@ -64,7 +65,26 @@ test("the forum masthead counts live brands and products only", () => {
       { demoId: LIVE_ORG_2, mapped: false },
       { demoId: SAMPLE_ORG, mapped: true },
     ]),
-    { count: "2 brands and products.", threads: "1 has a thread so far." },
+    { count: "2 brands and products, plus 1 Demo brand or product.", threads: "1 has a thread so far." },
+    "a Demo entry's thread is never counted",
   );
   assert.deepEqual(forumMastheadLines([]), { count: null, threads: null });
+});
+
+test("while new discussions are switched off, the masthead never invites a first question", () => {
+  assert.deepEqual(forumMastheadLines([{ demoId: LIVE_ORG, mapped: false }], false), {
+    count: "1 brand or product.",
+    threads: "No thread is live yet.",
+  });
+  // Threads that exist are still counted: they open on Vantage Forums either way.
+  assert.deepEqual(
+    forumMastheadLines(
+      [
+        { demoId: LIVE_ORG, mapped: true },
+        { demoId: LIVE_ORG_2, mapped: false },
+      ],
+      false,
+    ),
+    { count: "2 brands and products.", threads: "1 has a thread so far." },
+  );
 });

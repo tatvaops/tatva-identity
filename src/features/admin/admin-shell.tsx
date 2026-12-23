@@ -124,22 +124,36 @@ function AdminMobileMenu({
 }: Readonly<{ pathname: string; badges?: AdminQueueBadges; opsOrigin: string }>) {
   const [open, setOpen] = useState(false);
   const current = ADMIN_NAV.find((item) => isActive(pathname, item.href));
+  const label = current?.label ?? "Menu";
   const pending =
     (badges?.verifications ?? 0) +
     (badges?.journals ?? 0) +
     (badges?.moderation ?? 0) +
     (badges?.contacts ?? 0);
+  // The total covers every queue, so it marks the menu icon, not the page name (where it read
+  // as this page's count). The name starts with the visible page name and says the number.
+  const needsAction = pending > 0 ? `, ${pending} ${pending === 1 ? "item needs" : "items need"} action` : "";
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
       <DialogPrimitive.Trigger asChild>
-        <Button type="button" variant="outline" size="sm" className="min-w-0 lg:hidden" aria-label="Open operations menu">
-          <Menu aria-hidden="true" />
-          <span className="min-w-0 max-w-[9rem] truncate">{current?.label ?? "Menu"}</span>
-          {pending > 0 ? (
-            <span className="rounded-md bg-ops-accent px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-ops-rail-fg">
-              {pending > 99 ? "99+" : pending}
-            </span>
-          ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-w-0 lg:hidden"
+          aria-label={`${label}: open operations menu${needsAction}`}
+        >
+          <span className="relative flex shrink-0">
+            <Menu aria-hidden="true" />
+            {pending > 0 ? (
+              // Forced colors (Windows High Contrast) paint the accent as Canvas and drop the ring; CanvasText keeps the dot.
+              <span
+                aria-hidden="true"
+                className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-ops-accent ring-2 ring-white forced-colors:bg-[CanvasText]"
+              />
+            ) : null}
+          </span>
+          <span className="min-w-0 max-w-[9rem] truncate">{label}</span>
         </Button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
@@ -147,7 +161,7 @@ function AdminMobileMenu({
         <DialogPrimitive.Content className="ops-rail fixed inset-y-0 left-0 z-50 flex w-[min(20rem,85vw)] flex-col shadow-md outline-none lg:hidden">
           <div className="flex items-start justify-between border-b border-ops-rail-border px-4 py-4">
             <div>
-              <DialogPrimitive.Title className="type-micro text-ops-rail-muted">Control room</DialogPrimitive.Title>
+              <DialogPrimitive.Title className="type-micro text-ops-rail-muted">Operations</DialogPrimitive.Title>
               <p className="mt-1 text-sm font-semibold tracking-[0.12em] text-ops-rail-fg">IDENTITI</p>
             </div>
             <DialogPrimitive.Close className="rounded-md p-1 text-ops-rail-fg/70 hover:bg-white/10 hover:text-ops-rail-fg">
@@ -222,7 +236,7 @@ export function AdminShell({
               <Wordmark compact />
             </div>
             <div className="hidden min-w-0 lg:block">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Control room</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Operations</p>
               <p className="truncate text-sm font-semibold text-foreground">{current?.label ?? "Operations"}</p>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
@@ -251,7 +265,7 @@ export function AdminDenied({ message, profileId }: { message?: string | null; p
   const unconfigured = message === "Admin database access is not configured.";
   return (
     <main id="main" className="mx-auto max-w-lg px-4 py-24">
-      <p className="type-micro text-brand">Control room</p>
+      <p className="type-micro text-brand">Operations</p>
       <h1 className="mt-2 type-page">Operations console</h1>
       {unconfigured ? (
         <p className="mt-2 text-sm leading-6 text-muted-foreground">

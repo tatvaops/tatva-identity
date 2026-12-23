@@ -30,7 +30,7 @@ import { useSession } from "@/components/providers/session-provider";
 import { useFeature } from "@/components/providers/feature-flags-provider";
 import { SURFACE_FLAGS } from "@/lib/features/surfaces";
 import { useDictionary } from "@/components/providers/locale-provider";
-import { Wordmark } from "@/components/brand/identiti-mark";
+import { IDENTITI_TAGLINE, Wordmark } from "@/components/brand/identiti-mark";
 import { ChromeShell } from "@/components/layout/chrome-shell";
 import { SkipLink } from "@/components/layout/page-nav";
 import { MEMBER_NAV_FEATURE, SINGLE_BOARD_FEATURE, TATVAOPS_ADS_FEATURE, showsShellAd } from "@/components/layout/shell-nav";
@@ -449,9 +449,7 @@ function SiteFooter() {
       <div className="flex w-full flex-col gap-4 px-4 py-6 sm:flex-row sm:items-end sm:justify-between md:px-6 sm:py-8 lg:px-8">
         <div>
           <p className="font-display text-lg tracking-[-0.02em] text-foreground">Tatva IDENTITI</p>
-          <p className="mt-1 max-w-sm text-[13px] leading-5 text-muted-foreground">
-            Professional identity and labelled proof for the built world.
-          </p>
+          <p className="mt-1 max-w-sm text-pretty text-[13px] leading-5 text-muted-foreground">{IDENTITI_TAGLINE}</p>
         </div>
         <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-0 sm:gap-y-2">
           {links.map(([href, label]) => (
@@ -546,7 +544,9 @@ function LegacyShell({
     // footer sits at the bottom of the viewport on short pages (empty lists, error states).
     // While a conversation fills a phone screen (messaging-immersive-thread), the header, bottom
     // bar and footer are hidden below lg, which also takes them out of the tab order.
-    <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0 max-lg:[html[data-immersive=chat]_&]:pb-0">
+    // The bottom padding is the bottom bar's room, plus a page's phone contact bar while one is
+    // mounted (--contact-bar, see useContactBarRoom), so neither covers the footer.
+    <div className="flex min-h-dvh flex-col pb-[calc(4rem+var(--contact-bar,0px)+env(safe-area-inset-bottom))] md:pb-0 max-lg:[html[data-immersive=chat]_&]:pb-0">
       <SkipLink label={copy.skip} />
       <GlobalHeader launcher={launcher} />
       <CommandPalette />

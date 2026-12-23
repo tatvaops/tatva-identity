@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import {
@@ -13,6 +14,7 @@ import {
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { MediaPhoto } from "@/components/identity/media-photo";
 import { Badge } from "@/components/ui/badge";
 import { AdminCreateProjectForm } from "@/features/admin/admin-create-forms";
 import { AdminProjectMediaForm } from "@/features/admin/admin-forms";
@@ -20,6 +22,7 @@ import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { adminSetProjectVerified } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminProjects, loadAdminStats } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { projectStatusLabel } from "@/lib/domain/project-directory";
 
 export const metadata: Metadata = { title: "Projects" };
 
@@ -49,7 +52,7 @@ export default async function AdminProjectsPage({
     <div>
       <AdminHeader
         title="Projects"
-        body="Add a live project with cover photo and YouTube walkthrough, or mark an existing one verified. This does not write Vertex work history."
+        body="Add projects with a cover photo and walkthrough video, and mark projects verified."
       />
       <AdminCreateProjectForm organisations={choices.organisations} defaultOpen={openCreate} />
       <AdminStatusTabs
@@ -133,7 +136,7 @@ export default async function AdminProjectsPage({
                   <p className="text-xs text-muted-foreground">Public page /projects/{row.slug}</p>
                 </td>
                 <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
-                <td className="px-3 py-3">{row.status}</td>
+                <td className="px-3 py-3">{projectStatusLabel(row.status)}</td>
                 <td className="px-3 py-3">{row.verified ? <Badge variant="verified">Verified</Badge> : "—"}</td>
                 <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
                 <td className="px-3 py-3">
@@ -158,23 +161,35 @@ export default async function AdminProjectsPage({
             params={{ verified: verifiedParam, source: sourceParam }}
             label="Project pages"
           />
-          <h2 className="mb-3 mt-8 text-lg font-semibold">Project media on this page</h2>
-          <div className="grid gap-4 lg:grid-cols-2">
+          <h2 className="mt-8 text-lg font-semibold">Project media on this page</h2>
+          <p className="mb-3 mt-1 text-sm text-muted-foreground">
+            Open a project to edit its cover, walkthrough video, value, QC notes and client note.
+          </p>
+          {/* Closed by default, so six full forms do not stack up below the table. */}
+          <div className="grid items-start gap-3 lg:grid-cols-2">
             {rows.map((row) => (
-              <div key={`${row.id}-media`} className="rounded-xl border border-border p-4">
-                <p className="mb-3 flex flex-wrap items-center gap-1.5 text-sm font-medium">
-                  {row.name}
+              <details key={`${row.id}-media`} className="group rounded-xl border border-border">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2.5 rounded-xl px-4 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <ChevronRight
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-90 motion-reduce:transition-none"
+                  />
+                  {/* The stored cover only: no cover, or one that fails to load, shows nothing. */}
+                  <MediaPhoto src={row.cover_image_url} alt="" className="size-9 shrink-0 rounded-md border border-border object-cover" />
+                  <span className="min-w-0 flex-1 truncate">{row.name}</span>
                   <DemoBadge id={row.id} />
-                </p>
-                <AdminProjectMediaForm
-                  projectId={row.id}
-                  coverImageUrl={row.cover_image_url}
-                  youtubeUrl={row.youtube_url}
-                  qcNotes={row.qc_notes}
-                  testimonial={row.testimonial}
-                  valueLabel={row.value_label}
-                />
-              </div>
+                </summary>
+                <div className="border-t border-border p-4">
+                  <AdminProjectMediaForm
+                    projectId={row.id}
+                    coverImageUrl={row.cover_image_url}
+                    youtubeUrl={row.youtube_url}
+                    qcNotes={row.qc_notes}
+                    testimonial={row.testimonial}
+                    valueLabel={row.value_label}
+                  />
+                </div>
+              </details>
             ))}
           </div>
         </>

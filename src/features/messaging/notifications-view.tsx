@@ -667,13 +667,13 @@ function InboxRow({
         <RowMark item={item} unread={unread} />
         <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
           <div className="min-w-0 flex-1">
-            <p className="break-words text-[15px] leading-[1.4] tracking-[-0.01em]">
+            <p className="break-words text-[15px] leading-[1.4] tracking-[-0.01em] text-pretty">
               {item.target ? (
                 <Link
                   ref={linkRef}
                   href={item.target}
                   onClick={onOpen}
-                  className="rounded-sm outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
+                  className="rounded-sm outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring"
                 >
                   {headline}
                 </Link>
@@ -707,11 +707,14 @@ function RowHeadline({ item, unread, verb }: Readonly<{ item: InboxNotification;
   return (
     <>
       {unread ? <span className="sr-only">Unread: </span> : null}
-      {item.headline.map((part, index) => (
-        <span key={index} className={part.strong ? "font-semibold text-foreground" : cn(plainWeight, plainTone)}>
-          {part.text}
-        </span>
-      ))}
+      {/* A block of its own so the title's text-pretty applies: Chromium skips it when absolute boxes follow the text (the sr-only verb, the link's overlay). */}
+      <span className="block">
+        {item.headline.map((part, index) => (
+          <span key={index} className={part.strong ? "font-semibold text-foreground" : cn(plainWeight, plainTone)}>
+            {part.text}
+          </span>
+        ))}
+      </span>
       {verb ? <span className="sr-only">{`. ${verb}`}</span> : null}
     </>
   );

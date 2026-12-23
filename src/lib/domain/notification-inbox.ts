@@ -334,6 +334,9 @@ function linkWhen(href: string | null, pattern: RegExp, label: string): Notifica
   return href && pattern.test(href) ? { type: "link", label } : null;
 }
 
+/** The title closeEnquiry gives the note to the other person. A closed request has nothing left to answer. */
+export const REQUEST_CLOSED_TITLE = "Request closed";
+
 function mentionAction(href: string | null, context: ActionInput["context"]): NotificationAction {
   const slug = projectSlugFromHref(href);
   if (!slug) return null;
@@ -349,8 +352,10 @@ export function planNotificationAction(input: ActionInput): NotificationAction {
     case "follow":
       return followAction(input);
     case "message":
-    case "enquiry":
       return linkWhen(href, MESSAGES_HREF, "Reply");
+    case "enquiry":
+      // A new request waits for an answer; a closed one only opens the conversation to read.
+      return linkWhen(href, MESSAGES_HREF, normalizeTitle(input.title) === normalizeTitle(REQUEST_CLOSED_TITLE) ? "View" : "Reply");
     case "application":
       return linkWhen(href, APPLICANTS_HREF, "Review") ?? linkWhen(href, MY_APPLICATIONS_HREF, "View");
     case "recommendation_request":

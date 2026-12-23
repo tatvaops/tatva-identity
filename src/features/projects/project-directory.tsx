@@ -4,9 +4,10 @@ import { EmptyState } from "@/components/states/empty-state";
 import { listPageHref } from "@/components/layout/page-count";
 import { PageNav } from "@/components/layout/page-nav";
 import { DirectoryHead, DirectoryToolbar, ResultLine } from "@/features/identiti/directory-kit";
-import { DIRECTORY_TEXT_LINK, countLabel, meaningfulSummary } from "@/features/identiti/directory-shared";
+import { DIRECTORY_TEXT_LINK, countLabel, liveCountLead, meaningfulSummary } from "@/features/identiti/directory-shared";
 import { leadFeature } from "@/features/identiti/org-card";
 import { PROJECT_GRID, ProjectCard, photoFirst, type ProjectCardOrganisation } from "@/features/projects/project-card";
+import { isDemoRecordId, withoutDemoNote } from "@/lib/domain/demo";
 import { PROJECT_STATUSES, projectStatusLabel, type ProjectDirectoryStatus } from "@/lib/domain/project-directory";
 import { hasMorePages } from "@/lib/data/query";
 import type { NetworkProject } from "@/lib/types/identity";
@@ -22,6 +23,7 @@ export function ProjectDirectory({
   brandName,
   brandMissing = false,
   paging,
+  liveCount = null,
   organisations = {},
   notice = null,
   unavailable = false,
@@ -35,6 +37,8 @@ export function ProjectDirectory({
   brandName?: string;
   brandMissing?: boolean;
   paging: { page: number; pageSize: number; total?: number };
+  /** Live (non-demonstration) projects on the network, for the unscoped masthead. Null when unknown or not read. */
+  liveCount?: number | null;
   /** Public name and logo of the organisations named on these projects, keyed by organisation id. */
   organisations?: Record<string, { name: string; logoPath?: string | null }>;
   /** Shown in place of the list when it could not be read; the heading and filters stay. */
@@ -51,9 +55,17 @@ export function ProjectDirectory({
   // The brand is a scope set by the link that led here; the toolbar lists the filters themselves.
   const chips: Array<[string, string]> = brandName ? [["Brand", brandName]] : [];
   const count = all > 0 && !filtered && !brandMissing ? countLabel(all, "project", "projects") : null;
+  // The unscoped masthead states the network's size from live rows only: paging.total counts demonstration projects too.
+  // The projects the result line counts, less the live ones: the Demo ones listed beside them, named so the numbers agree.
+  const demoListed = typeof liveCount === "number" && typeof paging.total === "number" ? paging.total - liveCount : null;
+  const liveLead =
+    brandName || filtered || brandMissing || unavailable
+      ? null
+      : liveCountLead(liveCount, "project", projects.some((project) => isDemoRecordId(project.id)), demoListed);
+  // Cards show a Verified chip only on projects the Tatva team checked, so the lead does not promise a status on each.
   const body = brandName
     ? `${count ? `${count} naming` : "Work naming"} this brand as client or main contractor. Weekly site diaries are kept separately under Site journals.`
-    : `${count ? `${count} published` : "Delivered work published"} by organisations, each with its city, type and verification status. Weekly site diaries are kept separately under Site journals.`;
+    : "Delivered work published by organisations, each with its city, type and stage. Projects the Tatva team has checked carry a Verified label. Weekly site diaries are kept separately under Site journals.";
   const first = (paging.page - 1) * paging.pageSize + 1;
   const last = (paging.page - 1) * paging.pageSize + projects.length;
   const summary = brandMissing
@@ -80,6 +92,7 @@ export function ProjectDirectory({
       <DirectoryHead
         eyebrow="Proof of work"
         title={title}
+        count={liveLead}
         body={<span className="tabular-nums">{body}</span>}
         action={
           <Link
@@ -97,7 +110,8 @@ export function ProjectDirectory({
           label="Filter projects"
           className="mb-4"
           hidden={{ brand: brandSlug }}
-          search={{ name: "q", label: "Search projects", value: query, placeholder: "Search by project name, city or summary" }}
+          // Short enough for the phone field beside the Filters button (360px up); the label says "Search projects".
+          search={{ name: "q", label: "Search projects", value: query, placeholder: "Name, city or summary" }}
           selects={[
             {
               name: "status",
@@ -171,7 +185,7 @@ export function ProjectDirectory({
           {groups.ordered.map((project, index) => (
             <li key={project.id} className={cn("min-w-0", index === 0 ? lead.span : "")}>
               <ProjectCard
-                project={{ ...project, summary: meaningfulSummary(project.summary) }}
+                project={{ ...project, summary: withoutDemoNote(project.id, meaningfulSummary(project.summary)) }}
                 organisation={organisationFor(project)}
                 feature={index === 0 ? lead.mode : "none"}
               />

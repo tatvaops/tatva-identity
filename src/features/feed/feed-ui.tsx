@@ -50,8 +50,8 @@ import { PostMenu } from "@/features/feed/post-menu";
 import { exactPostTime, postAgo } from "@/features/feed/post-time";
 import { useHydrated } from "@/features/messaging/use-hydrated";
 import { createPost, deleteOwnPost, togglePostReaction } from "@/lib/actions/network";
-import { classificationLabel } from "@/lib/domain/classification";
 import { formatCountLine } from "@/lib/domain/count-line";
+import { withoutDemoNote } from "@/lib/domain/demo";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { POST_BODY_MAX } from "@/lib/domain/post-types";
@@ -582,13 +582,16 @@ export function PostCard({
       ? brandPublicHref(organisation.passportKind, organisation.slug)
       : null;
   const orgPlace = organisation ? [organisation.industry, organisation.city].filter(Boolean).join(" · ") : "";
+  // A person's own headline only: their workforce arrangement (Employee, Gig worker) is not a title.
   const subtitle = author
-    ? [author.headline, classificationLabel(author.classification)].filter(Boolean).join(" · ")
+    ? (author.headline ?? "")
     : organisation || organisationName
       ? orgPlace || "Organisation"
       : "";
   const kind = postKind(post.postType);
   const KindIcon = kind?.icon ? KIND_ICON[kind.icon] : null;
+  // The Demo chip in the header labels a demonstration post, so its seeded closing sentence is not repeated.
+  const body = withoutDemoNote(post.id, post.body);
   const when = hydrated ? postAgo(post.createdAt) : null;
   const own = Boolean(userId) && userId === post.authorProfileId;
   const likesLine = formatCountLine(count, "like");
@@ -690,7 +693,7 @@ export function PostCard({
         ) : null}
       </header>
 
-      {post.body ? <PostBody text={post.body} /> : null}
+      {body ? <PostBody text={body} /> : null}
       {post.mediaPath ? (
         <PhotoFrame
           src={post.mediaPath}

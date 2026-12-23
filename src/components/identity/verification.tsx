@@ -102,7 +102,8 @@ export function AvailabilityBadge({
   return (
     <Badge variant={active ? "brand" : "neutral"} size={size} className="gap-1.5" title={copy.hint}>
       <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", AVAILABILITY_DOT[known])} />
-      {labeled ? `Availability: ${copy.label}` : copy.label}
+      {/* One line: where the chip has no room it ends in an ellipsis instead of wrapping inside the pill. */}
+      <span className="min-w-0 truncate">{labeled ? `Availability: ${copy.label}` : copy.label}</span>
     </Badge>
   );
 }

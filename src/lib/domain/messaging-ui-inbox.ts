@@ -10,6 +10,7 @@ import {
   type ApplicationStatus,
 } from "@/lib/domain/application-lifecycle";
 import { labelFor } from "@/lib/domain/humanize";
+import { localClock } from "@/lib/domain/messaging-ui-timeline";
 
 export type InboxConversation = {
   id: string;
@@ -288,14 +289,15 @@ function startOfDay(date: Date) {
 }
 
 /**
- * Inbox stamp in the viewer's zone: the time today, "Yesterday", a weekday within the week,
- * else a short date. Depends on the zone and the clock, so call it after hydration only.
+ * Inbox stamp in the viewer's zone: the time today ("9:05 am", as in the thread and in
+ * notifications), "Yesterday", a weekday within the week, else a short date. Depends on the
+ * zone and the clock, so call it after hydration only.
  */
 export function inboxTimeLabel(value: string, now: Date = new Date()): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   const days = Math.round((startOfDay(now) - startOfDay(date)) / 86_400_000);
-  if (days === 0) return date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (days === 0) return localClock(date);
   if (days === 1) return "Yesterday";
   if (days > 1 && days < 7) return date.toLocaleDateString("en-GB", { weekday: "short" });
   return date.toLocaleDateString("en-GB", {

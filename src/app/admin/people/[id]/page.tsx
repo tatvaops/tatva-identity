@@ -7,6 +7,8 @@ import { AdminActionButton } from "@/features/admin/admin-action";
 import { AdminCreateCertificationForm, AdminCreateExperienceForm, AdminEditPersonForm } from "@/features/admin/admin-create-forms";
 import { AdminCertificationState, AdminPortfolioForm, AdminProfileMediaForm, AdminReviewForm, AdminSkillFactForm, AdminSupervisorReviewForm } from "@/features/admin/admin-forms";
 import { occupationLabel } from "@/lib/domain/classification";
+import { applicationStatusLabel } from "@/lib/domain/application-lifecycle";
+import { humanizeKey } from "@/lib/domain/humanize";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { verificationApproval, verificationKindLabel } from "@/features/admin/admin-trust";
 import { Card } from "@/components/ui/card";
@@ -34,7 +36,7 @@ function WorkConfirmationRow({ row }: Readonly<{ row: AdminWorkConfirmation }>) 
       <div className="min-w-0 flex-1">
         <p className="text-xs text-muted-foreground">
           {row.direction === "received" ? "Asked by this person" : "Given by this person"} · {row.itemKind === "experience" ? "Role" : "Work photo"} ·{" "}
-          {row.status}
+          {humanizeKey(row.status)}
           {row.status === "confirmed" && !row.shown ? " · hidden by the member" : ""}
         </p>
         <p className="mt-0.5 text-sm font-medium break-words">{row.itemLabel}</p>
@@ -164,7 +166,6 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             />
             <AdminActionButton
               label={profile.admin_hidden ? "Unhide profile" : "Hide from discovery"}
-              variant={profile.admin_hidden ? "outline" : "destructive"}
               action={adminHideProfile.bind(null, profile.id, !profile.admin_hidden)}
               confirm={
                 profile.admin_hidden
@@ -204,7 +205,7 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
               {requests.map((request) => (
                 <li key={request.id} className="rounded-lg border border-border p-3">
                   <p className="text-sm font-medium">
-                    {verificationKindLabel(request.kind)} · {request.status}
+                    {verificationKindLabel(request.kind)} · {humanizeKey(request.status)}
                   </p>
                   <p className="text-xs text-muted-foreground">{adminDate(request.created_at)}</p>
                   {request.status === "pending" ? (
@@ -230,7 +231,10 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
         </Card>
         <Card className="p-5">
           <p className="text-sm font-semibold">Supervisor review</p>
-          <p className="mt-1 mb-4 text-sm text-muted-foreground">What a named supervisor said. Shown as recorded by TatvaOps operations.</p>
+          <p className="mt-1 mb-4 text-sm text-muted-foreground">
+            What a named supervisor said. The gig-worker page labels it &quot;Recorded by the Tatva team, not independently verified&quot;
+            and shows no score.
+          </p>
           <AdminSupervisorReviewForm profileId={profile.id} />
         </Card>
         <Card className="p-5">
@@ -257,7 +261,8 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
                   <div>
                     <p className="text-sm font-medium">{cert.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {cert.issuer} · {cert.category}
+                      {/* The category in the words of the Category select above, never the stored key. */}
+                      {[cert.issuer, humanizeKey(cert.category)].filter(Boolean).join(" · ")}
                       {cert.public_visible ? "" : " · not public"}
                     </p>
                   </div>
@@ -278,12 +283,12 @@ export default async function AdminPersonPage({ params }: { params: Promise<{ id
             <ul className="mt-3 space-y-2 text-sm">
               {jobApplications.map((row) => (
                 <li key={row.id}>
-                  Job · {row.status} · {adminDate(row.created_at)}
+                  Job · {applicationStatusLabel(row.status)} · {adminDate(row.created_at)}
                 </li>
               ))}
               {gigApplications.map((row) => (
                 <li key={row.id}>
-                  Gig · {row.status} · {adminDate(row.created_at)}
+                  Gig · {applicationStatusLabel(row.status)} · {adminDate(row.created_at)}
                 </li>
               ))}
             </ul>

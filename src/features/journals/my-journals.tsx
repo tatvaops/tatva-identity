@@ -101,7 +101,7 @@ export function MyJournalsSection({
                       <Badge variant="outline">{VISIBILITY[journal.visibility]}</Badge>
                       <Badge variant="outline">{journal.role === "owner" ? "Owner" : "Contributor"}</Badge>
                       {journal.moderationStatus === "restricted" ? (
-                        <Badge variant="danger">Restricted by operators</Badge>
+                        <Badge variant="danger">Restricted by the Tatva team</Badge>
                       ) : null}
                       {updated ? <span className="text-xs text-muted-foreground">Updated {updated}</span> : null}
                     </span>

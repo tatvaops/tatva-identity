@@ -29,6 +29,15 @@ const STRETCH =
 
 const META = "mt-0.5 line-clamp-1 text-[13px] leading-5 text-muted-foreground";
 
+/** The organisation behind a job or gig, as /jobs and /gigs show it. Null when it could not be read. */
+type HiringOrganisation = Pick<Organisation, "name" | "logoPath"> | null;
+
+/** Who is hiring, under the title. Nothing when the organisation could not be read. */
+function HiringLine({ organisation }: Readonly<{ organisation?: HiringOrganisation }>) {
+  if (!organisation?.name.trim()) return null;
+  return <p className="mt-0.5 truncate text-[13px] font-medium leading-5 text-text-secondary">{organisation.name}</p>;
+}
+
 function Chevron() {
   return (
     <ChevronRight
@@ -117,28 +126,33 @@ export function ProjectResult({ project }: Readonly<{ project: NetworkProject }>
   );
 }
 
-export function GigResult({ gig }: Readonly<{ gig: GigPost }>) {
+export function GigResult({ gig, organisation = null }: Readonly<{ gig: GigPost; organisation?: HiringOrganisation }>) {
   // Same wording and seed-filler rule as /gigs (src/lib/domain/opening-facts).
   const fact = gigFacts(gig);
-  // A full gig already carries the "Full" label, so the seat text is left out then.
-  const facts = dotted([fact.trade, fact.shift, fact.duration, fact.full ? null : fact.seats]);
+  const facts = dotted([fact.trade, fact.shift, fact.duration]);
   const where = dotted([fact.site, fact.start, fact.distance]);
   const pay = fact.pay;
   const state = gig.closedAt ? "Closed" : fact.full ? "Full" : "Open";
+  // Seats left sit in a chip beside the state, as on the gig page, not at the end of the one-line facts
+  // row, where a long shift label cut them off on a phone. A full or closed gig shows no count.
+  const seats = state === "Open" ? fact.seats : null;
   return (
     <article className={ROW}>
+      {organisation ? <OrgMark name={organisation.name} src={organisation.logoPath} className="self-start" /> : null}
       <div className="min-w-0 flex-1">
         <h3 className={TITLE}>
           <Link href={`/gigs/${gig.id}`} className={STRETCH}>
             {gig.title}
           </Link>
         </h3>
+        <HiringLine organisation={organisation} />
         {facts ? <p className={cn(META, "tabular-nums")}>{facts}</p> : null}
         {where ? <p className={cn(META, "mt-0")}>{where}</p> : null}
         {pay ? <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">{pay}</p> : null}
         <Labels>
           <DemoBadge id={gig.id} />
           <Badge variant={state === "Open" ? "success" : state === "Full" ? "warning" : "muted"}>{state}</Badge>
+          {seats ? <Badge variant="outline">{seats}</Badge> : null}
         </Labels>
       </div>
       <Chevron />
@@ -146,20 +160,24 @@ export function GigResult({ gig }: Readonly<{ gig: GigPost }>) {
   );
 }
 
-export function JobResult({ job }: Readonly<{ job: JobPost }>) {
+export function JobResult({ job, organisation = null }: Readonly<{ job: JobPost; organisation?: HiringOrganisation }>) {
   const employment = employmentTypeLabel(job.employmentType) ?? job.employmentType.replaceAll("_", " ");
   // Same seed-filler rule as /jobs (src/lib/domain/opening-facts).
   const fact = jobFacts(job);
-  const facts = dotted([fact.city, employment, fact.experience, fact.pay]);
+  // Pay gets its own line, as on GigResult: at the end of a one-line facts row it was the part a phone cut off.
+  const facts = dotted([fact.city, employment, fact.experience]);
+  const pay = fact.pay;
   const skills = job.skills.slice(0, 4).join(", ");
   return (
     <article className={ROW}>
+      {organisation ? <OrgMark name={organisation.name} src={organisation.logoPath} className="self-start" /> : null}
       <div className="min-w-0 flex-1">
         <h3 className={TITLE}>
           <Link href={`/jobs/${job.id}`} className={STRETCH}>
             {job.title}
           </Link>
         </h3>
+        <HiringLine organisation={organisation} />
         {facts ? <p className={cn(META, "tabular-nums")}>{facts}</p> : null}
         {skills ? (
           <p className={cn(META, "mt-0")}>
@@ -167,6 +185,7 @@ export function JobResult({ job }: Readonly<{ job: JobPost }>) {
             {job.skills.length > 4 ? ` +${job.skills.length - 4}` : ""}
           </p>
         ) : null}
+        {pay ? <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">{pay}</p> : null}
         <Labels>
           <DemoBadge id={job.id} />
           <Badge variant={job.closedAt ? "muted" : "success"}>{job.closedAt ? "Closed" : "Open"}</Badge>

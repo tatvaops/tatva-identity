@@ -221,6 +221,7 @@ export async function ProfilePrintSheet({
                       <span className="text-[8.5pt] text-[#4b5563]">
                         {[project.type, project.city].filter(Boolean).length > 0 ? `  ·  ${[project.type, project.city].filter(Boolean).join(", ")}` : ""}
                         {project.verified ? "  ·  Verified project" : ""}
+                        {!demo && isDemoRecordId(project.id) ? `  ·  ${DEMO_LABEL}` : ""}
                       </span>
                     </li>
                   ))}

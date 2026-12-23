@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { BellRing } from "lucide-react";
-import { QueryNotice } from "@/components/states/empty-state";
+import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { NewAlertCard, NoAlertsYet, OpeningAlertList, type AlertCardData } from "@/features/jobs/alerts/alerts-view";
 import { GigRow, JobRow, OpeningList } from "@/features/jobs/opening-ui";
 import { SignInGate, UtilityHead } from "@/features/search/utility-kit";
@@ -22,6 +22,7 @@ import {
   alertDraftKeys,
   alertLabel,
   alertScopeLabel,
+  alertSearchKey,
   alertStartLabel,
   MAX_OPENING_ALERTS,
   OPENING_ALERTS_PATH,
@@ -29,6 +30,7 @@ import {
   type OpeningAlertDraft,
 } from "@/lib/domain/opening-alerts";
 import { postedAgo } from "@/lib/domain/posted-ago";
+import { cn } from "@/lib/utils";
 
 /** Until alerts are switched on and their table exists the page is a 404, and its tab title says so too. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -37,6 +39,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const DAY_MONTH = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
+/** " · " with a no-break space before the dot, so a wrapped meta line ends with the dot and never starts with one. */
+const DOT = "\u00a0· ";
+
+/** Keeps a short phrase such as "Created 23 Dec" on one line. */
+function unbroken(text: string): string {
+  return text.replace(/\s/g, "\u00a0");
+}
 
 /** The server's clock for this request, read once so every "ago" on the page agrees. */
 function requestClock(): number {
@@ -83,7 +93,7 @@ function matchReason(match: AlertMatch, labels: ReadonlyMap<string, string>, now
   const what = label ? `Matched “${label}”` : "Matched one of your alerts";
   const when = ago(match.matchedAt, now);
   const parts = [what, when, match.notified ? null : "waited here past the daily limit"].filter(Boolean);
-  return parts.join(" · ");
+  return parts.join(DOT);
 }
 
 function SectionHead({ id, title, aside }: Readonly<{ id: string; title: string; aside?: string }>) {
@@ -137,14 +147,17 @@ export default async function JobAlertsPage() {
     const lastAt = last.byAlert.get(alert.id);
     let lastLine: string | null;
     if (lastAt) lastLine = `Last match ${ago(lastAt, now)}`;
-    else lastLine = last.error ? null : "No matches yet";
+    else lastLine = last.error ? null : unbroken("No matches yet");
     const open = openNow?.get(alert.id) ?? [];
     return {
       id: alert.id,
       draft: draftOf(alert),
       paused: alert.paused,
       label: alertLabel(alert),
-      meta: [alertScopeLabel(alert), `Created ${DAY_MONTH.format(new Date(alert.createdAt))}`, lastLine].filter(Boolean).join(" · "),
+      // Two parts, so a phone can put each on its own line with no dot at the break. Only short phrases are
+      // kept whole; "Last match 45 minutes ago" can still wrap on a 360px phone.
+      scope: alertScopeLabel(alert).replace(/ · /g, DOT),
+      history: [unbroken(`Created ${DAY_MONTH.format(new Date(alert.createdAt))}`), lastLine].filter(Boolean).join(DOT),
       openNow: open.length > 0 ? <OpeningList>{open.map((item) => listingRow(item, now))}</OpeningList> : null,
       openNowCount: open.length,
     };
@@ -152,21 +165,30 @@ export default async function JobAlertsPage() {
 
   // One-tap starts for an empty page: the member's own trades, in their city when it is a valid place.
   const prefersGigs = prefersGigWork(viewer);
-  const starts = suggestions.work
-    .slice(0, 3)
-    .map((work) => {
-      const draft: OpeningAlertDraft = {
-        kind: prefersGigs ? "gig" : "any",
-        keyword: work,
-        place: suggestions.places[0] ?? null,
-        employmentType: null,
-      };
-      return alertDraftKeys(draft) ? { label: alertStartLabel(draft), draft } : null;
-    })
-    .filter((start): start is { label: string; draft: OpeningAlertDraft } => start !== null);
+  // Stated roles and specialisations read in sentence case on the start; skill names keep their spelling ("Revit").
+  const trades = new Set(viewer.trades);
+  // A trade and a skill can name the same work ("Carpenter" and "carpenter"). Each search is offered once, so no two
+  // starts read alike or would save the same alert, and the next distinct one takes the free place.
+  const offered = new Set<string>();
+  const starts: { label: string; draft: OpeningAlertDraft }[] = [];
+  for (const work of suggestions.work) {
+    const draft: OpeningAlertDraft = {
+      kind: prefersGigs ? "gig" : "any",
+      keyword: work,
+      place: suggestions.places[0] ?? null,
+      employmentType: null,
+    };
+    const keys = alertDraftKeys(draft);
+    const search = keys ? alertSearchKey(keys) : null;
+    if (!search || offered.has(search)) continue;
+    offered.add(search);
+    starts.push({ label: alertStartLabel(draft, { trade: trades.has(work) }), draft });
+    if (starts.length === 3) break;
+  }
 
   const blank: OpeningAlertDraft = { kind: prefersGigs ? "gig" : "any", keyword: null, place: null, employmentType: null };
   const empty = !mine.error && alerts.length === 0;
+  const startsLead = empty && starts.length > 0;
 
   let yourAlerts: ReactNode;
   if (mine.error) yourAlerts = <QueryNotice configured error="Your alerts could not be loaded. Try again in a moment." />;
@@ -178,9 +200,11 @@ export default async function JobAlertsPage() {
     recentMatches = <QueryNotice configured error="Your recent matches could not be loaded. Try again in a moment." />;
   } else if (recent.matches.length === 0) {
     recentMatches = (
-      <p className="rounded-xl border border-dashed border-border-strong px-4 py-3 text-[13px] leading-5 text-text-secondary">
-        No matches yet. New openings that match an alert show up here and in your notifications.
-      </p>
+      <EmptyState
+        icon={BellRing}
+        title="No matches yet"
+        body="New openings that match an alert show up here and in your notifications."
+      />
     );
   } else {
     recentMatches = (
@@ -200,8 +224,12 @@ export default async function JobAlertsPage() {
         body="Save the work you want and where. When a new job or gig matches, it lands in your notifications."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:gap-8">
-        <div className="flex min-w-0 flex-col gap-8">
-          <section aria-labelledby="your-alerts-heading">
+        {/*
+          Phones, with no alerts yet: the one-tap starts lead, then the form, then Recent matches (below lg the
+          column lets its two sections sit in the grid, so the form can go between them). With no starts the form leads.
+        */}
+        <div className={cn("flex min-w-0 flex-col gap-8", startsLead && "max-lg:contents")}>
+          <section aria-labelledby="your-alerts-heading" className="min-w-0">
             <SectionHead
               id="your-alerts-heading"
               title="Your alerts"
@@ -210,7 +238,7 @@ export default async function JobAlertsPage() {
             {yourAlerts}
           </section>
 
-          <section aria-labelledby="recent-matches-heading">
+          <section aria-labelledby="recent-matches-heading" className={cn("min-w-0", startsLead && "max-lg:order-last")}>
             <SectionHead id="recent-matches-heading" title="Recent matches" />
             <p className="-mt-2 mb-3 text-[13px] leading-5 text-text-secondary">
               At most 5 alert notifications a day. Extra matches wait here.
@@ -218,8 +246,7 @@ export default async function JobAlertsPage() {
             {recentMatches}
           </section>
         </div>
-        {/* Phones: the form comes first while there is nothing else to see. */}
-        <aside className={empty ? "max-lg:order-first lg:sticky lg:top-20" : "lg:sticky lg:top-20"}>
+        <aside className={cn("lg:sticky lg:top-20", empty && !startsLead && "max-lg:order-first")}>
           <NewAlertCard initial={blank} suggestions={suggestions} count={alerts.length} />
         </aside>
       </div>

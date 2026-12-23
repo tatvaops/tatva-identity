@@ -7,6 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Textarea } from "@/components/ui/textarea";
 import { removeConnection, reportEntity, toggleBlock, toggleMute } from "@/lib/actions/network";
 
+/** The quiet safety buttons: a 44px tap target on phones, the compact 32px size from sm up. */
+const SAFETY_BUTTON = "h-11 sm:h-8";
+
 export function ReportEntityButton({
   entityKind,
   entityId,
@@ -24,14 +27,14 @@ export function ReportEntityButton({
 
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="sm" className={SAFETY_BUTTON} onClick={() => setOpen(true)}>
         {label}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogTitle>Report this {entityKind}</DialogTitle>
           <DialogDescription>
-            Reports go to IDENTITI operators. Do not include private documents or unverified accusations.
+            Reports go to the Tatva team. Do not include private documents or unverified accusations.
           </DialogDescription>
           <form
             className="mt-3 space-y-3"
@@ -92,6 +95,7 @@ export function BlockPersonButton({
         type="button"
         variant="ghost"
         size="sm"
+        className={SAFETY_BUTTON}
         disabled={pending}
         onClick={() =>
           start(async () => {
@@ -123,6 +127,7 @@ export function MutePersonButton({ personId, muted }: Readonly<{ personId: strin
         type="button"
         variant="ghost"
         size="sm"
+        className={SAFETY_BUTTON}
         disabled={pending}
         aria-pressed={Boolean(muted)}
         onClick={() =>
@@ -152,7 +157,7 @@ export function RemoveConnectionButton({ personId, name }: Readonly<{ personId: 
   const [error, setError] = useState<string | null>(null);
   return (
     <>
-      <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(true)}>
+      <Button type="button" variant="ghost" size="sm" className={SAFETY_BUTTON} onClick={() => setOpen(true)}>
         Remove connection
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { handleIsGenerated, personPublicHref } from "@/lib/domain/onboarding";
 import type { PublicProfile } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
 import { copyText, usePublicHost } from "@/features/settings/public-host";
 
 type HeaderProfile = Pick<
@@ -47,8 +48,9 @@ export function SettingsIdentityHeader({ profile }: Readonly<{ profile: HeaderPr
             src={profile.avatarPath}
             className="ring-4 shadow-sm"
           />
-          {/* Phones: actions take their own full-width row under the photo. From sm they sit beside it, below the cover. */}
-          <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:pt-10">
+          {/* Phones: two actions share a full-width row under the photo, and a lone "Open passport" sits beside the
+              photo, just below the cover. From sm they sit beside it, below the cover. */}
+          <div className={cn("flex flex-wrap gap-2 sm:w-auto sm:pt-10", generated ? "pt-8" : "w-full")}>
             {generated ? null : (
               <Button
                 type="button"
@@ -64,7 +66,7 @@ export function SettingsIdentityHeader({ profile }: Readonly<{ profile: HeaderPr
                 {copied === "copied" ? "Link copied" : "Copy link"}
               </Button>
             )}
-            <Button asChild variant="outline" size="sm" className="h-11 flex-1 px-3.5 sm:h-8 sm:flex-none">
+            <Button asChild variant="outline" size="sm" className={cn("h-11 px-3.5 sm:h-8 sm:flex-none", !generated && "flex-1")}>
               <Link href={generated ? "/passport" : path}>
                 {generated ? "Open passport" : "View public passport"}
                 <ArrowUpRight aria-hidden />

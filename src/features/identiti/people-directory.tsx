@@ -33,7 +33,11 @@ import { ClientFeature } from "@/components/providers/feature-flags-provider";
 import { SURFACE_FLAGS } from "@/lib/features/surfaces";
 import { partition, showsRealChecks } from "@/features/identiti/directory-shared";
 import { PersonMedia } from "@/features/identiti/people-directory-media";
-import { PeopleDirectoryCta, PeopleDirectoryToolbar } from "@/features/identiti/people-directory-toolbar";
+import {
+  PeopleDirectoryCta,
+  PeopleDirectoryStartLink,
+  PeopleDirectoryToolbar,
+} from "@/features/identiti/people-directory-toolbar";
 import { listPageHref } from "@/components/layout/page-count";
 import { PageNav } from "@/components/layout/page-nav";
 import { Badge } from "@/components/ui/badge";
@@ -186,6 +190,8 @@ function PastLastPage({ firstPage }: Readonly<{ firstPage: string }>) {
   );
 }
 
+const EMPTY_ACTION = "inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0";
+
 function NoPeople({
   path,
   filtered,
@@ -201,12 +207,14 @@ function NoPeople({
           : emptyBody
       }
       action={
-        <Link
-          href={filtered ? path : "/auth/sign-in"}
-          className="inline-flex min-h-11 items-center text-sm font-medium text-brand hover:underline sm:min-h-0"
-        >
-          {filtered ? "Clear filters" : "Create your passport"}
-        </Link>
+        filtered ? (
+          <Link href={path} className={EMPTY_ACTION}>
+            Clear filters
+          </Link>
+        ) : (
+          // The masthead button's action and name for this viewer: Build your passport, or Open your passport.
+          <PeopleDirectoryStartLink className={EMPTY_ACTION} />
+        )
       }
     />
   );
@@ -788,7 +796,12 @@ export async function IdentitiPeopleDirectory({
         active="professionals"
         title={title}
         body={body}
-        countLine={directoryCountLine({ live: liveCount, listed: total ?? people.length, filtered })}
+        countLine={directoryCountLine({
+          live: liveCount,
+          listed: total ?? people.length,
+          listedIsTotal: typeof total === "number",
+          filtered,
+        })}
       />
       <PeopleDirectoryToolbar
         path={path}
@@ -907,7 +920,12 @@ export function GigWorkerDirectory({
         active="gig-workers"
         title="Gig workers"
         body="Tradespeople and site crews, shown by the work they have photographed, their trade and when they are free."
-        countLine={directoryCountLine({ live: liveCount, listed: total ?? workers.length, filtered })}
+        countLine={directoryCountLine({
+          live: liveCount,
+          listed: total ?? workers.length,
+          listedIsTotal: typeof total === "number",
+          filtered,
+        })}
       />
       <PeopleDirectoryToolbar
         path={path}

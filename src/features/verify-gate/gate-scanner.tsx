@@ -226,8 +226,9 @@ export function GateScanner({ allowedOrigins }: Readonly<{ allowedOrigins: reado
 
   const active = phase !== "idle";
 
+  // data-scan-unsupported lets the /verify page drop its scan mark where this browser cannot scan.
   return (
-    <section aria-labelledby="gate-scan-heading">
+    <section aria-labelledby="gate-scan-heading" data-scan-unsupported={supported === false ? "" : undefined}>
       <h2 id="gate-scan-heading" className="sr-only">
         Scan a passport QR code
       </h2>

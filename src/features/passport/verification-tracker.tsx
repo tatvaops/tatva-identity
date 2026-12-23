@@ -127,7 +127,7 @@ export function VerificationTracker({
         ))}
       </ol>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">
-        Checks are completed by organisations and operators. Nothing here is marked verified until a check is recorded.
+        Checks are completed by organisations and the Tatva team. Nothing here is marked verified until a check is recorded.
       </p>
     </section>
   );

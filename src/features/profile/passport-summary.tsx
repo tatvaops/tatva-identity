@@ -32,11 +32,6 @@ function SummaryItems({ row }: Readonly<{ row: SummaryRow }>) {
     <ul className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
       {row.items.map((item, index) => (
         <li key={item.key} className="inline-flex items-baseline gap-x-1.5">
-          {index > 0 ? (
-            <span aria-hidden className="text-border-strong">
-              ·
-            </span>
-          ) : null}
           {item.href ? (
             // hit-area keeps a 44px target on phones without making the row taller.
             <a
@@ -48,6 +43,12 @@ function SummaryItems({ row }: Readonly<{ row: SummaryRow }>) {
           ) : (
             <span className="whitespace-nowrap font-medium text-foreground">{item.text}</span>
           )}
+          {/* The separator trails its item, so a wrapped list ends a line with it instead of starting one. */}
+          {index < row.items.length - 1 ? (
+            <span aria-hidden className="text-border-strong">
+              ·
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>

@@ -16,7 +16,7 @@ export function evidenceTrustLabel(input: {
     return {
       id: "verified",
       label: "Verified",
-      detail: "An operator or issuing organisation confirmed this.",
+      detail: "The Tatva team or the issuing organisation confirmed this.",
     };
   }
   if (input.verificationState === "evidence_backed" || input.hasMedia || input.hasDocument) {

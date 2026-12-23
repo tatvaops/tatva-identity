@@ -15,6 +15,7 @@ const OPERATOR_ONLY = [
   "seed_demo_data",
   "seed_identiti_marketplace",
   "seed_identiti_media_connect",
+  "seed_identiti_media_connect_legacy",
   "unseed_platform",
   "mark_seed",
   "crew_org_is_demo",

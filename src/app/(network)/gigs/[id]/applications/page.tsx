@@ -58,7 +58,7 @@ export default async function GigApplicationsPage({ params }: { params: Promise<
   const failed = Boolean(applications.meta.error);
   const hiddenFromPublic = publiclyVisible === false;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl">
+    <div className="w-full min-w-0">
       <ApplicantsHead
         kind="gig"
         listingId={id}

@@ -9,6 +9,8 @@ import {
   getProfileByHandle,
   listExperiences,
   listOptedInProjects,
+  listPersonPortfolio,
+  listPersonSupervisorReviews,
   listProfileSkills,
   listPublicCertifications,
   listRecommendations,
@@ -17,7 +19,7 @@ import {
 import { nameRecommendationAuthors } from "@/lib/data/profile";
 import { listEducation } from "@/lib/data/workspace";
 import { getIdentitiBrandById } from "@/lib/data/identiti";
-import { brandPublicHref } from "@/lib/domain/identiti-routes";
+import { brandPublicHref, isGigOccupation } from "@/lib/domain/identiti-routes";
 import { isFeatureEnabled } from "@/lib/features/flags";
 import { SURFACE_FLAGS } from "@/lib/features/surfaces";
 import { gateResultPath, isGateHandle } from "@/lib/verify-gate/scan";
@@ -56,7 +58,10 @@ export default async function PublicPassportPage({ params }: PageProps) {
   // The writers are read as soon as the endorsements are known, beside everything below.
   const recommendationsRead = listRecommendations(profile.data.id);
   const authorsRead = nameRecommendationAuthors(recommendationsRead);
-  const [experiences, skills, certs, projects, recs, education, gateCheckOn, confirmations] = await Promise.all([
+  // A gig worker's passport summary also counts work photos and supervisor reviews, as their
+  // profile page does, so the two summaries agree. This page lists neither.
+  const gig = isGigOccupation(profile.data.occupationMode);
+  const [experiences, skills, certs, projects, recs, education, gateCheckOn, confirmations, portfolio, reviews] = await Promise.all([
     listExperiences(profile.data.id),
     listProfileSkills(profile.data.id),
     listPublicCertifications(profile.data.id),
@@ -66,6 +71,8 @@ export default async function PublicPassportPage({ params }: PageProps) {
     isFeatureEnabled(SURFACE_FLAGS.gateCheck),
     // Empty until work confirmations are switched on and migrated; never fails the page.
     listPublicConfirmations(profile.data).catch(() => NO_CONFIRMATIONS),
+    gig ? listPersonPortfolio(profile.data.id) : null,
+    gig ? listPersonSupervisorReviews(profile.data.id) : null,
   ]);
   const session = await getAuthContext();
   const connectionState = session.userId ? await getConnectionState(session.userId, profile.data.id) : "connect";
@@ -119,9 +126,14 @@ export default async function PublicPassportPage({ params }: PageProps) {
         projects: projectsVisible && Boolean(projects.meta.error),
         references: Boolean(recs.meta.error),
         education: Boolean(education.meta.error),
+        photos: Boolean(portfolio?.meta.error),
+        reviews: Boolean(reviews?.meta.error),
       }}
       gateCheckHref={gateCheckHref}
       roleConfirmations={experienceVisible ? confirmations.roles : undefined}
+      photos={portfolio?.data}
+      reviewCount={reviews?.data.length}
+      photoConfirmations={portfolio ? confirmations.photos : undefined}
     />
   );
 }

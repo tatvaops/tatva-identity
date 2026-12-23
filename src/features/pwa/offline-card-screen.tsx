@@ -116,7 +116,7 @@ export function OfflineCardScreen({ cardEnabled, renderedAt }: Readonly<{ cardEn
       <header className="border-b-2 border-ink/10">
         <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
           <p className="font-display text-xl font-semibold tracking-[0.08em] text-ink">IDENTITI</p>
-          <ConnectionPill online={online} loading={loading} />
+          <ConnectionPill online={online} loading={loading} saved={shown !== null} />
         </div>
       </header>
       <main id="main-content" tabIndex={-1} className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pt-5 focus:outline-none">
@@ -127,8 +127,14 @@ export function OfflineCardScreen({ cardEnabled, renderedAt }: Readonly<{ cardEn
   );
 }
 
-function ConnectionPill({ online, loading }: Readonly<{ online: boolean; loading: boolean }>) {
+/**
+ * "Offline" without a connection, or "Saved on this phone" while the saved card is shown. Online
+ * with no card shown there is no pill: "Saved" would be false, and being online does not mean
+ * IDENTITI can be reached, so "Online" could contradict the page.
+ */
+function ConnectionPill({ online, loading, saved }: Readonly<{ online: boolean; loading: boolean; saved: boolean }>) {
   if (loading) return null;
+  if (online && !saved) return null;
   return (
     <p
       className={cn(

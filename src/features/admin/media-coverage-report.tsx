@@ -9,7 +9,7 @@ import {
   formatCoverage,
   type CoverageCounts,
 } from "@/lib/admin/media-coverage-metrics";
-import { DEMO_DESCRIPTION } from "@/lib/domain/demo";
+import { DEMO_DESCRIPTION, DEMO_LABEL } from "@/lib/domain/demo";
 
 const UNAVAILABLE = "Unavailable";
 
@@ -28,15 +28,17 @@ export function MediaCoverageBar({ part, total }: Readonly<{ part: number; total
   );
 }
 
+/**
+ * The quiet Demo chip used across the console (as DemoBadge draws it). Not DemoBadge itself: a row
+ * here is a demonstration record by id or by the seed manifest, and DemoBadge only checks the id.
+ */
 function DemonstrationBadge() {
   return (
-    <span
-      title={DEMO_DESCRIPTION}
-      className="inline-flex w-fit shrink-0 items-center rounded-sm border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wide text-amber-900"
-    >
-      Demonstration
+    // `relative` keeps the sr-only note inside the chip, as in DemoBadge.
+    <Badge variant="demo" title={DEMO_DESCRIPTION} className="relative w-fit shrink-0">
+      {DEMO_LABEL}
       <span className="sr-only">: {DEMO_DESCRIPTION}</span>
-    </span>
+    </Badge>
   );
 }
 

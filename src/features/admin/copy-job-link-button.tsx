@@ -19,7 +19,7 @@ export function CopyJobLinkButton({ jobId }: Readonly<{ jobId: string }>) {
   }
 
   return (
-    <Button type="button" size="sm" variant="outline" onClick={() => void copy()}>
+    <Button type="button" size="sm" variant="outline" className="h-11 sm:h-8" onClick={() => void copy()}>
       {copied ? "Copied" : "Copy apply link"}
     </Button>
   );

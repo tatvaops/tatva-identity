@@ -18,6 +18,7 @@ import {
   sentRequestsLine,
   suggestionReasons,
   whatsappShareHref,
+  withoutWorkedWith,
   workedWithReason,
   type SuggestionPerson,
 } from "./network-hub-model";
@@ -157,14 +158,14 @@ describe("reason lines", () => {
 
   it("names shared skills honestly", () => {
     const viewer = person();
-    assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["Tiling"] }), ["Both list Tiling"]);
-    assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["Tiling", "Grouting"] }), ["Both list Tiling and Grouting"]);
+    assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["Tiling"] }), ["You both list Tiling"]);
+    assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["Tiling", "Grouting"] }), ["You both list Tiling and Grouting"]);
     assert.deepEqual(
       suggestionReasons(viewer, person(), { sharedSkills: ["Structural steel detailing", "Building information modelling"] }),
       ["2 shared skills"],
     );
     assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["A", "B", "C"] }), ["3 shared skills"]);
-    assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["Tiling", "tiling", null] }), ["Both list Tiling"]);
+    assert.deepEqual(suggestionReasons(viewer, person(), { sharedSkills: ["Tiling", "tiling", null] }), ["You both list Tiling"]);
   });
 
   it("mentions the organisation only when the other person shows their work history publicly", () => {
@@ -195,8 +196,8 @@ describe("reason lines", () => {
     const viewer = person({ city: "Pune", currentOrganisationId: "org-1", industriesServed: ["Retail"] });
     const candidate = person({ city: "Pune", currentOrganisationId: "org-1", industriesServed: ["Retail"] });
     const reasons = suggestionReasons(viewer, candidate, { sharedSkills: ["Tiling"], organisationName: "Acme" });
-    assert.deepEqual(reasons, ["Also at Acme", "Both list Tiling"]);
-    assert.equal(reasonLine(reasons), "Also at Acme · Both list Tiling");
+    assert.deepEqual(reasons, ["Also at Acme", "You both list Tiling"]);
+    assert.equal(reasonLine(reasons), "Also at Acme · You both list Tiling");
     assert.equal(reasonLine([]), null);
   });
 });
@@ -219,6 +220,20 @@ describe("worked-with order", () => {
       orderWorkedWith(rows, {}).map((r) => r.person.id),
       ["3", "2", "1"],
     );
+  });
+
+  it("leaves people you have worked with out of the overview suggestions", () => {
+    const suggestions = [
+      { person: { id: "a" }, reason: null },
+      { person: { id: "b" }, reason: "You both list Tiling" },
+      { person: { id: "c" }, reason: null },
+    ];
+    assert.deepEqual(
+      withoutWorkedWith(suggestions, [row("b", "Bala", 1), row("z", "Zoya", 2)]).map((item) => item.person.id),
+      ["a", "c"],
+    );
+    assert.deepEqual(withoutWorkedWith(suggestions, []), suggestions);
+    assert.deepEqual(withoutWorkedWith([], [row("b", "Bala", 1)]), []);
   });
 });
 

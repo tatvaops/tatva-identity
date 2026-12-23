@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { IdentitiLockup } from "@/components/brand/identiti-mark";
 import { NOINDEX_ROBOTS } from "@/lib/domain/seo";
 
 /**
@@ -18,7 +19,8 @@ export default function VerifyGateLayout({ children }: Readonly<{ children: Reac
     <div className="flex min-h-[100dvh] flex-col bg-white text-ink">
       <header className="border-b-2 border-ink/10">
         <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3 px-4 py-3">
-          <p className="font-display text-xl font-semibold tracking-[0.08em] text-ink">IDENTITI</p>
+          {/* The brand lockup every other page carries, without the home link: this screen has no navigation. */}
+          <IdentitiLockup size="nav" />
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#374151]">Site gate check</p>
         </div>
       </header>

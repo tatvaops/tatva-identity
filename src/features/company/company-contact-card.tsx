@@ -76,7 +76,9 @@ export function CompanyContactCard({
   /** The request button's data and reply time. Without it, the earlier contact dialog. */
   enquiry?: EnquiryButtonData | null;
 }) {
-  const office = org.officeLocality?.trim() || null;
+  const officeArea = org.officeLocality?.trim() || null;
+  // A workplace area saved the same as the area would print twice.
+  const office = officeArea && officeArea.toLowerCase() !== org.locality?.trim().toLowerCase() ? officeArea : null;
   const place = [org.locality, org.city, org.state].filter(Boolean).join(", ");
   const addressLine = [office, place].filter(Boolean).join(" · ");
   const maps = mapsSearchHref([org.name, office, org.locality, org.city, org.state]);

@@ -18,7 +18,6 @@ export default async function NetworkPage({
   return (
     <div>
       <PageHeader
-        eyebrow="IDENTITI"
         title="My network"
         body="Connections, requests, followers, and people you have worked with."
       />

@@ -11,9 +11,8 @@ export default async function GraphPage() {
   return (
     <div className="space-y-4 sm:space-y-5">
       <PageHeader
-        eyebrow="IDENTITI"
         title="Work graph"
-        body="People, organisations, and projects linked through opted-in contributions and public membership."
+        body="People, organisations, and projects linked through opted-in contributions and public membership. It is not a popularity score."
       />
       <WorkGraphView
         self={session.profile}

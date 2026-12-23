@@ -346,9 +346,26 @@ export function alertInviteLine(draft: Pick<OpeningAlertDraft, "kind" | "keyword
   return phrase ? `Get alerts for new ${phrase}` : `Get alerts for new ${noun} that match your work`;
 }
 
-/** "Alert me about Carpenter gigs in Pune": a one-tap start on an empty alerts page. */
-export function alertStartLabel(draft: Pick<OpeningAlertDraft, "kind" | "keyword" | "place">): string {
-  const { noun, phrase } = alertPhrase(draft, draft.kind);
+/**
+ * A trade as it reads mid-sentence: "Site engineer" becomes "site engineer". Only a lone capital at the start
+ * is lowered, so acronyms and names with other capitals ("MEP engineer", "AutoCAD draughtsman", "Site Engineer")
+ * keep the member's spelling.
+ */
+function tradeMidSentence(text: string): string {
+  return /^[A-Z][a-z]/.test(text) && !/[A-Z]/.test(text.slice(1)) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+/**
+ * "Alert me about carpenter gigs in Pune": a one-tap start on an empty alerts page. `trade` marks a role or
+ * specialisation the member stated, which reads in sentence case; a skill keeps its spelling, since skill
+ * names are often products ("Alert me about Revit jobs and gigs"). The saved alert keeps the member's words.
+ */
+export function alertStartLabel(
+  draft: Pick<OpeningAlertDraft, "kind" | "keyword" | "place">,
+  { trade = false }: Readonly<{ trade?: boolean }> = {},
+): string {
+  const keyword = trade ? tradeMidSentence(tidy(draft.keyword)) : draft.keyword;
+  const { noun, phrase } = alertPhrase({ ...draft, keyword }, draft.kind);
   return `Alert me about ${phrase ?? noun}`;
 }
 

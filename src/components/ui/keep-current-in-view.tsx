@@ -15,7 +15,11 @@ export function KeepCurrentInView({ current }: Readonly<{ current: string }>) {
     let row = item.parentElement;
     while (row && row !== frame && row.scrollWidth <= row.clientWidth) row = row.parentElement;
     if (!row || row.scrollWidth <= row.clientWidth) return;
-    const from = item.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    const rowBox = row.getBoundingClientRect();
+    const itemBox = item.getBoundingClientRect();
+    // Already wholly on screen: leave the row alone, so sibling pages open at one offset instead of each re-centring it.
+    if (itemBox.left >= rowBox.left - 1 && itemBox.right <= rowBox.right + 1) return;
+    const from = itemBox.left - rowBox.left;
     row.scrollLeft += from - (row.clientWidth - item.offsetWidth) / 2;
   }, [current]);
   return <span ref={marker} hidden />;

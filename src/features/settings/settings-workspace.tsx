@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
@@ -13,13 +13,14 @@ import { toggleBlock } from "@/lib/actions/network";
 import { signOut } from "@/lib/actions/network";
 import { assessHandle } from "@/lib/domain/settings-ui-handle";
 import type { PublicProfile, VisibilityAudience } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
 import { HandleField } from "@/features/settings/handle-field";
 import { UnsavedChangesBar, useUnsavedForms } from "@/features/settings/unsaved-changes";
 
 const AUDIENCES: { value: VisibilityAudience; label: string }[] = [
   { value: "public", label: "Anyone" },
   { value: "connections", label: "Connections" },
-  { value: "recruiters", label: "Recruiters and connections" },
+  { value: "recruiters", label: "Recruiters & connections" },
   { value: "private", label: "Only me" },
 ];
 
@@ -47,30 +48,44 @@ const TAP = "h-11 sm:h-9";
 const LINK_CLASS =
   "inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
 
+/**
+ * A native select (it suits low-cost Android phones) with one quiet chevron instead of the
+ * browser's arrow. The wrapper sets the width; className adjusts it for a row's layout.
+ * sm:w-64 fits the longest options ("Never show a personal inbox") in the 16px text that
+ * globals.css keeps on selects below 768px.
+ */
 function Select({
   id,
   name,
   defaultValue,
   options,
+  className,
 }: {
   id: string;
   name: string;
   defaultValue: string;
   options: { value: string; label: string }[];
+  className?: string;
 }) {
   return (
-    <select
-      id={id}
-      name={name}
-      defaultValue={defaultValue}
-      className="h-11 w-full rounded-md border border-input bg-white px-3 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:w-56 sm:text-sm"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
+    <div className={cn("relative w-full sm:w-64", className)}>
+      <select
+        id={id}
+        name={name}
+        defaultValue={defaultValue}
+        className="h-11 w-full cursor-pointer appearance-none truncate rounded-md border border-input bg-white pl-3 pr-8 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:text-sm"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
+    </div>
   );
 }
 
@@ -94,7 +109,7 @@ function SectionCard({
       <h2 id={`${id}-title`} className="type-section outline-none">
         {title}
       </h2>
-      {description ? <p className="mt-1 text-sm leading-6 text-text-secondary">{description}</p> : null}
+      {description ? <p className="mt-1 text-sm leading-6 text-pretty text-text-secondary">{description}</p> : null}
       <div className="mt-3 sm:mt-4">{children}</div>
     </section>
   );
@@ -323,14 +338,23 @@ export function SettingsWorkspace({
                 ["connectionsVisibleTo", "Connections", profile.connectionsVisibleTo],
               ] as const
             ).map(([name, label, value]) => (
+              // One line at every width: the label column (a minimum width that fits "Connections") lines the
+              // selects up. Below about 387px "Recruiters & connections" is wider than its select, so that one
+              // value ends in an ellipsis when chosen; the open list still shows it in full.
               <div
                 key={name}
-                className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                className="flex items-center justify-between gap-3 py-2.5 sm:gap-4 sm:py-3"
               >
-                <label htmlFor={`privacy-${name}`} className="text-sm font-medium text-foreground">
+                <label htmlFor={`privacy-${name}`} className="min-w-[5.25rem] shrink-0 text-sm font-medium text-foreground">
                   {label}
                 </label>
-                <Select id={`privacy-${name}`} name={name} defaultValue={value} options={AUDIENCES} />
+                <Select
+                  id={`privacy-${name}`}
+                  name={name}
+                  defaultValue={value}
+                  options={AUDIENCES}
+                  className="min-w-0 flex-1 sm:flex-none"
+                />
               </div>
             ))}
             <div className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -424,7 +448,7 @@ export function SettingsWorkspace({
       <SectionCard
         id="security"
         title="Security"
-        description="You stay signed in with a secure cookie on this device. Sign out from Account to clear it. Blocked people cannot message you; reports go to operators."
+        description="You stay signed in on this device until you sign out. Blocked people cannot message you. Reports go to the Tatva team."
       >
         <p className="type-micro mb-2">Blocked accounts</p>
         {blocked.length === 0 ? (
@@ -461,7 +485,7 @@ export function SettingsWorkspace({
         >
           <span className="min-w-0">
             <span className="font-medium group-hover:text-brand">Reports you filed</span>
-            <span className="block text-[13px] leading-5 text-muted-foreground">What the operators did with each report you sent</span>
+            <span className="block text-[13px] leading-5 text-muted-foreground">What happened to each report you sent</span>
           </span>
           <ArrowUpRight className="size-4 shrink-0 text-muted-foreground group-hover:text-brand" aria-hidden />
         </Link>

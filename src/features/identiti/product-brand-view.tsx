@@ -25,6 +25,7 @@ import { PersonCard } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem, DIRECTORY_STRETCH, DIRECTORY_TITLE_WRAP } from "@/components/cards/directory-list";
 import { CoverMedia } from "@/features/identiti/directory-kit";
 import { DIRECTORY_CARD, DIRECTORY_CARD_LINK, showsRealChecks } from "@/features/identiti/directory-shared";
+import { useContactBarRoom } from "@/features/identiti/pro-hire-bar";
 import { ProjectCard, projectTypeLabel, type ProjectCardData } from "@/features/projects/project-card";
 import { hueFromId } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
@@ -273,6 +274,7 @@ export function BrandProjectGallery({
  * screen, a slim bar keeps the brand's name and its contact action one tap away. It sits
  * above the app's bottom navigation and is hidden from md up, where the header stays in
  * reach. It stays mounted while hidden (inert), so a draft in its dialog is never lost.
+ * Its room is kept at the end of the page (useContactBarRoom) for as long as it is mounted.
  */
 export function BrandContactBar({
   watch,
@@ -290,6 +292,7 @@ export function BrandContactBar({
   children: ReactNode;
 }>) {
   const [visible, setVisible] = useState(false);
+  useContactBarRoom();
 
   useEffect(() => {
     const target = watch.current;
@@ -383,6 +386,8 @@ function ProductTile({ product, href }: Readonly<{ product: Product; href: strin
             {product.name}
           </Link>
         </h3>
+        {/* A demonstration product and its indicative price are labelled on the tile: phones hide the description. */}
+        <DemoBadge id={product.id} className="mt-1.5" />
         {product.description ? (
           <p className="mt-1.5 line-clamp-2 text-sm leading-[1.45] text-text-secondary max-sm:hidden">{product.description}</p>
         ) : null}
@@ -409,6 +414,7 @@ export function ProductBrandView({
   canEdit = false,
   isStaff = false,
   ownerPanel = null,
+  catalogue = null,
   unavailable = {},
   enquiry = null,
 }: {
@@ -430,6 +436,8 @@ export function ProductBrandView({
   isStaff?: boolean;
   /** Owner checklist, rendered on the server only for an owner or admin. */
   ownerPanel?: ReactNode;
+  /** The services and credentials listed on the edit page, rendered on the server (BrandCatalogueSections). */
+  catalogue?: ReactNode;
   /** Sections whose read failed. Each shows a notice with retry, never its empty state. */
   unavailable?: BrandSectionFailures;
   /** The request button's data and reply time (getEnquiryPageContext). Without it, the earlier contact dialog. */
@@ -496,8 +504,10 @@ export function ProductBrandView({
   // With no website the one secondary action left takes the whole row on phones.
   const loneSecondary = website ? undefined : BRAND_ACTION_FULL_ROW;
 
-  return (
-    <div className={cn("content-wrap space-y-4 sm:space-y-5", showBar ? "pb-24 md:pb-10" : "pb-8 sm:pb-10")}>
+  // No bottom padding on phones: the shell's ad slot (mt-8) or <main>'s own padding ends the page, as on
+  // job and gig pages. BrandContactBar keeps its room at the end of the page (useContactBarRoom).
+  const page = (
+    <div className="content-wrap space-y-4 sm:space-y-5 sm:pb-10">
       <IdentityHeader
         cover={brand.coverPath}
         demoId={brand.id}
@@ -643,6 +653,8 @@ export function ProductBrandView({
         )}
       </IdentitiSection>
 
+      {catalogue}
+
       {unavailable.uses ? (
         <IdentitiSection boxed id="application-proof" title="Used on projects">
           <SectionUnavailable what="recorded product uses" />
@@ -735,7 +747,7 @@ export function ProductBrandView({
         isPlaceholderOperatorNote(pulse.summary) ? null : (
           <IdentitiSection
             boxed
-            title="A note from TatvaOps operations"
+            title="A note from the Tatva team"
             action={<IdentitiChip>{pulse.sourceLabel}</IdentitiChip>}
           >
             <div className="rounded-lg border border-border bg-surface-muted/60 p-4">
@@ -762,12 +774,18 @@ export function ProductBrandView({
           )}
         </IdentitiSection>
       ) : null}
+    </div>
+  );
 
+  return (
+    <>
+      {page}
+      {/* After the page, not its last child: there the fixed bar gave the last section a space-y margin before the ad. */}
       {showBar ? (
         <BrandContactBar watch={actionsRef} name={brand.name} logoPath={brand.logoPath} detail={brand.categoryLabel ?? brand.city}>
           {requestAction("h-11 shrink-0 px-4 sm:h-11 sm:px-4", true)}
         </BrandContactBar>
       ) : null}
-    </div>
+    </>
   );
 }

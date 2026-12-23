@@ -6,7 +6,7 @@
 
 export type StrengthClaim = {
   metric_label: string | null;
-  /** True when TatvaOps operations typed it in, rather than the brand. */
+  /** True when the Tatva team typed it in, rather than the brand. */
   operatorEntered: boolean;
 };
 
@@ -50,7 +50,7 @@ function withStop(text: string) {
  */
 export function strengthEvidence(item: StrengthClaim, verifiedReviewCount: number | null | undefined): StrengthEvidence {
   const source = item.operatorEntered
-    ? "Recorded by TatvaOps operations, not independently verified"
+    ? "Recorded by the Tatva team, not independently verified"
     : "Self-declared by the brand";
   const label = item.metric_label?.trim() ?? "";
   if (!label) return { claim: null, source, platformFact: false };
@@ -84,7 +84,7 @@ export function isPlaceholderOperatorNote(summary: string | null | undefined): b
  */
 export function operatorNoteFootnote(summary: string, writtenOn: string | null | undefined): string {
   const when = writtenOn ? ` on ${writtenOn}` : "";
-  const lead = `Typed in by TatvaOps operations${when}.`;
+  const lead = `Typed in by the Tatva team${when}.`;
   return /\bAI\b|\bartificial intelligence\b|\bmodel[- ]generated\b/i.test(summary)
     ? `${lead} Any mention of AI is part of the typed text: no AI model wrote or summarised this note, and it is not a customer review.`
     : `${lead} No AI model wrote or summarised it, and it is not a customer review.`;

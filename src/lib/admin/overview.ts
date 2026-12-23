@@ -71,7 +71,7 @@ export function buildAdminQueues(
       id: "journals",
       label: "Site journals to publish",
       count: stats.pendingSiteJournals,
-      href: "/admin/site-journals?status=pending_review",
+      href: "/admin/site-journals?status=to_publish",
       cta: "Open journals",
       tone: "urgent",
       body: "Draft and pending-review diaries need a one-click publish (with or without AI summary).",
@@ -92,12 +92,13 @@ export function buildAdminQueues(
   if (inbound > 0) {
     items.push({
       id: "contacts",
-      label: "Vendor contacts & applications",
+      label: "Inbox",
       count: inbound,
       href: contactsQueueHref(stats),
       cta: "View inbox",
       tone: "watch",
-      body: "Messages, vendor requests, and job or gig applications waiting for operator awareness.",
+      // The count is every enquiry and application on record, not only unread ones, so the copy does not say "new".
+      body: "Enquiries to organisations, and job or gig applications.",
     });
   }
   const emptyDirs = emptyDirectoryCount(stats);
@@ -117,10 +118,11 @@ export function buildAdminQueues(
       id: "missing-media",
       label: "Missing media",
       count: stats.missingMedia,
-      href: "/admin/people?visibility=visible",
-      cta: "Fix photos & covers",
+      // The report lists each record with its gap and an edit link; the People list would show only people.
+      href: "/admin/media-coverage",
+      cta: "Open media coverage",
       tone: "watch",
-      body: "Visible people without avatars, brands without logo/cover, or projects without a cover photo.",
+      body: "Visible people without a photo, organisations without a logo, or projects without a cover photo.",
     });
   }
   if (!forum.configured) {
@@ -131,7 +133,7 @@ export function buildAdminQueues(
       href: "/admin/settings#vantage-forums",
       cta: "Check Settings",
       tone: "watch",
-      body: "Signing key or Vantage tokens are missing. Public Discuss stays honestly disabled — no invented threads.",
+      body: "Public discussions stay off until the forum signing key is added to this deployment.",
     });
   } else if (forum.mappings === 0) {
     items.push({
@@ -171,6 +173,7 @@ export function buildAdminHealth(
   stats: AdminStats,
   forum: AdminForumHealth = { mappings: stats.forumMappings, configured: true },
 ): AdminHealthChip[] {
+  const mediaGaps = `${stats.missingMedia} ${stats.missingMedia === 1 ? "record" : "records"}`;
   return [
     {
       id: "seed",
@@ -189,8 +192,8 @@ export function buildAdminHealth(
     {
       id: "media",
       label: "Media gaps",
-      value: stats.missingMedia > 0 ? `${stats.missingMedia} records` : "Clear",
-      href: stats.missingMedia > 0 ? "/admin/people?visibility=visible" : "/admin/projects",
+      value: stats.missingMedia > 0 ? mediaGaps : "Clear",
+      href: "/admin/media-coverage",
       ok: stats.missingMedia === 0,
     },
     {

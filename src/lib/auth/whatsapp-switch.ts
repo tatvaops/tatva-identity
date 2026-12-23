@@ -50,11 +50,11 @@ export function whatsappSwitchOverrideNote(input: { envValue: string | undefined
   if (forced === true) {
     return input.visionConfigured
       ? "Forced on by IDENTITI_WHATSAPP_SIGNIN on this deployment: WhatsApp codes keep going out and this switch has no effect until the variable is removed."
-      : "IDENTITI_WHATSAPP_SIGNIN forces this on, but Tatva Vision is switched off (TATVA_VISION_OTP_ENABLED=false), so no WhatsApp codes are sent. This switch has no effect until the variable is removed.";
+      : "IDENTITI_WHATSAPP_SIGNIN forces this on, but Tatva Vision is switched off on this deployment, so no WhatsApp codes are sent. This switch has no effect until the variable is removed.";
   }
   return input.visionConfigured
     ? null
-    : "Tatva Vision is switched off on this deployment (TATVA_VISION_OTP_ENABLED=false): no WhatsApp codes are sent, whatever this switch says.";
+    : "Tatva Vision is switched off on this deployment, so no WhatsApp codes are sent, whatever this switch says.";
 }
 
 /** The override note for this server's environment. */

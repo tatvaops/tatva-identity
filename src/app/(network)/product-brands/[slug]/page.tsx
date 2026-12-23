@@ -4,12 +4,15 @@ import type { Metadata } from "next";
 import { ProductBrandView } from "@/features/identiti/product-brand-view";
 import { brandSectionFailures } from "@/features/identiti/brand-sections";
 import { BrandOwnerChecklist, canEditBrandPage } from "@/features/identiti/brand-owner-tools";
+import { BrandCatalogueSections } from "@/features/company/company-sections";
+import { loadFailed } from "@/features/profile/section-load";
 import { QueryNotice } from "@/components/states/empty-state";
 import { enquiryButtonData } from "@/features/enquiries/enquiry-button-data";
 import { EnquiryOwnerStrip } from "@/features/enquiries/enquiry-owner-strip";
 import { getEnquiryPageContext } from "@/lib/data/enquiries";
 import { getAuthContext } from "@/lib/data/query";
 import { getBrandAi, getIdentitiBrand, listBrandPeople, listBrandProducts, listBrandVideos, listIdentitiProjects, listProductProjectUses, recordIdentitiEvent } from "@/lib/data/identiti";
+import { listOrgCredentials, listOrgServices } from "@/lib/data/network";
 import { listSavedItems, userCanManageOrganisation } from "@/lib/data/workspace";
 import { canonicalBrandPath } from "@/lib/domain/identiti-routes";
 import { missingRecordMetadata } from "@/lib/domain/seo";
@@ -46,7 +49,7 @@ export default async function ProductBrandPage({ params }: PageProps) {
   const elsewhere = canonicalBrandPath("product_brand", brand.data.passportKind, brand.data.slug);
   if (elsewhere) redirect(elsewhere);
   const session = await getAuthContext();
-  const [products, projects, uses, ai, saved, videos, people, access, enquiryContext] = await Promise.all([
+  const [products, projects, uses, ai, saved, videos, people, access, enquiryContext, services, credentials] = await Promise.all([
     listBrandProducts(brand.data.id),
     listIdentitiProjects(brand.data.id),
     listProductProjectUses(brand.data.id),
@@ -61,6 +64,9 @@ export default async function ProductBrandPage({ params }: PageProps) {
       viewerId: session.userId,
       viewerCity: session.profile?.city ?? null,
     }),
+    // What the owner lists under Services and credentials on the edit page.
+    listOrgServices(brand.data.id),
+    listOrgCredentials(brand.data.id),
   ]);
   const enquiry = enquiryButtonData(enquiryContext, {
     viewerId: session.userId,
@@ -86,6 +92,18 @@ export default async function ProductBrandPage({ params }: PageProps) {
       canEdit={access.canEdit}
       isStaff={access.isStaff}
       enquiry={enquiry}
+      catalogue={
+        <BrandCatalogueSections
+          org={brand.data}
+          services={services.data}
+          credentials={credentials.data}
+          unavailable={{ services: loadFailed(services.meta), credentials: loadFailed(credentials.meta) }}
+          canEdit={access.canEdit}
+          isStaff={access.isStaff}
+          signedIn={Boolean(session.userId)}
+          enquiry={enquiry}
+        />
+      }
       ownerPanel={
         access.canEdit || enquiryContext.owner !== undefined ? (
           <>

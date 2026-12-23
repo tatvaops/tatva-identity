@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
-import { formatDistanceToNow } from "date-fns";
 import { CalendarClock, FolderKanban, PenLine, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +17,7 @@ import { dismissRecommendationRequest } from "@/lib/actions/growth";
 import type { NeedsYouItem } from "@/features/passport/passport-me-model";
 import { passportEditHref } from "@/lib/domain/passport-links";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
+import { postedAgo } from "@/lib/domain/posted-ago";
 import { cn } from "@/lib/utils";
 
 /**
@@ -230,9 +230,10 @@ function MentionRow({ item, onDone }: Readonly<{ item: Extract<NeedsYouItem, { k
 function RequestRow({ item, onDone }: Readonly<{ item: Extract<NeedsYouItem, { kind: "request" }>; onDone: () => void }>) {
   const hydrated = useHydrated();
   const person = item.person;
-  const asked = new Date(item.createdAt);
   // How long ago depends on the viewer's clock, so it is only written once the page runs in the browser.
-  const ago = hydrated && !Number.isNaN(asked.getTime()) ? `asked ${formatDistanceToNow(asked, { addSuffix: true })}` : null;
+  // The app's own wording ("asked 12 hours ago", "asked just now"), never "about".
+  const posted = hydrated ? postedAgo(item.createdAt) : null;
+  const ago = posted ? `asked ${posted.toLowerCase()}` : null;
   const meta = [person.headline, ago].filter(Boolean).join(" · ");
   return (
     <Row

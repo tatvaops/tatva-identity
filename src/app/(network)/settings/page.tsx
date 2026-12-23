@@ -113,7 +113,6 @@ export default async function SettingsPage() {
   return (
     <div className="w-full">
       <PageHeader
-        eyebrow="IDENTITI"
         title="Settings"
         body="Account, privacy, and notification controls for your passport."
       />
@@ -151,7 +150,7 @@ export default async function SettingsPage() {
             <h2 id="preferences-title" className="type-section outline-none">
               Language
             </h2>
-            <p className="mt-1 text-text-secondary">
+            <p className="mt-1 leading-6 text-pretty text-text-secondary">
               Navigation, sign-in, and common buttons follow your language. Other copy stays English until reviewed.
             </p>
             <LanguageForm current={locale} />
@@ -160,7 +159,7 @@ export default async function SettingsPage() {
             <h2 id="never-public-title" className="type-section outline-none">
               Data &amp; privacy
             </h2>
-            <p className="mt-1 leading-6 text-text-secondary">
+            <p className="mt-1 leading-6 text-pretty text-text-secondary">
               Your public passport shows your name, handle, headline and the sections you allow under{" "}
               <a className="font-medium text-brand underline-offset-4 hover:underline" href="#privacy">
                 Privacy
@@ -169,7 +168,7 @@ export default async function SettingsPage() {
             </p>
             <div className="mt-3 rounded-md border border-border bg-surface-muted/60 px-3 py-2.5">
               <p className="type-micro text-muted-foreground">Never public</p>
-              <p className="mt-1 leading-6 text-text-secondary">
+              <p className="mt-1 leading-6 text-pretty text-text-secondary">
                 Aadhaar, bank, salary, PF, ESI, home address, medical details, emergency nominee, raw attendance, and
                 payouts are not stored on profiles.
               </p>

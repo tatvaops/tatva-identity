@@ -79,6 +79,12 @@ describe("buildAdminQueues", () => {
     assert.ok(queues.some((q) => q.id === "missing-media" && q.count === 5));
   });
 
+  it("sends missing media to the media coverage report", () => {
+    const media = buildAdminQueues(baseStats({ missingMedia: 5 })).find((q) => q.id === "missing-media");
+    assert.equal(media?.href, "/admin/media-coverage");
+    assert.equal(media?.cta, "Open media coverage");
+  });
+
   it("surfaces forum configuration and mapping gaps", () => {
     const unconfigured = buildAdminQueues(baseStats({ forumMappings: 0 }), { mappings: 0, configured: false });
     assert.ok(unconfigured.some((q) => q.id === "forums-env"));
@@ -96,5 +102,13 @@ describe("buildAdminHealth", () => {
     assert.equal(chips.find((c) => c.id === "seed")?.value, "Visible");
     assert.equal(chips.find((c) => c.id === "forums")?.ok, false);
     assert.equal(chips.find((c) => c.id === "media")?.value, "3 records");
+  });
+
+  it("links the media chip to the coverage report and counts one record in the singular", () => {
+    for (const missingMedia of [0, 3]) {
+      const media = buildAdminHealth(baseStats({ missingMedia })).find((c) => c.id === "media");
+      assert.equal(media?.href, "/admin/media-coverage");
+    }
+    assert.equal(buildAdminHealth(baseStats({ missingMedia: 1 })).find((c) => c.id === "media")?.value, "1 record");
   });
 });

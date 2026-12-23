@@ -59,7 +59,7 @@ export function OpeningDetailSkeleton({ label }: Readonly<{ label: string }>) {
 /** The applicant list: head with title and count, stage tabs, then applicant rows. */
 export function ApplicantListSkeleton({ label }: Readonly<{ label: string }>) {
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl" aria-busy="true" aria-label={label}>
+    <div className="w-full min-w-0" aria-busy="true" aria-label={label}>
       <div className="mb-3 flex flex-col gap-3 border-b border-border pb-4 sm:mb-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6 sm:pb-5">
         <div className="min-w-0 flex-1 space-y-2">
           <SkeletonPulse className="h-7 w-3/4 sm:h-9 sm:w-2/3" />

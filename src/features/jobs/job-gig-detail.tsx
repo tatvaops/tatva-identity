@@ -8,6 +8,7 @@ import {
   Bell,
   BellRing,
   Briefcase,
+  CalendarClock,
   CalendarDays,
   ChevronRight,
   Clock,
@@ -16,7 +17,6 @@ import {
   Hourglass,
   MapPin,
   Navigation,
-  Sun,
   Users,
   Wallet,
 } from "lucide-react";
@@ -58,7 +58,7 @@ import { OpeningFitNote } from "@/features/jobs/opening-fit-note";
 import { RememberOpening } from "@/features/jobs/recent-openings";
 import { ReportEntityButton } from "@/components/identity/safety-actions";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
-import { gigFacts, jobFacts, openingPosterable } from "@/lib/domain/opening-facts";
+import { gigFacts, jobFacts, keepTimesWhole, openingPosterable } from "@/lib/domain/opening-facts";
 import { employmentTypeLabel } from "@/lib/domain/opening-filters";
 import { postedAgo } from "@/lib/domain/posted-ago";
 import { cn } from "@/lib/utils";
@@ -113,9 +113,17 @@ function StatusLine({
   className?: string;
 }) {
   if (state === "applied" && appliedStatus) {
+    // The stage is said once: a new application ("Applied") is just "You applied". The card's heading already says "Your application".
+    const submitted = normalizeApplicationStatus(appliedStatus) === "submitted";
     return (
       <p className={cn("text-sm leading-6 text-text-secondary", className)}>
-        You applied · <span className="font-medium text-foreground">{applicantStatusLabel(appliedStatus)}</span>.{" "}
+        {submitted ? (
+          "You applied."
+        ) : (
+          <>
+            Status: <span className="font-medium text-foreground">{applicantStatusLabel(appliedStatus)}</span>.
+          </>
+        )}{" "}
         <Link
           href="/applications"
           className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
@@ -262,7 +270,8 @@ function Fact({ icon, label, value, className }: FactItem & { className?: string
       </span>
       <div className="min-w-0">
         <dt className="text-[13px] leading-5 text-muted-foreground">{label}</dt>
-        <dd className="break-words text-sm font-semibold tabular-nums text-foreground">{value}</dd>
+        {/* Balanced, with each time kept whole, so a wrapped value reads "Night, 8 pm / to 4 am" and never leaves one word on a line. */}
+        <dd className="break-words text-balance text-sm font-semibold tabular-nums text-foreground">{keepTimesWhole(value)}</dd>
       </div>
     </div>
   );
@@ -930,7 +939,7 @@ export function GigDetail({
   const factRows: (FactItem | null)[] = [
     shown.pay ? { icon: <Wallet />, label: "Pay", value: shown.pay } : null,
     shown.start ? { icon: <CalendarDays />, label: "When", value: shown.start } : null,
-    shown.shift ? { icon: <Sun />, label: "Shift", value: shown.shift } : null,
+    shown.shift ? { icon: <CalendarClock />, label: "Shift", value: shown.shift } : null,
     shown.duration ? { icon: <Hourglass />, label: "Duration", value: shown.duration } : null,
     shown.site ? { icon: <MapPin />, label: "Site", value: shown.site } : null,
     gig.distanceKm != null ? { icon: <Navigation />, label: "Distance", value: `${gig.distanceKm} km` } : null,

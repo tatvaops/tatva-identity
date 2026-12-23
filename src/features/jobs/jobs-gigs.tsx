@@ -6,6 +6,7 @@ import { PageNav } from "@/components/layout/page-nav";
 import { Button } from "@/components/ui/button";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { countLive } from "@/lib/data/count-live";
+import { JOBS_FOR_YOU_FEATURE } from "@/lib/data/jobs-for-you";
 import { OPEN_GIG_SEATS_FILTER, getOrganisationsByIds, listGigs, listJobs } from "@/lib/data/network";
 import { comparisonForListing, loadViewerOpening } from "@/lib/data/opening-context";
 import { hardDirectoryError } from "@/lib/data/query";
@@ -16,7 +17,14 @@ import { employmentTypeLabel } from "@/lib/domain/opening-filters";
 import { SAMPLE_FOLD_FEATURE } from "@/lib/domain/sample-records";
 import { isFeatureEnabled } from "@/lib/features/flags";
 import { DirectoryAction, DirectoryTabs } from "@/features/identiti/directory-kit";
-import { liveCountLead, passportStartLink, readBoardPage, type BoardPage } from "@/features/identiti/directory-shared";
+import {
+  DIRECTORY_CTA_QUIET,
+  countLiveRows,
+  liveCountLead,
+  passportStartLink,
+  readBoardPage,
+  type BoardPage,
+} from "@/features/identiti/directory-shared";
 import { SampleListingsFold } from "@/features/identiti/org-card";
 import { alertEntryState, JobAlertsLink, type AlertEntryState } from "@/features/jobs/alerts/alert-entry";
 import { AlertMeButton } from "@/features/jobs/alerts/alert-sheet";
@@ -37,8 +45,6 @@ const FIELD =
   "h-11 rounded-lg border border-input bg-white text-sm text-foreground outline-none transition-colors duration-150 ease-out placeholder:text-muted-foreground hover:border-border-strong focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-ring/30 motion-reduce:transition-none lg:h-10";
 const LINK_CLASS =
   "inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
-const QUIET_LINK =
-  "inline-flex min-h-11 items-center gap-1 text-sm font-medium text-text-secondary underline-offset-4 hover:text-foreground hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
 
 function IconField({
   id,
@@ -146,15 +152,47 @@ function BoardAlert({ entry }: Readonly<{ entry: AlertEntryState }>) {
   );
 }
 
-function rangeSummary(input: { page: number; shown: number; total?: number; one: string; many: string }): string | null {
+/**
+ * The count line above the list. Demonstration rows are listed with a Demo
+ * label, so they are counted apart and never called open: the masthead counts
+ * live openings only, and the two lines must agree ("1 open role" over
+ * "1 open role · 5 Demo"). `demo` is the Demo rows on this page;
+ * `totalHoldsDemo` says the total also counts Demo rows on other pages.
+ */
+function rangeSummary(input: {
+  page: number;
+  shown: number;
+  demo: number;
+  totalHoldsDemo: boolean;
+  total?: number;
+  one: string;
+  many: string;
+}): string | null {
   if (input.shown === 0) return null;
   const from = (input.page - 1) * PAGE_SIZE + 1;
   const to = from + input.shown - 1;
-  if (typeof input.total !== "number") return `${input.shown} ${input.shown === 1 ? input.one : input.many} on this page`;
-  if (input.total <= input.shown && input.page === 1) {
-    return `${input.total.toLocaleString("en-IN")} ${input.total === 1 ? input.one : input.many}`;
-  }
-  return `${from}–${to} of ${input.total.toLocaleString("en-IN")} ${input.many}`;
+  const demo = Math.min(Math.max(0, input.demo), input.shown);
+  const open = (count: number) => `${count.toLocaleString("en-IN")} ${count === 1 ? input.one : input.many}`;
+  const demoCount = `${demo.toLocaleString("en-IN")} Demo`;
+  let split = open(input.shown);
+  if (demo === input.shown) split = `${demoCount} ${demo === 1 ? "listing" : "listings"}`;
+  else if (demo > 0) split = `${open(input.shown - demo)} · ${demoCount}`;
+  if (typeof input.total !== "number") return `${split} on this page`;
+  if (input.total <= input.shown && input.page === 1) return demo === 0 ? open(input.total) : split;
+  // A paged board's total counts every listed row, so it is not called open while it holds Demo rows.
+  const range = `${from}–${to} of ${input.total.toLocaleString("en-IN")}`;
+  if (demo === 0 && !input.totalHoldsDemo) return `${range} ${input.many}`;
+  return demo > 0 ? `${range} listed · ${demoCount} on this page` : `${range} listed`;
+}
+
+/** Demonstration rows among the ones a board lists on this page. */
+function demoRows(view: BoardPage<{ id: string }>): number {
+  return view.rows.length - countLiveRows(view.rows, (row) => row.id);
+}
+
+/** True when the board's total counts Demo rows: it is larger than the live count (an unfiltered board only). */
+function totalHoldsDemo(view: BoardPage<{ id: string }>, live: number | null): boolean {
+  return typeof live === "number" && typeof view.total === "number" && view.total > live;
 }
 
 /** Board address for a page with the current filters; page 1 carries no `page` parameter. */
@@ -245,7 +283,11 @@ export async function JobsView({
   const params = { city, type: employmentType, q: query, easy: easyApply ? "1" : undefined };
   // A search that names work or a place can become an alert; sign-in comes back to this same search.
   const alertDraft = filtered ? alertDraftFromBoard({ kind: "job", query, city, employmentType }) : null;
-  const [fold, singleBoard] = await Promise.all([isFeatureEnabled(SAMPLE_FOLD_FEATURE), isFeatureEnabled(SINGLE_BOARD_FEATURE)]);
+  const [fold, singleBoard, forYouOn] = await Promise.all([
+    isFeatureEnabled(SAMPLE_FOLD_FEATURE),
+    isFeatureEnabled(SINGLE_BOARD_FEATURE),
+    isFeatureEnabled(JOBS_FOR_YOU_FEATURE),
+  ]);
   const [board, viewer, live, boardAlert] = await Promise.all([
     readBoardPage((options) => listJobs({ city, employmentType, query, easyApply }, options), { page, pageSize: PAGE_SIZE, fold }),
     loadViewerOpening(),
@@ -261,7 +303,9 @@ export async function JobsView({
   const overlaps = view.rows.map((job) => comparisonForListing(viewer, { labels: job.skills, place: job.city }).sharedLabels);
   const showFit = viewer.signedIn && viewer.hasProfile && viewer.skillsKnown && viewer.skills.length > 0 && view.rows.length > 0;
   const hardError = hardDirectoryError(jobs.meta, jobs.data.length);
-  const count = hardError ? null : liveCountLead(live, "open role", listsDemo(view));
+  // The roles the result line counts (samples in the fold left out), less the live ones: the Demo roles listed beside them.
+  const demoListed = typeof live === "number" && typeof view.total === "number" ? view.total - live : null;
+  const count = hardError ? null : liveCountLead(live, "open role", listsDemo(view), demoListed, "role");
   const passport = passportStartLink(viewer);
   const sampleLines = view.samples.map((job) => ({ id: job.id, href: `${basePath}/${job.id}`, title: job.title }));
 
@@ -285,13 +329,13 @@ export async function JobsView({
               <Link href={passport.href}>{passport.label}</Link>
             </Button>
             {singleBoard ? null : (
-              <Link href="/jobs" className={QUIET_LINK}>
+              <Link href="/jobs" className={DIRECTORY_CTA_QUIET}>
                 All jobs
               </Link>
             )}
           </>
         ) : (
-          <DirectoryAction href="/jobs/create">Post a job</DirectoryAction>
+          <DirectoryAction href="/jobs/create" tone="quiet">Post a job</DirectoryAction>
         )}
       </OpeningsMasthead>
       {lead}
@@ -337,7 +381,15 @@ export async function JobsView({
             <QueryNotice variant="inline" configured={jobs.meta.configured} error={hardError} />
             <RecentOpenings className="lg:hidden" />
             <ResultsBar
-              summary={rangeSummary({ page, shown: view.rows.length, total: view.total, one: "open role", many: "open roles" })}
+              summary={rangeSummary({
+                page,
+                shown: view.rows.length,
+                demo: demoRows(view),
+                totalHoldsDemo: totalHoldsDemo(view, live),
+                total: view.total,
+                one: "open role",
+                many: "open roles",
+              })}
               filters={[
                 query,
                 city,
@@ -348,7 +400,8 @@ export async function JobsView({
               clearHref={basePath}
               alert={boardAlert ? <BoardAlert entry={boardAlert} /> : undefined}
             />
-            {showFit ? (
+            {/* With For you switched on, the landing page leaves "none match" to its band, so only a match is said again here. */}
+            {showFit && (lead == null || !forYouOn || overlaps.some((labels) => labels.length > 0)) ? (
               <p className="text-[13px] leading-5 text-text-secondary">
                 {pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "role")}
               </p>
@@ -451,7 +504,11 @@ export async function GigsView({
   const params = { city, trade, q: query };
   // A search that names work or a place can become an alert; sign-in comes back to this same search.
   const alertDraft = filtered ? alertDraftFromBoard({ kind: "gig", query, city, trade }) : null;
-  const [fold, singleBoard] = await Promise.all([isFeatureEnabled(SAMPLE_FOLD_FEATURE), isFeatureEnabled(SINGLE_BOARD_FEATURE)]);
+  const [fold, singleBoard, forYouOn] = await Promise.all([
+    isFeatureEnabled(SAMPLE_FOLD_FEATURE),
+    isFeatureEnabled(SINGLE_BOARD_FEATURE),
+    isFeatureEnabled(JOBS_FOR_YOU_FEATURE),
+  ]);
   const [board, viewer, live, boardAlert] = await Promise.all([
     readBoardPage((options) => listGigs({ city, trade, query }, options), { page, pageSize: PAGE_SIZE, fold }),
     loadViewerOpening(),
@@ -469,7 +526,9 @@ export async function GigsView({
   );
   const showFit = viewer.signedIn && viewer.hasProfile && viewer.skillsKnown && viewer.skills.length > 0 && view.rows.length > 0;
   const hardError = hardDirectoryError(gigs.meta, gigs.data.length);
-  const count = hardError ? null : liveCountLead(live, "open gig", listsDemo(view));
+  // The gigs the result line counts (samples in the fold left out), less the live ones: the Demo gigs listed beside them.
+  const demoListed = typeof live === "number" && typeof view.total === "number" ? view.total - live : null;
+  const count = hardError ? null : liveCountLead(live, "open gig", listsDemo(view), demoListed, "gig");
   const rolesBoard = singleBoard ? "/careers" : "/jobs";
   const sampleLines = view.samples.map((gig) => ({ id: gig.id, href: `/gigs/${gig.id}`, title: gig.title }));
 
@@ -483,7 +542,7 @@ export async function GigsView({
         tabs={singleBoard ? <BoardSwitch rolesHref="/careers" current="/gigs" /> : undefined}
       >
         <JobAlertsLink />
-        <DirectoryAction href="/gigs/create">Post a gig</DirectoryAction>
+        <DirectoryAction href="/gigs/create" tone="quiet">Post a gig</DirectoryAction>
       </OpeningsMasthead>
       {lead}
       <BoardLayout
@@ -526,12 +585,21 @@ export async function GigsView({
             <QueryNotice variant="inline" configured={gigs.meta.configured} error={hardError} />
             <RecentOpenings className="lg:hidden" />
             <ResultsBar
-              summary={rangeSummary({ page, shown: view.rows.length, total: view.total, one: "open gig", many: "open gigs" })}
+              summary={rangeSummary({
+                page,
+                shown: view.rows.length,
+                demo: demoRows(view),
+                totalHoldsDemo: totalHoldsDemo(view, live),
+                total: view.total,
+                one: "open gig",
+                many: "open gigs",
+              })}
               filters={[query, city, trade]}
               clearHref="/gigs"
               alert={boardAlert ? <BoardAlert entry={boardAlert} /> : undefined}
             />
-            {showFit ? (
+            {/* With For you switched on, the landing page leaves "none match" to its band, so only a match is said again here. */}
+            {showFit && (lead == null || !forYouOn || overlaps.some((labels) => labels.length > 0)) ? (
               <p className="text-[13px] leading-5 text-text-secondary">
                 {pageSkillOverlapSummary(overlaps.map((labels) => labels.length), "gig")}
               </p>

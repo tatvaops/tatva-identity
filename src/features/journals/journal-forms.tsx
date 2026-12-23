@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useId, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CornerDownRight } from "lucide-react";
@@ -17,9 +17,9 @@ import {
   submitSiteJournalAction,
   updateSiteJournalEntryAction,
 } from "@/lib/actions/site-journals";
-import { JournalMediaPicker } from "@/features/journals/journal-media-picker";
+import { JournalCoverPicker, JournalMediaPicker } from "@/features/journals/journal-media-picker";
 import { JournalTime } from "@/features/journals/journal-time";
-import { EntryDraftStatus, EntryWordCount, useEntryDraft } from "@/features/journals/journal-entry-draft";
+import { EntryDraftStatus, EntryWordCount, useEntryDraft, useStoredEntryDraft } from "@/features/journals/journal-entry-draft";
 import {
   EMPTY_JOURNAL_PREVIEW,
   JournalCreatePreview,
@@ -75,7 +75,7 @@ function Field({
   const hintId = `${id}-hint`;
   return (
     <div className={cn("min-w-0", className)}>
-      <label htmlFor={id} className="flex items-baseline justify-between gap-2 text-sm font-medium text-foreground">
+      <label htmlFor={id} className="flex items-baseline gap-1.5 text-sm font-medium text-foreground">
         <span>{label}</span>
         {optional ? <span className="text-xs font-normal text-muted-foreground">Optional</span> : null}
       </label>
@@ -139,7 +139,7 @@ export function SiteJournalCreateForm() {
           });
         }}
       >
-        <SectionTitle title="The site" description="What this diary is about. You can edit details later." />
+        <SectionTitle title="The site" description="What this journal is about. You can edit details later." />
         <Field label="Journal title" className="md:col-span-2">
           {({ id }) => (
             <Input id={id} name="title" required placeholder="e.g. Villa fit-out, Whitefield" className={CONTROL} />
@@ -166,7 +166,7 @@ export function SiteJournalCreateForm() {
             <Input id={id} name="timeline_start_date" type="date" required aria-describedby={describedBy} className={CONTROL} />
           )}
         </Field>
-        <Field label="Visibility" hint="Published only after operator review.">
+        <Field label="Visibility" hint="Published only after the Tatva team reviews it.">
           {({ id, describedBy }) => (
             <select id={id} name="visibility" className={SELECT_CLASS} aria-describedby={describedBy}>
               <option value="public">Public</option>
@@ -185,50 +185,36 @@ export function SiteJournalCreateForm() {
         <Field
           label="Cover photo"
           optional
-          hint="Paste an image link, or upload a JPG, PNG, WebP or GIF from this device."
+          hint="Upload a JPG, PNG, WebP or GIF from this device, or paste an image link."
           className="md:col-span-2"
         >
           {({ id, describedBy }) => (
-            <div className="space-y-2">
-              <Input
-                id={id}
-                name="cover_media"
-                value={cover}
-                onChange={(event) => setCover(event.target.value)}
-                placeholder="https://…"
-                aria-describedby={describedBy}
-                className={CONTROL}
-              />
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
-                aria-label="Upload a cover photo"
-                className="block w-full min-w-0 text-sm text-text-secondary file:mr-3 file:h-11 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-white file:px-3 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface-muted sm:file:h-9"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  setUploading(true);
-                  start(async () => {
-                    const data = new FormData();
-                    data.set("file", file);
-                    data.set("kind", "journal");
-                    const uploaded = await uploadPublicMedia(data);
-                    setUploading(false);
-                    if (!uploaded.ok) setError(uploaded.error);
-                    else {
-                      setCover(uploaded.id ?? "");
-                      setUploadedCover(uploaded.id ?? "");
-                    }
-                  });
-                }}
-              />
-              <p className="text-xs text-muted-foreground" aria-live="polite">
-                {uploading ? "Uploading photo…" : cover && !cover.startsWith("http") ? "Photo uploaded and attached." : ""}
-              </p>
-            </div>
+            <JournalCoverPicker
+              id={id}
+              describedBy={describedBy}
+              value={cover}
+              onChange={setCover}
+              uploading={uploading}
+              status={uploading ? "Uploading photo…" : cover !== "" && cover === uploadedCover ? "Photo uploaded and attached." : ""}
+              onFile={(file) => {
+                setUploading(true);
+                start(async () => {
+                  const data = new FormData();
+                  data.set("file", file);
+                  data.set("kind", "journal");
+                  const uploaded = await uploadPublicMedia(data);
+                  setUploading(false);
+                  if (!uploaded.ok) setError(uploaded.error);
+                  else {
+                    setCover(uploaded.id ?? "");
+                    setUploadedCover(uploaded.id ?? "");
+                  }
+                });
+              }}
+            />
           )}
         </Field>
-        <Field label="What this diary will track" optional className="md:col-span-2">
+        <Field label="What this journal will track" optional className="md:col-span-2">
           {({ id }) => (
             <Textarea
               id={id}
@@ -496,16 +482,59 @@ function SiteJournalEntryForm({
 export function SiteJournalEntryComposer({
   slug,
   viewerId,
-}: Readonly<{ slug: string; viewerId?: string | null }>) {
+  defaults,
+  startCollapsed = false,
+}: Readonly<{
+  slug: string;
+  viewerId?: string | null;
+  /** What a new entry starts from: the site's current week and the journal's own city and region. */
+  defaults?: EntryFormDefaults;
+  /** Start as one button, so the timeline is not pushed below an empty form (a journal with entries). */
+  startCollapsed?: boolean;
+}>) {
   const router = useRouter();
+  const writingAids = useFeature(PROJECT_FLAGS.journalEntryDraft);
+  const [open, setOpen] = useState(!startCollapsed);
+  // An unpublished entry kept on this device opens the form for good, so it is never folded out of sight.
+  const draftKept = useStoredEntryDraft(writingAids ? slug : undefined, viewerId);
+  if (draftKept && !open) setOpen(true);
+  const formWrap = useRef<HTMLDivElement>(null);
+  const focusOnOpen = useRef(false);
+  useEffect(() => {
+    // The button that opened the form is gone: keyboard and screen reader users continue in its first field.
+    if (!open || !focusOnOpen.current) return;
+    focusOnOpen.current = false;
+    formWrap.current?.querySelector<HTMLElement>("input, select, textarea")?.focus();
+  }, [open]);
+  if (!open) {
+    return (
+      <div className="flex flex-col gap-3 rounded-lg border border-border bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="min-w-0">
+          <h2 className="type-section">Add a weekly entry</h2>
+          <p className="mt-0.5 text-sm leading-6 text-muted-foreground">One entry per update: what changed on site that week.</p>
+        </div>
+        <Button
+          type="button"
+          onClick={() => {
+            focusOnOpen.current = true;
+            setOpen(true);
+          }}
+          className="h-11 w-full shrink-0 sm:h-10 sm:w-auto sm:px-5"
+        >
+          Add this week&apos;s entry
+        </Button>
+      </div>
+    );
+  }
   return (
-    <div className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
+    <div ref={formWrap} className="rounded-lg border border-border bg-white p-3.5 sm:p-4">
       <h2 className="type-section">Add a weekly entry</h2>
       <p className="mt-1 mb-5 text-sm leading-6 text-muted-foreground">
         One entry per update. Be specific about what changed on site this week. You can correct or remove your entry
         later.
       </p>
       <SiteJournalEntryForm
+        defaults={defaults}
         submitLabel="Publish week"
         savedMessage="Week added to the timeline."
         resetAfterSave
@@ -554,9 +583,10 @@ export function SubmitJournalButton({ slug }: Readonly<{ slug: string }>) {
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2">
+      {/* Full width on phones, as the owner toolbar's other buttons are. */}
       <Button
         type="button"
-        className="h-11 sm:h-9"
+        className="h-11 w-full sm:h-9 sm:w-auto"
         disabled={pending}
         aria-busy={pending}
         onClick={() =>

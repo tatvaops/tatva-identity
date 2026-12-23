@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BUILD_PASSPORT_HREF } from "@/components/layout/shell-nav";
 import { formatCount, formatCountLine, pluralNoun, type CountNoun } from "@/lib/domain/count-line";
 import { isDemoRecordId } from "@/lib/domain/demo";
 import { organisationTypeLabel } from "@/lib/domain/org-config";
@@ -193,11 +194,31 @@ export const SAMPLE_NETWORK_LEAD = "Sample listings while the network opens.";
  * rows in hand). Exactly zero on a board that still lists demonstration
  * records reads SAMPLE_NETWORK_LEAD. Zero on an empty board, and an unknown
  * count (a failed read), give no line: never a fake "0".
+ *
+ * `demoListed` is how many labelled demonstration records the list below shows
+ * beside the live ones: the rows its result line counts, less the live ones.
+ * Above 0 the lead names them ("1 organisation, plus 8 Demo organisations."),
+ * so the two numbers on the page agree. `demoKind` names what they are when
+ * the live noun says something they are not: a Demo role is not an open role
+ * ("1 open role, plus 5 Demo roles.").
  */
-export function liveCountLead(live: number | null | undefined, noun: CountNoun, listsDemo: boolean): string | null {
+export function liveCountLead(
+  live: number | null | undefined,
+  noun: CountNoun,
+  listsDemo: boolean,
+  demoListed?: number | null,
+  demoKind: CountNoun = noun,
+): string | null {
   if (live === 0) return listsDemo ? SAMPLE_NETWORK_LEAD : null;
   const line = formatCountLine(live, noun);
-  return line ? `${line}.` : null;
+  if (!line) return null;
+  const demo = formatCountLine(demoListed, demoNoun(demoKind));
+  return demo ? `${line}, plus ${demo}.` : `${line}.`;
+}
+
+/** The noun for labelled demonstration records: "Demo organisation", "Demo organisations". */
+export function demoNoun(noun: CountNoun): CountNoun {
+  return typeof noun === "string" ? `Demo ${noun.trim()}` : { one: `Demo ${noun.one}`, other: `Demo ${noun.other}` };
 }
 
 /** Live (non-demonstration) records among rows in hand, judged by the id `idOf` picks. */
@@ -349,11 +370,12 @@ export function boardResultSummary(
 /**
  * Where "Build your passport" leads: the passport editor for a member who has
  * one, onboarding for a member who has not started, and sign-in followed by
- * onboarding for a visitor. Never a directory of other people.
+ * onboarding for a visitor (the header's own link, so the two never part).
+ * Never a directory of other people.
  */
 export function passportStartLink(viewer: Readonly<{ signedIn: boolean; hasProfile: boolean }>): { href: string; label: string } {
   if (viewer.signedIn && viewer.hasProfile) return { href: "/passport", label: "Open your passport" };
-  return { href: viewer.signedIn ? "/onboarding" : "/auth/sign-in?next=/onboarding", label: "Build your passport" };
+  return { href: viewer.signedIn ? "/onboarding" : BUILD_PASSPORT_HREF, label: "Build your passport" };
 }
 
 /**

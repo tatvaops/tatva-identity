@@ -15,8 +15,8 @@ import {
 describe("report status", () => {
   it("labels the three outcomes a member can see", () => {
     assert.equal(reportStatusLabel("open"), "Open");
-    assert.equal(reportStatusLabel("actioned"), "Actioned");
-    assert.equal(reportStatusLabel("dismissed"), "Dismissed");
+    assert.equal(reportStatusLabel("actioned"), "Action taken");
+    assert.equal(reportStatusLabel("dismissed"), "Closed, no action");
     assert.equal(reportStatusLabel("other"), "Open");
   });
 });

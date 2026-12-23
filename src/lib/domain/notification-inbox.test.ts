@@ -16,6 +16,7 @@ import {
   parseNotificationFilter,
   planNotificationAction,
   projectSlugFromHref,
+  REQUEST_CLOSED_TITLE,
   safeInternalHref,
   type InboxContext,
   type NotificationActor,
@@ -285,6 +286,11 @@ describe("planNotificationAction", () => {
   it("names the place to act for links", () => {
     assert.deepEqual(plan("message", "New message", "/messages?c=9", rohan), { type: "link", label: "Reply" });
     assert.deepEqual(plan("enquiry", "New contact", "/messages?c=9", rohan), { type: "link", label: "Reply" });
+    assert.deepEqual(plan("enquiry", "New callback request · Aurum Habitat", "/messages?c=9", rohan), { type: "link", label: "Reply" });
+    // A closed request has nothing left to answer: the row opens the conversation to read.
+    assert.deepEqual(plan("enquiry", REQUEST_CLOSED_TITLE, "/messages?c=9", rohan), { type: "link", label: "View" });
+    assert.deepEqual(plan("enquiry", "Request closed.", "/messages?c=9", null), { type: "link", label: "View" });
+    assert.equal(plan("enquiry", REQUEST_CLOSED_TITLE, "/feed", rohan), null);
     assert.equal(plan("message", "New message", "/feed", rohan), null);
     assert.deepEqual(plan("application", "New job application", "/jobs/42/applications", rohan), { type: "link", label: "Review" });
     assert.deepEqual(plan("application", "Job application updated", "/applications", null), { type: "link", label: "View" });

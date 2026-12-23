@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminHeader, AdminStat, adminDate } from "@/features/admin/admin-chrome";
 import { AdminHealthStrip, AdminNextSteps, AdminVolumeToggle } from "@/features/admin/admin-ops";
+import { verificationKindLabel } from "@/features/admin/admin-trust";
 import { EmptyState } from "@/components/states/empty-state";
 import { Button } from "@/components/ui/button";
 import { countAdminViews, listAdminVerifications, loadAdminStats } from "@/lib/admin/data";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { requireOperatorPage } from "@/lib/admin/access";
 import { discussHandoffConfigured } from "@/lib/domain/forum-env";
+import { humanizeKey } from "@/lib/domain/humanize";
 import { TatvaOpsAd } from "@/features/marketing/tatvaops-ad";
 import { currentTatvaOpsAppOrigin } from "@/lib/tatva-ops/stack";
 
@@ -41,7 +43,7 @@ export default async function AdminOverviewPage() {
     <div>
       <AdminHeader
         title="Operations overview"
-        body="Run the platform from here. Queues, directory health and publish shortcuts — Vertex Hire, Quote and work history stay out of this console."
+        body="Queues, directory health and publishing shortcuts."
       />
       {failed.size ? (
         <p role="status" className="mb-4 rounded-md border border-warning/35 bg-warning/10 px-3.5 py-2.5 text-sm text-amber-950">
@@ -83,12 +85,12 @@ export default async function AdminOverviewPage() {
                     <DemoBadge id={row.profile_id ?? row.organisation_id} />
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {row.person ? `@${row.person.handle}` : row.organisation ? "Organisation" : "Unknown"} · {row.kind} ·{" "}
-                    {adminDate(row.created_at)}
+                    {row.person ? `@${row.person.handle}` : row.organisation ? "Organisation" : "Unknown"} ·{" "}
+                    {verificationKindLabel(row.kind)} · {adminDate(row.created_at)}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="warning">{row.status}</Badge>
+                  <Badge variant="warning">{humanizeKey(row.status)}</Badge>
                   <Button asChild size="sm" className="h-11 sm:h-8">
                     <Link
                       href={

@@ -109,6 +109,17 @@ export const ENQUIRY_MESSAGE_PREFIXES: readonly string[] = [
   "Contact: ",
 ];
 
+/**
+ * A message as the people in the thread read it. The free-text contact form (submitVendorContact)
+ * stores "Contact: " or "Vendor request: " in front of the note so Admin → Contacts can list it;
+ * the thread already says it is an enquiry, so that label is left off on screen. Enquiry threads
+ * only, where the form writes: anywhere else a message starting "Contact: " is the sender's own
+ * words. The structured asks ("Callback request: …") keep their label: it says what was asked.
+ */
+export function enquiryDisplayBody(body: string, kind: string | null | undefined): string {
+  return kind === "enquiry" ? body.replace(/^(?:Contact|Vendor request): /, "") : body;
+}
+
 export function isEnquiryAsk(value: unknown): value is EnquiryAsk {
   return typeof value === "string" && (ENQUIRY_ASKS as readonly string[]).includes(value);
 }
@@ -131,7 +142,7 @@ export function isEnquiryReplyVia(value: unknown): value is EnquiryReplyVia {
 
 /* -------------------------------------------------------------------- copy */
 
-export const NOT_A_QUOTE = "This is not a quote or a booking. Quotes and hiring run in Tatva Vertex, which is not connected here.";
+export const NOT_A_QUOTE = "A request is not a quote or a booking. Quotes and hiring happen in Tatva Vertex.";
 export const DEMO_REQUESTS_NOTE = "Demo page: requests are not delivered.";
 export const REQUESTS_BLOCKED = "Requests are not available with this person.";
 export const REQUESTS_RATE_LIMITED = "Too many requests in a short time. Try again in a few minutes.";
@@ -304,7 +315,8 @@ function reachLine(replyVia: EnquiryReplyVia, mobile: string | null | undefined)
 /**
  * The first message of a request, exactly as the other person reads it:
  * what is asked, where, when, the budget band when given, how to reach the
- * buyer (the number only for a call or WhatsApp) and the note.
+ * buyer when it is a call or WhatsApp (with the number; a reply in Messages
+ * needs no line), the note, and that it is not a quote or a booking.
  */
 export function formatEnquiryMessage(input: EnquiryMessageInput): string {
   const lines = [`${ASK_COPY[input.ask].prefix}${oneLine(input.need)}`];
@@ -312,10 +324,10 @@ export function formatEnquiryMessage(input: EnquiryMessageInput): string {
   if (city) lines.push(`Where: ${city}`);
   lines.push(`When: ${TIMING_LABELS[input.timing]}`);
   if (input.budget) lines.push(`Budget: ${BUDGET_LABELS[input.budget]}`);
-  lines.push(`Reach me by: ${reachLine(input.replyVia, input.mobile)}`);
+  if (input.replyVia !== "identiti") lines.push(`Reach me by: ${reachLine(input.replyVia, input.mobile)}`);
   const note = (input.note ?? "").trim();
   if (note) lines.push(`Note: ${note}`);
-  lines.push("Sent as a request on IDENTITI. Not a quote or a booking.");
+  lines.push("Not a quote or a booking.");
   return lines.join("\n");
 }
 

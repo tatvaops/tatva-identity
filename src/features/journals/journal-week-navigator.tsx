@@ -102,7 +102,7 @@ function JournalWeekNavigator({ entries, className }: Readonly<{ entries: Naviga
       <div className="flex items-baseline justify-between gap-2 lg:block">
         <p className="type-micro inline-flex items-center gap-1.5">
           <ListTree className="size-3.5" aria-hidden />
-          In this diary
+          In this journal
         </p>
         <p className="type-meta lg:mt-1">
           {[weeks, summary.highRisk > 0 ? `${summary.highRisk} high risk` : null].filter(Boolean).join(" · ")}

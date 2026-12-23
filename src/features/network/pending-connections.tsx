@@ -8,6 +8,7 @@ import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import { PersonCard, publicCardFacts } from "@/components/cards/entity-cards";
 import { DirectoryList, DirectoryListItem, DirectoryMeta } from "@/components/cards/directory-list";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { Button } from "@/components/ui/button";
 import { useFeature } from "@/components/providers/feature-flags-provider";
@@ -213,12 +214,16 @@ function BulkPendingConnections({ items }: { items: PendingConnection[] }) {
                       <div className="min-w-0 flex-1 pl-1">
                         <Link
                           href={personPublicHref(p.handle, p.occupationMode)}
-                          className="font-display block truncate rounded-sm text-[15px] font-semibold tracking-[-0.015em] text-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="block truncate rounded-sm text-[15px] font-semibold leading-snug tracking-[-0.015em] text-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {p.fullName}
                         </Link>
                         <p className="line-clamp-1 text-sm text-text-secondary">{p.headline ?? "Professional"}</p>
                         <DirectoryMeta items={[facts.city, facts.trade]} />
+                        {/* The same Demo label the person carries on every other row. */}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 empty:hidden">
+                          <DemoBadge id={p.id} />
+                        </div>
                       </div>
                     </div>
                     <div className={cn("grid shrink-0 grid-cols-2 gap-2 sm:flex", showBulk && "max-sm:pl-[2.75rem]")}>

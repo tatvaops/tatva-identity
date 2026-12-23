@@ -301,6 +301,7 @@ export function WhereYouWork({
                 <Link href={workplace.editHref}>Edit organisation</Link>
               </Button>
             ) : null}
+            {/* Leave sits apart at the row's right end: beside the others, or alone on the next line when they wrap on phones. */}
             <ConfirmAction
               title={`Leave ${workplace.name}?`}
               body={
@@ -318,7 +319,7 @@ export function WhereYouWork({
                 return result.ok ? null : result.error;
               }}
             >
-              <Button type="button" variant="ghost" size="touch" className="text-text-secondary">
+              <Button type="button" variant="ghost" size="touch" className="ml-auto text-text-secondary">
                 Leave
               </Button>
             </ConfirmAction>

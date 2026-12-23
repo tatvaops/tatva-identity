@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Inbox, MessageSquareText } from "lucide-react";
-import { InitialsAvatar } from "@/components/identity/visuals";
+import { InitialsAvatar, orgInitials } from "@/components/identity/visuals";
 import { EmptyState, QueryNotice } from "@/components/states/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Stat, StatGroup } from "@/components/ui/stat";
 import { EnquiryCloseButton } from "@/features/enquiries/enquiry-close-button";
-import { askTitle, enquiryFacts, enquiryProgress, enquiryReachNote, STATUS_BADGE } from "@/features/enquiries/enquiry-format";
+import { askTitle, enquiryFacts, enquiryProgress, enquiryReachNote, enquiryStatusLabel, STATUS_BADGE } from "@/features/enquiries/enquiry-format";
 import { EnquiryReachAction } from "@/features/enquiries/enquiry-thread-card";
+import { DirectoryTabs } from "@/features/identiti/directory-kit";
 import { FOCUS_RING, PillNav, SURFACE, SignInGate, UtilityHead } from "@/features/search/utility-kit";
 import {
   countReceivedByStatus,
@@ -20,9 +20,19 @@ import {
   receivedOrganisations,
   type EnquiryListLoad,
   type EnquiryListRow,
+  type EnquiryOwnerStats,
 } from "@/lib/data/enquiries";
 import { getAuthContext, isUuidSyntax } from "@/lib/data/query";
-import { durationLabel, ENQUIRIES_PATH, isEnquiryStatus, NOT_A_QUOTE, REPLY_MIN_SAMPLE, STATUS_LABELS, type EnquiryStatus } from "@/lib/domain/enquiry";
+import {
+  durationLabel,
+  ENQUIRIES_PATH,
+  isEnquiryStatus,
+  NOT_A_QUOTE,
+  REPLY_MIN_SAMPLE,
+  REPLY_WINDOW_DAYS,
+  STATUS_LABELS,
+  type EnquiryStatus,
+} from "@/lib/domain/enquiry";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { postedAgo } from "@/lib/domain/posted-ago";
 import { cn } from "@/lib/utils";
@@ -48,9 +58,12 @@ function lower(text: string) {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
+/** " · " with a no-break space before the dot, so a wrapped line ends with the dot and never starts with one. */
+const DOT = "\u00a0· ";
+
 function EnquiryRow({ row, showOrganisation }: Readonly<{ row: EnquiryListRow; showOrganisation: boolean }>) {
   const sent = postedAgo(row.createdAt);
-  const facts = [...enquiryFacts(row), enquiryReachNote(row)].filter(Boolean).join(" · ");
+  const facts = [...enquiryFacts(row), enquiryReachNote(row)].filter(Boolean).join(DOT);
   const nameLabel = row.party.href ? (
     <Link href={row.party.href} className={cn("rounded-sm hover:underline", FOCUS_RING)}>
       {row.party.name}
@@ -61,7 +74,7 @@ function EnquiryRow({ row, showOrganisation }: Readonly<{ row: EnquiryListRow; s
   return (
     <li className="flex min-w-0 items-start gap-3 px-3.5 py-3.5 sm:gap-3.5 sm:px-5 sm:py-4">
       <InitialsAvatar
-        initials={initialsFromName(row.party.name)}
+        initials={row.party.square ? orgInitials(row.party.name) : initialsFromName(row.party.name)}
         hue={hueFromId(row.party.id)}
         src={row.party.avatarPath}
         shape={row.party.square ? "square" : "round"}
@@ -71,12 +84,13 @@ function EnquiryRow({ row, showOrganisation }: Readonly<{ row: EnquiryListRow; s
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <h2 className="min-w-0 text-[15px] leading-snug font-semibold tracking-[-0.01em] break-words text-foreground">{nameLabel}</h2>
-          <Badge variant={STATUS_BADGE[row.status]}>{STATUS_LABELS[row.status]}</Badge>
+          <Badge variant={STATUS_BADGE[row.status]}>{enquiryStatusLabel(row)}</Badge>
         </div>
-        <p className="mt-0.5 flex flex-wrap gap-x-2 text-[13px] text-muted-foreground tabular-nums">
-          <span>{askTitle(row)}</span>
-          {sent ? <span>· {sent}</span> : null}
-          <span>· {enquiryProgress(row)}</span>
+        {/* Phones: what was asked and when, then where it stands, each on its own line with no dot at the break. One line from sm up. */}
+        <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground tabular-nums">
+          <span className="block sm:inline">{[askTitle(row), sent].filter(Boolean).join(DOT)}</span>
+          <span className="max-sm:hidden">{DOT}</span>
+          <span className="block sm:inline">{enquiryProgress(row)}</span>
         </p>
         <p className="mt-1.5 text-sm font-medium break-words text-foreground">{row.need}</p>
         {facts ? <p className="mt-0.5 text-[13px] leading-5 break-words text-text-secondary">{facts}</p> : null}
@@ -116,6 +130,30 @@ function Rows({ rows, label, showOrganisation }: Readonly<{ rows: EnquiryListRow
 
 const FAILED = "Couldn't load your enquiries just now. They are still in Messages. Try again in a moment.";
 
+/**
+ * The owner's median first reply, as one quiet line above the status filters: the one figure the
+ * filters' counts do not already give. A failed read says so; it is never shown as a figure.
+ */
+function ReplyTimeLine({ stats }: Readonly<{ stats: EnquiryOwnerStats | null }>) {
+  const className = "text-[13px] leading-5 text-muted-foreground";
+  if (!stats) return <p className={className}>Your reply time is not known right now.</p>;
+  if (stats.medianSeconds === null) {
+    // No figure: too few people asked, or fewer than half of them have had a reply (ownerReplyMedian).
+    return (
+      <p className={className}>
+        Your reply time shows once at least {REPLY_MIN_SAMPLE} people have asked in the last {REPLY_WINDOW_DAYS} days and you have
+        replied to at least half of them.
+      </p>
+    );
+  }
+  return (
+    <p className={className}>
+      Your median first reply: <span className="font-medium tabular-nums text-foreground">{durationLabel(stats.medianSeconds)}</span>{" "}
+      (last {REPLY_WINDOW_DAYS} days).
+    </p>
+  );
+}
+
 async function ReceivedView({ userId, status, org }: Readonly<{ userId: string; status: EnquiryStatus | null; org: string | null }>) {
   const [load, counts, stats, organisations] = await Promise.all([
     listReceivedEnquiries(userId, { status, organisationId: org }),
@@ -124,8 +162,9 @@ async function ReceivedView({ userId, status, org }: Readonly<{ userId: string; 
     receivedOrganisations(userId),
   ]);
   const total = counts ? counts.new + counts.replied + counts.closed : null;
-  // A failed read is said as such, never shown as 0.
-  const notKnown = <span className="text-sm font-medium tracking-normal text-muted-foreground">Not known right now</span>;
+  // Nothing received at all: the empty state alone, without filters that would only repeat 0.
+  // A failed count leaves total null, so the filters stay and no 0 is claimed.
+  const nothingYet = total === 0 && status === null && org === null && !load.failed && load.rows.length === 0;
   const statusItems = [
     { href: listHref("received", null, org), label: "All", count: total, active: status === null },
     ...(["new", "replied", "closed"] as const).map((value) => ({
@@ -148,31 +187,13 @@ async function ReceivedView({ userId, status, org }: Readonly<{ userId: string; 
       : [];
   return (
     <div className="space-y-4">
-      <StatGroup aria-label="Your enquiries">
-        <Stat label="New" value={counts ? counts.new.toLocaleString("en-IN") : notKnown} hint="Waiting for your first reply" />
-        <Stat label="Replied" value={counts ? counts.replied.toLocaleString("en-IN") : notKnown} />
-        <Stat label="Closed" value={counts ? counts.closed.toLocaleString("en-IN") : notKnown} />
-        <Stat
-          label="Median first reply"
-          value={
-            stats ? (
-              stats.medianSeconds === null ? (
-                <span className="text-sm font-medium tracking-normal text-muted-foreground">No figure yet</span>
-              ) : (
-                durationLabel(stats.medianSeconds)
-              )
-            ) : (
-              notKnown
-            )
-          }
-          // No figure: too few people asked, or fewer than half of them have had a reply.
-          hint={stats && stats.medianSeconds === null ? `Needs ${REPLY_MIN_SAMPLE} asks, half answered` : "Last 90 days"}
-        />
-      </StatGroup>
-      <div className="space-y-2">
-        <PillNav items={statusItems} label="Filter by status" />
-        {orgItems.length > 0 ? <PillNav items={orgItems} label="Filter by page" /> : null}
-      </div>
+      {nothingYet ? null : (
+        <div className="space-y-2">
+          <ReplyTimeLine stats={stats} />
+          <PillNav items={statusItems} label="Filter by status" />
+          {orgItems.length > 0 ? <PillNav items={orgItems} label="Filter by page" /> : null}
+        </div>
+      )}
       {load.failed ? (
         <QueryNotice configured error={FAILED} variant="inline" title="Couldn't load your enquiries" />
       ) : load.rows.length === 0 ? (
@@ -209,7 +230,7 @@ async function SentView({ userId, preloaded = null }: Readonly<{ userId: string;
       <EmptyState
         icon={Inbox}
         title="You have not sent a request"
-        body="Use Request a callback on a business or a person's page. Their replies arrive in Messages."
+        body="Tap “Request a callback” on a business or a person's page. Their replies arrive in Messages."
         action={
           <Link href="/service-brands" className={cn("inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand hover:underline sm:min-h-0", FOCUS_RING)}>
             Browse service brands
@@ -229,7 +250,7 @@ export default async function EnquiriesPage({ searchParams }: Readonly<{ searchP
   if (!session.userId) {
     return (
       <SignInGate
-        eyebrow="Requests"
+        eyebrow="Messages"
         title="Enquiries"
         body="Callback, site visit and details requests from your pages, and the ones you sent."
         next={ENQUIRIES_PATH}
@@ -264,15 +285,17 @@ export default async function EnquiriesPage({ searchParams }: Readonly<{ searchP
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl">
       <UtilityHead
-        eyebrow="Requests"
+        eyebrow="Messages"
         title="Enquiries"
         body="Requests for a callback, a site visit or details. Reply in Messages and the status updates by itself."
       >
-        <PillNav
+        {/* Underlined view tabs, so the view switch never reads as one more row of status filters. */}
+        <DirectoryTabs
           label="Enquiries"
-          items={[
-            { href: listHref("received", null, null), label: "Received", active: view === "received" },
-            { href: listHref("sent", null, null), label: "Sent", active: view === "sent" },
+          current={listHref(view, null, null)}
+          tabs={[
+            { href: listHref("received", null, null), label: "Received" },
+            { href: listHref("sent", null, null), label: "Sent" },
           ]}
         />
       </UtilityHead>

@@ -1,6 +1,7 @@
 import { AdminHeader, AdminSectionNav, AdminTable } from "@/features/admin/admin-chrome";
 import { GROWTH_GROUPS, type GrowthDashboard, type GrowthDemo, type GrowthGroup, type GrowthMetric } from "@/lib/admin/growth-data";
 import { describeWeekChange, lastCompleteWeeks, weekOverWeek, type GrowthWeek, type WeekChange } from "@/lib/admin/growth-metrics";
+import { humanizeKey } from "@/lib/domain/humanize";
 import { cn } from "@/lib/utils";
 
 const HEADER_BODY =
@@ -8,6 +9,31 @@ const HEADER_BODY =
 
 function formatCount(value: number) {
   return value.toLocaleString("en-IN");
+}
+
+/**
+ * The date each metric is charted by, in words. The stored column ("profiles.created_at") stays in the
+ * cell's title for whoever needs it; a metric this list does not know shows that column humanised.
+ */
+const SOURCE_LABELS: Readonly<Record<string, string>> = {
+  members: "Profile creation dates",
+  members_with_photo: "Profile creation dates",
+  organisations: "Organisation creation dates",
+  projects: "Project creation dates",
+  jobs: "Job posting dates",
+  gigs: "Gig posting dates",
+  job_applications: "Job application dates",
+  gig_applications: "Gig application dates",
+  verifications_approved: "Operator decision dates",
+  credentials_added: "Dates credentials were added",
+  organisation_checks: "Check recording dates",
+  journals_published: "Journal creation dates",
+  posts: "Post creation dates",
+  connections: "Dates connections were last updated",
+};
+
+function sourceLabel(metric: GrowthMetric) {
+  return SOURCE_LABELS[metric.key] ?? humanizeKey(metric.source);
 }
 
 function groupId(group: GrowthGroup) {
@@ -20,10 +46,11 @@ function demoText(demo: GrowthDemo) {
   return `Excludes ${formatCount(demo.count)} demonstration ${demo.count === 1 ? "record" : "records"}.`;
 }
 
+/** An arrow for a change with a direction. None otherwise: a dash before "No activity…" read as a stray bullet. */
 function changeGlyph(change: WeekChange) {
   if (change.kind === "up" || change.kind === "new") return "▲";
   if (change.kind === "down") return "▼";
-  return "–";
+  return null;
 }
 
 const CHART_HEIGHT = 56;
@@ -42,12 +69,14 @@ function WeeklyBars({ metric, weeks }: Readonly<{ metric: GrowthMetric; weeks: r
   }
   const max = Math.max(...series, 0);
   const sum = series.reduce((total, value) => total + value, 0);
+  // A chart of empty weeks, or of one outlined bar for the week in progress, says less than a sentence.
+  if (sum === 0) return <p className="text-xs text-muted-foreground">No activity in the last {series.length} weeks.</p>;
+  if (sum === series[series.length - 1]) {
+    return <p className="text-xs text-muted-foreground">No activity in the {series.length - 1} weeks before this one.</p>;
+  }
   const width = series.length * (BAR_WIDTH + BAR_GAP) - BAR_GAP;
   const plot = CHART_HEIGHT - 2;
-  const summary =
-    sum === 0
-      ? `${metric.label}: none in the last ${series.length} weeks.`
-      : `${metric.label} per week for the last ${series.length} weeks, oldest first: ${series.join(", ")}. The last week is still in progress.`;
+  const summary = `${metric.label} per week for the last ${series.length} weeks, oldest first: ${series.join(", ")}. The last week is still in progress.`;
   return (
     <figure className="m-0">
       <div className="flex items-end justify-between text-[11px] text-muted-foreground tabular-nums">
@@ -134,6 +163,9 @@ function MetricTile({ metric, weeks }: Readonly<{ metric: GrowthMetric; weeks: r
   const complete = metric.weekly ? lastCompleteWeeks(metric.weekly) : null;
   const change = complete ? weekOverWeek(complete.latest, complete.previous) : null;
   const thisWeek = metric.weekly ? metric.weekly[metric.weekly.length - 1] : null;
+  const glyph = change ? changeGlyph(change) : null;
+  // No activity in any full week: the line under the figures says so, so the change line would only repeat it.
+  const quiet = metric.weekly ? metric.weekly.slice(0, -1).every((value) => value === 0) : false;
   const headingId = `growth-metric-${metric.key}`;
   return (
     <article aria-labelledby={headingId} className="flex flex-col rounded-md border border-border bg-surface px-3.5 py-3">
@@ -160,21 +192,25 @@ function MetricTile({ metric, weeks }: Readonly<{ metric: GrowthMetric; weeks: r
           <dd className="font-semibold tabular-nums text-ink">{thisWeek === null ? "Unavailable" : formatCount(thisWeek)}</dd>
         </div>
       </dl>
-      <p className="mt-1.5 min-h-[1.25rem] text-xs text-text-secondary tabular-nums">
-        {change && complete ? (
-          <>
-            <span aria-hidden="true" className="mr-1 text-[10px]">
-              {changeGlyph(change)}
-            </span>
-            {describeWeekChange(change)}
-            {change.kind === "up" || change.kind === "down" || change.kind === "new"
-              ? ` (${formatCount(complete.previous)} → ${formatCount(complete.latest)})`
-              : ""}
-          </>
-        ) : (
-          "Week-over-week change unavailable."
-        )}
-      </p>
+      {quiet ? null : (
+        <p className="mt-1.5 min-h-[1.25rem] text-xs text-text-secondary tabular-nums">
+          {change && complete ? (
+            <>
+              {glyph ? (
+                <span aria-hidden="true" className="mr-1 text-[10px]">
+                  {glyph}
+                </span>
+              ) : null}
+              {describeWeekChange(change)}
+              {change.kind === "up" || change.kind === "down" || change.kind === "new"
+                ? ` (${formatCount(complete.previous)} → ${formatCount(complete.latest)})`
+                : ""}
+            </>
+          ) : (
+            "Week-over-week change unavailable."
+          )}
+        </p>
+      )}
 
       <div className="mt-3">
         <WeeklyBars metric={metric} weeks={weeks} />
@@ -226,14 +262,21 @@ export function GrowthView({ dashboard }: Readonly<{ dashboard: GrowthDashboard 
         items={[...groups.map((entry) => ({ href: `#${groupId(entry.group)}`, label: entry.group })), { href: "#growth-since-launch", label: "Since launch" }]}
       />
 
-      <p className="mb-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-        Weeks run Monday to Sunday in India time (IST). The current week, from {weeks[weeks.length - 1]?.label}, is still in
-        progress and is drawn as an outlined bar; week-over-week change compares the two most recent full weeks. Demonstration
-        records are removed from every figure unless a tile says otherwise: a record counts as demonstration when it, or the
-        profile or organisation it belongs to, is on the demonstration list. Counts include records operators created from
-        this console on someone&apos;s behalf, and rows that operators have hidden from the public network. Read {generated}{" "}
-        IST.
-      </p>
+      <div className="mb-4 max-w-3xl text-xs text-muted-foreground">
+        <p>Figures as of {generated} IST.</p>
+        <details className="mt-0.5">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-sm text-text-secondary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ops-accent)] sm:min-h-6">
+            How these are counted
+          </summary>
+          <p className="mt-1 leading-relaxed">
+            Weeks run Monday to Sunday in India time (IST). The current week, from {weeks[weeks.length - 1]?.label}, is still in
+            progress and is drawn as an outlined bar; week-over-week change compares the two most recent full weeks.
+            Demonstration records are removed from every figure unless a tile says otherwise: a record counts as demonstration
+            when it, or the profile or organisation it belongs to, is on the demonstration list. Counts include records operators
+            created from this console on someone&apos;s behalf, and rows that operators have hidden from the public network.
+          </p>
+        </details>
+      </div>
 
       {dashboard.manifestIssue ? (
         <p className="mb-4 border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
@@ -259,7 +302,8 @@ export function GrowthView({ dashboard }: Readonly<{ dashboard: GrowthDashboard 
           <h2 id={`${groupId(entry.group)}-heading`} className="type-section mb-3 text-base">
             {entry.group}
           </h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {/* Two-tile groups fill the row as two columns; a third column would stay empty beside them. */}
+          <div className={cn("grid gap-3 sm:grid-cols-2", entry.items.length >= 3 && "xl:grid-cols-3")}>
             {entry.items.map((metric) => (
               <MetricTile key={metric.key} metric={metric} weeks={weeks} />
             ))}
@@ -299,7 +343,9 @@ export function GrowthView({ dashboard }: Readonly<{ dashboard: GrowthDashboard 
                     : `${formatCount(metric.demo.count)} excluded`
                   : "May be included"}
               </td>
-              <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{metric.source}</td>
+              <td className="px-3 py-2 text-xs text-muted-foreground" title={metric.source}>
+                {sourceLabel(metric)}
+              </td>
             </tr>
           ))}
         </AdminTable>

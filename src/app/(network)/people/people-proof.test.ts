@@ -203,14 +203,32 @@ describe("experienceLabel", () => {
 });
 
 describe("directoryCountLine", () => {
-  it("prints the live count only", () => {
+  it("prints the live count, and no Demo share unless the listed count is the directory's total", () => {
     assert.equal(directoryCountLine({ live: 12, listed: 20, filtered: false }), "12 published passports.");
     assert.equal(directoryCountLine({ live: 1, listed: 9, filtered: false }), "1 published passport.");
     assert.equal(directoryCountLine({ live: 123456, filtered: false }), "1,23,456 published passports.");
   });
 
+  it("names the Demo passports listed beside the live ones, so it agrees with the result count", () => {
+    assert.equal(
+      directoryCountLine({ live: 2, listed: 9, listedIsTotal: true, filtered: false }),
+      "2 published passports, plus 7 Demo passports.",
+    );
+    assert.equal(
+      directoryCountLine({ live: 1, listed: 2, listedIsTotal: true, filtered: false }),
+      "1 published passport, plus 1 Demo passport.",
+    );
+    // Every listed passport is live, or the total lags the live count: the live count alone.
+    assert.equal(directoryCountLine({ live: 9, listed: 9, listedIsTotal: true, filtered: false }), "9 published passports.");
+    assert.equal(directoryCountLine({ live: 9, listed: 7, listedIsTotal: true, filtered: false }), "9 published passports.");
+  });
+
   it("says sample passports, with no number, when only demonstration ones are listed", () => {
     assert.equal(directoryCountLine({ live: 0, listed: 8, filtered: false }), "Sample passports while the network opens.");
+    assert.equal(
+      directoryCountLine({ live: 0, listed: 8, listedIsTotal: true, filtered: false }),
+      "Sample passports while the network opens.",
+    );
   });
 
   it("says nothing when the count is unknown, nothing is listed or the list is filtered", () => {
@@ -219,6 +237,7 @@ describe("directoryCountLine", () => {
     assert.equal(directoryCountLine({ live: 0, listed: 0, filtered: false }), null);
     assert.equal(directoryCountLine({ live: 0, filtered: false }), null);
     assert.equal(directoryCountLine({ live: 12, listed: 20, filtered: true }), null);
+    assert.equal(directoryCountLine({ live: 12, listed: 20, listedIsTotal: true, filtered: true }), null);
   });
 });
 

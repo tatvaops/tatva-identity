@@ -7,7 +7,7 @@
  * Member pages (inbox, notifications, settings...) have no marketing footer.
  */
 import Link from "next/link";
-import { IdentitiLockup } from "@/components/brand/identiti-mark";
+import { IDENTITI_TAGLINE, IdentitiLockup } from "@/components/brand/identiti-mark";
 import { useFeature } from "@/components/providers/feature-flags-provider";
 import { SINGLE_BOARD_FEATURE, exploreGroups } from "@/components/layout/shell-nav";
 import { useTatvaAppLinks } from "@/components/layout/tatva-ecosystem-launcher";
@@ -85,9 +85,7 @@ export function ShellFooter() {
         <div className="grid gap-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-12">
           <div>
             <IdentitiLockup size="footer" />
-            <p className="mt-3 max-w-xs text-[13px] leading-5 text-muted-foreground">
-              Professional identity and labelled proof for the built world.
-            </p>
+            <p className="mt-3 max-w-xs text-pretty text-[13px] leading-5 text-muted-foreground">{IDENTITI_TAGLINE}</p>
           </div>
           <FooterDirectoryNav />
         </div>

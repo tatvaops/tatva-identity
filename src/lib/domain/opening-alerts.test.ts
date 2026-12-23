@@ -147,6 +147,10 @@ describe("opening alerts: what a member types", () => {
     assert.equal(alertInviteLine(null, "gig"), "Get alerts for new gigs that match your work");
     assert.equal(alertStartLabel({ kind: "gig", keyword: "Carpenter", place: "Pune" }), "Alert me about Carpenter gigs in Pune");
     assert.equal(alertStartLabel({ kind: "any", keyword: "Electrician", place: null }), "Alert me about Electrician jobs and gigs");
+    assert.equal(alertStartLabel({ kind: "any", keyword: "Site engineer", place: "Pune" }, { trade: true }), "Alert me about site engineer jobs and gigs in Pune");
+    assert.equal(alertStartLabel({ kind: "gig", keyword: "MEP engineer", place: null }, { trade: true }), "Alert me about MEP engineer gigs");
+    assert.equal(alertStartLabel({ kind: "any", keyword: "AutoCAD draughtsman", place: null }, { trade: true }), "Alert me about AutoCAD draughtsman jobs and gigs");
+    assert.equal(alertStartLabel({ kind: "any", keyword: "Revit", place: "Pune" }), "Alert me about Revit jobs and gigs in Pune");
   });
 
   it("treats the same search typed differently as the same alert", () => {

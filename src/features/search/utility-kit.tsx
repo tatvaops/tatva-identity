@@ -28,7 +28,8 @@ export function UtilityHead({
   children,
   className,
 }: Readonly<{
-  eyebrow: string;
+  /** Eyebrow above the title. Leave out on a member's own pages (reports, applications). */
+  eyebrow?: string;
   title: ReactNode;
   body?: ReactNode;
   action?: ReactNode;

@@ -35,7 +35,7 @@ import { ProjectShareActions } from "@/features/projects/project-share-actions";
 import { ProjectShowMore } from "@/features/projects/project-show-more";
 import { ProjectWalkthrough } from "@/features/projects/project-walkthrough";
 import type { ProjectProductUse } from "@/lib/data/identiti";
-import { isDemoRecordId } from "@/lib/domain/demo";
+import { isDemoRecordId, withoutDemoNote } from "@/lib/domain/demo";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { PostCardContexts } from "@/lib/domain/post-card-context";
@@ -45,6 +45,7 @@ import { isFeatureEnabled } from "@/lib/features/flags";
 import { PROJECT_FLAGS } from "@/lib/features/registry/projects";
 import { publicMediaUrl } from "@/lib/media/public-url";
 import { isUploadedVideoRef, youtubeEmbedUrl } from "@/lib/media/youtube";
+import { OPERATOR_NAME } from "@/lib/trust/content";
 import type {
   NetworkProject,
   Organisation,
@@ -76,6 +77,8 @@ const CREDIT_GRID = "grid gap-2 sm:grid-cols-2";
 const PEOPLE_PREVIEW = 6;
 const MILESTONE_PREVIEW = 5;
 const UPDATE_PREVIEW = 3;
+/** The label of a note the Tatva team typed in, as brand pages word it. */
+const RECORDED_BY_TEAM = `Recorded by ${OPERATOR_NAME}, not independently verified`;
 
 function SectionHeading({ id, children, description }: Readonly<{ id: string; children: ReactNode; description?: string }>) {
   return (
@@ -170,6 +173,10 @@ function MaterialCredit({ row }: Readonly<{ row: ProjectProductUse }>) {
   const href = materialHref(row);
   const name = row.product?.name ?? "Product";
   const detail = [row.brand?.name, row.application, row.location].filter(Boolean).join(" · ");
+  // A demonstration brand's product carries the Demo chip, so its seeded note drops its opening
+  // "Demonstration use." sentence. A note that leaves nothing is left out.
+  const demo = isDemoRecordId(row.brand?.id);
+  const note = withoutDemoNote(row.brand?.id, row.endorsement);
   return (
     <div className={href ? CREDIT_ROW_LINKED : CREDIT_ROW}>
       <OrgMonogram name={row.brand?.name ?? name} src={row.brand?.logoPath} size={40} />
@@ -182,13 +189,16 @@ function MaterialCredit({ row }: Readonly<{ row: ProjectProductUse }>) {
           <p className={CREDIT_NAME}>{name}</p>
         )}
         {detail ? <p className={CREDIT_DETAIL}>{detail}</p> : null}
-        {row.endorsement ? <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-text-secondary">{row.endorsement}</p> : null}
-        {row.verified ? (
+        {note ? <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-text-secondary">{note}</p> : null}
+        {row.verified || demo ? (
           <div className={CREDIT_CHIPS}>
-            <Badge variant="verify">
-              <BadgeCheck aria-hidden />
-              Verified use
-            </Badge>
+            {row.verified ? (
+              <Badge variant="verify">
+                <BadgeCheck aria-hidden />
+                Verified use
+              </Badge>
+            ) : null}
+            <DemoBadge id={row.brand?.id} />
           </div>
         ) : null}
       </div>
@@ -197,14 +207,15 @@ function MaterialCredit({ row }: Readonly<{ row: ProjectProductUse }>) {
   );
 }
 
-/** A proof note: the verification state, the QC notes or the client's own words. */
+/** A proof note: the verification state, the QC notes or the client note. `source` says who stands behind it. */
 function EvidenceNote({
   label,
   icon,
   tone = "neutral",
   quote = false,
+  source,
   children,
-}: Readonly<{ label: string; icon: ReactNode; tone?: "neutral" | "verified"; quote?: boolean; children: ReactNode }>) {
+}: Readonly<{ label: string; icon: ReactNode; tone?: "neutral" | "verified"; quote?: boolean; source?: string; children: ReactNode }>) {
   const verified = tone === "verified";
   return (
     <div
@@ -229,6 +240,7 @@ function EvidenceNote({
       ) : (
         <p className="mt-2 max-w-[68ch] whitespace-pre-line break-words text-[15px] leading-7 text-text-secondary">{children}</p>
       )}
+      {source ? <p className="type-meta mt-2.5">{source}</p> : null}
     </div>
   );
 }
@@ -440,7 +452,10 @@ function MaterialsSection({ products, failed }: Readonly<{ products: ProjectProd
   );
 }
 
-function EvidenceSection({ project }: Readonly<{ project: NetworkProject }>) {
+function EvidenceSection({
+  project,
+  testimonialOperatorEntered,
+}: Readonly<{ project: NetworkProject; testimonialOperatorEntered?: boolean | null }>) {
   const notes = [project.verified, Boolean(project.qcNotes), Boolean(project.testimonial)].filter(Boolean).length;
   return (
     <section id="evidence" aria-labelledby="project-evidence-heading" className={SECTION}>
@@ -457,7 +472,13 @@ function EvidenceSection({ project }: Readonly<{ project: NetworkProject }>) {
           </EvidenceNote>
         ) : null}
         {project.testimonial ? (
-          <EvidenceNote label="Client note" icon={<MessageSquareQuote aria-hidden />} quote>
+          // Set as the client's quote only when it is known not to be typed in by the Tatva team.
+          <EvidenceNote
+            label="Client note"
+            icon={<MessageSquareQuote aria-hidden />}
+            quote={testimonialOperatorEntered === false}
+            source={testimonialOperatorEntered ? RECORDED_BY_TEAM : undefined}
+          >
             {project.testimonial}
           </EvidenceNote>
         ) : null}
@@ -592,6 +613,7 @@ export async function ProjectProfileScroll({
   milestones = [],
   organisationLinks = null,
   contributorFacts = null,
+  testimonialOperatorEntered = null,
   saved = false,
   signedIn = false,
   unavailable = {},
@@ -609,6 +631,11 @@ export async function ProjectProfileScroll({
   organisationLinks?: OrganisationLinkFact[] | null;
   /** Roles of the opted-in people. Null when not read: roles are then left out. */
   contributorFacts?: ContributorFact[] | null;
+  /**
+   * network_projects.testimonial_operator_entered. True: the Tatva team typed the client note in, so it
+   * is labelled as their record. False: set as the client's quote. Null when not read: a plain note.
+   */
+  testimonialOperatorEntered?: boolean | null;
   saved?: boolean;
   signedIn?: boolean;
   /** Sections whose read failed. A failed read returns no rows: say so, never "none yet". */
@@ -623,6 +650,16 @@ export async function ProjectProfileScroll({
   // Same tests the players use, so the video section never shows above nothing.
   // Demonstration records carry no video: a seeded link is a placeholder, not footage of the project.
   const isDemo = isDemoRecordId(project.id);
+  // The Demo chip in the header labels a demonstration project, so its seeded texts drop their closing
+  // "Demonstration project." style sentence. A note that leaves nothing is left out with its card.
+  const shown: NetworkProject = isDemo
+    ? {
+        ...project,
+        summary: withoutDemoNote(project.id, project.summary),
+        qcNotes: withoutDemoNote(project.id, project.qcNotes),
+        testimonial: withoutDemoNote(project.id, project.testimonial),
+      }
+    : project;
   const youtubeVideo = !isDemo && Boolean(youtubeEmbedUrl(project.youtubeUrl));
   const uploadedVideo =
     !isDemo && !youtubeVideo && Boolean(isUploadedVideoRef(project.youtubeUrl) && publicMediaUrl(project.youtubeUrl));
@@ -650,7 +687,7 @@ export async function ProjectProfileScroll({
   // A static grid stands in for the viewer while the lightbox is switched off.
   const photoSection = !lightbox && galleryItems.length > 1;
   const teamContent = credits.partners.length > 0 || people.length > 0;
-  const evidenceSection = project.verified || Boolean(project.qcNotes) || Boolean(project.testimonial);
+  const evidenceSection = shown.verified || Boolean(shown.qcNotes) || Boolean(shown.testimonial);
   const timelineContent = milestoneRows.length > 0 || updateRows.length > 0;
 
   const sections = projectSectionLinks({
@@ -677,7 +714,7 @@ export async function ProjectProfileScroll({
     <div className="content-wrap pb-10 sm:pb-12">
       <article aria-labelledby="project-title" className="space-y-6 sm:space-y-8">
         <ProjectHeader
-          project={project}
+          project={shown}
           galleryItems={galleryItems}
           lead={credits.lead}
           facts={facts}
@@ -708,7 +745,7 @@ export async function ProjectProfileScroll({
 
         {productRows.length > 0 || failed.products ? <MaterialsSection products={productRows} failed={failed.products} /> : null}
 
-        {evidenceSection ? <EvidenceSection project={project} /> : null}
+        {evidenceSection ? <EvidenceSection project={shown} testimonialOperatorEntered={testimonialOperatorEntered} /> : null}
 
         {hasVideo ? <WalkthroughSection project={project} youtube={youtubeVideo} /> : null}
 

@@ -107,7 +107,7 @@ export function PostMenu({
       }
       setDialog(null);
       setReason("");
-      toast.success("Report sent to IDENTITI operators");
+      toast.success("Report sent to the Tatva team");
       window.requestAnimationFrame(() => triggerRef.current?.focus());
     });
   };
@@ -166,7 +166,7 @@ export function PostMenu({
             if (!next) close();
           }}
           title="Report this post?"
-          body="Reports go to IDENTITI operators. Do not include private documents or unverified accusations."
+          body="Reports go to the Tatva team. Do not include private documents or unverified accusations."
           confirmLabel="Send report"
           pending={pending}
           pendingLabel="Sending…"

@@ -1,4 +1,4 @@
-import type { OrganisationType, VerificationState } from "@/lib/types/identity";
+import type { OrganisationType } from "@/lib/types/identity";
 
 export type BusinessCredentialCategory = {
   id: string;
@@ -94,6 +94,27 @@ export function organisationTypeLabel(type: OrganisationType | string): string {
   return ORGANISATION_TYPE_LABEL[type] ?? type.replaceAll("_", " ");
 }
 
-export function credentialStateLabel(state: VerificationState | "not_submitted"): string {
-  return state.replaceAll("_", " ");
+/**
+ * The words for an organisation credential's state, the same on the public pages and on the
+ * owner's edit page. Only a check by the Tatva team makes one "Verified": a credential listed
+ * but not checked (the add form stores not_submitted) reads "Not verified", as that form
+ * promises. A demonstration record's credentials arrive as self_declared (credentialState in
+ * demo.ts) and read "Self declared", the word person credential badges use. Sentence case, so
+ * show it as written, never with CSS capitalize.
+ */
+export function credentialStateLabel(state: string | null | undefined): string {
+  switch (state) {
+    case "verified":
+      return "Verified";
+    case "expired":
+      return "Expired";
+    case "revoked":
+      return "Revoked";
+    case "pending":
+      return "Awaiting check";
+    case "self_declared":
+      return "Self declared";
+    default:
+      return "Not verified";
+  }
 }

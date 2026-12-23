@@ -11,11 +11,31 @@ import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { PRO_HERO_SENTINEL_ID } from "@/lib/domain/pro-ui-hero";
 import { cn } from "@/lib/utils";
 
+/** A phone contact bar's height above the tab bar (a 62px card and the 8px under it), plus a little air. */
+const CONTACT_BAR_ROOM = "4.75rem";
+
+/**
+ * Keeps room for a page's phone contact bar at the very end of the page while the bar is
+ * mounted: the shell adds --contact-bar to the room it keeps for its tab bar, so at the end
+ * the bar never covers the footer. Pages keep no bottom padding of their own for the bar:
+ * with the TatvaOps ad and the footer after the page, that padding was an empty band mid-page.
+ */
+export function useContactBarRoom(active = true) {
+  useEffect(() => {
+    if (!active) return;
+    const root = document.documentElement;
+    root.style.setProperty("--contact-bar", CONTACT_BAR_ROOM);
+    return () => {
+      root.style.removeProperty("--contact-bar");
+    };
+  }, [active]);
+}
+
 /**
  * posting-pro-hire-bar: on phones, once the hero's actions scroll out of view,
  * a slim bar keeps the person's name, availability and Message one tap away.
  * Sits above the app's bottom navigation; hidden from md up, where the hero
- * and sidebar stay in reach.
+ * and sidebar stay in reach. Its room is kept at the end of the page (useContactBarRoom).
  */
 export function ProHireBar({
   profileId,
@@ -50,6 +70,7 @@ export function ProHireBar({
     observer.observe(target);
     return () => observer.disconnect();
   }, [enabled]);
+  useContactBarRoom(enabled);
 
   if (!enabled) return null;
 

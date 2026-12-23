@@ -200,7 +200,7 @@ const META: Record<MediaEntityKey, EntityMeta> = {
   },
   organisations: {
     key: "organisations",
-    label: "Organisations / brands",
+    label: "Organisations",
     scope: "Organisations that are not hidden by an operator",
     primaryLabel: "Logo",
     secondaryLabel: "Cover",

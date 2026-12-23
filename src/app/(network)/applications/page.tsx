@@ -105,10 +105,10 @@ function TrackerPage({ load, complete, empty, gigWorker }: PageState & Readonly<
         : "Nothing in progress right now.";
   }
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl">
+    <div className="w-full min-w-0 max-w-3xl">
       <header className="mb-4 flex min-w-0 flex-col gap-3 sm:mb-5 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
         <div className="min-w-0">
-          <h1 className="break-words font-display text-[1.5rem] font-medium leading-[1.12] tracking-[-0.025em] text-foreground sm:text-[2rem]">
+          <h1 className="type-display break-words text-[1.625rem] text-foreground sm:text-[2rem]">
             Your applications
           </h1>
           {summary ? <p className="mt-1 text-sm leading-6 tabular-nums text-text-secondary">{summary}</p> : null}
@@ -140,9 +140,8 @@ function InboxPage({ load, complete, empty }: PageState) {
   const jobCount = rows.filter((row) => row.kind === "job").length;
   const gigCount = rows.length - jobCount;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl">
+    <div className="w-full min-w-0 max-w-3xl">
       <UtilityHead
-        eyebrow="Applications"
         title="Your applications"
         body={
           complete && rows.length > 0 ? (

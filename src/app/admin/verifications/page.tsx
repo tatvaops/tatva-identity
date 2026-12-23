@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { listAdminChoices, listAdminVerifications, loadAdminStats } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { humanizeKey } from "@/lib/domain/humanize";
 
 export const metadata: Metadata = { title: "Verifications" };
 
@@ -36,13 +37,14 @@ export default async function AdminVerificationsPage({
     loadAdminStats(),
   ]);
   const openCreate = parseAdminCreateIntent(params.create);
+  const reviewing = current === "pending";
   const statusParam = current === "pending" ? undefined : current;
   const keep = { q: query || undefined, status: statusParam };
   return (
     <div>
       <AdminHeader
         title="Verifications"
-        body="Approve identity, employment or trade requests with an evidence note: approval sets only that verified mark and tells the member. Other request kinds have no passport flag, so act on the specific record and decline them with a note. This does not mint a Vertex credential."
+        body="Review identity, employment and trade requests, oldest first. Approval needs an evidence note."
       />
       <AdminCreateVerificationForm people={choices.people} defaultOpen={openCreate || rows.length === 0} />
       <AdminSearch
@@ -95,7 +97,8 @@ export default async function AdminVerificationsPage({
       ) : (
         <AdminTable
           caption={`${current} verification requests`}
-          headers={["Person", "Kind", "Requested", "Note", current === "pending" ? "Review" : "Status"]}
+          headers={["Person", "Kind", "Requested", "Note", reviewing ? "Review" : "Status"]}
+          stackOnPhones={reviewing}
         >
           {rows.map((row) => (
             <tr key={row.id} id={`request-${row.id}`}>
@@ -112,22 +115,34 @@ export default async function AdminVerificationsPage({
                   ) : (
                     "—"
                   )}
-                  <DemoBadge id={row.profile_id} />
+                  <DemoBadge id={row.profile_id ?? row.organisation_id} />
                 </div>
                 {row.person ? <p className="text-xs text-muted-foreground">@{row.person.handle}</p> : null}
+                {reviewing ? (
+                  // On phones the queue is a list of cards (stackOnPhones): the Kind, Requested and Note columns are
+                  // hidden there, so the card repeats them under the name, above the full-width review form.
+                  <div className="md:hidden">
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {verificationKindLabel(row.kind)} · {adminDate(row.created_at)}
+                    </p>
+                    {row.reviewer_note ? (
+                      <p className="mt-1 text-sm break-words text-muted-foreground">Note: {row.reviewer_note}</p>
+                    ) : null}
+                  </div>
+                ) : null}
               </td>
               <td className="px-3 py-3">{verificationKindLabel(row.kind)}</td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="max-w-xs px-3 py-3 text-muted-foreground">{row.reviewer_note ?? "—"}</td>
               <td className="px-3 py-3">
-                {current === "pending" ? (
+                {reviewing ? (
                   <AdminReviewForm
                     requestId={row.id}
                     approvable={verificationApproval(row).approvable}
                     approvalNote={verificationApproval(row).reason}
                   />
                 ) : (
-                  <Badge>{row.status}</Badge>
+                  <Badge>{humanizeKey(row.status)}</Badge>
                 )}
               </td>
             </tr>

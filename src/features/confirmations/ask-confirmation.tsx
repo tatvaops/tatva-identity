@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { controlClass, EditWindow, Field } from "@/features/profile/edit-field";
 import { createConfirmationLink } from "@/lib/actions/work-confirmations";
 import {
+  CHECKS_RECORDED_BY,
   CONFIRMATION_LIMITS,
   CONFIRMATION_LINK_DAYS,
   confirmationShareText,
@@ -206,7 +207,7 @@ function AskStep({
       </Field>
       <ul className="list-disc space-y-1.5 pl-4 text-xs leading-5 text-muted-foreground">
         <li>Ask a supervisor, client or contractor who saw the work first-hand.</li>
-        <li>Their name shows as &ldquo;Confirmed by&rdquo;, apart from checks by TatvaOps operations. It does not change any label.</li>
+        <li>Their name shows as &ldquo;Confirmed by&rdquo;, apart from checks by {CHECKS_RECORDED_BY}. It does not change any label.</li>
         <li>Editing this {word} later ends the link and any confirmation of it.</li>
         <li>Up to {CONFIRMATION_LIMITS.openLinksPerItem} open links at a time for each {word}.</li>
       </ul>

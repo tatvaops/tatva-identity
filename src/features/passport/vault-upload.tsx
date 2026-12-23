@@ -113,9 +113,8 @@ export function VaultUpload() {
         </span>
         <div className="min-w-0">
           <h2 className="type-section">Upload a private document</h2>
-          <p className="mt-1 text-sm leading-6 text-text-secondary">
-            Only you can open these files. They support verification and never appear on your public passport.
-          </p>
+          {/* The page intro already says these files are for verification and never on the public passport. */}
+          <p className="mt-1 text-sm leading-6 text-text-secondary">Only you can open these files.</p>
         </div>
       </div>
       <form

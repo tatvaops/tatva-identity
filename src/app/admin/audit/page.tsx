@@ -4,20 +4,42 @@ import type { ReactNode } from "react";
 import { AdminHeader, AdminPager, AdminSearch, AdminTable, adminDate } from "@/features/admin/admin-chrome";
 import { ADMIN_AUDIT_PAGE_SIZE, parseAdminPage, parseAdminQuery } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { auditEntityHref } from "@/lib/admin/audit-links";
-import { listAdminAudit } from "@/lib/admin/data";
+import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_KIND_LABELS, listAdminAudit } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { labelFor } from "@/lib/domain/humanize";
 
 export const metadata: Metadata = { title: "Audit" };
 
-function auditEntityLabel(kind: string | null | undefined, id: string | null | undefined): ReactNode {
-  const short = id ? `${kind ?? "entity"} · ${id.slice(0, 8)}` : (kind ?? "—");
+// The labels live beside listAdminAudit, whose search matches them, so what this page shows can be searched for.
+function auditActionLabel(action: string) {
+  return labelFor(AUDIT_ACTION_LABELS, action, "—");
+}
+
+function auditEntityLabel(row: {
+  entity_kind: string | null;
+  entity_id: string | null;
+  entity_name: string | null;
+}): ReactNode {
+  const { entity_kind: kind, entity_id: id, entity_name: name } = row;
+  if (!kind && !id) return "—";
+  const kindLabel = labelFor(AUDIT_ENTITY_KIND_LABELS, kind, "Record");
+  // The record's name while it has one; otherwise the start of its id, so rows can still be told apart.
+  const detail = name ?? id?.slice(0, 8);
+  const text = detail ? `${kindLabel} · ${detail}` : kindLabel;
   const href = auditEntityHref(kind, id);
-  if (!href) return short;
   return (
-    <Link href={href} className="text-primary hover:underline">
-      {short}
-    </Link>
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      {href ? (
+        <Link href={href} className="text-primary hover:underline">
+          {text}
+        </Link>
+      ) : (
+        text
+      )}
+      <DemoBadge id={id} />
+    </span>
   );
 }
 
@@ -35,7 +57,7 @@ export default async function AdminAuditPage({
     <div>
       <AdminHeader
         title="Audit"
-        body="What operators changed, including new people, organisations, projects and listings. Actor, action and entity only — no Aadhaar, payroll or Vertex tables."
+        body="Who changed what, and on which record, newest first."
       />
       <AdminSearch action="/admin/audit" defaultValue={query} placeholder="Action or entity, e.g. hide profile" label="Search the audit log" />
       {rows.length === 0 ? (
@@ -55,10 +77,11 @@ export default async function AdminAuditPage({
           }
         />
       ) : (
-        <AdminTable caption="Operator audit log" headers={["When", "Operator", "Action", "Entity"]}>
+        <AdminTable caption="Operator audit log" headers={["When", "Action", "Operator", "Entity"]} stickyActions={false}>
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
+              <td className="px-3 py-3 font-medium">{auditActionLabel(row.action)}</td>
               <td className="px-3 py-3">
                 {row.actor ? (
                   <Link href={`/admin/people/${row.actor_id}`} className="hover:text-primary">
@@ -68,10 +91,7 @@ export default async function AdminAuditPage({
                   "—"
                 )}
               </td>
-              <td className="px-3 py-3 font-medium">{row.action.replaceAll("_", " ")}</td>
-              <td className="px-3 py-3 text-xs text-muted-foreground">
-                {auditEntityLabel(row.entity_kind, row.entity_id)}
-              </td>
+              <td className="px-3 py-3 text-xs text-muted-foreground">{auditEntityLabel(row)}</td>
             </tr>
           ))}
         </AdminTable>

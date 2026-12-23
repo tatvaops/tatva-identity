@@ -19,8 +19,40 @@ import { CopyJobLinkButton } from "@/features/admin/copy-job-link-button";
 import { adminCloseGig, adminCloseJob, adminSetGigTakedown, adminSetJobTakedown } from "@/lib/admin/actions";
 import { listAdminChoices, listAdminGigs, listAdminJobs } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { employmentTypeLabel } from "@/lib/domain/opening-filters";
 
 export const metadata: Metadata = { title: "Jobs & gigs" };
+
+/** A listing's state, as the State column and the phone card show it. */
+function ListingState({ takenDown, closed }: Readonly<{ takenDown: boolean; closed: boolean }>) {
+  if (takenDown) return <Badge variant="danger">Taken down</Badge>;
+  if (closed) return <Badge variant="warning">Closed</Badge>;
+  return <Badge variant="success">Open</Badge>;
+}
+
+/**
+ * On phones each listing is a card (stackOnPhones): the middle columns are hidden there, so the card repeats who
+ * posted it, where, and its state under the title, above the full-width actions.
+ */
+function PhoneListingFacts({
+  facts,
+  takenDown,
+  closed,
+}: Readonly<{ facts: ReadonlyArray<string | null | undefined>; takenDown: boolean; closed: boolean }>) {
+  const text = facts.filter(Boolean).join(" · ");
+  return (
+    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground md:hidden">
+      {text ? <span>{text}</span> : null}
+      <ListingState takenDown={takenDown} closed={closed} />
+    </p>
+  );
+}
+
+/**
+ * The action buttons sit side by side from md, never stacked. In a phone card they wrap to fit and line up with the
+ * text above them (the Actions column is right-aligned from md).
+ */
+const LISTING_ACTIONS = "flex flex-wrap items-center gap-1 max-md:justify-start! md:flex-nowrap";
 
 export default async function AdminOpportunitiesPage({
   searchParams,
@@ -53,7 +85,7 @@ export default async function AdminOpportunitiesPage({
     <div>
       <AdminHeader
         title="Jobs & gigs"
-        body="Publish a live listing, copy a public Careers apply link for HR, close a listing to new applications, or take one down so it leaves every public page and its organisation cannot reopen it. This does not hire, quote, or staff a site."
+        body="Publish jobs and gigs, copy apply links, and close or take down a listing."
       />
       <AdminCreateJobForm organisations={choices.organisations} defaultOpen={openJob} />
       <AdminCreateGigForm organisations={choices.organisations} projects={choices.projects} defaultOpen={openGig} />
@@ -115,7 +147,12 @@ export default async function AdminOpportunitiesPage({
           }
         />
       ) : (
-        <AdminTable caption="Jobs" headers={["Job", "Organisation", "City", "Type", "State", "Created", "Actions"]}>
+        // On phones both tables are lists of cards, so every listing's actions are in view without swiping sideways.
+        <AdminTable
+          caption="Jobs"
+          headers={["Job", "Organisation", "City", "Type", "State", "Created", "Actions"]}
+          stackOnPhones
+        >
           {jobs.rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
@@ -125,6 +162,11 @@ export default async function AdminOpportunitiesPage({
                   </Link>
                   <DemoBadge id={row.id} />
                 </div>
+                <PhoneListingFacts
+                  facts={[row.organisation?.name, row.city]}
+                  takenDown={row.admin_hidden}
+                  closed={Boolean(row.closed_at)}
+                />
               </td>
               <td className="px-3 py-3 text-muted-foreground">
                 {row.organisation ? (
@@ -136,22 +178,16 @@ export default async function AdminOpportunitiesPage({
                 )}
               </td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
-              <td className="px-3 py-3">{row.employment_type}</td>
+              <td className="px-3 py-3">{employmentTypeLabel(row.employment_type)}</td>
               <td className="px-3 py-3">
-                {row.admin_hidden ? (
-                  <Badge variant="danger">Taken down</Badge>
-                ) : row.closed_at ? (
-                  <Badge variant="warning">Closed</Badge>
-                ) : (
-                  <Badge variant="success">Open</Badge>
-                )}
+                <ListingState takenDown={row.admin_hidden} closed={Boolean(row.closed_at)} />
               </td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap items-start gap-1">
+                <div className={LISTING_ACTIONS}>
+                  {/* An operator can restore a taken-down listing, so Take down is an outline button, not a red one. */}
                   <AdminActionButton
                     label={row.admin_hidden ? "Restore" : "Take down"}
-                    variant={row.admin_hidden ? "outline" : "destructive"}
                     action={adminSetJobTakedown.bind(null, row.id, !row.admin_hidden)}
                     confirm={row.admin_hidden ? `Restore "${row.title}"?` : `Take down "${row.title}"?`}
                     confirmBody={
@@ -164,7 +200,6 @@ export default async function AdminOpportunitiesPage({
                   />
                   <AdminActionButton
                     label={row.closed_at ? "Reopen" : "Close"}
-                    variant={row.closed_at ? "outline" : "destructive"}
                     disabled={row.admin_hidden}
                     action={adminCloseJob.bind(null, row.id, !row.closed_at)}
                     confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}
@@ -213,7 +248,11 @@ export default async function AdminOpportunitiesPage({
           }
         />
       ) : (
-        <AdminTable caption="Gigs" headers={["Gig", "Organisation", "Trade", "Site", "State", "Created", "Actions"]}>
+        <AdminTable
+          caption="Gigs"
+          headers={["Gig", "Organisation", "Trade", "Site", "State", "Created", "Actions"]}
+          stackOnPhones
+        >
           {gigs.rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
@@ -223,6 +262,11 @@ export default async function AdminOpportunitiesPage({
                   </Link>
                   <DemoBadge id={row.id} />
                 </div>
+                <PhoneListingFacts
+                  facts={[row.organisation?.name, row.trade]}
+                  takenDown={row.admin_hidden}
+                  closed={Boolean(row.closed_at)}
+                />
               </td>
               <td className="px-3 py-3 text-muted-foreground">
                 {row.organisation ? (
@@ -236,20 +280,13 @@ export default async function AdminOpportunitiesPage({
               <td className="px-3 py-3">{row.trade}</td>
               <td className="px-3 py-3 text-muted-foreground">{row.site_name ?? "—"}</td>
               <td className="px-3 py-3">
-                {row.admin_hidden ? (
-                  <Badge variant="danger">Taken down</Badge>
-                ) : row.closed_at ? (
-                  <Badge variant="warning">Closed</Badge>
-                ) : (
-                  <Badge variant="success">Open</Badge>
-                )}
+                <ListingState takenDown={row.admin_hidden} closed={Boolean(row.closed_at)} />
               </td>
               <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap items-start gap-1">
+                <div className={LISTING_ACTIONS}>
                   <AdminActionButton
                     label={row.admin_hidden ? "Restore" : "Take down"}
-                    variant={row.admin_hidden ? "outline" : "destructive"}
                     action={adminSetGigTakedown.bind(null, row.id, !row.admin_hidden)}
                     confirm={row.admin_hidden ? `Restore "${row.title}"?` : `Take down "${row.title}"?`}
                     confirmBody={
@@ -262,7 +299,6 @@ export default async function AdminOpportunitiesPage({
                   />
                   <AdminActionButton
                     label={row.closed_at ? "Reopen" : "Close"}
-                    variant={row.closed_at ? "outline" : "destructive"}
                     disabled={row.admin_hidden}
                     action={adminCloseGig.bind(null, row.id, !row.closed_at)}
                     confirm={row.closed_at ? `Reopen "${row.title}"?` : `Close "${row.title}"?`}

@@ -134,7 +134,7 @@ export function JournalCreatePreview({
           </div>
         </CoverBand>
         <div className="space-y-2.5 p-3.5 sm:p-4">
-          <p className="type-micro text-brand">Execution diary</p>
+          <p className="type-micro text-brand">Site journal</p>
           <p
             className={cn(
               "type-card break-words text-[1.05rem] leading-snug",
@@ -186,7 +186,7 @@ export function JournalCreatePreview({
         </div>
       </article>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">
-        Only you and invited contributors see the draft. Operators review it before anything is public.
+        Only you and invited contributors see the draft. The Tatva team reviews it before anything is public.
       </p>
     </aside>
   );

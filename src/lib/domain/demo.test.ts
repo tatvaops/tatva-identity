@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { describe, it } from "node:test";
-import { completedCheck, credentialState, DEMO_CHECKS_NOTE, isDemoRecordId, noChecksLabel } from "@/lib/domain/demo";
+import { completedCheck, credentialState, DEMO_CHECKS_NOTE, isDemoRecordId, noChecksLabel, withoutDemoNote } from "@/lib/domain/demo";
 
 describe("isDemoRecordId", () => {
   it("recognises the fixed ids used by the demo seed", () => {
@@ -68,5 +68,38 @@ describe("checks on demonstration records", () => {
   it("explains the missing checks on a demonstration record and keeps the live wording otherwise", () => {
     assert.equal(noChecksLabel(demo, "Not verified yet"), DEMO_CHECKS_NOTE);
     assert.equal(noChecksLabel(randomUUID(), "Not verified yet"), "Not verified yet");
+  });
+});
+
+describe("withoutDemoNote", () => {
+  const demo = "e0000000-0000-4000-8000-000000000001";
+
+  it("drops the closing label sentence", () => {
+    assert.equal(
+      withoutDemoNote(demo, "Shipped a quieter hiring flow for campus roles. Demonstration post — not a real update."),
+      "Shipped a quieter hiring flow for campus roles.",
+    );
+    assert.equal(
+      withoutDemoNote(demo, "Demonstration villa interiors with courtyard joinery. Labelled sample data."),
+      "Demonstration villa interiors with courtyard joinery.",
+    );
+    assert.equal(withoutDemoNote(demo, "Teak moisture checks logged before polish. Demonstration QC note."), "Teak moisture checks logged before polish.");
+    assert.equal(withoutDemoNote(demo, "Demonstration post."), null);
+  });
+
+  it("leaves live text and non-closing labels alone", () => {
+    assert.equal(withoutDemoNote(randomUUID(), "Slab poured. Demonstration post."), "Slab poured. Demonstration post.");
+    assert.equal(withoutDemoNote(demo, "This is a Demonstration project."), "This is a Demonstration project.");
+    assert.equal(
+      withoutDemoNote(demo, "Demonstration QC note. Photos are sample media, not a live site record."),
+      "Demonstration QC note. Photos are sample media, not a live site record.",
+    );
+    assert.equal(withoutDemoNote(demo, null), null);
+  });
+
+  it("drops the opening label sentence of a product-use note", () => {
+    assert.equal(withoutDemoNote(demo, "Demonstration use. Kota laid after waterproofing photos."), "Kota laid after waterproofing photos.");
+    assert.equal(withoutDemoNote(demo, "Demonstration use."), null);
+    assert.equal(withoutDemoNote(randomUUID(), "Demonstration use. Kota laid."), "Demonstration use. Kota laid.");
   });
 });

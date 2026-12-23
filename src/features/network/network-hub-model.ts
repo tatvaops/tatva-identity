@@ -239,9 +239,9 @@ export function suggestionReasons(viewer: SuggestionPerson, candidate: Suggestio
 
   const skills = cleanNames(signals.sharedSkills);
   if (skills.length === 1) {
-    reasons.push(`Both list ${skills[0]}`);
+    reasons.push(`You both list ${skills[0]}`);
   } else if (skills.length === 2 && `${skills[0]} and ${skills[1]}`.length <= 32) {
-    reasons.push(`Both list ${skills[0]} and ${skills[1]}`);
+    reasons.push(`You both list ${skills[0]} and ${skills[1]}`);
   } else if (skills.length >= 2) {
     reasons.push(`${skills.length} shared skills`);
   }
@@ -299,6 +299,19 @@ export function orderWorkedWith<T extends { person: { id: string; fullName: stri
     if (shared !== 0) return shared;
     return nameCollator.compare(a.person.fullName, b.person.fullName) || a.person.id.localeCompare(b.person.id);
   });
+}
+
+/**
+ * Suggestions without the people you have worked with. The overview already
+ * lists those with the project you share, so nobody appears twice with two
+ * Connect buttons.
+ */
+export function withoutWorkedWith<T extends { person: { id: string } }>(
+  suggestions: readonly T[],
+  worked: readonly { person: { id: string } }[],
+): T[] {
+  const workedIds = new Set(worked.map((row) => row.person.id));
+  return suggestions.filter((item) => !workedIds.has(item.person.id));
 }
 
 /* ------------------------------------------------------------------ */

@@ -8,7 +8,6 @@
  * no action in the product can grant it yet, the copy says so instead of naming
  * a grantor.
  */
-import { EVIDENCE_NOTE_MIN } from "@/features/admin/admin-trust";
 import { CREDENTIAL_STATE_LABEL } from "@/lib/domain/credentials";
 import { DEMO_DESCRIPTION, DEMO_LABEL } from "@/lib/domain/demo";
 import { evidenceTrustLabel, type EvidenceTrustId } from "@/lib/domain/evidence";
@@ -23,8 +22,34 @@ export const TRUST_TITLE = "How verification works";
 export const TRUST_DESCRIPTION =
   "What every verification label on IDENTITI means, who can grant it, what it does not prove, and how to get your own passport verified.";
 
-/** The name the product uses for the operators who record checks. */
-export const OPERATOR_NAME = "TatvaOps operations";
+/**
+ * The one member-facing name for the team that records checks and reviews reports
+ * and journals. Mid-sentence; OPERATOR_NAME_START opens a sentence or a field.
+ */
+export const OPERATOR_NAME = "the Tatva team";
+export const OPERATOR_NAME_START = "The Tatva team";
+
+/**
+ * Client components that spell OPERATOR_NAME out, so this module's copy stays out
+ * of their bundles. The test reads each file and fails when one names the team
+ * any other way.
+ */
+export const OPERATOR_NAME_SOURCES = [
+  "src/features/identiti/strength-evidence.ts",
+  "src/features/identiti/service-brand-view.tsx",
+  "src/features/identiti/product-brand-view.tsx",
+  "src/features/journals/journal-forms.tsx",
+  "src/features/journals/journal-create-preview.tsx",
+  "src/features/journals/journal-manage.tsx",
+  "src/features/journals/journals-feed.tsx",
+  "src/features/settings/settings-workspace.tsx",
+  "src/components/identity/safety-actions.tsx",
+  "src/features/feed/post-menu.tsx",
+  "src/features/messaging/thread-header.tsx",
+  "src/features/passport/verification-tracker.tsx",
+  "src/lib/domain/evidence.ts",
+  "src/lib/actions/organisation.ts",
+] as const;
 
 export const PASSPORT_HREF = "/passport";
 export const DOCUMENTS_HREF = "/passport/documents";
@@ -118,30 +143,30 @@ export const PASSPORT_CHECKS: readonly PassportCheck[] = [
     label: "Identity verified",
     means: "An identity check was completed for this person.",
     notMean: "It says nothing about skill or work quality. Document numbers are never shown on the network.",
-    grantedBy: `${OPERATOR_NAME}, after reviewing a verification request. Approval is refused without a written evidence note.`,
+    grantedBy: `${OPERATOR_NAME_START}, after reviewing a verification request. Approval is refused without a written evidence note.`,
   },
   {
     kind: "employment",
     label: "Employment verified",
     // profiles.employment_verified is set only by an operator approval with an evidence note.
     // No organisation takes part, so this must never read as the employer's confirmation.
-    means: `${OPERATOR_NAME} recorded an employment check for this person, with a written evidence note.`,
+    means: `${OPERATOR_NAME_START} recorded an employment check for this person, with a written evidence note.`,
     notMean: "It does not name an organisation or confirm current employment. Pay and rates stay private.",
-    grantedBy: `${OPERATOR_NAME}, after reviewing a verification request, with an evidence note.`,
+    grantedBy: `${OPERATOR_NAME_START}, after reviewing a verification request, with an evidence note.`,
   },
   {
     kind: "trade",
     label: "Trade verified",
     means: "The primary trade is confirmed from verified work, not only a self-declared title.",
     notMean: "It does not cover every skill on the passport. Each skill carries its own level.",
-    grantedBy: `${OPERATOR_NAME}, after reviewing a verification request, with an evidence note.`,
+    grantedBy: `${OPERATOR_NAME_START}, after reviewing a verification request, with an evidence note.`,
   },
   {
     kind: "project",
     label: "Project verified",
     means: "At least one project this person opted in to is marked verified.",
     notMean: "It does not mean every project on the passport is verified. Each project shows its own state.",
-    grantedBy: `${OPERATOR_NAME} mark a project verified, with an evidence note. Being named on a project is not enough: you have to opt in.`,
+    grantedBy: `${OPERATOR_NAME_START} marks a project verified, with an evidence note. Being named on a project is not enough: you have to opt in.`,
   },
   {
     kind: "skill",
@@ -156,7 +181,7 @@ export const PASSPORT_CHECKS: readonly PassportCheck[] = [
     label: "Credential verified",
     means: "At least one public credential is in the verified state.",
     notMean: "The file is not public. Only the state is shown; files and document numbers stay private.",
-    grantedBy: `${OPERATOR_NAME} set a credential to verified, with an evidence note.`,
+    grantedBy: `${OPERATOR_NAME_START} sets a credential to verified, with an evidence note.`,
   },
   {
     kind: "tatva",
@@ -272,28 +297,28 @@ export const RECORD_RULES: readonly RecordRule[] = [
     labels: EVIDENCE_STATES.map((state) => state.label),
     body: "Attaching a photo moves a claim to evidence-backed. That shows a supporting file exists; it is not independent verification.",
     grantedBy:
-      "You attach the file. The database refuses a member's attempt to mark an item verified, and attaching more files never does it. There is no request route for verifying a single evidence item today.",
+      "You attach the file. You cannot mark an item verified yourself, and attaching more files never does it. There is no request route for verifying a single evidence item today.",
   },
   {
     id: "reviews",
     title: "Supervisor reviews",
     labels: [RECORD_LABELS.reviewRelationship],
-    body: `A supervisor review is entered by ${OPERATOR_NAME} and is labelled as operator-entered. The relationship label appears only when the working relationship itself was confirmed.`,
-    grantedBy: `${OPERATOR_NAME}, with an evidence note saying how the review was heard and how the relationship was confirmed.`,
+    body: `A supervisor review is entered by ${OPERATOR_NAME} from what a named supervisor said. The relationship label appears only when the working relationship itself was confirmed.`,
+    grantedBy: `${OPERATOR_NAME_START}, with an evidence note saying how the review was heard and how the relationship was confirmed.`,
   },
   {
     id: "projects",
     title: "Projects and the organisations on them",
     labels: ["Verified"],
     body: "A project can name a client or contractor only when the other side confirms the link. People named on a project by someone else stay hidden until they opt in, and anyone can remove themselves. Site journals are a separate record and are not verified projects.",
-    grantedBy: `The organisation or project owner who did not ask confirms a link. Only ${OPERATOR_NAME} mark a project verified; after that, its evidence changes only through operators.`,
+    grantedBy: `The organisation or project owner who did not ask confirms a link. Only ${OPERATOR_NAME} marks a project verified; after that, its evidence changes only through the team.`,
   },
   {
     id: "organisations",
     title: "Organisations",
     labels: [RECORD_LABELS.organisationGst, RECORD_LABELS.organisationKyc, RECORD_LABELS.insufficientEvidence],
     body: "GST and KYC checks are recorded one at a time. A brand's trust panel lists each check as present or not yet. Reviews of an organisation need a shared, opted-in project with it, are limited to one per reviewer, and cannot be edited by the organisation's own people.",
-    grantedBy: `${OPERATOR_NAME}, with an evidence note for each check. A GSTIN, when recorded, is kept in an operator-only history and never shown on a public page.`,
+    grantedBy: `${OPERATOR_NAME_START}, with an evidence note for each check. A GSTIN, when recorded, is kept in a history only the team can see and is never shown on a public page.`,
   },
 ];
 
@@ -310,7 +335,7 @@ export const PEER_CONFIRMATION_RULE: RecordRule = {
   title: "Confirmations by people who saw the work",
   labels: [`${RECORD_LABELS.peerConfirmed} …`],
   body: `A member can ask a supervisor, client or colleague to confirm one role or one work photo through a single-use link that lasts ${CONFIRMATION_LINK_DAYS} days. That person signs in, says how they know the work, and confirms or declines. A confirmation shows their name and the role and company they gave. It is their own statement, not a check by ${OPERATOR_NAME}.`,
-  grantedBy: `Only the signed-in person who opened the link; the member who asked cannot answer it. ${OPERATOR_NAME} can remove a confirmation but never add one. It never changes the role's or the photo's own label. Declines are never shown on public pages, the member can hide a confirmation, and either person can remove it.`,
+  grantedBy: `Only the signed-in person who opened the link; the member who asked cannot answer it. ${OPERATOR_NAME_START} can remove a confirmation but never add one. It never changes the role's or the photo's own label. Declines are never shown on public pages, the member can hide a confirmation, and either person can remove it.`,
 };
 
 const PEER_CONFIRMATION_GRANTED_BY: Readonly<Record<string, string>> = {
@@ -328,10 +353,8 @@ const PEER_CONFIRMATION_GRANTED_BY: Readonly<Record<string, string>> = {
  */
 const EMPLOYER_CONFIRMED_BODY =
   "Every role you add is saved as self declared, and editing it keeps it that way. The confirmed label appears only when the organisation named on the role confirms it.";
-const EMPLOYER_CONFIRMED_GRANTED_BY =
-  "Never the member. Only the organisation named on the role can confirm it, and only after the Tatva team has verified its GST or KYC. Changing the title, organisation or start date removes the label, and so does the organisation losing its verification. The Employment verified badge is a separate check.";
-const EMPLOYER_AND_PEER_GRANTED_BY =
-  "Never the member. Only the organisation named on the role can confirm it, and only after the Tatva team has verified its GST or KYC; a confirmation by link from someone else leaves the label as it is. Changing the title, organisation or start date removes the label, and so does the organisation losing its verification. The Employment verified badge is a separate check.";
+const EMPLOYER_CONFIRMED_GRANTED_BY = `Never the member. Only the organisation named on the role can confirm it, and only after ${OPERATOR_NAME} has verified its GST or KYC. Changing the title, organisation or start date removes the label, and so does the organisation losing its verification. The Employment verified badge is a separate check.`;
+const EMPLOYER_AND_PEER_GRANTED_BY = `Never the member. Only the organisation named on the role can confirm it, and only after ${OPERATOR_NAME} has verified its GST or KYC; a confirmation by link from someone else leaves the label as it is. Changing the title, organisation or start date removes the label, and so does the organisation losing its verification. The Employment verified badge is a separate check.`;
 
 /**
  * The record rules the trust page shows. Both off: exactly RECORD_RULES.
@@ -371,6 +394,9 @@ export const REQUEST_FORM_SOURCE = "src/features/profile/profile-edit.tsx";
 
 export const VERIFY_STEPS: readonly VerifyStep[] = [
   {
+    // The trust page renders this step's link with the viewer's own start link (passportStartLink), as its hero
+    // button does: "Build your passport" for a visitor or a member without one. href and cta are what a member
+    // with a passport sees.
     id: "build",
     title: "Fill in your passport",
     body: "Add your roles, skills, credentials and projects. Everything starts as self declared and is labelled that way, which is fine: an honest claim is the first rung.",
@@ -380,14 +406,14 @@ export const VERIFY_STEPS: readonly VerifyStep[] = [
   {
     id: "documents",
     title: "Keep your documents in your private vault",
-    body: "Upload JPEG, PNG, WebP or PDF files up to 10 MB. The vault is private storage, visible only to you. Files in it are not sent to operators, and uploading one does not start or satisfy a check.",
+    body: `Upload JPEG, PNG, WebP or PDF files up to 10 MB. The vault is private storage, visible only to you. Files in it are not sent to ${OPERATOR_NAME}, and uploading one does not start or satisfy a check.`,
     href: DOCUMENTS_HREF,
     cta: "Open your documents",
   },
   {
     id: "request",
     title: "Request a check",
-    body: `Choose ${REQUEST_KINDS.slice(0, -1).join(", ")} or ${REQUEST_KINDS.at(-1)} from "Request a check" on your passport. The request carries no files; ${OPERATOR_NAME} review it and you get a notice with the outcome.`,
+    body: `Choose ${REQUEST_KINDS.slice(0, -1).join(", ")} or ${REQUEST_KINDS.at(-1)} from "Request a check" on your passport. The request carries no files; ${OPERATOR_NAME} reviews it and you get a notice with the outcome.`,
     href: REQUEST_HREF,
     cta: "Request a check",
   },
@@ -404,12 +430,14 @@ export const VERIFY_STEPS: readonly VerifyStep[] = [
 
 export const DEMONSTRATION = {
   label: DEMO_LABEL,
+  /** The section's own opening line. `description` is the note the chip itself carries, quoted on the page. */
+  lead: "Some records are samples that show how IDENTITI works. They are not real people, companies, projects or openings.",
   description: DEMO_DESCRIPTION,
   points: [
     `Demonstration records carry a "${DEMO_LABEL}" label wherever they appear.`,
     "Demonstration job and gig listings do not accept real applications.",
     "Demonstration records are kept out of the sitemap and are not offered to search engines.",
-    "Operators can hide the demonstration network without deleting anything.",
+    `${OPERATOR_NAME_START} can hide the demonstration network without deleting anything.`,
   ],
 } as const;
 
@@ -432,7 +460,7 @@ export const PRIVACY_POINTS: readonly { title: string; body: string }[] = [
   },
   {
     title: "Evidence notes are never public",
-    body: "The note an operator writes when recording a check is kept in an operator-only audit log. On a check you asked for, the reviewer's note is also shown to you, on your passport and in the notification about the decision, and to nobody outside operations. It records who acted and what they checked, not the contents of your documents.",
+    body: `The note ${OPERATOR_NAME} writes when recording a check is kept in an audit log that only the team can read. On a check you asked for, the reviewer's note is also shown to you, on your passport and in the notification about the decision, and to nobody else outside the team. It records who acted and what they checked, not the contents of your documents.`,
   },
 ];
 
@@ -443,7 +471,7 @@ export const REPORTING = {
   points: [
     "Signed-in members can report a post, profile, organisation, job, gig or project and must say why.",
     "You cannot report your own content, and reports are rate limited so the queue cannot be flooded.",
-    "Operators close each report as actioned or dismissed. Acting can mean hiding a profile, organisation or post, or taking down a single listing.",
+    `${OPERATOR_NAME_START} closes each report with action taken or with no action. Acting can mean hiding a profile, organisation or post, or taking down a single listing.`,
     "A hidden profile or organisation hides its dependent records too: skills, credentials, evidence, reviews and posts.",
     "Blocking works in both directions and removes the connection and follows between the two people. Muting is private to you.",
   ],
@@ -457,7 +485,7 @@ export const REPORTING = {
 export const NEVER_DOES: readonly { title: string; body: string }[] = [
   {
     title: "Never keeps a hidden reputation score",
-    body: "Passport strength is the share of real sections you have completed. Trust panels list labelled evidence, each check present or not yet, and say so when there is not enough evidence.",
+    body: "Passport progress is the share of passport sections you have filled in. Trust panels list labelled evidence, each check present or not yet, and say so when there is not enough evidence.",
   },
   {
     title: "Never upgrades a claim on its own say-so",
@@ -465,7 +493,7 @@ export const NEVER_DOES: readonly { title: string; body: string }[] = [
   },
   {
     title: "Never records a check without evidence",
-    body: `An operator cannot approve a verification, verify a credential or project, or record a GST or KYC check without a written evidence note of at least ${EVIDENCE_NOTE_MIN} characters.`,
+    body: `${OPERATOR_NAME_START} cannot approve a verification, verify a credential or project, or record a GST or KYC check without a written evidence note that says what was checked.`,
   },
   {
     title: "Never publishes your documents or their numbers",
@@ -506,7 +534,7 @@ export const FAQS: readonly Faq[] = [
     id: "verify-own",
     question: "Can I verify my own skill, role or photo?",
     answer:
-      "No. Whatever you add is saved as self declared or claimed, and the database refuses a member's attempt to set a higher level. A label moves up only when another party confirms it: another member's endorsement for a skill, or a check recorded by operators.",
+      `No. Whatever you add is saved as self declared or claimed, and you cannot set a higher level yourself. A label moves up only when another party confirms it: another member's endorsement for a skill, or a check recorded by ${OPERATOR_NAME}.`,
   },
   {
     id: "request-kinds",
@@ -518,7 +546,7 @@ export const FAQS: readonly Faq[] = [
     id: "documents-public",
     question: "Will the documents I upload be visible to anyone?",
     answer:
-      "No. The vault is private to you, and that includes operators: files in it are not attached to a verification request. Public pages show the state of a credential, such as verified or expired, and never the file or a document number.",
+      `No. The vault is private to you, even from ${OPERATOR_NAME}: files in it are not attached to a verification request. Public pages show the state of a credential, such as verified or expired, and never the file or a document number.`,
   },
   {
     id: "endorsement-vs-employer",
@@ -530,7 +558,7 @@ export const FAQS: readonly Faq[] = [
     id: "lose-badge",
     question: "Can a verified mark be removed?",
     answer:
-      "Yes. Operators can remove a mark, and you are notified when they do. Credentials show as expired once their expiry date passes, and can be revoked. Tatva verified disappears if one of its conditions no longer holds.",
+      `Yes. ${OPERATOR_NAME_START} can remove a mark, and you are notified when that happens. Credentials show as expired once their expiry date passes, and can be revoked. Tatva verified disappears if one of its conditions no longer holds.`,
   },
   {
     id: "tatva-verified",
@@ -551,7 +579,7 @@ export const FAQS: readonly Faq[] = [
   {
     id: "wrong",
     question: "What if something on a page looks false?",
-    answer: `Use the report action on the post, profile, organisation, job, gig or project and give a short reason (${REPORT_REASON_MIN} to ${REPORT_REASON_MAX} characters). Operators review each report and either act on it or dismiss it.`,
+    answer: `Use the report action on the post, profile, organisation, job, gig or project and give a short reason (${REPORT_REASON_MIN} to ${REPORT_REASON_MAX} characters). ${OPERATOR_NAME_START} reviews each report and either acts on it or closes it with no action.`,
   },
   {
     id: "guarantee",

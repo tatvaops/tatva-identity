@@ -36,6 +36,10 @@
 -- statements below in a new migration (do not edit the applied 2026090512/13/14 files), drop
 -- the URLs from supabase/bundles/*.sql, and remove the two Unsplash remaps in
 -- src/lib/media/public-url.ts, which will then have nothing to remap.
+-- If that migration also redefines seed_identiti_media_connect() without the stock photos
+-- (20261223110000 renamed the original to seed_identiti_media_connect_legacy() and wraps it),
+-- write the location of the prod2 product use as 'Sarjapur Tower Residence 3BHK', not
+-- 'Sobha Royal Pavilion 3BHK': 20261223110000 renamed that project.
 
 -- Preview: what will change.
 select 'organisations.cover_path' as slot, count(*) from public.organisations where cover_path ilike '%unsplash.com/%'

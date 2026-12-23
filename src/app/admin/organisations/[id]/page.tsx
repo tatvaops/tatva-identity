@@ -23,7 +23,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { adminOrganisationPublicHref } from "@/features/admin/admin-list";
-import { organisationTypeLabel } from "@/lib/domain/org-config";
+import { BUSINESS_CREDENTIAL_CATEGORIES, organisationTypeLabel, standardCategoryId } from "@/lib/domain/org-config";
 import {
   adminHideOrganisation,
   adminRemoveOperatorNote,
@@ -32,8 +32,23 @@ import {
 } from "@/lib/admin/actions";
 import { getAdminOrganisation } from "@/lib/admin/data";
 import { requireOperatorPage } from "@/lib/admin/access";
+import { humanizeKey } from "@/lib/domain/humanize";
 
 export const metadata: Metadata = { title: "Organisation" };
+
+/**
+ * A credential category in words. A category that names a standard check reads as that check's
+ * label, the one the public verification ledger files it under ("pan" → "PAN", "trade_license" →
+ * "Trade licence"). Any other stored key reads as words ("licence" → "Licence"). The field is free
+ * text, so a category typed with capitals ("Fire NOC") stays as it was typed.
+ */
+function credentialCategoryText(category: string | null | undefined): string {
+  if (!category) return "";
+  const standardId = standardCategoryId(category);
+  const standard = standardId ? BUSINESS_CREDENTIAL_CATEGORIES.find((entry) => entry.id === standardId) : undefined;
+  if (standard) return standard.label;
+  return category === category.toLowerCase() ? humanizeKey(category) : category;
+}
 
 export default async function AdminOrganisationPage({ params }: { params: Promise<{ id: string }> }) {
   await requireOperatorPage("/admin/organisations");
@@ -74,12 +89,11 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
       <Card id="discovery" className="scroll-mt-24 p-5">
         <p className="text-sm font-semibold">Discovery</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Workplace phone and email stay on the organisation record for members. They are not dumped here.
+          Workplace phone and email stay on the organisation record for members. They are not shown here.
         </p>
         <div className="mt-3">
           <AdminActionButton
             label={organisation.admin_hidden ? "Unhide organisation" : "Hide from discovery"}
-            variant={organisation.admin_hidden ? "outline" : "destructive"}
             action={adminHideOrganisation.bind(null, organisation.id, !organisation.admin_hidden)}
             confirm={
               organisation.admin_hidden
@@ -161,7 +175,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
                   <div>
                     <p className="text-sm font-medium">{cred.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {cred.category}
+                      {credentialCategoryText(cred.category)}
                       {cred.expiry_label ? ` · ${cred.expiry_label}` : ""}
                     </p>
                   </div>
@@ -211,14 +225,13 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         <Card className="p-5">
           <p className="text-sm font-semibold">Performance</p>
           <p className="mt-1 mb-4 text-sm text-muted-foreground">
-            Shown on the service brand page labelled &quot;Recorded by TatvaOps operations, not independently verified&quot;. These figures are never
-            counted as trust evidence.
+            Shown on the service brand page labelled &quot;Recorded by the Tatva team, not independently verified&quot;. These figures are never
+            counted as trust evidence, and there is no typed quality rating: the brand&apos;s rating comes only from verified reviews.
             {performance?.verification_state ? ` Current label: ${String(performance.verification_state).replaceAll("_", " ")}.` : ""}
           </p>
           <AdminPerformanceForm
             organisationId={organisation.id}
             onTimePct={performance?.on_time_pct}
-            qualityRating={performance?.quality_rating}
             completedProjects={performance?.completed_projects}
             ongoingProjects={performance?.ongoing_projects}
           />
@@ -356,7 +369,7 @@ export default async function AdminOrganisationPage({ params }: { params: Promis
         <div id="operator-note" className="mt-6 scroll-mt-24 border-t border-border pt-4">
           <p className="text-sm font-semibold">Operator note</p>
           <p className="mt-1 mb-3 text-sm text-muted-foreground">
-            Shown on the brand page as &quot;Operator note, written by TatvaOps operations&quot;, never as AI and never with a source count.
+            Shown on the brand page as &quot;A note from the Tatva team&quot;, never as AI and never with a source count.
           </p>
           {review?.origin === "model" ? (
             <p className="text-sm text-muted-foreground">A model-generated summary is live, so an operator note cannot be added.</p>

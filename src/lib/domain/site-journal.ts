@@ -10,8 +10,35 @@ import { isOwnObjectPath } from "@/lib/media/upload-rules";
 export const JOURNAL_STATUSES = ["draft", "pending_review", "published", "archived"] as const;
 export type JournalStatus = (typeof JOURNAL_STATUSES)[number];
 
+const JOURNAL_STATUS_LABELS: Readonly<Record<JournalStatus, string>> = {
+  draft: "Draft",
+  pending_review: "Pending review",
+  published: "Published",
+  archived: "Archived",
+};
+
+/** A journal's status as words ("Pending review"). A status this list does not know is humanised, never shown as a key. */
+export function journalStatusLabel(status: string | null | undefined): string {
+  if (typeof status !== "string") return "";
+  return (JOURNAL_STATUSES as readonly string[]).includes(status) ? JOURNAL_STATUS_LABELS[status as JournalStatus] : humanizeKey(status);
+}
+
 export const JOURNAL_HEALTH = ["stable", "watch_procurement", "delay_risk", "stabilized"] as const;
 export type JournalHealth = (typeof JOURNAL_HEALTH)[number];
+
+/** The stored health as words, the public chip's wording for the three it shows ("Procurement watch", "Delay risk"). */
+const JOURNAL_HEALTH_LABELS: Readonly<Record<JournalHealth, string>> = {
+  stable: "Stable",
+  watch_procurement: "Procurement watch",
+  delay_risk: "Delay risk",
+  stabilized: "Stabilised",
+};
+
+/** A journal's health as words. A value this list does not know is humanised, never shown as a key. */
+export function journalHealthLabel(health: string | null | undefined): string {
+  if (typeof health !== "string") return "";
+  return (JOURNAL_HEALTH as readonly string[]).includes(health) ? JOURNAL_HEALTH_LABELS[health as JournalHealth] : humanizeKey(health);
+}
 
 export const JOURNAL_VISIBILITY = ["public", "unlisted", "private"] as const;
 export type JournalVisibility = (typeof JOURNAL_VISIBILITY)[number];
@@ -767,6 +794,25 @@ export function journalDateLabel(value: string | null | undefined): string | nul
   if (!Number.isFinite(time)) return null;
   const local = new Date(time + IST_OFFSET_MS);
   return `${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]} ${local.getUTCFullYear()}`;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** The highest week number a weekly entry accepts (createSiteJournalEntrySchema). */
+const ENTRY_WEEK_MAX = 500;
+
+/**
+ * The site week a new entry is most likely about: whole days from the journal's
+ * start date to `now`, both in India time, in weeks, plus one, so the start
+ * date's own week is week 1. A start date still ahead gives week 1. Null when the
+ * date cannot be read or the week passes the highest one an entry accepts.
+ */
+export function journalWeekAt(started: string | null | undefined, now = Date.now()): number | null {
+  if (typeof started !== "string" || !started.trim()) return null;
+  const time = new Date(started).getTime();
+  if (!Number.isFinite(time) || !Number.isFinite(now)) return null;
+  const days = Math.floor((now + IST_OFFSET_MS) / DAY_MS) - Math.floor((time + IST_OFFSET_MS) / DAY_MS);
+  const week = Math.floor(days / 7) + 1;
+  return week > ENTRY_WEEK_MAX ? null : Math.max(1, week);
 }
 
 /**

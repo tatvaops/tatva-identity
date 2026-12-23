@@ -370,7 +370,7 @@ const ORGANISATION_FIELD_LABELS: Record<string, string> = {
   type: "Type",
   industry: "Industry",
   city: "City",
-  locality: "Locality",
+  locality: "Area",
   foundedYear: "Founded year",
   website: "Website",
   publicPhone: "Public phone",
@@ -379,7 +379,7 @@ const ORGANISATION_FIELD_LABELS: Record<string, string> = {
   serviceAreas: "Service areas",
   teamSizeLabel: "Team size",
   state: "State",
-  passportKind: "Public identity",
+  passportKind: "Page style",
 };
 
 /**

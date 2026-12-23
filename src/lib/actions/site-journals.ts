@@ -27,6 +27,7 @@ import {
 } from "@/lib/domain/site-journal";
 import { SITE_JOURNALS_PATH, siteJournalPath } from "@/lib/domain/site-journal-routes";
 import { isUuid } from "@/lib/domain/messaging-rules";
+import { OPERATOR_NAME } from "@/lib/trust/content";
 
 /**
  * Site journal writes. Row level security, column grants and triggers in
@@ -134,7 +135,7 @@ export async function updateSiteJournalAction(slug: string, input: unknown): Pro
   if (!journal) return fail("That journal is not available.");
   if (journal.owner_id !== auth.ctx.userId) return fail("Only the owner can edit this journal.");
   if (!canEditJournalDetails(journal.status)) {
-    return fail("Published and archived journals are changed by the operations team. Contact support to correct one.");
+    return fail(`Only ${OPERATOR_NAME} can change a published or archived journal.`);
   }
   const current = await auth.supabase.from("site_journals").select("cover_media").eq("id", journal.id).maybeSingle();
   if (!coverMediaAcceptable(parsed.data.cover_media ?? "", { userId: auth.ctx.userId, current: current.data?.cover_media ?? null })) {

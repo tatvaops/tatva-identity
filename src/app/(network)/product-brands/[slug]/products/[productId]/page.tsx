@@ -100,7 +100,7 @@ export default async function ProductPage({
     ? `/forum/new/product/${product.id}`
     : `/auth/sign-in?next=/product-brands/${slug}/products/${productId}`;
   return (
-    <div className="content-wrap space-y-4 pb-8 sm:space-y-5 sm:pb-10">
+    <div className="content-wrap space-y-4 sm:space-y-5 sm:pb-10">
       <section className="overflow-hidden rounded-xl border border-border bg-white shadow-[var(--shadow-xs)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-500">
         <PhotoFrame src={product.photo_url} alt={product.name} className="aspect-[16/10] w-full sm:aspect-[21/9]" />
         <div className="p-3.5 sm:p-4 lg:p-5">

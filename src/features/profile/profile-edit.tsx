@@ -7,7 +7,8 @@ import type { z } from "zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
+import { FilePicker } from "@/components/ui/file-picker";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { PhotoFrame } from "@/components/identity/media-photo";
@@ -131,7 +132,7 @@ export function EndorseSkillButton({ profileSkillId }: { profileSkillId: string 
     <span className="mt-1 block">
       <Button
         type="button"
-        size="sm"
+        size="touch"
         variant="outline"
         disabled={pending}
         onClick={async () => {
@@ -864,7 +865,7 @@ function AvailabilityDialog({
               <option value="open_to_jobs">Open to jobs</option>
               <option value="open_to_gigs">Open to gigs</option>
               <option value="available_immediately">Available immediately</option>
-              <option value="engaged">Engaged</option>
+              <option value="engaged">On assignment</option>
               <option value="on_leave">On leave</option>
             </select>
           </Field>
@@ -1027,40 +1028,6 @@ function VerificationDialog({ open, onClose }: { open: boolean; onClose: () => v
 type UploadState = { pending: boolean; saved: boolean; error: string | null; preview: string | null };
 const IDLE_UPLOAD: UploadState = { pending: false, saved: false, error: null, preview: null };
 
-/** A file input that looks like an outline button. The label makes the whole pill clickable. */
-function FilePicker({
-  label,
-  pending,
-  onFile,
-}: {
-  label: string;
-  pending: boolean;
-  onFile: (file: File) => void;
-}) {
-  return (
-    <label
-      className={cn(
-        buttonVariants({ variant: "outline" }),
-        "h-11 cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2 sm:h-10",
-        pending && "pointer-events-none opacity-50",
-      )}
-    >
-      {pending ? "Uploading…" : label}
-      <input
-        type="file"
-        className="sr-only"
-        accept={IMAGE_ACCEPT}
-        disabled={pending}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = "";
-          if (file) onFile(file);
-        }}
-      />
-    </label>
-  );
-}
-
 function UploadNote({ state, savedText }: { state: UploadState; savedText: string }) {
   if (state.error) {
     return (
@@ -1133,7 +1100,12 @@ function PhotoDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
             />
           )}
           <div className="min-w-0">
-            <FilePicker label={hasPhoto ? "Replace photo" : "Choose a photo"} pending={avatar.pending} onFile={(file) => void upload("avatar", file)} />
+            <FilePicker
+              label={hasPhoto ? "Replace photo" : "Choose a photo"}
+              accept={IMAGE_ACCEPT}
+              pending={avatar.pending}
+              onFiles={([file]) => void upload("avatar", file)}
+            />
             <UploadNote state={avatar} savedText="Photo saved." />
           </div>
         </div>
@@ -1147,7 +1119,12 @@ function PhotoDialog({ open, onClose }: { open: boolean; onClose: () => void }) 
           <CoverBand tone="office" src={profile?.coverPath} className="h-24 rounded-lg border border-border sm:h-28" />
         )}
         <div>
-          <FilePicker label={hasCover ? "Replace cover" : "Choose a cover"} pending={cover.pending} onFile={(file) => void upload("cover", file)} />
+          <FilePicker
+            label={hasCover ? "Replace cover" : "Choose a cover"}
+            accept={IMAGE_ACCEPT}
+            pending={cover.pending}
+            onFiles={([file]) => void upload("cover", file)}
+          />
           <UploadNote state={cover} savedText="Cover saved." />
         </div>
         <p className="text-xs leading-5 text-muted-foreground">A wide picture that sits behind your name on your passport.</p>
@@ -1240,7 +1217,12 @@ function EvidenceDialog({
               // eslint-disable-next-line @next/next/no-img-element -- local preview of the file just uploaded
               <img src={photo.preview} alt="" className="size-20 shrink-0 rounded-lg border border-border object-cover" />
             ) : null}
-            <FilePicker label={photo.saved ? "Replace photo" : "Choose a photo"} pending={photo.pending} onFile={(file) => void upload(file)} />
+            <FilePicker
+              label={photo.saved ? "Replace photo" : "Choose a photo"}
+              accept={IMAGE_ACCEPT}
+              pending={photo.pending}
+              onFiles={([file]) => void upload(file)}
+            />
           </div>
           <UploadNote state={photo} savedText="Photo uploaded. Use the button below to add it to your passport." />
           <p className="mt-1.5 text-xs leading-5 text-muted-foreground">{IMAGE_RULE}.</p>

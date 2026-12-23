@@ -36,7 +36,7 @@ type Supabase = NonNullable<Awaited<ReturnType<typeof requireUser>>["supabase"]>
 const EDIT_DENIED = "Only organisation owners and admins can change organisation details. Recruiters post and manage jobs and gigs.";
 const MEMBERS_DENIED = "Only organisation owners and admins can manage members.";
 const REVIEW_NOT_ELIGIBLE =
-  "You can review an organisation only after working with it on a project an operator has verified.";
+  "You can review an organisation only after working with it on a project the Tatva team has verified.";
 
 function splitList(value: string) {
   return value
@@ -98,11 +98,12 @@ export async function createOrganisation(input: unknown): Promise<ActionResult> 
     website: parsed.data.website || null,
     public_phone: parsed.data.publicPhone || null,
     public_email: parsed.data.publicEmail || null,
-    office_locality: parsed.data.officeLocality || null,
+    // Left out of the form, the workplace area is left unset.
+    ...(parsed.data.officeLocality === undefined ? {} : { office_locality: parsed.data.officeLocality || null }),
     service_areas: splitList(parsed.data.serviceAreas ?? ""),
     team_size_label: parsed.data.teamSizeLabel || null,
     state: parsed.data.state || null,
-    // The "Public identity" choice: a service or product brand gets its brand page from the start.
+    // The "Page style" choice: a service or product brand gets its brand page from the start.
     passport_kind: parsed.data.passportKind ?? "other",
     created_by: auth.ctx.userId,
   });
@@ -149,7 +150,8 @@ export async function updateOrganisation(slug: string, input: unknown): Promise<
       website: parsed.data.website || null,
       public_phone: parsed.data.publicPhone || null,
       public_email: parsed.data.publicEmail || null,
-      office_locality: parsed.data.officeLocality || null,
+      // Absent from the input means unchanged: a stored workplace area is never wiped by a form without the field.
+      ...(parsed.data.officeLocality === undefined ? {} : { office_locality: parsed.data.officeLocality || null }),
       service_areas: splitList(parsed.data.serviceAreas ?? ""),
       team_size_label: parsed.data.teamSizeLabel || null,
       state: parsed.data.state || null,

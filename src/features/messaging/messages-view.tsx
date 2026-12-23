@@ -23,12 +23,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useFeature } from "@/components/providers/feature-flags-provider";
 import { EnquiryThreadCard } from "@/features/enquiries/enquiry-thread-card";
-import { STATUS_BADGE } from "@/features/enquiries/enquiry-format";
+import { enquiryReach, enquiryStatusLabel, STATUS_BADGE } from "@/features/enquiries/enquiry-format";
 import { markMessagesRead, startOrGetPersonConversation } from "@/lib/actions/messaging";
 import type { EnquiryListRow } from "@/lib/data/enquiries";
 import { buyerSidePeerName, undeliverableNotice } from "@/lib/domain/conversation-identity";
 import { isDemoRecordId } from "@/lib/domain/demo";
-import { ENQUIRIES_PATH, STATUS_LABELS } from "@/lib/domain/enquiry";
+import { ENQUIRIES_PATH, enquiryDisplayBody } from "@/lib/domain/enquiry";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import {
   draftPreview,
@@ -297,6 +297,16 @@ export function MessagesView({
   const pickerMessage = pickerError?.query === peopleQuery ? pickerError.message : null;
   // A buyer talks to the business: the owner's own headline and checks are not its line.
   const buyerSide = shown?.viewerSide === "buyer";
+  // A buyer's header already is the business: its name, logo tile and a link to its page, so the
+  // context card would only name it again. The card stays for the organisation's side, which sees
+  // which of its pages the thread came from; for a demonstration organisation, whose Demo label
+  // only the card carries; and when the header could not link to the page the card links to.
+  const cardRepeatsHeader =
+    buyerSide &&
+    shownContext !== null &&
+    !isDemoRecordId(shownContext.recordId) &&
+    (shownContext.href === null || shownContext.href === shown?.peerHref);
+  const cardContext = cardRepeatsHeader ? null : shownContext;
   const shownEnquiry = enquiry && !loadingThread && enquiry.conversationId === shownId ? enquiry : null;
   // Nobody at the organisation is in this thread, so a message written here would reach no one.
   const undeliverable = buyerSide && shown?.undeliverable === true;
@@ -325,9 +335,9 @@ export function MessagesView({
   } else if (messages.length === 0 && shown) {
     body = <ThreadEmpty conversation={shown} context={shownContext} canWrite={!blockedPeer && !undeliverable} />;
   } else if (timelineOn) {
-    body = <MessageTimeline messages={messages} selfId={selfId} peerName={shown?.title} unread={unread} />;
+    body = <MessageTimeline messages={messages} selfId={selfId} peerName={shown?.title} unread={unread} kind={shown?.kind} />;
   } else {
-    body = <LegacyBubbles messages={messages} selfId={selfId} peerName={shown?.title} />;
+    body = <LegacyBubbles messages={messages} selfId={selfId} peerName={shown?.title} kind={shown?.kind} />;
   }
 
   let composer: ReactNode = null;
@@ -487,6 +497,7 @@ export function MessagesView({
                 peerAvatar={shown.peerAvatar}
                 peerHref={shown.peerHref}
                 context={shownContext}
+                contextCard={cardContext !== null}
                 trust={buyerSide ? null : shownDetail?.trust ?? null}
                 blocked={blockedPeer !== null}
                 rich={contextOn}
@@ -496,8 +507,8 @@ export function MessagesView({
                 square={shown.avatarShape === "square"}
               />
             ) : null}
-            {shownContext ? (
-              <ThreadContextCard context={shownContext} application={shownDetail?.application ?? null} />
+            {cardContext ? (
+              <ThreadContextCard context={cardContext} application={shownDetail?.application ?? null} />
             ) : null}
             {shownEnquiry ? <ThreadEnquiry key={shownEnquiry.id} enquiry={shownEnquiry} /> : null}
             {legacyBanner && !shownEnquiry ? (
@@ -658,12 +669,14 @@ function ConversationAvatar({
 
 /**
  * The request behind the open thread. From lg up the whole card shows; on a phone one row
- * (status and what was asked) opens it, so the conversation keeps the screen. It starts open
- * for the person who received a request that still waits for a reply: Call or WhatsApp is the
- * next step.
+ * (status and what was asked) opens it, so the conversation keeps the screen. Opened, the row
+ * shows the whole request and the card adds only what the row does not. It starts open only
+ * while Call or WhatsApp is the next step: a new request the viewer received, with a number
+ * to call or message (enquiryReach). A request answered in Messages starts closed: the thread
+ * itself is the next step.
  */
 function ThreadEnquiry({ enquiry }: Readonly<{ enquiry: EnquiryListRow }>) {
-  const [open, setOpen] = useState(enquiry.side === "received" && enquiry.status === "new");
+  const [open, setOpen] = useState(enquiry.status === "new" && enquiryReach(enquiry) !== null);
   const panelId = useId();
   return (
     <div className="shrink-0 border-b border-border bg-white px-3 py-1.5 sm:px-4 lg:py-3">
@@ -674,8 +687,10 @@ function ThreadEnquiry({ enquiry }: Readonly<{ enquiry: EnquiryListRow }>) {
         onClick={() => setOpen((value) => !value)}
         className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
       >
-        <Badge variant={STATUS_BADGE[enquiry.status]}>{STATUS_LABELS[enquiry.status]}</Badge>
-        <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-foreground">{enquiry.need}</span>
+        <Badge variant={STATUS_BADGE[enquiry.status]}>{enquiryStatusLabel(enquiry)}</Badge>
+        <span className={cn("min-w-0 flex-1 text-[13px] font-medium text-foreground", open ? "break-words" : "truncate")}>
+          {enquiry.need}
+        </span>
         <span className="sr-only">{open ? "Hide request details" : "Show request details"}</span>
         <ChevronDown
           className={cn("size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-180")}
@@ -683,7 +698,7 @@ function ThreadEnquiry({ enquiry }: Readonly<{ enquiry: EnquiryListRow }>) {
         />
       </button>
       <div id={panelId} className={cn(open ? "block pb-1.5" : "hidden", "lg:block lg:pb-0")}>
-        <EnquiryThreadCard enquiry={enquiry} />
+        <EnquiryThreadCard enquiry={enquiry} compactOnPhone />
       </div>
     </div>
   );
@@ -823,7 +838,8 @@ function LegacyBubbles({
   messages,
   selfId,
   peerName,
-}: Readonly<{ messages: MessageRow[]; selfId: string; peerName?: string | null }>) {
+  kind,
+}: Readonly<{ messages: MessageRow[]; selfId: string; peerName?: string | null; kind?: string | null }>) {
   // Relative times depend on the clock: printed only after hydration, so the server's
   // "less than a minute ago" can never disagree with the browser's (MNF-7).
   const hydrated = useHydrated();
@@ -840,7 +856,7 @@ function LegacyBubbles({
               )}
             >
               <span className="sr-only">{mine ? "You: " : `${peerName ?? "They"}: `}</span>
-              <p className="whitespace-pre-line break-words">{m.body}</p>
+              <p className="whitespace-pre-line break-words">{enquiryDisplayBody(m.body, kind)}</p>
               <p className={cn("mt-0.5 text-right text-[11px]", mine ? "text-white/70" : "text-muted-foreground")}>
                 {hydrated ? relativeTime(m.createdAt) : "\u00a0"}
               </p>

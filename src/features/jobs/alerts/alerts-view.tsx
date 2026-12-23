@@ -22,8 +22,10 @@ export type AlertCardData = {
   draft: OpeningAlertDraft;
   paused: boolean;
   label: string;
-  /** "Gigs · Created 3 Dec · Last match 2 days ago" */
-  meta: string;
+  /** What the alert covers: "Gigs and jobs", "Jobs · Full time". */
+  scope: string;
+  /** "Created 3 Dec · Last match 2 days ago" */
+  history: string;
   /** Open listings this alert covers today, already rendered; null when none. */
   openNow: ReactNode | null;
   openNowCount: number;
@@ -31,7 +33,15 @@ export type AlertCardData = {
 
 const CARD = "surface-card p-4 sm:p-5";
 
-function PauseSwitch({ alert, onToggle, busy }: Readonly<{ alert: AlertCardData; onToggle: () => void; busy: boolean }>) {
+/** " · " with a no-break space before the dot, so a wrapped line ends with the dot and never starts with one. */
+const DOT = "\u00a0· ";
+
+function PauseSwitch({
+  alert,
+  onToggle,
+  busy,
+  className,
+}: Readonly<{ alert: AlertCardData; onToggle: () => void; busy: boolean; className?: string }>) {
   const on = !alert.paused;
   return (
     <button
@@ -41,7 +51,10 @@ function PauseSwitch({ alert, onToggle, busy }: Readonly<{ alert: AlertCardData;
       aria-label={`Notifications for ${alert.label}`}
       disabled={busy}
       onClick={onToggle}
-      className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+      className={cn(
+        "relative inline-flex h-11 w-14 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+        className,
+      )}
     >
       <span
         aria-hidden
@@ -123,33 +136,44 @@ function AlertCard({ alert }: Readonly<{ alert: AlertCardData }>) {
           {paused ? <BellOff className="size-4" /> : <BellRing className="size-4" />}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="type-card break-words text-foreground">{alert.label}</h3>
+          {/*
+            The switch and the menu share the title's row, so the line under it has the whole column on a phone.
+            Their negative margins keep the 44px tap areas from pushing that line down.
+          */}
+          <div className="flex items-start gap-1">
+            <h3 className="type-card min-w-0 flex-1 break-words pt-0.5 text-foreground">{alert.label}</h3>
+            <PauseSwitch alert={shown} onToggle={toggle} busy={busy} className="-my-2.5" />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="-my-2.5 size-11 rounded-full sm:-my-1.5 sm:size-9"
+                  aria-label={`More for ${alert.label}`}
+                  disabled={busy}
+                >
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={remove} className="min-h-11 text-destructive sm:min-h-9">
+                  <Trash2 aria-hidden />
+                  Delete alert
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+          {/* Phones: what it covers, then its history, each on its own line with no dot at the break. One line from sm up. */}
           <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
-            {shown.paused ? <span className="font-medium text-warning">Paused · </span> : null}
-            {alert.meta}
+            <span className="block sm:inline">
+              {shown.paused ? <span className="font-medium text-warning">{"Paused\u00a0· "}</span> : null}
+              {alert.scope}
+            </span>
+            <span className="max-sm:hidden">{DOT}</span>
+            <span className="block sm:inline">{alert.history}</span>
           </p>
         </div>
-        <PauseSwitch alert={shown} onToggle={toggle} busy={busy} />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-11 rounded-full sm:size-9"
-              aria-label={`More for ${alert.label}`}
-              disabled={busy}
-            >
-              <MoreHorizontal aria-hidden />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={remove} className="min-h-11 text-destructive sm:min-h-9">
-              <Trash2 aria-hidden />
-              Delete alert
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
       {alert.openNow ? (
         <div className="mt-3 border-t border-border pt-2">
@@ -190,7 +214,8 @@ export function NewAlertCard({
   count,
 }: Readonly<{ initial: OpeningAlertDraft; suggestions: AlertFormSuggestions; count: number }>) {
   const [formKey, setFormKey] = useState(0);
-  const save = useSaveAlert(() => setFormKey((key) => key + 1));
+  // On the alerts page already, so the saved toast offers no "Manage".
+  const save = useSaveAlert(() => setFormKey((key) => key + 1), { manage: false });
   const full = count >= MAX_OPENING_ALERTS;
   return (
     <section aria-labelledby="new-alert-heading" className={CARD}>
@@ -198,9 +223,7 @@ export function NewAlertCard({
         New alert
       </h2>
       <p className="mt-1 text-[13px] leading-5 text-text-secondary">
-        {full
-          ? "You have 5 alerts. Delete one to add another."
-          : "Name the work and the place. Both are optional, but you need one."}
+        {full ? "You have 5 alerts. Delete one to add another." : "Name the work, the place or both."}
       </p>
       <div className="mt-4">
         <AlertForm key={formKey} initial={initial} suggestions={suggestions} onSave={save} disabled={full} compact />
@@ -211,16 +234,16 @@ export function NewAlertCard({
 
 /** Empty state: what to do first, with the member's own trades as one-tap starts. */
 export function NoAlertsYet({ starts }: Readonly<{ starts: { label: string; draft: OpeningAlertDraft }[] }>) {
-  const save = useSaveAlert();
+  const save = useSaveAlert(undefined, { manage: false });
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
-    <section className={cn(CARD, "border-dashed")} aria-labelledby="no-alerts-heading">
+    <section className={CARD} aria-labelledby="no-alerts-heading">
       <h2 id="no-alerts-heading" className="type-card text-foreground">
         No alerts yet
       </h2>
       <p className="mt-1 max-w-xl text-[13px] leading-5 text-text-secondary">
-        Save the work you want and where. When a new job or gig names it, it lands in your notifications.
+        {starts.length > 0 ? "Pick one to start, or use the form." : "Use the form to save your first alert."}
       </p>
       {starts.length > 0 ? (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -230,6 +253,8 @@ export function NoAlertsYet({ starts }: Readonly<{ starts: { label: string; draf
               type="button"
               variant="soft"
               size="touch"
+              // The label is the member's own trade and place, so it wraps instead of pushing the page sideways on a phone.
+              className="h-auto min-h-11 max-w-full justify-start whitespace-normal py-2.5 text-left leading-5 sm:h-auto sm:min-h-9 sm:py-2"
               disabled={pending}
               onClick={() =>
                 startTransition(async () => {

@@ -106,16 +106,21 @@ function ForYouCard({
       <ForYouReasons reasons={reasons} className="mt-3" />
       {foot || posted || isDemoRecordId(id) ? (
         <div className="mt-auto pt-3">
-          <p className="flex min-h-5 items-center gap-2 border-t border-border pt-2.5 text-[13px] leading-5">
-            <DemoBadge id={id} />
-            <span className="min-w-0 flex-1 truncate">{foot}</span>
-            {posted ? (
-              <span className="shrink-0 text-muted-foreground">
-                <span className="sr-only">Posted </span>
-                {posted}
-              </span>
+          {/* Pay has the card's full width and wraps rather than being cut; the Demo label and the date sit under it. */}
+          <div className="border-t border-border pt-2.5 text-[13px] leading-5">
+            {foot ? <p className="[overflow-wrap:anywhere]">{foot}</p> : null}
+            {posted || isDemoRecordId(id) ? (
+              <p className={cn("flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground", foot ? "mt-1" : null)}>
+                <DemoBadge id={id} />
+                {posted ? (
+                  <span className="whitespace-nowrap">
+                    <span className="sr-only">Posted </span>
+                    {posted}
+                  </span>
+                ) : null}
+              </p>
             ) : null}
-          </p>
+          </div>
         </div>
       ) : null}
     </div>

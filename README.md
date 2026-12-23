@@ -1411,7 +1411,7 @@ Full model: [`docs/professional-network-data-model.md`](docs/professional-networ
 | `enrich_verified_project` (trigger) | Enriches verified projects |
 | `decrement_gig_seats` (trigger) | Seats on accepted gig applications |
 | `is_site_journal_contributor`, `site_journal_is_readable` | Journal RLS helpers |
-| `seed_demo_data`, `seed_identiti_marketplace`, `seed_identiti_media_connect`, `seed_auth_user`, `mark_seed`, `seed_visible`, `unseed_platform` | Demo data lifecycle |
+| `seed_demo_data`, `seed_identiti_marketplace`, `seed_identiti_media_connect`, `seed_identiti_media_connect_legacy`, `seed_auth_user`, `mark_seed`, `seed_visible`, `unseed_platform` | Demo data lifecycle |
 
 ### 21.3 Migrations (apply in filename order)
 

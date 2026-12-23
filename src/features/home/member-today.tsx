@@ -66,7 +66,7 @@ const WAITING_ICON: Record<WaitingKind, LucideIcon> = {
 const STEP_ICON: Record<BuildStepId, LucideIcon> = { photo: Camera, role: Briefcase, skill: Wrench };
 
 /**
- * The signed-in member's Today panel: greeting and passport strength, what is waiting for them,
+ * The signed-in member's Today panel: greeting and passport progress, what is waiting for them,
  * the next passport edits (or the three Build your passport steps on a new passport) and quick
  * actions. Renders nothing for visitors, without a profile, or with the switch off.
  */
@@ -173,7 +173,7 @@ function StrengthMeter({ completeness, filled, scored }: Readonly<{ completeness
     <div className="w-full min-w-0 @2xl:w-72 @2xl:shrink-0">
       <div className="flex items-baseline justify-between gap-3">
         <p id="today-strength" className="text-[13px] font-medium text-text-secondary">
-          Passport strength
+          Passport progress
         </p>
         <p className="type-display text-[1.625rem] leading-none tabular-nums text-foreground" aria-hidden>
           {completeness}
@@ -186,13 +186,13 @@ function StrengthMeter({ completeness, filled, scored }: Readonly<{ completeness
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={completeness}
-        aria-valuetext={`${completeness}%: ${filled} of ${scored} sections filled`}
+        aria-valuetext={`${completeness}%: ${filled} of ${scored} sections filled in`}
         className="mt-2 h-2 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--foreground)_7%,white)]"
       >
         <div className={cn("h-full rounded-full", full ? "bg-verify" : "bg-brand")} style={{ width: `${completeness}%` }} />
       </div>
       <p className="mt-1.5 text-xs leading-4 text-muted-foreground">
-        {filled} of {scored} sections filled{full ? ". Keep it current as your work changes." : ""}
+        {filled} of {scored} sections filled in{full ? ". Keep it current as your work changes." : ""}
       </p>
     </div>
   );

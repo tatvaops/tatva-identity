@@ -289,10 +289,12 @@ function PostingLayout({
       <div className={cn("grid gap-4 lg:items-start lg:gap-5", aside ? "lg:grid-cols-[minmax(0,1fr)_340px]" : "w-full")}>
         {/* Form first in the DOM so desktop focus and reading order match the columns. */}
         <div className="min-w-0 rounded-lg border border-border bg-white p-3.5 sm:p-5">{children}</div>
+        {/* On desktop the aside runs the form's full height and scrolls with the page. Only its last card (the
+            preview, or the checklist when there is no preview) stays in view, so no inner scroll cuts a card. */}
         {aside ? (
           <aside
             aria-label="Listing checklist and preview"
-            className="order-first min-w-0 space-y-3 lg:sticky lg:top-20 lg:order-none lg:max-h-[calc(100dvh-6rem)] lg:overflow-y-auto lg:overscroll-contain lg:pb-1"
+            className="order-first min-w-0 space-y-3 lg:order-none lg:self-stretch lg:[&>:last-child]:sticky lg:[&>:last-child]:top-20"
           >
             {aside}
           </aside>
@@ -914,7 +916,7 @@ export function GigCreateForm({
           </div>
         </FormSection>
 
-        <FormSection step={2} title="When and pay" description="The two things workers check first.">
+        <FormSection step={2} title="When and pay" description="Workers look for these first.">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               name="startLabel"
@@ -928,7 +930,7 @@ export function GigCreateForm({
                 <Input
                   id={id}
                   name="startLabel"
-                  placeholder="Tomorrow, 8am"
+                  placeholder="e.g. Tomorrow, 8am"
                   value={values.startLabel}
                   onChange={(event) => update("startLabel", event.target.value)}
                   maxLength={limit(GIG_LIMITS.startLabel)}
@@ -950,7 +952,7 @@ export function GigCreateForm({
                 <Input
                   id={id}
                   name="shiftLabel"
-                  placeholder="8am – 5pm"
+                  placeholder="e.g. 8am – 5pm"
                   value={values.shiftLabel}
                   onChange={(event) => update("shiftLabel", event.target.value)}
                   maxLength={limit(GIG_LIMITS.shiftLabel)}
@@ -986,7 +988,7 @@ export function GigCreateForm({
               name="seats"
               label="Seats"
               optional
-              hint="When every seat is filled, set this to 0 so the gig shows as full."
+              hint="How many workers you need. Lower it as seats fill; 0 shows the gig as full."
               error={fieldError("seats")}
             >
               {({ id, describedBy, invalid }) => (
@@ -1040,7 +1042,7 @@ export function GigCreateForm({
               name="distanceKm"
               label="Distance (km)"
               optional
-              hint="From the area you name in Site or city. Shown to workers as a plain fact."
+              hint="How far the site is from the area named in Site or city."
               error={fieldError("distanceKm")}
             >
               {({ id, describedBy, invalid }) => (

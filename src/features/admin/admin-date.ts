@@ -10,5 +10,9 @@ export function adminDate(iso: string | null | undefined) {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: ADMIN_TIME_ZONE });
+  // A no-break space ties the time to its am / pm, so a narrow table column breaks after the
+  // comma ("23 Dec 2026, / 12:25 am"), never between "12:25" and "am".
+  return date
+    .toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: ADMIN_TIME_ZONE })
+    .replace(/\s(am|pm)$/i, "\u00a0$1");
 }

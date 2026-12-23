@@ -100,7 +100,7 @@ export function BusinessPassport({
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                         <p className="min-w-0 break-words text-sm font-medium text-foreground">{row.label}</p>
-                        <Badge variant={tone.variant} className="capitalize">
+                        <Badge variant={tone.variant}>
                           {credentialStateLabel(row.state)}
                         </Badge>
                       </div>

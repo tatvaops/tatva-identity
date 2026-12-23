@@ -42,6 +42,8 @@ export type SpecimenTally = Readonly<{
   claimedSkills: number;
   /** Skills another member endorsed: backed, not checked. */
   endorsedSkills: number;
+  /** Peer endorsements written on the passport: backed, not checked. */
+  endorsements: number;
   /** Skills an employer, a credential or Tatva checked. */
   verifiedSkills: number;
   /** Skill passport entries (gig workers). */
@@ -53,7 +55,7 @@ export type SpecimenTally = Readonly<{
   /** Public credentials still held, not checked. Lapsed ones are not counted. */
   credentials: number;
   verifiedCredentials: number;
-  /** Named projects the member opted in to, not checked. */
+  /** Named projects the member opted in to, not checked. A demonstration project counts only on a demonstration record. */
   projects: number;
   verifiedProjects: number;
   /** Work photographs labelled "Claimed work photo". */
@@ -67,6 +69,7 @@ export type SpecimenTally = Readonly<{
 export const EMPTY_TALLY: SpecimenTally = {
   claimedSkills: 0,
   endorsedSkills: 0,
+  endorsements: 0,
   verifiedSkills: 0,
   skillFacts: 0,
   roles: 0,
@@ -85,8 +88,9 @@ const BOTH: readonly SpecimenKind[] = ["professional", "gig_worker"];
 /**
  * Which rung each item sits on, its noun, and the passports that show it. A
  * professional page lists skills, roles, credentials and projects; a gig worker
- * page lists skills, the skill passport, roles and work photos. Strongest first
- * within a rung, which is the order the parts are printed in.
+ * page lists skills, the skill passport, roles and work photos; both list peer
+ * endorsements. Strongest first within a rung, which is the order the parts are
+ * printed in (the passport summary's order).
  */
 const ITEMS: ReadonlyArray<{
   key: keyof SpecimenTally;
@@ -102,6 +106,7 @@ const ITEMS: ReadonlyArray<{
   { key: "verifiedSkills", rung: "verified", noun: "verified skill", kinds: BOTH },
   { key: "projects", rung: "evidence_backed", noun: "named project", kinds: ["professional"] },
   { key: "endorsedSkills", rung: "evidence_backed", noun: "endorsed skill", kinds: BOTH },
+  { key: "endorsements", rung: "evidence_backed", noun: "endorsement", kinds: BOTH },
   { key: "claimedSkills", rung: "claimed", noun: "skill", kinds: BOTH },
   { key: "skillFacts", rung: "claimed", noun: "trade skill", kinds: ["gig_worker"] },
   { key: "roles", rung: "claimed", noun: "role", kinds: BOTH },
@@ -197,6 +202,8 @@ export type SpecimenEvidenceRows = Readonly<{
   projects?: readonly unknown[] | null;
   /** work_portfolio_items: { id, profile_id, image_url, caption, supervisor_verified, brand_verified } */
   photos?: readonly unknown[] | null;
+  /** recommendations, with to_profile_id read as profile_id: { id, profile_id } */
+  endorsements?: readonly unknown[] | null;
 }>;
 
 /** What one person has on record, and the photographs the card may show. */
@@ -308,6 +315,9 @@ function countProject(draft: Draft, row: Row) {
   const project = embedded(row.network_projects);
   const projectId = text(row.project_id) ?? text(project?.id);
   if (!project || !projectId) return;
+  // A demonstration project is not evidence for a live member, even when they are named on it:
+  // the passport summary leaves it out the same way (buildPassportSummary).
+  if (isDemoRecordId(projectId) && !isDemoRecordId(draft.owner)) return;
   // A completed check on neither a demonstration person nor a demonstration project.
   const verified = completedCheck(draft.owner, project.verified) && completedCheck(projectId, project.verified);
   const prior = draft.projects.get(projectId);
@@ -327,6 +337,11 @@ function countPhoto(draft: Draft, row: Row) {
   if (!src) return;
   const caption = text(row.caption);
   draft.photos.push({ src, alt: caption ? `Work photograph: ${caption}` : "Work photograph", verified });
+}
+
+/** One peer endorsement the passport page lists (Row Level Security leaves hidden ones out). */
+function countEndorsement(draft: Draft) {
+  draft.counts.endorsements += 1;
 }
 
 function finishEvidence(draft: Draft): SpecimenEvidence {
@@ -385,6 +400,7 @@ export function summariseSpecimenEvidence(
     ["credential", rows.credentials, (draft, row) => countCredential(draft, row, now)],
     ["project", rows.projects, countProject],
     ["photo", rows.photos, countPhoto],
+    ["endorsement", rows.endorsements, countEndorsement],
   ];
   for (const [table, list, count] of tables) {
     for (const raw of list ?? []) {

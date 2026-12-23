@@ -307,7 +307,7 @@ export function EnquirySheet({
         >
           <Input
             className={controlClass}
-            placeholder="Area and city, for example Whitefield, Bengaluru"
+            placeholder="For example: Whitefield, Bengaluru"
             autoComplete="address-level2"
             enterKeyHint="next"
             {...invalid(errors.city)}
@@ -405,7 +405,7 @@ export function EnquirySheet({
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span>
           {name} sees your name, your passport and what you write here. Your number is shared only if you choose a call or WhatsApp.
-          IDENTITI operators can read requests to keep the network safe, with numbers hidden. {NOT_A_QUOTE}
+          The Tatva team can read requests to keep the network safe, with numbers hidden. {NOT_A_QUOTE}
         </span>
       </p>
     </EditWindow>

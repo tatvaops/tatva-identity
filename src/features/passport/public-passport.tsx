@@ -18,7 +18,7 @@ import { passportEditHref, passportItemHref } from "@/lib/domain/passport-links"
 import { headerFlags, flagsFromEvidence, SKILL_LEVEL_LABEL } from "@/lib/domain/verification";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { isGigOccupation, personPublicHref } from "@/lib/domain/identiti-routes";
-import { publicHandleLabel } from "@/lib/domain/public-handle";
+import { personHandleLabel } from "@/lib/domain/public-handle";
 import { isFeatureEnabled } from "@/lib/features/flags";
 import { OPERATOR_NAME } from "@/lib/trust/content";
 import { PassportSummaryPanel } from "@/features/profile/passport-summary";
@@ -61,7 +61,7 @@ export type PassportEmployer = { id: string; name: string; href: string };
 
 /** Which list reads failed. A failed read is shown as unavailable, never as empty. */
 export type PassportReadFailures = Partial<
-  Record<"experiences" | "skills" | "credentials" | "projects" | "references" | "education", boolean>
+  Record<"experiences" | "skills" | "credentials" | "projects" | "references" | "education" | "photos" | "reviews", boolean>
 >;
 
 function SectionUnavailable({ what }: Readonly<{ what: string }>) {
@@ -88,6 +88,9 @@ export async function PublicPassportView({
   withheld = {},
   gateCheckHref = null,
   roleConfirmations,
+  photos,
+  reviewCount,
+  photoConfirmations,
 }: {
   profile: PublicProfile;
   experiences: Experience[];
@@ -115,6 +118,14 @@ export async function PublicPassportView({
    * feature is off or not migrated; a role's existing label never changes.
    */
   roleConfirmations?: PublicConfirmationMap;
+  /**
+   * A gig worker's work photos, supervisor review count and confirmations per photo. This
+   * page lists none of them: the passport summary counts them, as the gig worker page does.
+   * Absent for other members, whose profile page counts none of them either.
+   */
+  photos?: readonly Readonly<{ id: string; supervisor_verified: boolean; brand_verified: boolean }>[];
+  reviewCount?: number;
+  photoConfirmations?: PublicConfirmationMap;
 }) {
   const url = `${origin}/passport/${profile.handle}`;
   const employment = employmentSummary({
@@ -241,27 +252,35 @@ export async function PublicPassportView({
   if (summaryLayout) {
     const gig = isGigOccupation(profile.occupationMode);
     // The roles this passport lists: only organisation-verified ones when any exist
-    // (employmentSummary), so the summary counts exactly what the Employment section shows.
+    // (employmentSummary). The header's experience is worked out from these.
     const listedRoles: Experience[] | null =
       employment.kind === "roles" ? employment.roles : employment.kind === "unavailable" ? null : [];
     const experience = experienceFact({ roles: listedRoles, statedYears: profile.yearsExperience });
+    // The summary counts every role this viewer may see, as the profile page does, so the two
+    // summaries agree. Roles link to Employment only when it lists all of them (onlyVerified is
+    // also set when every role is organisation-verified, so the counts decide).
+    const allRolesListed = employment.kind !== "roles" || employment.roles.length === experiences.length;
     const summary = buildPassportSummary({
       profileId: profile.id,
       firstName: firstNameOf(profile.fullName),
       checks: { identity: profile.identityVerified, employment: profile.employmentVerified, trade: profile.tradeVerified },
       operatorName: OPERATOR_NAME,
-      roles: listedRoles,
+      roles: failed.experiences ? null : experiences,
       skills: failed.skills ? null : skills,
       credentials: failed.credentials ? null : certifications,
       projects: failed.projects ? null : projects,
+      photos: failed.photos ? null : photos,
+      reviews: failed.reviews ? null : reviewCount,
       endorsements: failed.references ? null : recommendations.length,
       endorsementNoun: "reference",
-      // Only confirmations under roles shown on this passport count.
-      confirmations: roleConfirmations
-        ? (listedRoles ?? []).reduce((sum, item) => sum + (roleConfirmations[item.id]?.length ?? 0), 0)
-        : undefined,
+      // Confirmations under those roles and under work photos, as on the profile page.
+      confirmations:
+        roleConfirmations || photoConfirmations
+          ? experiences.reduce((sum, item) => sum + (roleConfirmations?.[item.id]?.length ?? 0), 0) +
+            (photos ?? []).reduce((sum, item) => sum + (photoConfirmations?.[item.id]?.length ?? 0), 0)
+          : undefined,
       anchors: {
-        roles: onPage.has("employment") ? "#employment" : undefined,
+        roles: onPage.has("employment") && allRolesListed ? "#employment" : undefined,
         skills: onPage.has("skills") ? "#skills" : undefined,
         credentials: onPage.has("credentials") ? "#credentials" : undefined,
         projects: onPage.has("projects") ? "#projects" : undefined,
@@ -288,7 +307,7 @@ export async function PublicPassportView({
         idLine={
           <MetaLine
             items={[
-              { key: "handle", content: publicHandleLabel(profile.handle) },
+              { key: "handle", content: personHandleLabel(profile.id, profile.handle) },
               { key: "city", icon: <MapPin />, content: profile.city },
               { key: "languages", icon: <Languages />, content: profile.languages.length > 0 ? profile.languages.join(", ") : null },
             ]}
@@ -408,7 +427,8 @@ export async function PublicPassportView({
   }
 
   return (
-    <div id="passport-top" className="w-full scroll-mt-24 space-y-4 pb-8 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
+    // No bottom padding on phones: the shell's ad slot (mt-8) or <main>'s own padding ends the page, as on job pages.
+    <div id="passport-top" className="w-full scroll-mt-24 space-y-4 sm:space-y-5 sm:pb-10 print:max-w-none print:space-y-4">
       {header}
 
       {isOwner && notOnPage.length > 0 ? (
@@ -436,7 +456,8 @@ export async function PublicPassportView({
         {qrCard}
       </div>
 
-      {visible.length > 1 ? <PassportSectionNav sections={visible.map(({ id, label }) => ({ id, label }))} /> : null}
+      {/* Mounted with one section too: it lands a section a link names (#credentials), and shows its bar from two. */}
+      {visible.length > 0 ? <PassportSectionNav sections={visible.map(({ id, label }) => ({ id, label }))} /> : null}
 
       {stateOf("about") === "shown" && profile.about ? (
         <IdentitiSection boxed id="about" eyebrow="In their words" title="About">

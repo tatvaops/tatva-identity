@@ -305,7 +305,7 @@ export async function getBrandPerformance(organisationId: string): Promise<ItemR
   if (!supabase) return unconfiguredItem();
   const { data, error } = await supabase
     .from("organisation_performance")
-    .select("on_time_pct, quality_rating, completed_projects, ongoing_projects, verification_state")
+    .select("on_time_pct, completed_projects, ongoing_projects, verification_state")
     .eq("organisation_id", organisationId)
     .maybeSingle();
   if (error) return itemFail(error.message);

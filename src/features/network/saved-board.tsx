@@ -7,7 +7,6 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { formatDistanceToNow } from "date-fns";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BookmarkMinus, Search, X } from "lucide-react";
 import { toast } from "sonner";
@@ -20,14 +19,16 @@ import {
   type SavedKind,
   type SavedRow,
 } from "@/lib/domain/network-ui-list";
+import { postedAgo } from "@/lib/domain/posted-ago";
 import { useHydrated } from "@/features/messaging/use-hydrated";
 import { cn } from "@/lib/utils";
 
 export type SavedBoardRow = SavedRow & { node: ReactNode };
 
+// The app's own relative time: "Saved just now", "Saved 10 minutes ago", never "about".
 function savedAgo(iso: string) {
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : `Saved ${formatDistanceToNow(date, { addSuffix: true })}`;
+  const ago = postedAgo(iso);
+  return ago ? `Saved ${ago.charAt(0).toLowerCase()}${ago.slice(1)}` : null;
 }
 
 export function SavedBoard({ rows }: Readonly<{ rows: SavedBoardRow[] }>) {
@@ -115,7 +116,7 @@ export function SavedBoard({ rows }: Readonly<{ rows: SavedBoardRow[] }>) {
         role="status"
       >
         <p className="type-card text-foreground">Nothing saved right now</p>
-        <p className="mt-1.5 text-sm leading-6 text-text-secondary">Bookmark people, brands, jobs, gigs or projects to keep them here.</p>
+        <p className="mt-1.5 text-sm leading-6 text-text-secondary">Tap Save on a person, brand, job, gig or project and it shows up here.</p>
       </div>
     );
   }
@@ -209,7 +210,8 @@ export function SavedBoard({ rows }: Readonly<{ rows: SavedBoardRow[] }>) {
                   className="min-w-0 overflow-hidden"
                 >
                   {row.node}
-                  <div className="flex min-h-11 items-center justify-between gap-3 border-t border-dashed border-border/70 py-1 pl-[4.25rem] pr-2 sm:min-h-10 sm:pl-[4.5rem] sm:pr-3">
+                  {/* Starts at the card's content edge (DIRECTORY_ROW's px-3.5 / sm:px-4), so it lines up under rows with or without an avatar. */}
+                  <div className="flex min-h-11 items-center justify-between gap-3 border-t border-dashed border-border/70 py-1 pl-3.5 pr-2 sm:min-h-10 sm:pl-4 sm:pr-3">
                     <p className="type-meta min-w-0 truncate">
                       <span className="font-semibold text-text-secondary">{SAVED_KIND_LABEL[row.kind].one}</span>
                       {ago ? <span> · {ago}</span> : null}

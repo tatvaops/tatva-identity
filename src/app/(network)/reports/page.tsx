@@ -7,6 +7,7 @@ import { listMyReports } from "@/lib/data/member-reports";
 import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
 import { postedAgo } from "@/lib/domain/posted-ago";
 import { reportStatusLabel, reportTarget } from "@/lib/domain/reports";
+import { OPERATOR_NAME } from "@/lib/trust/content";
 import { cn } from "@/lib/utils";
 
 const KIND: Record<string, { label: string; icon: LucideIcon }> = {
@@ -22,6 +23,9 @@ function lower(text: string) {
   return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
+/** The two ways a report closes, in the words of its status chip ("Action taken", "Closed, no action"). */
+const STAYS_OPEN = `A report stays open until ${OPERATOR_NAME} acts on it or closes it with no action.`;
+
 export default async function MyReportsPage() {
   const session = await getAuthContext();
   if (!session.userId) {
@@ -29,12 +33,12 @@ export default async function MyReportsPage() {
       <SignInGate
         eyebrow="Reports"
         title="Reports you filed"
-        body="When you report a role, post, person or organisation, this page shows what the operators did with it."
+        body={`When you report a role, post, person or organisation, this page shows what ${OPERATOR_NAME} did with it.`}
         next="/reports"
         icon={Flag}
         points={[
           "Every report you sent, with the reason you gave",
-          "Whether it is open, actioned or dismissed",
+          "Whether it is open, acted on or closed",
           "Only your own reports: nobody else can see them here",
         ]}
         browse={{ href: "/trust", label: "How trust works" }}
@@ -46,17 +50,16 @@ export default async function MyReportsPage() {
   const total = reports.data.length;
   const open = reports.data.filter((report) => report.status !== "actioned" && report.status !== "dismissed").length;
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl">
+    <div className="w-full min-w-0 max-w-3xl">
       <UtilityHead
-        eyebrow="Reports"
         title="Reports you filed"
         body={
           total === 0 ? (
-            "A report stays open until an operator actions or dismisses it. You only see your own."
+            `${STAYS_OPEN} You only see your own.`
           ) : (
             <>
-              <Count value={open} /> open of <Count value={total} /> {plural(total, "report")}. A report stays open until an
-              operator actions or dismisses it. You only see your own.
+              <Count value={open} /> open of <Count value={total} /> {plural(total, "report")}. {STAYS_OPEN} You only see your
+              own.
             </>
           )
         }
@@ -98,7 +101,7 @@ export default async function MyReportsPage() {
                     <h2 className="min-w-0 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-foreground">
                       Report on a {lower(kind.label)}
                     </h2>
-                    <Badge variant={status === "Actioned" ? "success" : status === "Dismissed" ? "muted" : "outline"}>
+                    <Badge variant={report.status === "actioned" ? "success" : report.status === "dismissed" ? "muted" : "outline"}>
                       {status}
                     </Badge>
                   </div>

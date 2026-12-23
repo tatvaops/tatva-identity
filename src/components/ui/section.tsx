@@ -28,7 +28,7 @@ export function PageHeader({
       <div className="min-w-0 max-w-3xl">
         {eyebrow ? <Eyebrow className="mb-1.5">{eyebrow}</Eyebrow> : null}
         <h1 className="type-page break-words text-foreground">{title}</h1>
-        {body ? <p className="mt-2 max-w-2xl text-[15px] leading-6 text-text-secondary">{body}</p> : null}
+        {body ? <p className="mt-2 max-w-2xl text-[15px] leading-6 text-pretty text-text-secondary">{body}</p> : null}
       </div>
       {action ? <div className="flex shrink-0 flex-wrap items-center gap-2">{action}</div> : null}
     </header>

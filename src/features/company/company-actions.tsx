@@ -32,6 +32,14 @@ const QUOTE_TYPES = new Set([
   "staffing_agency",
 ]);
 
+/**
+ * The company page's request button while structured requests are off (the earlier contact
+ * dialog). Shared with the live preview, so it shows the label this page shows.
+ */
+export function legacyRequestLabel(type: string): string {
+  return QUOTE_TYPES.has(type) ? "Request this vendor" : "Contact this company";
+}
+
 export function CompanyActionBar({
   organisationId,
   organisationName,
@@ -61,7 +69,7 @@ export function CompanyActionBar({
   const isOwner = Boolean(createdBy);
   const next = `/companies/${slug}`;
   const messageHref = signedIn ? `/messages?org=${slug}` : `/auth/sign-in?next=${encodeURIComponent(next)}`;
-  const legacyLabel = showQuote ? "Request this vendor" : "Contact this company";
+  const legacyLabel = legacyRequestLabel(type);
   const legacyIntent = showQuote ? "request" : "contact";
   // Structured requests on: staff and blocked pairs get no request button, and the quote
   // placeholder (Vertex is not connected) leaves the menu. Off: everything as it was.

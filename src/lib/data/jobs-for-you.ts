@@ -7,6 +7,7 @@ import {
   matchMemberFrom,
   openingMatchReadiness,
   rankOpenings,
+  scoreOpening,
   type OpeningMatchReadiness,
   type OpeningMatchReason,
   type OpeningMatchTarget,
@@ -49,6 +50,12 @@ export type ForYouBoard<T> = {
   items: ForYouItem<T>[];
   /** What the member's passport gives the matcher, for the nudge when it is too little. */
   readiness: OpeningMatchReadiness;
+  /**
+   * Nothing is shown, yet open listings do fit the passport: every one is the member's own
+   * posting, their own organisation's, one they applied to, or from someone they blocked. The
+   * board must not then say that nothing names their skills.
+   */
+  leftOut: boolean;
 };
 
 type ForYouSource<T> = {
@@ -104,7 +111,7 @@ async function loadForYou<T extends { id: string; organisationId: string }>(
   // Catalogue skills and Skill Passport skills; roles, specialisation and places come from the passport.
   const member = matchMemberFrom(profile, viewer.skills);
   const readiness = openingMatchReadiness(member);
-  if (!readiness.canMatch) return { items: [], readiness };
+  if (!readiness.canMatch) return { items: [], readiness, leftOut: false };
 
   // Twice the limit, so openings dropped below can be replaced from the same read.
   const ranked = rankOpenings(
@@ -113,7 +120,13 @@ async function loadForYou<T extends { id: string; organisationId: string }>(
     source.target,
     limit * 2,
   );
-  if (ranked.length === 0) return { items: [], readiness };
+  if (ranked.length === 0) {
+    // The member's own postings are never offered to them, but one that fits is still an open listing that fits.
+    const ownMatch = openings.data.some(
+      (item) => source.postedBy(item) === profile.id && scoreOpening(member, source.target(item)).score > 0,
+    );
+    return { items: [], readiness, leftOut: ownMatch };
+  }
 
   const [applied, blocked, organisations] = await Promise.all([
     source.applied(
@@ -137,7 +150,8 @@ async function loadForYou<T extends { id: string; organisationId: string }>(
     items.push({ opening: item, organisation, reasons: match.reasons, summary: match.summary ?? null, score: match.score });
     if (items.length >= limit) break;
   }
-  return { items, readiness };
+  // Openings fitted (ranked is never empty here), so an empty list means all of them were left out above.
+  return { items, readiness, leftOut: items.length === 0 };
 }
 
 /** Open roles that fit the signed-in member, best first. */

@@ -71,6 +71,29 @@ test("the masthead lead counts live records only and never prints a zero", () =>
   assert.equal(liveCountLead(undefined, "open role", true), null);
 });
 
+test("the masthead lead names the Demo records the list shows beside the live ones", () => {
+  assert.equal(liveCountLead(1, "organisation", true, 8), "1 organisation, plus 8 Demo organisations.");
+  assert.equal(liveCountLead(12, "organisation", true, 1), "12 organisations, plus 1 Demo organisation.");
+  assert.equal(
+    liveCountLead(2, { one: "service brand", other: "service brands" }, true, 3),
+    "2 service brands, plus 3 Demo service brands.",
+  );
+  // Nothing beside the live ones, an unknown count or a count behind the live one (a stale cache) adds nothing.
+  assert.equal(liveCountLead(12, "organisation", false, 0), "12 organisations.");
+  assert.equal(liveCountLead(12, "organisation", true, null), "12 organisations.");
+  assert.equal(liveCountLead(12, "organisation", true, -2), "12 organisations.");
+  // No live record: the sample lead, never "0 organisations, plus …".
+  assert.equal(liveCountLead(0, "organisation", true, 9), SAMPLE_NETWORK_LEAD);
+  assert.equal(liveCountLead(null, "organisation", true, 9), null);
+});
+
+test("a board of openings never calls its Demo listings open", () => {
+  assert.equal(liveCountLead(1, "open role", true, 5, "role"), "1 open role, plus 5 Demo roles.");
+  assert.equal(liveCountLead(3, "open gig", true, 1, "gig"), "3 open gigs, plus 1 Demo gig.");
+  assert.equal(liveCountLead(3, "open gig", false, 0, "gig"), "3 open gigs.");
+  assert.equal(liveCountLead(0, "open role", true, 5, "role"), SAMPLE_NETWORK_LEAD);
+});
+
 test("live rows are those whose id is not a demonstration id", () => {
   const list = rows("LCSL");
   assert.equal(countLiveRows(list, (row) => row.id), 2);

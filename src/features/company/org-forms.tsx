@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { CircleCheck } from "lucide-react";
+import { MediaPhoto } from "@/components/identity/media-photo";
+import { useFeature } from "@/components/providers/feature-flags-provider";
 import { Button } from "@/components/ui/button";
+import { FilePicker } from "@/components/ui/file-picker";
 import { fieldBase, Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
@@ -25,7 +28,7 @@ import {
   writeOrganisationReview,
 } from "@/lib/actions/organisation";
 import { uploadPublicMedia } from "@/lib/media/client-upload";
-import { organisationTypeLabel } from "@/lib/domain/org-config";
+import { credentialStateLabel, organisationTypeLabel } from "@/lib/domain/org-config";
 import { organisationTypes } from "@/lib/domain/workspace-schemas";
 import { ORGANISATION_FIELD_LIMITS as LIMITS } from "@/lib/domain/company-ui-profile";
 import { brandPublicHref } from "@/lib/domain/identiti-routes";
@@ -41,6 +44,7 @@ import {
 } from "@/lib/domain/org-permissions";
 import type { ActionResult } from "@/lib/actions/shared";
 import type { Organisation } from "@/lib/types/identity";
+import { cn } from "@/lib/utils";
 
 const selectClass = `${fieldBase} h-11 px-3 sm:h-9`;
 const submitClass = "h-11 w-full sm:h-9 sm:w-auto";
@@ -129,6 +133,19 @@ function FormSection({
   );
 }
 
+function sameArea(a: string | null | undefined, b: string | null | undefined): boolean {
+  return (a?.trim().toLowerCase() ?? "") === (b?.trim().toLowerCase() ?? "");
+}
+
+/**
+ * The form asks for one area. A workplace area saved before that, and different from the
+ * area, keeps its own field so it can still be changed or cleared; otherwise it is folded
+ * into the area (shown there when the area is empty) and cleared on save.
+ */
+function separateOfficeArea(org: Organisation | undefined): boolean {
+  return Boolean(org?.officeLocality?.trim() && org.locality?.trim() && !sameArea(org.officeLocality, org.locality));
+}
+
 function CardHeading({ title, description }: { title: string; description?: string }) {
   return (
     <div>
@@ -144,6 +161,12 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
   /** After a successful save of an existing organisation: its public page, for the confirmation line. */
   const [savedHref, setSavedHref] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const officeField = separateOfficeArea(org);
+  // Only a company page's contact card prints the workplace area: brand pages have no contact card.
+  const contactCardOn = useFeature("company-contact-card");
+  const officeOnContactCard = contactCardOn && org?.passportKind === "other";
+  // Only a company page prints the type as its label: a brand page shows its own label, so the Type hint follows the page style.
+  const [pageStyle, setPageStyle] = useState<string>(org?.passportKind ?? "other");
   return (
     <div className="w-full rounded-xl border border-border bg-white p-4 sm:p-6">
       <form
@@ -166,7 +189,8 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
             website: String(form.get("website") ?? ""),
             publicPhone: String(form.get("publicPhone") ?? ""),
             publicEmail: String(form.get("publicEmail") ?? ""),
-            officeLocality: String(form.get("officeLocality") ?? ""),
+            // Without its own field, any earlier workplace area is now in the area field: cleared, not kept twice.
+            officeLocality: officeField ? String(form.get("officeLocality") ?? "") : "",
             serviceAreas: String(form.get("serviceAreas") ?? ""),
             teamSizeLabel: String(form.get("teamSizeLabel") ?? ""),
             state: String(form.get("state") ?? ""),
@@ -199,7 +223,14 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
             <Textarea name="about" rows={4} maxLength={LIMITS.about} defaultValue={org?.about ?? ""} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Type" hint="How you take part in the trade. Shown as a label on your page and in search results.">
+            <Field
+              label="Type"
+              hint={
+                pageStyle === "other"
+                  ? "How you take part in the trade. Shown as a label on your page and in search results."
+                  : "How you take part in the trade. Shown in search results and directory lists, not on your brand page."
+              }
+            >
               <select name="type" defaultValue={org?.type ?? "employer"} className={selectClass}>
                 {organisationTypes.map((type) => (
                   <option key={type} value={type}>
@@ -208,14 +239,16 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
                 ))}
               </select>
             </Field>
-            <Field
-              label="Public identity"
-              hint="Which public page you get. Service and product brands get a brand page. Company keeps the standard company page."
-            >
-              <select name="passportKind" defaultValue={org?.passportKind ?? "other"} className={selectClass}>
-                <option value="other">Company</option>
-                <option value="service_brand">Service brand</option>
-                <option value="product_brand">Product brand</option>
+            <Field label="Page style" hint="The layout of your public page. Brand pages lead with your projects or products.">
+              <select
+                name="passportKind"
+                defaultValue={org?.passportKind ?? "other"}
+                className={selectClass}
+                onChange={(event) => setPageStyle(event.target.value)}
+              >
+                <option value="other">Company page</option>
+                <option value="service_brand">Service brand page</option>
+                <option value="product_brand">Product brand page</option>
               </select>
             </Field>
           </div>
@@ -245,12 +278,22 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
             <Field label="State" optional>
               <Input name="state" maxLength={LIMITS.state} defaultValue={org?.state ?? ""} />
             </Field>
-            <Field label="Locality" optional hint="Shown with the city on your page.">
-              <Input name="locality" maxLength={LIMITS.locality} defaultValue={org?.locality ?? ""} />
+            <Field label="Area" optional hint="The area of your office, yard or showroom, shown with the city. Never a home address.">
+              <Input name="locality" maxLength={LIMITS.locality} defaultValue={org?.locality || org?.officeLocality || ""} />
             </Field>
-            <Field label="Workplace locality" optional hint="The area of your office, yard or showroom. Never a home address.">
-              <Input name="officeLocality" maxLength={LIMITS.officeLocality} defaultValue={org?.officeLocality ?? ""} />
-            </Field>
+            {officeField ? (
+              <Field
+                label="Workplace locality"
+                optional
+                hint={
+                  officeOnContactCard
+                    ? "Saved earlier. A company page shows it on its contact card. Clear it if the area says where you work."
+                    : "Saved earlier. Clear it if the area says where you work."
+                }
+              >
+                <Input name="officeLocality" maxLength={LIMITS.officeLocality} defaultValue={org?.officeLocality ?? ""} />
+              </Field>
+            ) : null}
           </div>
           <Field label="Service areas" optional hint="Cities or regions, comma separated.">
             <Input name="serviceAreas" maxLength={LIMITS.serviceAreas} defaultValue={org?.serviceAreas.join(", ") ?? ""} />
@@ -274,8 +317,8 @@ export function OrganisationForm({ org }: { org?: Organisation }) {
         {org ? (
           <FormSection step={4} title="Photos" description="Each photo is saved as soon as you choose it.">
             <div className="grid gap-4 sm:grid-cols-2">
-              <OrganisationLogoUpload slug={org.slug} />
-              <OrganisationCoverUpload slug={org.slug} />
+              <OrganisationLogoUpload slug={org.slug} currentPath={org.logoPath} />
+              <OrganisationCoverUpload slug={org.slug} currentPath={org.coverPath} />
             </div>
           </FormSection>
         ) : null}
@@ -393,44 +436,63 @@ function OrganisationImageUpload({
   kind,
   label,
   hint,
+  currentPath = null,
 }: {
   slug: string;
   kind: "org-logo" | "org-cover";
   label: string;
   hint: string;
+  /** The image on the page now, shown as a thumbnail beside the button. */
+  currentPath?: string | null;
 }) {
+  const router = useRouter();
+  const hintId = useId();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  /** The path just saved, shown at once while the page reloads its data. */
+  const [uploaded, setUploaded] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const noun = kind === "org-logo" ? "logo" : "cover";
+  const thumb = cn("shrink-0 rounded-lg border border-border object-cover", kind === "org-logo" ? "size-14" : "h-14 w-24");
+  const shown = uploaded ?? currentPath;
   return (
-    <div>
-      <Field label={label} optional hint={pending ? "Uploading…" : hint}>
-      <Input
-        type="file"
-        className="h-11 py-2 sm:h-10"
-        accept="image/jpeg,image/png,image/webp,image/gif"
-        disabled={pending}
-        aria-label={label}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (!file) return;
-          const data = new FormData();
-          data.set("file", file);
-          data.set("kind", kind);
-          data.set("slug", slug);
-          setSaved(false);
-          start(async () => {
-            const result = await uploadPublicMedia(data);
-            if (!result.ok) {
-              setError(result.error);
-              return;
-            }
-            setError(null);
-            setSaved(true);
-          });
-        }}
-      />
-      </Field>
+    <div className="min-w-0">
+      <p className="mb-1.5 text-sm font-medium text-foreground">
+        {label}
+        <span className="ml-1.5 text-xs font-normal text-muted-foreground">Optional</span>
+      </p>
+      <div className="flex min-w-0 items-center gap-3">
+        {/* Keyed by path, so a new upload is not hidden by an earlier broken image. Renders nothing without one. */}
+        <MediaPhoto key={shown ?? "none"} src={shown} alt="" className={thumb} />
+        <FilePicker
+          label={`${shown ? "Replace" : "Upload"} ${noun}`}
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          pending={pending}
+          describedBy={hintId}
+          onFiles={([file]) => {
+            const data = new FormData();
+            data.set("file", file);
+            data.set("kind", kind);
+            data.set("slug", slug);
+            setSaved(false);
+            start(async () => {
+              const result = await uploadPublicMedia(data);
+              if (!result.ok) {
+                setError(result.error);
+                return;
+              }
+              setError(null);
+              setSaved(true);
+              setUploaded(result.id ?? null);
+              // The live preview and the page header read the saved image from the server.
+              router.refresh();
+            });
+          }}
+        />
+      </div>
+      <p id={hintId} className="mt-1.5 text-xs leading-5 text-muted-foreground">
+        {hint}
+      </p>
       {saved ? (
         <p className="mt-1 text-xs font-medium text-success" role="status">
           Saved on the public page.
@@ -445,24 +507,26 @@ function OrganisationImageUpload({
   );
 }
 
-export function OrganisationLogoUpload({ slug }: { slug: string }) {
+export function OrganisationLogoUpload({ slug, currentPath = null }: { slug: string; currentPath?: string | null }) {
   return (
     <OrganisationImageUpload
       slug={slug}
       kind="org-logo"
       label="Logo"
       hint="JPEG, PNG, WebP or GIF under 5 MB. Shows on directories and the passport."
+      currentPath={currentPath}
     />
   );
 }
 
-export function OrganisationCoverUpload({ slug }: { slug: string }) {
+export function OrganisationCoverUpload({ slug, currentPath = null }: { slug: string; currentPath?: string | null }) {
   return (
     <OrganisationImageUpload
       slug={slug}
       kind="org-cover"
       label="Cover photo"
       hint="Wide site or showroom photo. This is the banner on the public brand page."
+      currentPath={currentPath}
     />
   );
 }
@@ -679,9 +743,10 @@ export function OrganisationCatalogueList({
           <li key={credential.id} className="flex items-center justify-between gap-3 py-2">
             <span>
               {credential.name}{" "}
+              {/* The same state words as the public page, kept on one line: phones split "Awaiting" from "check". */}
               <span className="text-xs text-muted-foreground">
                 Credential{credential.category ? ` · ${credential.category}` : ""} ·{" "}
-                {credential.verificationState === "verified" ? "Verified by the Tatva team" : "Not verified"}
+                <span className="whitespace-nowrap">{credentialStateLabel(credential.verificationState)}</span>
               </span>
             </span>
             <Button

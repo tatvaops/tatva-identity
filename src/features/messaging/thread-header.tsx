@@ -116,6 +116,7 @@ export function ThreadHeader({
   className,
   person = null,
   square = false,
+  contextCard = true,
 }: Readonly<{
   conversationId: string;
   title: string;
@@ -131,6 +132,8 @@ export function ThreadHeader({
   /** Draw the heading's avatar as a business tile (see ThreadAvatar). */
   square?: boolean;
   context: ThreadContext | null;
+  /** The context card is drawn under the header and names the kind, so the line under the name leaves it out. */
+  contextCard?: boolean;
   /** Headline and completed check (switch messaging-thread-context), when the profile is readable. */
   trust: PeerTrustLine | null;
   blocked: boolean;
@@ -162,7 +165,7 @@ export function ThreadHeader({
           </h2>
           <DemoBadge id={peerId} />
         </div>
-        <SubLine kind={kind} trust={rich ? trust : null} showKind={!(rich && context)} />
+        <SubLine kind={kind} trust={rich ? trust : null} showKind={!(rich && context && contextCard)} />
       </div>
     </>
   );
@@ -285,7 +288,7 @@ function ThreadMenu({
       }
       setDialog(null);
       setReason("");
-      toast.success("Report sent to IDENTITI operators");
+      toast.success("Report sent to the Tatva team");
       window.requestAnimationFrame(() => triggerRef.current?.focus());
     });
   };
@@ -331,7 +334,7 @@ function ThreadMenu({
           if (!next) close();
         }}
         title={`Report ${peerName}?`}
-        body="Reports go to IDENTITI operators with a link to their passport. Do not include private documents or unverified accusations."
+        body="Reports go to the Tatva team with a link to their passport. Do not include private documents or unverified accusations."
         confirmLabel="Send report"
         pending={pending}
         pendingLabel="Sending…"

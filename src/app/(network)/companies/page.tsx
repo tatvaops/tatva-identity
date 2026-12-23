@@ -109,7 +109,9 @@ export default async function CompaniesPage({
 
   const noticeError = hardDirectoryError(read.meta, read.data.length);
   const listsDemo = view.sampleCount > 0 || view.rows.some((org) => isDemoRecordId(org.id));
-  const count = noticeError ? null : liveCountLead(live, "organisation", listsDemo);
+  // The organisations the result line counts (samples left out), less the live ones: the Demo ones listed beside them.
+  const demoListed = typeof live === "number" && typeof view.total === "number" ? view.total - live : null;
+  const count = noticeError ? null : liveCountLead(live, "organisation", listsDemo, demoListed);
   const summary = boardResultSummary(view, { page, pageSize: PAGE_SIZE, noun: "organisation", filtered });
   const onlySamples = view.rows.length === 0 && view.samples.length > 0;
   // Cover cards lead one shared grid; the first widens when they would leave a gap in the row.
@@ -137,7 +139,7 @@ export default async function CompaniesPage({
         path="/companies"
         label="Filter organisations"
         className="mb-4"
-        search={{ name: "q", label: "Search organisations", value: query, placeholder: "Search by name, service or industry" }}
+        search={{ name: "q", label: "Search organisations", value: query, placeholder: "Name, service or industry" }}
         selects={[{ name: "type", label: "Organisation type", short: "Type", value: knownType, anyLabel: "Any type", options: ORG_TYPES }]}
       />
 

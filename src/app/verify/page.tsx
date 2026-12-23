@@ -43,15 +43,20 @@ export default async function VerifyGatePage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="flex flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="group/gate flex flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <h1 className="type-display text-[2.125rem] text-ink">Check a passport</h1>
       <p className="mt-2 text-lg leading-7 text-[#1f2937]">
         Scan the QR code on a worker&apos;s IDENTITI passport to see what is verified on it.
       </p>
 
       {/* On a phone the actions sit at the bottom of the screen, within reach of one thumb. Wider screens keep them under the intro.
-          The mark takes whatever room is left between them, down to none on a short screen or with the camera open. */}
-      <div aria-hidden className="flex min-h-0 flex-1 basis-0 items-center justify-center overflow-hidden sm:hidden">
+          The mark takes whatever room is left between them, down to none on a short screen or with the camera open.
+          Where this browser cannot scan (GateScanner marks itself data-scan-unsupported) there is no mark: the note
+          and the handle field sit under the intro. */}
+      <div
+        aria-hidden
+        className="flex min-h-0 flex-1 basis-0 items-center justify-center overflow-hidden group-has-[[data-scan-unsupported]]/gate:hidden sm:hidden"
+      >
         <QrCode className="h-3/5 max-h-36 w-auto text-ink/15" strokeWidth={1} />
       </div>
       <div className="pt-6 sm:pt-8">
@@ -62,7 +67,9 @@ export default async function VerifyGatePage({ searchParams }: PageProps) {
             Or type the passport handle
           </label>
           <p id="gate-handle-hint" className="mt-0.5 text-sm leading-5 text-[#374151]">
-            The name after /passport/ in the link, for example ravi-kumar.
+            {/* The example handle never breaks at its hyphen, so it reads as the one thing to type. */}
+            The name after /passport/ in the link, for example{" "}
+            <span className="whitespace-nowrap font-medium text-ink">ravi-kumar</span>.
           </p>
           <div className="mt-2 flex gap-2">
             <input

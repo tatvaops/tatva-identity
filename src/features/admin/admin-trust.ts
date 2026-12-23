@@ -107,6 +107,8 @@ export function verificationKindLabel(kind: string): string {
     credential: "Credential",
     project: "Project",
     tatva: "Tatva",
+    gst: "GST check",
+    kyc: "KYC check",
   };
   return labels[kind] ?? "Verification";
 }

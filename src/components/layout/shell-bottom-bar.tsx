@@ -37,8 +37,9 @@ export function ShellBottomBar({ mode }: Readonly<{ mode: ChromeMode }>) {
   if (!CHROME_TRAITS[mode].bottomBar) return null;
   return (
     <>
-      {/* Room at the end of the page, so the bar never covers the last row or the footer. */}
-      <div aria-hidden className="h-[calc(4rem+env(safe-area-inset-bottom))] shrink-0 md:hidden" />
+      {/* Room at the end of the page, so neither the tab bar nor a page's phone contact bar (--contact-bar,
+          set by useContactBarRoom in features/identiti/pro-hire-bar.tsx) covers the last row or the footer. */}
+      <div aria-hidden className="h-[calc(4rem+var(--contact-bar,0px)+env(safe-area-inset-bottom))] shrink-0 md:hidden" />
       {userId ? <MemberBottomBar /> : <VisitorBottomBar />}
     </>
   );

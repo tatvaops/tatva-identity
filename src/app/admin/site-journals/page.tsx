@@ -5,12 +5,16 @@ import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { SiteJournalsTable } from "@/features/admin/site-journals-table";
 import { ErrorState } from "@/components/states/empty-state";
 import { loadAdminSiteJournals, loadAdminStats } from "@/lib/admin/data";
-import { JOURNAL_STATUSES, type JournalStatus } from "@/lib/domain/site-journal";
+import { JOURNAL_STATUSES, journalStatusLabel, type JournalStatus } from "@/lib/domain/site-journal";
 import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "Site journals" };
 
-function parseStatus(raw: string | undefined): JournalStatus | undefined {
+/** "to_publish" is drafts plus pending reviews: the rows the Overview and the nav badge count. */
+type JournalFilter = JournalStatus | "to_publish";
+
+function parseStatus(raw: string | undefined): JournalFilter | undefined {
+  if (raw === "to_publish") return "to_publish";
   return JOURNAL_STATUSES.find((status) => status === raw);
 }
 
@@ -33,23 +37,27 @@ export default async function AdminSiteJournalsPage({
     <div>
       <AdminHeader
         title="Site journals"
-        body="Review draft and pending diaries, then publish. This does not write Vertex site operations."
+        body="Review draft and pending diaries, then publish them."
       />
       <AdminStatusTabs
-        items={([undefined, ...JOURNAL_STATUSES] as const).map((value) => {
-          const label = value ? value.replaceAll("_", " ") : "All";
-          return {
+        items={[
+          {
+            href: adminFilterHref("/admin/site-journals", { ...keep, status: undefined }),
+            label: "All",
+            active: status === undefined,
+          },
+          {
+            href: adminFilterHref("/admin/site-journals", { ...keep, status: "to_publish" }),
+            label: "To publish",
+            active: status === "to_publish",
+            count: stats?.pendingSiteJournals,
+          },
+          ...JOURNAL_STATUSES.map((value) => ({
             href: adminFilterHref("/admin/site-journals", { ...keep, status: value }),
-            label,
+            label: journalStatusLabel(value),
             active: status === value,
-            count:
-              !value && stats
-                ? stats.pendingSiteJournals
-                : value === "pending_review"
-                  ? stats?.pendingSiteJournals
-                  : undefined,
-          };
-        })}
+          })),
+        ]}
       />
       <AdminSearch
         action="/admin/site-journals"

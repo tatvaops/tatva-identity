@@ -8,6 +8,7 @@ import {
   DIRECTORY_TEXT_LINK,
   SAMPLE_NETWORK_LEAD,
   countLabel,
+  demoNoun,
   meaningfulSummary,
   organisationKindLabel,
   showsRealChecks,
@@ -156,10 +157,13 @@ function BrandTile({ brand, href, feature }: Readonly<{ brand: IdentitiBrand; hr
  * only: a demonstration brand (curated or sample) is never part of the
  * network's size and never counts as checked. A directory that lists only
  * demonstration brands says so instead of a number; an empty one says nothing.
+ * Given `listed`, the brands the grid lists (the result line's count), it also
+ * names the Demo brands listed beside the live ones, so the two lines agree.
  */
 export function directoryFacts(
   brands: ReadonlyArray<Pick<IdentitiBrand, "id" | "city" | "gstVerified" | "kycVerified">>,
   plural: readonly [string, string],
+  listed?: number,
 ) {
   const live = brands.filter((brand) => !isDemoRecordId(brand.id));
   const size = formatCountLine(live.length, { one: plural[0], other: plural[1] });
@@ -167,9 +171,11 @@ export function directoryFacts(
   const cities = distinctSorted(live.map((brand) => brand.city)).length;
   const verified = live.filter((brand) => verificationLabel(brand) !== null).length;
   const lead = cities > 1 ? `${size} across ${formatCountLine(cities, { one: "city", other: "cities" })}` : size;
-  if (verified === 0) return `${lead}.`;
-  if (verified === live.length) return `${lead}, ${live.length === 1 ? "with" : "all with"} a completed GST or KYC check.`;
-  return `${lead}, ${formatCount(verified)} with a completed GST or KYC check.`;
+  const demo = formatCountLine(typeof listed === "number" ? listed - live.length : 0, demoNoun({ one: plural[0], other: plural[1] }));
+  const end = demo ? `, plus ${demo}.` : ".";
+  if (verified === 0) return `${lead}${end}`;
+  if (verified === live.length) return `${lead}, ${live.length === 1 ? "with" : "all with"} a completed GST or KYC check${end}`;
+  return `${lead}, ${formatCount(verified)} with a completed GST or KYC check${end}`;
 }
 
 /**
@@ -233,10 +239,10 @@ export function BrandDirectory({
   const knownCategory = categories.find((value) => value.toLowerCase() === category?.trim().toLowerCase());
   const filtered = brands.filter((brand) => matchesFilter(brand, search, knownCity, knownCategory));
   const hasFilters = Boolean(search || knownCity || knownCategory);
-  const facts = directoryFacts(brands, copy.plural);
   // Live and curated brands fill the grid; sample filler folds below it while the switch is on.
   const shown = partitionSamples(filtered, { enabled: foldSamples });
   const boardListed = foldSamples ? partitionSamples(brands).primary.length : brands.length;
+  const facts = directoryFacts(brands, copy.plural, boardListed);
   const summary = brandResultSummary({
     listed: shown.primary.length,
     samples: shown.samples.length,
@@ -271,7 +277,7 @@ export function BrandDirectory({
           path={copy.hrefBase}
           label={`Filter ${copy.plural[1]}`}
           className="mb-4"
-          search={{ name: "q", label: `Search ${copy.plural[1]}`, value: search, placeholder: "Search by name, city or capability" }}
+          search={{ name: "q", label: `Search ${copy.plural[1]}`, value: search, placeholder: "Name, city or capability" }}
           selects={[
             { name: "city", label: "City", value: knownCity, anyLabel: "Any city", options: cities.map((value) => [value, value] as const) },
             {

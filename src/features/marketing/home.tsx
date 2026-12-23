@@ -19,6 +19,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { IDENTITI_TAGLINE, IdentitiLockup } from "@/components/brand/identiti-mark";
 import { publicCardFacts } from "@/components/cards/entity-cards";
 import { DemoBadge } from "@/components/identity/demo-badge";
 import { PhotoFrame } from "@/components/identity/media-photo";
@@ -82,9 +83,12 @@ const ROW =
   "group flex min-h-[4.25rem] items-center gap-3 px-3.5 py-3 transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4";
 const CHEVRON =
   "size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand motion-reduce:transition-none";
-/** A row of cards that scrolls sideways on a phone and becomes a grid from the tablet up. */
+/**
+ * A row of cards that scrolls sideways on a phone and becomes a grid from the tablet up. The scroll
+ * padding keeps the snapped first card on the page gutter instead of the screen edge.
+ */
 const PHONE_RAIL =
-  "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden";
+  "-mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:snap-none sm:scroll-px-0 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden";
 const PHONE_RAIL_ITEM = "w-[82%] min-w-0 shrink-0 snap-start sm:w-auto";
 
 const DATE = new Intl.DateTimeFormat("en-IN", {
@@ -405,7 +409,8 @@ export function MarketingHome({
         {opportunity}
         {opsMidAd}
         {feed}
-        <StartSection cta={cta} hire={hire} />
+        {/* The sign-up pitch is for visitors: a member already has a passport. */}
+        {signedIn ? null : <StartSection cta={cta} hire={hire} />}
         <HomeFooter opsOrigin={opsOrigin} />
       </div>
     );
@@ -437,7 +442,7 @@ export function MarketingHome({
       {opportunity}
       {opsMidAd}
       {feed}
-      <ClassicStartSection cta={cta} />
+      {signedIn ? null : <ClassicStartSection cta={cta} />}
       <HomeFooter opsOrigin={opsOrigin} />
     </div>
   );
@@ -939,8 +944,8 @@ function FeedSection({
           />
         )}
         <p className="mt-5 max-w-2xl text-[13px] leading-5 text-muted-foreground">
-          Brand and product discussions live on Vantage. IDENTITI links a brand to its thread and never publishes a
-          discussion on your behalf.{" "}
+          Brand and product discussions are held in the open on Vantage Forums. IDENTITI links a brand to its thread
+          when one exists and never posts there on your behalf.{" "}
           <Link
             href="/forums"
             className="font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
@@ -1685,6 +1690,8 @@ function PersonRow({ person, showKind = false }: Readonly<{ person: PublicProfil
     .filter((flag) => flag.state === "verified")
     .slice(0, 1);
   const kind = showKind ? personKind(person) : null;
+  // A preferred role that only repeats the kind ("Gig worker · Ahmedabad · Gig worker") is said once.
+  const trade = facts.trade && facts.trade.trim().toLowerCase() !== kind?.toLowerCase() ? facts.trade : null;
   return (
     <Link href={personPublicHref(person.handle, person.occupationMode)} className={ROW}>
       <InitialsAvatar
@@ -1707,7 +1714,7 @@ function PersonRow({ person, showKind = false }: Readonly<{ person: PublicProfil
           <p className="mt-0.5 line-clamp-1 text-[13px] leading-5 text-text-secondary">{person.headline}</p>
         ) : null}
         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden">
-          <MetaLine items={[kind, facts.city, facts.trade]} />
+          <MetaLine items={[kind, facts.city, trade]} />
           {facts.availability ? <AvailabilityBadge status={facts.availability} /> : null}
         </div>
       </div>
@@ -1777,7 +1784,11 @@ function OpportunityRow({
           </p>
           <DemoBadge id={id} />
         </div>
-        <MetaLine items={[organisation?.name, ...meta]} className="mt-0.5" />
+        {/*
+          The organisation opens the facts, so one line cut the contract, site and shift on a phone and in the
+          two-column grid (about 1024px). Three lines hold the longest gig on a 360px phone; wide screens stay on one.
+        */}
+        <MetaLine items={[organisation?.name, ...meta]} className="mt-0.5 line-clamp-3" />
         {trailing ? (
           <p className="mt-0.5 break-words text-[13px] font-medium leading-5 tabular-nums text-text-secondary">
             {trailing}
@@ -1903,13 +1914,12 @@ function HomeFooter({ opsOrigin }: Readonly<{ opsOrigin: string }>) {
   return (
     <footer className="border-t border-border/70 bg-white/80">
       <div className="page-wrap px-4 pb-7 pt-8 sm:px-6 sm:pb-9 sm:pt-10 lg:px-8">
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.2fr)] lg:gap-10">
+        {/* The site footer's grid (shell-footer.tsx), so the columns stay put between Home and the directories. */}
+        <div className="grid gap-7 lg:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] lg:gap-12">
+          {/* The same lockup and line as the site footer on every other public page. */}
           <div className="min-w-0">
-            <p className="type-micro text-brand">Tatva</p>
-            <p className="type-display mt-1 text-xl tracking-[0.02em] text-foreground">IDENTITI</p>
-            <p className="mt-2 max-w-xs text-sm leading-6 text-muted-foreground">
-              Professional identity, proof of work and opportunity for the built world.
-            </p>
+            <IdentitiLockup size="footer" />
+            <p className="mt-3 max-w-xs text-pretty text-[13px] leading-5 text-muted-foreground">{IDENTITI_TAGLINE}</p>
           </div>
           {/* Member navigation on: the same directory groups as Explore and the site footer. Off: the columns as before. */}
           <ClientFeature flag={MEMBER_NAV_FEATURE} fallback={<ClassicFooterNav />}>

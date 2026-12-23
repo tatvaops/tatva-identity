@@ -159,11 +159,11 @@ describe("formatEnquiryMessage", () => {
       "Budget: ₹2–10 lakh",
       "Reach me by: Phone call on +91 98450 12345",
       "Note: Two-storey villa.",
-      "Sent as a request on IDENTITI. Not a quote or a booking.",
+      "Not a quote or a booking.",
     ]);
   });
 
-  it("has no number when the reply is on IDENTITI, and no budget or place when not given", () => {
+  it("has no reach line or number when the reply is on IDENTITI, and no budget or place when not given", () => {
     const message = formatEnquiryMessage({
       ask: "details",
       need: "Wardrobe finishes",
@@ -174,12 +174,7 @@ describe("formatEnquiryMessage", () => {
       mobile: "+919845012345",
       note: null,
     });
-    assert.deepEqual(message.split("\n"), [
-      "Details request: Wardrobe finishes",
-      "When: Flexible",
-      "Reach me by: Message on IDENTITI",
-      "Sent as a request on IDENTITI. Not a quote or a booking.",
-    ]);
+    assert.deepEqual(message.split("\n"), ["Details request: Wardrobe finishes", "When: Flexible", "Not a quote or a booking."]);
     assert.doesNotMatch(message, /9845/);
   });
 

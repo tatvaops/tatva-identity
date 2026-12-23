@@ -25,7 +25,7 @@ test("a review claim is rebuilt from the verified review count, never the typed 
 test("other claims are kept as typed and always carry their source", () => {
   const typed = strengthEvidence({ metric_label: " QC notes on both featured projects ", operatorEntered: true }, 0);
   assert.equal(typed.claim, "QC notes on both featured projects");
-  assert.equal(typed.source, "Recorded by TatvaOps operations, not independently verified");
+  assert.equal(typed.source, "Recorded by the Tatva team, not independently verified");
   const bare = strengthEvidence({ metric_label: null, operatorEntered: false }, 9);
   assert.equal(bare.claim, null);
   assert.equal(bare.source, "Self-declared by the brand");
@@ -37,7 +37,7 @@ test("the row line names the source first and never attributes the review count 
   assert.doesNotMatch(rebuilt, /·/);
   assert.equal(
     strengthEvidenceLine(strengthEvidence({ metric_label: "40 reviews", operatorEntered: true }, 2)),
-    "Strength recorded by TatvaOps operations, not independently verified. 2 verified reviews on file.",
+    "Strength recorded by the Tatva team, not independently verified. 2 verified reviews on file.",
   );
   assert.equal(
     strengthEvidenceLine(strengthEvidence({ metric_label: "QC notes on both featured projects", operatorEntered: false }, 0)),
@@ -49,17 +49,17 @@ test("the row line names the source first and never attributes the review count 
 test("the operator footnote never asserts what the note calls itself", () => {
   const neutral = "Any mention of AI is part of the typed text: no AI model wrote or summarised this note, and it is not a customer review.";
   const ai = operatorNoteFootnote("Demonstration AI pulse from labelled forum excerpts.", "9 Dec 2026");
-  assert.equal(ai, `Typed in by TatvaOps operations on 9 Dec 2026. ${neutral}`);
+  assert.equal(ai, `Typed in by the Tatva team on 9 Dec 2026. ${neutral}`);
   for (const note of [
     "This is not an AI summary; site teams were present on both visits.",
     "Uses AI-assisted clash detection on MEP drawings.",
     "AI summary of the last three handovers.",
   ]) {
     const footnote = operatorNoteFootnote(note, null);
-    assert.equal(footnote, `Typed in by TatvaOps operations. ${neutral}`);
+    assert.equal(footnote, `Typed in by the Tatva team. ${neutral}`);
     assert.doesNotMatch(footnote, /calls itself|AI pulse/);
   }
   const plain = operatorNoteFootnote("Site teams were present on both visits.", null);
-  assert.equal(plain, "Typed in by TatvaOps operations. No AI model wrote or summarised it, and it is not a customer review.");
+  assert.equal(plain, "Typed in by the Tatva team. No AI model wrote or summarised it, and it is not a customer review.");
   assert.doesNotMatch(operatorNoteFootnote("Paid on time, maintained the site.", null), /mention of AI/);
 });

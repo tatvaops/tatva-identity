@@ -102,6 +102,12 @@ export function BrandMark({
   );
 }
 
+/**
+ * The line under the lockup in every site footer (home, shell and classic shell). Kept here, not
+ * in a "use client" footer, so server components such as the home page can import the string.
+ */
+export const IDENTITI_TAGLINE = "Professional identity and labelled proof for the built world.";
+
 type LockupTone = "default" | "inverse" | "brand";
 type LockupSize = "nav" | "panel" | "hero" | "footer";
 

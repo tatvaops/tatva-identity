@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
 import { conversationIdentity, isOrganisationThread } from "@/lib/domain/conversation-identity";
 import { completedCheck, credentialState, isDemoRecordId } from "@/lib/domain/demo";
+import { enquiryDisplayBody } from "@/lib/domain/enquiry";
 import { parseProjectStatus } from "@/lib/domain/project-directory";
 import { UNNAMED_PROFILE_FILTER } from "@/lib/domain/unnamed-profile";
 import {
@@ -512,6 +513,24 @@ export const getProjectBySlug = cache(async function getProjectBySlug(slug: stri
   return itemOk(byId.data ? mapProject(byId.data) : null);
 });
 
+/**
+ * Whether the Tatva team typed a project's client note in (network_projects.testimonial_operator_entered).
+ * Read on its own, not through NETWORK_PROJECT_COLUMNS, so project reads keep working on a database
+ * without 20261206160000. Null when there is no client, the read fails, there is no row or no boolean.
+ */
+export async function getProjectTestimonialOperatorEntered(projectId: string): Promise<boolean | null> {
+  const supabase = await createServerSupabase();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("network_projects")
+    .select("testimonial_operator_entered")
+    .eq("id", projectId)
+    .maybeSingle();
+  if (error || !data) return null;
+  const value: unknown = (data as { testimonial_operator_entered?: unknown }).testimonial_operator_entered;
+  return typeof value === "boolean" ? value : null;
+}
+
 const JOB_LIST_COLUMNS =
   "id, organisation_id, recruiter_profile_id, title, city, employment_type, experience_label, salary_label, skills, description, responsibilities, requirements, easy_apply, closed_at, created_at";
 
@@ -781,6 +800,8 @@ export type PersonSupervisorReview = {
   quality_rating: number | null;
   body: string | null;
   verified_relationship: boolean;
+  /** True when the Tatva team typed the review in. Absent before 20261206160000. */
+  operator_entered?: boolean | null;
 };
 
 export type PersonSkillFact = {
@@ -1265,6 +1286,8 @@ export async function listConversations(
   );
   for (const c of conversationRows) {
     const last = lastByConversation.get(c.id);
+    // As the thread shows it (enquiryDisplayBody), so the inbox search matches what the row says.
+    const preview = last?.body == null ? null : enquiryDisplayBody(last.body, c.kind);
     const members = membersByConversation.get(c.id) ?? [];
     const otherId = members.find((id) => id !== profileId);
     const peer = otherId ? peerById.get(otherId) : null;
@@ -1273,7 +1296,7 @@ export async function listConversations(
         id: c.id,
         title: peer?.full_name ?? c.title,
         kind: c.kind,
-        preview: last?.body ?? null,
+        preview,
         updatedAt: last?.created_at ?? c.created_at,
         unreadCount: unreadByConversation.get(c.id) ?? 0,
         peerId: peer?.id ?? null,
@@ -1302,7 +1325,7 @@ export async function listConversations(
       id: c.id,
       title: identity.title,
       kind: c.kind,
-      preview: last?.body ?? null,
+      preview,
       updatedAt: last?.created_at ?? c.created_at,
       unreadCount: unreadByConversation.get(c.id) ?? 0,
       // Still the other person, for Report and Block, whichever face the thread shows.

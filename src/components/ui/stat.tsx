@@ -25,7 +25,7 @@ export function Stat({
         <span className="truncate">{label}</span>
       </p>
       <p className="mt-1.5 text-2xl leading-none font-semibold tracking-[-0.03em] text-foreground tabular-nums">{value}</p>
-      {hint ? <p className="mt-1.5 truncate text-xs text-muted-foreground tabular-nums">{hint}</p> : null}
+      {hint ? <p className="mt-1.5 text-xs leading-4 text-pretty text-muted-foreground tabular-nums">{hint}</p> : null}
     </div>
   );
 }

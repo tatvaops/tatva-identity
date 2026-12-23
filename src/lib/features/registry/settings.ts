@@ -10,7 +10,7 @@ export const SETTINGS_FEATURES: readonly FeatureDef[] = [
     area: "settings",
     label: "WhatsApp sign-in codes",
     description:
-      "Send mobile sign-in codes over WhatsApp through Tatva Vision. Off: WhatsApp is not used and mobile sign-in is paused, except on a developer's own machine that opts in to on-screen codes (IDENTITI_LOCAL_OTP=on).",
+      "Send mobile sign-in codes over WhatsApp through Tatva Vision. Off: WhatsApp is not used and mobile sign-in is paused, except on a developer's own machine that opts in to on-screen codes.",
     surface: "/auth/sign-in",
     defaultEnabled: true,
     sensitive: "This changes how everyone signs in with a mobile number, on every page that asks them to sign in.",

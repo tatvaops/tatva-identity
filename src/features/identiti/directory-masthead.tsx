@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
  */
 export const MASTHEAD_EYEBROW = "type-micro text-brand";
 export const MASTHEAD_TITLE = "type-page break-words text-foreground";
-export const MASTHEAD_BODY = "mt-2 max-w-2xl text-[15px] leading-6 text-text-secondary";
+export const MASTHEAD_BODY = "mt-2 max-w-2xl text-[15px] leading-6 text-pretty text-text-secondary";
 
 /** The live count that opens a masthead lead ("12 open roles."): foreground, tabular. */
 export const MASTHEAD_COUNT = "font-medium tabular-nums text-foreground";
@@ -51,8 +51,8 @@ export function DirectoryMasthead({
   rule = true,
   className,
 }: Readonly<{
-  /** Eyebrow above the title. */
-  micro: string;
+  /** Eyebrow above the title. Leave out on a member's own pages, whose title already says what they are. */
+  micro?: string;
   title: ReactNode;
   /** One honest lead, at most two lines on a phone. */
   body?: ReactNode;
@@ -82,8 +82,8 @@ export function DirectoryMasthead({
         )}
       >
         <div className="min-w-0 max-w-3xl">
-          <p className={MASTHEAD_EYEBROW}>{micro}</p>
-          <h1 className={cn(MASTHEAD_TITLE, "mt-1.5")}>{title}</h1>
+          {micro ? <p className={MASTHEAD_EYEBROW}>{micro}</p> : null}
+          <h1 className={cn(MASTHEAD_TITLE, micro && "mt-1.5")}>{title}</h1>
           {lead ? (
             <p className={MASTHEAD_BODY}>
               {count ? <span className={MASTHEAD_COUNT}>{count}</span> : null}

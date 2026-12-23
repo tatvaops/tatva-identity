@@ -281,7 +281,8 @@ describe("inbox time", () => {
     new Date(year, month, day, hour, minute).toISOString();
 
   it("shows the time today and Yesterday for the day before", () => {
-    assert.equal(inboxTimeLabel(at(11, 22, 9, 5), now), "09:05");
+    assert.equal(inboxTimeLabel(at(11, 22, 9, 5), now), "9:05 am");
+    assert.equal(inboxTimeLabel(at(11, 22, 0, 25), now), "12:25 am");
     assert.equal(inboxTimeLabel(at(11, 21, 23, 50), now), "Yesterday");
   });
 

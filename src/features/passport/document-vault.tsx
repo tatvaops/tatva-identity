@@ -86,7 +86,8 @@ export async function DocumentVault({
   }
   return (
     <div className="space-y-4 sm:space-y-5">
-      <VaultSummary documents={documents} />
+      {/* An empty vault opens on the upload card, not on a strip of zeros. */}
+      {documents.length > 0 ? <VaultSummary documents={documents} /> : null}
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:items-start">
         <div className="lg:sticky lg:top-[calc(4.5rem+env(safe-area-inset-top))]">
           <VaultUpload />

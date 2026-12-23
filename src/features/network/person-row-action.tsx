@@ -84,6 +84,7 @@ export function PersonRowAction({
   name,
   initialState,
   manage = false,
+  compactMessage = false,
 }: Readonly<{
   profileId: string;
   /** The person's name, for button labels and confirmations. */
@@ -92,6 +93,11 @@ export function PersonRowAction({
   initialState?: ConnectionStateLike;
   /** On the member's own connection list: adds the menu with Remove connection. */
   manage?: boolean;
+  /**
+   * Message is icon-only on phones (its name stays "Message {name}"). For rows where the
+   * action sits beside the text, so the text column keeps room for its chips.
+   */
+  compactMessage?: boolean;
 }>) {
   const { userId } = useSession();
   const known = useViewerConnections()[profileId];
@@ -169,7 +175,7 @@ export function PersonRowAction({
     }
     return (
       <div className="flex shrink-0 items-center gap-1.5">
-        <MessageLink profileId={profileId} name={name} compact={manage} />
+        <MessageLink profileId={profileId} name={name} compact={manage || compactMessage} />
         {manage ? <ConnectionMenu name={name} disabled={pending} onRemove={() => ask("remove")} /> : null}
         {manage ? dialog : null}
       </div>
@@ -222,7 +228,7 @@ export function PersonRowAction({
   );
 }
 
-/** Opens (or starts) the conversation. Icon-only on phones when a menu sits beside it. */
+/** Opens (or starts) the conversation. Icon-only on phones when a menu sits beside it or the row's text needs the room. */
 function MessageLink({ profileId, name, compact }: Readonly<{ profileId: string; name: string; compact: boolean }>) {
   return (
     <Button asChild size="sm" variant="outline" className={cn(ROW_BUTTON, compact && "max-sm:w-11 max-sm:px-0")}>

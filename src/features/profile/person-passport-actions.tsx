@@ -126,8 +126,10 @@ export function PersonPassportActions({
       <div
         className={cn(
           // Dense: with the share sheet off, Print follows Share as a two-column button and
-          // More fills the gap beside Share instead of leaving a hole.
-          "grid grid-flow-row-dense gap-2 sm:flex sm:flex-wrap sm:items-center",
+          // More fills the gap beside Share instead of leaving a hole. Top-aligned from sm:
+          // every control is h-9, so a button with a note under it (a Demo page's disabled
+          // request) keeps its top level with the others.
+          "grid grid-flow-row-dense gap-2 sm:flex sm:flex-wrap sm:items-start",
           signedIn ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" : "grid-cols-2",
         )}
       >

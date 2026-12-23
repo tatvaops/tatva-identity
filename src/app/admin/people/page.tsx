@@ -13,6 +13,7 @@ import {
 } from "@/features/admin/admin-list";
 import { EmptyState } from "@/components/states/empty-state";
 import { DemoBadge } from "@/components/identity/demo-badge";
+import { InitialsAvatar } from "@/components/identity/visuals";
 import { Badge } from "@/components/ui/badge";
 import { AdminActionButton } from "@/features/admin/admin-action";
 import { AdminCreatePersonForm } from "@/features/admin/admin-create-forms";
@@ -20,6 +21,7 @@ import { AdminStatusTabs } from "@/features/admin/admin-ops";
 import { adminHideProfile } from "@/lib/admin/actions";
 import { listAdminPeople, loadAdminStats } from "@/lib/admin/data";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
+import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import { requireOperatorPage } from "@/lib/admin/access";
 
 export const metadata: Metadata = { title: "People" };
@@ -122,23 +124,38 @@ export default async function AdminPeoplePage({
           }
         />
       ) : (
-        <AdminTable caption="People" headers={["Person", "Location", "Flags", "Hidden", "Joined", ""]}>
+        <AdminTable caption="People" headers={["Person", "Location", "Flags", "Visibility", "Joined", ""]}>
           {rows.map((row) => (
             <tr key={row.id}>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Link href={`/admin/people/${row.id}`} className="font-medium hover:text-primary">
-                    {row.full_name}
-                  </Link>
-                  <DemoBadge id={row.id} />
+                {/* Joined and the buttons stay on one line, so min-w-52 stops them squeezing this column: a narrow
+                    table scrolls sideways instead, with the actions pinned from md. */}
+                <div className="flex min-w-52 items-center gap-2.5">
+                  <InitialsAvatar
+                    size={32}
+                    loading="lazy"
+                    src={row.avatar_path}
+                    initials={initialsFromName(row.full_name)}
+                    hue={hueFromId(row.id)}
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link href={`/admin/people/${row.id}`} className="font-medium hover:text-primary">
+                        {row.full_name}
+                      </Link>
+                      <DemoBadge id={row.id} />
+                    </div>
+                    {/* From md up a long handle wraps inside the column instead of widening the table; phones scroll
+                        the table sideways and keep the handle on one line. */}
+                    <p className="text-xs text-muted-foreground md:[overflow-wrap:anywhere]">
+                      @{row.handle} ·{" "}
+                      <Link href={personPublicHref(row.handle, row.occupation_mode)} className="whitespace-nowrap text-primary hover:underline">
+                        Public page
+                      </Link>
+                    </p>
+                    <p className="text-xs text-muted-foreground">{row.headline}</p>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  @{row.handle} ·{" "}
-                  <Link href={personPublicHref(row.handle, row.occupation_mode)} className="text-primary hover:underline">
-                    Public page
-                  </Link>
-                </p>
-                <p className="text-xs text-muted-foreground">{row.headline}</p>
               </td>
               <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
               <td className="px-3 py-3">
@@ -151,12 +168,11 @@ export default async function AdminPeoplePage({
                 />
               </td>
               <td className="px-3 py-3">{row.admin_hidden ? <Badge variant="warning">Hidden</Badge> : "Visible"}</td>
-              <td className="px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
+              <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{adminDate(row.created_at)}</td>
               <td className="px-3 py-3">
-                <div className="flex flex-wrap items-center justify-end gap-1">
+                <div className="flex flex-nowrap items-center justify-end gap-1">
                   <AdminActionButton
                     label={row.admin_hidden ? "Unhide" : "Hide"}
-                    variant={row.admin_hidden ? "outline" : "destructive"}
                     action={adminHideProfile.bind(null, row.id, !row.admin_hidden)}
                     confirm={
                       row.admin_hidden
@@ -170,7 +186,7 @@ export default async function AdminPeoplePage({
                     }
                     successMessage={row.admin_hidden ? "Profile visible again" : "Profile hidden"}
                   />
-                  <Button asChild size="sm" variant="outline">
+                  <Button asChild size="sm" variant="outline" className="h-11 sm:h-8">
                     <Link href={`/admin/people/${row.id}`}>Manage</Link>
                   </Button>
                 </div>

@@ -1,5 +1,6 @@
 import { ProjectDirectory } from "@/features/projects/project-directory";
 import { QueryNotice } from "@/components/states/empty-state";
+import { countLive } from "@/lib/data/count-live";
 import { getIdentitiBrand } from "@/lib/data/identiti";
 import { getCachedProjects, getOrganisationsByIds } from "@/lib/data/network";
 import { hardDirectoryError, listOk, parsePageParam } from "@/lib/data/query";
@@ -14,7 +15,7 @@ export const revalidate = 60;
 export const metadata: Metadata = {
   title: "Projects",
   description:
-    "Delivered work published by organisations in construction, interiors and manufacturing, with city, type and verification status.",
+    "Delivered work published by organisations in construction, interiors and manufacturing, with city, type and stage.",
 };
 
 function clip(value: string | undefined) {
@@ -34,10 +35,11 @@ export default async function ProjectsPage({
   const brandSlug = clip(filters.brand);
   const brandResult = brandSlug ? await getIdentitiBrand(brandSlug) : null;
   const brandMissing = Boolean(brandSlug) && brandResult !== null && !brandResult.data && !brandResult.meta.error;
-  const listed =
+  const filtered = Boolean(clip(filters.q) || clip(filters.city) || clip(filters.type) || status);
+  const [listed, liveCount] = await Promise.all([
     brandResult && !brandResult.data
       ? listOk<NetworkProject>([], 0)
-      : await getCachedProjects({
+      : getCachedProjects({
           page,
           pageSize: PAGE_SIZE,
           query: clip(filters.q),
@@ -45,7 +47,10 @@ export default async function ProjectsPage({
           projectType: clip(filters.type),
           status,
           organisationId: brandResult?.data?.id,
-        });
+        }),
+    // The masthead states the directory's live size, so a filtered or brand view does not need it. Anon, like the list.
+    filtered || brandSlug ? null : countLive("network_projects", {}, { anon: true }),
+  ]);
   // Name and logo of the organisation on each card. Decorative: a failed lookup only drops the line.
   const organisationIds = listed.data
     .flatMap((project) => [project.mainContractorId, project.clientOrganisationId])
@@ -66,6 +71,7 @@ export default async function ProjectsPage({
       brandName={brandResult?.data?.name}
       brandMissing={brandMissing}
       paging={{ page, pageSize: PAGE_SIZE, total: listed.total }}
+      liveCount={liveCount}
       organisations={organisations}
       unavailable={Boolean(noticeError)}
       notice={

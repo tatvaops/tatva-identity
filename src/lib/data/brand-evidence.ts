@@ -106,7 +106,7 @@ export function presentBrandReviewPulse(
   const origin = row?.origin === "model" ? "model" : "operator";
 
   if (row && summary && origin === "operator") {
-    return { state: "operator_note", sourceLabel: "TatvaOps operations", summary, writtenOn: formatIndianDate(row.generated_at) };
+    return { state: "operator_note", sourceLabel: "The Tatva team", summary, writtenOn: formatIndianDate(row.generated_at) };
   }
   if (!settings || settings.ai_review_enabled === false) {
     return { state: settings ? "disabled" : "low_evidence", sourceLabel };
@@ -133,7 +133,6 @@ export function presentBrandReviewPulse(
 
 export type PerformanceRow = {
   on_time_pct?: number | string | null;
-  quality_rating?: number | string | null;
   completed_projects?: number | string | null;
   ongoing_projects?: number | string | null;
   verification_state?: string | null;
@@ -141,7 +140,6 @@ export type PerformanceRow = {
 
 export type BrandPerformance = {
   onTimePct: number | null;
-  qualityRating: number | null;
   completedProjects: number | null;
   ongoingProjects: number | null;
   /** Who stands behind the numbers. Only "verified" figures may feed trust evidence. */
@@ -156,8 +154,8 @@ function bounded(value: unknown, min: number, max: number): number | null {
 }
 
 const PERFORMANCE_PROVENANCE_LABELS: Record<BrandPerformance["provenance"], string> = {
-  verified: "Verified by TatvaOps",
-  operator_entered: "Recorded by TatvaOps operations, not independently verified",
+  verified: "Verified by the Tatva team",
+  operator_entered: "Recorded by the Tatva team, not independently verified",
   self_declared: "Self-declared by the brand",
 };
 
@@ -173,7 +171,6 @@ export function presentBrandPerformance(row: PerformanceRow | null): BrandPerfor
   const ongoing = bounded(row.ongoing_projects, 0, 1_000_000);
   return {
     onTimePct: bounded(row.on_time_pct, 0, 100),
-    qualityRating: bounded(row.quality_rating, 0, 5),
     completedProjects: completed == null ? null : Math.round(completed),
     ongoingProjects: ongoing == null ? null : Math.round(ongoing),
     provenance,
@@ -186,7 +183,7 @@ export type BrandStrength = {
   title: string;
   metric_label: string | null;
   body: string | null;
-  /** True when TatvaOps operations typed it in, rather than the brand. */
+  /** True when the Tatva team typed it in, rather than the brand. */
   operatorEntered: boolean;
 };
 

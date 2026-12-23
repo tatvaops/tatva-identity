@@ -98,6 +98,50 @@ describe("employment wording", () => {
   });
 });
 
+describe("skill, credential and project checks", () => {
+  const base = { ...AUDITED, hasPhoto: true };
+  const CHECKED_SECTIONS = ["skills", "credentials", "projects"];
+  const section = (input: Partial<Parameters<typeof calculatePassportStrength>[0]>, id: string) =>
+    calculatePassportStrength({ ...base, ...input }).components.find((item) => item.id === id)!;
+
+  it("marks a listed section verified when a check is on record", () => {
+    const checks = { verifiedSkillCount: 1, verifiedCredentialCount: 1, verifiedProjectCount: 1 };
+    for (const id of CHECKED_SECTIONS) {
+      assert.equal(section(checks, id).status, "verified", id);
+      assert.equal(section(checks, id).complete, true, id);
+    }
+    // A check changes the label, not the progress reading.
+    assert.deepEqual(passportProgress(calculatePassportStrength({ ...base, ...checks })), passportProgress(calculatePassportStrength(base)));
+  });
+
+  it("keeps a section added when the caller passes no checks", () => {
+    for (const id of CHECKED_SECTIONS) assert.equal(section({}, id).status, "present", id);
+  });
+
+  it("does not mark a section verified when no rows are listed", () => {
+    const none = {
+      skillCount: 0,
+      publicCredentialCount: 0,
+      projectCount: 0,
+      verifiedSkillCount: 2,
+      verifiedCredentialCount: 1,
+      verifiedProjectCount: 3,
+    };
+    for (const id of CHECKED_SECTIONS) {
+      assert.equal(section(none, id).status, "not_provided", id);
+      assert.equal(section(none, id).complete, false, id);
+    }
+  });
+
+  it("counts the trade check for skills without calling an empty list complete", () => {
+    const skills = section({ skillCount: 0, tradeVerified: true }, "skills");
+    assert.equal(skills.status, "verified");
+    assert.equal(skills.complete, false);
+    assert.equal(skills.detail, "Missing");
+    assert.ok(skills.action);
+  });
+});
+
 describe("initialsFromName", () => {
   it("uses the first and last name, or two letters of a single name", () => {
     assert.equal(initialsFromName("Asha Devi Rao"), "AR");

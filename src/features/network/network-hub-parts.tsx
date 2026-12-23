@@ -15,7 +15,7 @@ export function HubHeader() {
   return (
     <header className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3.5 sm:mb-6 sm:items-end sm:pb-5">
       <div className="min-w-0">
-        <h1 className="type-title text-foreground">My network</h1>
+        <h1 className="type-display text-[1.625rem] text-foreground sm:text-[2rem]">My network</h1>
         <p className="mt-1 hidden text-sm leading-6 text-text-secondary sm:block">
           Requests, connections and the people you know through work.
         </p>
@@ -109,7 +109,7 @@ export function QuietNotice({ children }: Readonly<{ children: ReactNode }>) {
 export function ListTitle({ title, meta }: Readonly<{ title: string; meta?: string | null }>) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3 max-lg:sr-only">
-      <h2 className="type-title text-foreground">{title}</h2>
+      <h2 className="type-section text-foreground">{title}</h2>
       {meta ? <p className="type-meta shrink-0">{meta}</p> : null}
     </div>
   );

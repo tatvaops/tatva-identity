@@ -413,7 +413,7 @@ function JournalsExplainer({ hasSamples, startHref }: Readonly<{ hasSamples: boo
       </ul>
       <div className="mt-4 flex flex-col gap-1 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:pt-3.5">
         <p className="text-xs leading-5 text-muted-foreground">
-          Operators review each journal before it is listed. IDENTITI does not verify the work a journal describes.
+          The Tatva team reviews each journal before it is listed but does not verify the work a journal describes.
         </p>
         <Link href={startHref} className={cn(DIRECTORY_TEXT_LINK, "shrink-0")}>
           Start a site journal

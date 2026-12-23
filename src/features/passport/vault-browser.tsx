@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { ArrowDownUp, ExternalLink, FileText, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { DirectoryList, DirectoryListItem } from "@/components/cards/directory-list";
@@ -17,6 +17,7 @@ import {
   VAULT_SORT_LABEL,
   type VaultSort,
 } from "@/lib/domain/passport-ui-helpers";
+import { postedAgo } from "@/lib/domain/posted-ago";
 import { cn } from "@/lib/utils";
 
 /** Feature key: passport-vault-browser */
@@ -58,7 +59,8 @@ function absoluteDate(date: Date, hydrated: boolean) {
 function dates(value: string, hydrated: boolean) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
-  return { absolute: absoluteDate(date, hydrated), relative: formatDistanceToNow(date, { addSuffix: true }) };
+  // The app's own relative time ("12 hours ago", "just now"), never "about 12 hours ago".
+  return { absolute: absoluteDate(date, hydrated), relative: (postedAgo(value) ?? "").toLowerCase() };
 }
 
 /** The upload date of a vault file, formatted the same way as the rows of VaultBrowser. */
@@ -305,7 +307,7 @@ export function VaultBrowser({ documents }: Readonly<{ documents: VaultDocument[
       {live.length === 0 ? (
         <EmptyState
           title="No documents yet"
-          body="Uploads stay private. Add certificates, KYC files, or drawings you may need for verification."
+          body="Add certificates, KYC files or drawings you may need for verification."
         />
       ) : visible.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-white px-4 py-8 text-center">

@@ -15,6 +15,7 @@ describe("adminDate", () => {
       const [text] = [...seen];
       assert.match(text, /15 Dec 2026/);
       assert.match(text, /1:40/);
+      assert.match(text, /1:40\u00a0am$/);
     } finally {
       if (original === undefined) delete process.env.TZ;
       else process.env.TZ = original;

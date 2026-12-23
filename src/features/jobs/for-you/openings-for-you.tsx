@@ -183,9 +183,26 @@ function ForYouSection({
   readiness,
   cards,
   alert = null,
-}: Readonly<{ noun: Noun; readiness: OpeningMatchReadiness; cards: Card[]; alert?: AlertOffer | null }>) {
+  leftOut = false,
+}: Readonly<{
+  noun: Noun;
+  readiness: OpeningMatchReadiness;
+  cards: Card[];
+  alert?: AlertOffer | null;
+  /** Open listings fit the passport but were all left out (own, applied to, own organisation's, blocked poster). */
+  leftOut?: boolean;
+}>) {
   if (cards.length === 0) {
     if (readiness.thin) return <ForYouNudge noun={noun} readiness={readiness} />;
+    // Saying nothing names their skills would be false here, so only the alert offer stays.
+    if (leftOut) {
+      return alert ? (
+        <ForYouAlertRow
+          offer={alert}
+          className="mb-6 rounded-xl border border-brand/10 bg-[color-mix(in_srgb,var(--brand)_4%,white)] px-3.5 py-2 sm:mb-8 sm:px-4"
+        />
+      ) : null;
+    }
     return forYouShowsEmptyLine(readiness, noun) ? <ForYouNothingYet noun={noun} readiness={readiness} alert={alert} /> : null;
   }
   const copy = COPY[noun];
@@ -266,6 +283,7 @@ export async function JobsForYou({ hrefBase = "/jobs" }: Readonly<{ hrefBase?: "
       noun="role"
       readiness={board.readiness}
       alert={offer}
+      leftOut={board.leftOut}
       cards={board.items.map((item) => ({
         id: item.opening.id,
         node: <ForYouJobCard job={item.opening} organisation={item.organisation} reasons={item.reasons} hrefBase={hrefBase} />,
@@ -283,6 +301,7 @@ export async function GigsForYou() {
       noun="gig"
       readiness={board.readiness}
       alert={offer}
+      leftOut={board.leftOut}
       cards={board.items.map((item) => ({
         id: item.opening.id,
         node: <ForYouGigCard gig={item.opening} organisation={item.organisation} reasons={item.reasons} />,

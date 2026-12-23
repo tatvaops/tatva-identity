@@ -170,7 +170,7 @@ test("live evidence is sorted onto the three rungs; lapsed credentials and hidde
         { profile_id: LIVE_A, project_id: PROJECT_LIVE, network_projects: { id: PROJECT_LIVE, verified: true, name: "Tower A", cover_image_url: "projects/a.jpg" } },
         // The same project twice (two roles on it) counts once.
         { profile_id: LIVE_A, project_id: PROJECT_LIVE, network_projects: [{ id: PROJECT_LIVE, verified: false }] },
-        // A demonstration project: counted as named, never verified, and its (stock) cover is not their work.
+        // A demonstration project is not a live member's evidence: it is not counted, and its (stock) cover is not their work.
         { profile_id: LIVE_A, project_id: PROJECT_DEMO, network_projects: { id: PROJECT_DEMO, verified: true, name: "Demo hall", cover_image_url: "https://images.unsplash.com/photo-1" } },
         // A project the visitor cannot see came back without its embed.
         { profile_id: LIVE_A, project_id: "11111111-2222-4333-8444-555555555555", network_projects: null },
@@ -195,8 +195,7 @@ test("live evidence is sorted onto the three rungs; lapsed credentials and hidde
     confirmedRoles: 1,
     credentials: 1,
     verifiedCredentials: 1,
-    // A demonstration project is never a verified one, even when its row says so.
-    projects: 1,
+    // Tower A counts once, as verified; the demonstration project is left out.
     verifiedProjects: 1,
     photos: 2,
     verifiedPhotos: 1,
@@ -232,6 +231,46 @@ test("nothing on a demonstration record counts as checked or endorsed", () => {
     projects: 1,
     photos: 1,
   });
+});
+
+test("a live member's demonstration project is not evidence; a demonstration person's own still is", () => {
+  const demoRow = (owner: string) => ({
+    profile_id: owner,
+    project_id: PROJECT_DEMO,
+    network_projects: { id: PROJECT_DEMO, verified: true, name: "Whitefield campus expansion", cover_image_url: null },
+  });
+  const result = summariseSpecimenEvidence([LIVE_A, DEMO_ADITI], { projects: [demoRow(LIVE_A), demoRow(DEMO_ADITI)] }, NOW);
+  const live = result[LIVE_A];
+  assert.ok(live);
+  assert.deepEqual(live.tally, EMPTY_TALLY);
+  assert.deepEqual(specimenRows(live.tally, "professional")[1]?.parts, []);
+  // On a demonstration record it is listed like the rest of its sample work, and never as checked.
+  assert.equal(result[DEMO_ADITI]?.tally.projects, 1);
+  assert.equal(result[DEMO_ADITI]?.tally.verifiedProjects, 0);
+});
+
+test("peer endorsements are evidence-backed on both passports, each counted once", () => {
+  const result = summariseSpecimenEvidence(
+    [LIVE_A],
+    {
+      skills: [{ id: "s1", profile_id: LIVE_A, verification_level: "community_endorsed" }],
+      endorsements: [
+        { id: "e1", profile_id: LIVE_A },
+        { id: "e1", profile_id: LIVE_A },
+        { id: "e2", profile_id: LIVE_B },
+        { profile_id: null },
+      ],
+    },
+    NOW,
+  );
+  const live = result[LIVE_A];
+  assert.ok(live);
+  assert.equal(live.tally.endorsements, 1);
+  for (const kind of ["professional", "gig_worker"] as const) {
+    const backed = specimenRows(live.tally, kind)[1];
+    assert.equal(backed?.count, 2);
+    assert.deepEqual(backed?.parts, ["1 endorsed skill", "1 endorsement"]);
+  }
 });
 
 test("rows for people who were not asked about, and rows of unknown shape, are ignored", () => {

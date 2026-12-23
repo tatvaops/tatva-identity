@@ -204,7 +204,7 @@ export function VendorContactForm({
             <p id={`${fieldId}-note`} className="flex gap-2 rounded-md bg-surface-muted px-3 py-2.5 text-xs leading-5 text-muted-foreground">
               <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               <span>
-                This message stays on IDENTITI, where operators can see it to keep the network safe. It is not a quote or a booking.
+                This message stays on IDENTITI, where the Tatva team can see it to keep the network safe. It is not a quote or a booking.
               </span>
             </p>
             <Button type="submit" disabled={pending} className="h-11 sm:h-9">

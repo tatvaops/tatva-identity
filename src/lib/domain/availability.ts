@@ -6,7 +6,7 @@ export const AVAILABILITY_COPY: Record<AvailabilityStatus, { label: string; hint
   open_to_jobs: { label: "Open to jobs", hint: "Open to longer-term roles" },
   open_to_gigs: { label: "Open to gigs", hint: "Open to short or shift-based work" },
   available_immediately: { label: "Available immediately", hint: "Can start without a notice period" },
-  engaged: { label: "Engaged", hint: "Currently on an assignment" },
+  engaged: { label: "On assignment", hint: "Currently on an assignment" },
   on_leave: { label: "On leave", hint: "Temporarily unavailable" },
 };
 

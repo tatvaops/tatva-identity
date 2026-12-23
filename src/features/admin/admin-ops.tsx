@@ -49,9 +49,9 @@ export function AdminNextSteps({ queues }: Readonly<{ queues: AdminQueueItem[] }
       <div className="mb-2.5 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 id="admin-next-steps" className="text-base font-semibold tracking-tight text-foreground">
-            Command center
+            Needs action
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">Queues needing action — one click into each queue.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">One click into each queue.</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {QUICK_PUBLISH.map((item) => (
@@ -266,7 +266,8 @@ export function AdminEnvRow({
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-1">
       <span className="text-sm">{label}</span>
-      <span className="flex min-w-0 items-center gap-2 text-sm">
+      {/* ml-auto keeps the value and its pill on the right edge, also when a phone wraps the value below the label. */}
+      <span className="ml-auto flex min-w-0 items-center justify-end gap-2 text-sm">
         {detail ? <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">{detail}</span> : null}
         <span
           className={cn(

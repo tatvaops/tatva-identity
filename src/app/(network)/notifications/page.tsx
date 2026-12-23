@@ -90,7 +90,6 @@ async function PlainNotifications({ viewerId }: Readonly<{ viewerId: string }>) 
     return (
       <div className="w-full min-w-0">
         <UtilityHead
-          eyebrow="Notifications"
           title="Your notifications"
           body="Follows, applications, messages and verification updates land here as they happen."
         />
@@ -103,7 +102,6 @@ async function PlainNotifications({ viewerId }: Readonly<{ viewerId: string }>) 
   return (
     <div className="w-full min-w-0">
       <UtilityHead
-        eyebrow="Notifications"
         title="Your notifications"
         body={
           total === 0 ? (

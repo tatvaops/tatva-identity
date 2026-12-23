@@ -26,6 +26,14 @@ function titleCase(text: string) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+/**
+ * In the compact grid the last category spans what is left of its row (two columns from sm,
+ * three from lg), so a short last row never leaves an empty cell.
+ */
+function lastCellSpan(count: number) {
+  return cn(count % 2 === 1 && "sm:max-lg:col-span-2", count % 3 === 1 && "lg:col-span-3", count % 3 === 2 && "lg:col-span-2");
+}
+
 export default async function SkillsPage({
   searchParams,
 }: {
@@ -40,6 +48,9 @@ export default async function SkillsPage({
   const total = skills.data.length;
   // The loader stops at the cap, so at the cap this is "the first N", not the size of the catalogue.
   const capped = total >= SKILLS_CATALOG_CAP;
+  // A catalogue that fits on a screen (no jump list) sits in a grid: full-width rows holding a
+  // few chips each would be mostly empty. A long one keeps a row per category.
+  const compact = total <= JUMP_NAV_FROM;
   return (
     <div className="min-w-0">
       <UtilityHead
@@ -65,7 +76,8 @@ export default async function SkillsPage({
           <DirectoryToolbar
             path="/skills"
             label="Search skills"
-            search={{ name: "q", label: "Search skills", value: query, placeholder: "Search skills, for example waterproofing" }}
+            // Fits a 320px phone field whole. The search matches part of a name, so "welding" finds "Structural welding".
+            search={{ name: "q", label: "Search skills", value: query, placeholder: "For example, welding" }}
           />
           {total === 0 ? (
             <EmptyState
@@ -122,39 +134,51 @@ export default async function SkillsPage({
                   </span>
                 </p>
               ) : null}
-              <div className={cn(SURFACE, "mt-4 divide-y divide-border/70 overflow-hidden")}>
-                {groups.map(([category, items], index) => (
-                  <section
-                    key={category}
-                    id={`skills-group-${index}`}
-                    aria-labelledby={`skills-group-${index}-title`}
-                    className="grid scroll-mt-24 gap-2.5 px-4 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6 sm:px-5 lg:grid-cols-[14rem_minmax(0,1fr)]"
-                  >
-                    <div className="flex min-w-0 items-baseline justify-between gap-3 sm:block sm:pt-1.5">
-                      <h2 id={`skills-group-${index}-title`} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-[-0.015em] text-foreground">
-                        {titleCase(category)}
-                      </h2>
-                      <p className="shrink-0 text-[13px] tabular-nums text-muted-foreground sm:mt-0.5">
-                        {items.length} {plural(items.length, "skill")}
-                      </p>
-                    </div>
-                    <ul className="flex min-w-0 flex-wrap gap-2">
-                      {items.map((skill) => (
-                        <li key={skill.id} className="min-w-0">
-                          <Link
-                            href={`/search?q=${encodeURIComponent(skill.name)}`}
-                            className={cn(
-                              "inline-flex min-h-11 max-w-full items-center rounded-full border border-border bg-white px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:border-brand/40 hover:bg-secondary hover:text-brand motion-reduce:transition-none sm:min-h-9 sm:px-3",
-                              FOCUS_RING,
-                            )}
-                          >
-                            <span className="truncate">{skill.name}</span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
+              <div className={cn(SURFACE, "mt-4 overflow-hidden")}>
+                {/* Compact: hairline cells, the edge lines clipped by the card. Otherwise: one row per category. */}
+                <div className={compact ? "-mb-px -mr-px grid sm:grid-cols-2 lg:grid-cols-3" : "divide-y divide-border/70"}>
+                  {groups.map(([category, items], index) => (
+                    <section
+                      key={category}
+                      id={`skills-group-${index}`}
+                      aria-labelledby={`skills-group-${index}-title`}
+                      className={
+                        compact
+                          ? cn(
+                              // The phone layout at every width: title and count in one row, chips below.
+                              "grid scroll-mt-24 content-start gap-2.5 border-b border-r border-border/70 px-4 py-4",
+                              index === groups.length - 1 && lastCellSpan(groups.length),
+                            )
+                          : "grid scroll-mt-24 gap-2.5 px-4 py-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:gap-6 sm:px-5 lg:grid-cols-[14rem_minmax(0,1fr)]"
+                      }
+                    >
+                      <div className={cn("flex min-w-0 items-baseline justify-between gap-3", !compact && "sm:block sm:pt-1.5")}>
+                        <h2 id={`skills-group-${index}-title`} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-[-0.015em] text-foreground">
+                          {titleCase(category)}
+                        </h2>
+                        <p className={cn("shrink-0 text-[13px] tabular-nums text-muted-foreground", !compact && "sm:mt-0.5")}>
+                          {items.length} {plural(items.length, "skill")}
+                        </p>
+                      </div>
+                      <ul className="flex min-w-0 flex-wrap gap-2">
+                        {items.map((skill) => (
+                          <li key={skill.id} className="min-w-0">
+                            <Link
+                              // Searched without a seeded skill's closing "(demo)": the search turns brackets into spaces, so the label would match nothing.
+                              href={`/search?q=${encodeURIComponent(skill.name.replace(/\s*\(demo\)\s*$/i, ""))}`}
+                              className={cn(
+                                "inline-flex min-h-11 max-w-full items-center rounded-full border border-border bg-white px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:border-brand/40 hover:bg-secondary hover:text-brand motion-reduce:transition-none sm:min-h-9 sm:px-3",
+                                FOCUS_RING,
+                              )}
+                            >
+                              <span className="truncate">{skill.name}</span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    </section>
+                  ))}
+                </div>
               </div>
             </>
           )}

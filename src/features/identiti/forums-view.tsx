@@ -88,18 +88,26 @@ export function startDiscussionHref(
 
 /**
  * The masthead's live numbers: the brands and products listed, and how many
- * have a thread. Demonstration entries never count; a hub that lists only
- * demonstration entries says so instead of a number.
+ * have a thread. Demonstration entries never count as live: the lead names
+ * them apart ("1 brand or product, plus 10 Demo brands and products."), so it
+ * agrees with the filter pills, which count every entry. A hub that lists only
+ * demonstration entries says so instead of a number. While new discussions
+ * are switched off, it never invites a first question.
  */
-export function forumMastheadLines(entries: ReadonlyArray<{ demoId: string; mapped: boolean }>): {
+export function forumMastheadLines(
+  entries: ReadonlyArray<{ demoId: string; mapped: boolean }>,
+  discussLive = true,
+): {
   count: string | null;
   threads: string | null;
 } {
   const live = entries.filter((entry) => !isDemoRecordId(entry.demoId));
-  const count = liveCountLead(live.length, FORUM_NOUN, entries.length > live.length);
+  const count = liveCountLead(live.length, FORUM_NOUN, entries.length > live.length, entries.length - live.length);
   if (live.length === 0) return { count, threads: null };
   const mapped = live.filter((entry) => entry.mapped).length;
-  if (mapped === 0) return { count, threads: "No thread is live yet, so the first question can be yours." };
+  if (mapped === 0) {
+    return { count, threads: discussLive ? "No thread is live yet, so the first question can be yours." : "No thread is live yet." };
+  }
   return { count, threads: `${formatCount(mapped)} ${mapped === 1 ? "has" : "have"} a thread so far.` };
 }
 
@@ -201,7 +209,7 @@ export function ForumsHubView({
   });
   const entries = [...brandEntries, ...productEntries];
 
-  const lines = forumMastheadLines(entries);
+  const lines = forumMastheadLines(entries, discussLive);
   const needle = query.trim().toLowerCase();
   const named = needle
     ? entries.filter((entry) => `${entry.name} ${entry.detail ?? ""}`.toLowerCase().includes(needle))
@@ -274,13 +282,9 @@ export function ForumsHubView({
 
       {!discussLive ? (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950" role="status">
-          <p className="font-semibold">New discussions are switched off on this site right now.</p>
+          <p className="font-semibold">New questions cannot be started here right now.</p>
           <p className="mt-0.5 text-amber-900">
-            Threads that already exist still open on Vantage Forums. IDENTITI never invents a thread.{" "}
-            <span className="text-[13px] text-amber-900/80">
-              Operators: set <code className="rounded bg-white/70 px-1 font-mono text-[12px]">IDENTITI_FORUM_PRIVATE_KEY</code> here and on
-              Vantage, then redeploy.
-            </span>
+            Brands and products that already have a thread still open on Vantage Forums, where IDENTITI discussions are held.
           </p>
         </div>
       ) : null}

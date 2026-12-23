@@ -3,12 +3,14 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { DemoBadge } from "@/components/identity/demo-badge";
 import { InitialsAvatar } from "@/components/identity/visuals";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { COMMENT_MAX, commentPreview, isSendShortcut, viewAllCommentsLabel } from "@/features/feed/comment-preview";
 import { exactPostTime, postAgo } from "@/features/feed/post-time";
 import { addComment } from "@/lib/actions/network";
+import { withoutDemoNote } from "@/lib/domain/demo";
 import { personPublicHref } from "@/lib/domain/identiti-routes";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
 import type { PostComment, PublicProfile } from "@/lib/types/identity";
@@ -92,6 +94,9 @@ function CommentItem({
 }: Readonly<{ comment: PostComment; author: PublicProfile | null; hydrated: boolean }>) {
   const name = author?.fullName ?? "Member";
   const when = hydrated ? postAgo(comment.createdAt) : null;
+  // Seeded comments get random ids, so the Demo chip and the text go by the author. The chip is the
+  // label, so the seeded "Demonstration comment." sentence is not repeated after it.
+  const body = withoutDemoNote(comment.authorId, comment.body) ?? comment.body;
   return (
     <li className="flex gap-2.5">
       <InitialsAvatar initials={initialsFromName(name)} hue={hueFromId(comment.authorId)} size={32} src={author?.avatarPath} />
@@ -104,13 +109,14 @@ function CommentItem({
           ) : (
             <span className="font-semibold text-foreground">Member</span>
           )}
+          <DemoBadge id={comment.authorId} />
           {when ? (
             <time dateTime={comment.createdAt} title={exactPostTime(comment.createdAt)} className="text-xs text-muted-foreground">
               {when}
             </time>
           ) : null}
         </p>
-        <p className="mt-0.5 whitespace-pre-line break-words text-sm leading-6 text-text-secondary">{comment.body}</p>
+        <p className="mt-0.5 whitespace-pre-line break-words text-sm leading-6 text-text-secondary">{body}</p>
       </div>
     </li>
   );

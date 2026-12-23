@@ -22,6 +22,7 @@ import {
 } from "@/lib/actions/site-journals";
 import { JournalConfirmDialog } from "@/features/journals/journal-confirm";
 import { SiteJournalEntryEditor, SubmitJournalButton, type EntryFormDefaults } from "@/features/journals/journal-forms";
+import { JournalCoverPicker } from "@/features/journals/journal-media-picker";
 import type { SiteJournalProject } from "@/lib/domain/site-journal";
 import { SITE_JOURNALS_PATH, siteJournalPath } from "@/lib/domain/site-journal-routes";
 
@@ -62,7 +63,7 @@ function LabeledInput({
   const hintId = `${id}-hint`;
   return (
     <div className={className}>
-      <label htmlFor={id} className="flex items-baseline justify-between gap-2 text-sm font-medium text-foreground">
+      <label htmlFor={id} className="flex items-baseline gap-1.5 text-sm font-medium text-foreground">
         <span>{label}</span>
         {optional ? <span className="text-xs font-normal text-muted-foreground">Optional</span> : null}
       </label>
@@ -78,10 +79,10 @@ function LabeledInput({
 
 const STATUS_NOTE: Record<SiteJournalProject["status"], string> = {
   draft: "Draft: only you and accepted contributors can see it. Submit it for review when it is ready.",
-  pending_review: "In review: the operations team checks it before it is published. You can still edit the details.",
+  pending_review: "In review: the Tatva team checks it before it is published. You can still edit the details.",
   published:
-    "Published. Details are fixed now; contact support to change them. Weekly entries can still be added, corrected or removed.",
-  archived: "Archived by the operations team. Nothing can be changed.",
+    "Published. Only the Tatva team can change the details now. Weekly entries can still be added, corrected or removed.",
+  archived: "Archived by the Tatva team. Nothing can be changed.",
 };
 
 /** Owner tools above the journal: status, edit details, submit, delete draft. */
@@ -94,7 +95,8 @@ export function JournalOwnerToolbar({ journal }: Readonly<{ journal: SiteJournal
   return (
     <section aria-label="Manage your journal" className="rounded-lg border border-border bg-white p-4 sm:p-4">
       <p className="text-sm leading-6 text-text-secondary">{STATUS_NOTE[journal.status]}</p>
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-start">
+      {/* empty:hidden: a published or archived journal has no actions, so the note is not left above an empty row. */}
+      <div className="mt-3 flex flex-col gap-2 empty:hidden sm:flex-row sm:flex-wrap sm:items-start">
         {journal.status === "draft" ? <SubmitJournalButton slug={journal.slug} /> : null}
         {journal.canEditDetails ? (
           <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => setEditing(true)}>
@@ -235,47 +237,32 @@ function JournalDetailsForm({ journal, onDone }: Readonly<{ journal: SiteJournal
       <LabeledInput
         label="Cover photo"
         optional
-        hint="An https image link, or upload a JPG, PNG, WebP or GIF. Clear the field to remove the cover."
+        hint="Upload a JPG, PNG, WebP or GIF, or paste an https image link."
         className="md:col-span-2"
       >
         {({ id, describedBy }) => (
-          <div className="space-y-2">
-            <Input
-              id={id}
-              value={cover}
-              onChange={(event) => setCover(event.target.value)}
-              placeholder="https://…"
-              aria-describedby={describedBy}
-              className={CONTROL}
-            />
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              aria-label="Upload a new cover photo"
-              disabled={uploading}
-              className="block w-full min-w-0 text-sm text-text-secondary file:mr-3 file:h-11 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-white file:px-3 file:text-sm file:font-medium file:text-foreground hover:file:bg-surface-muted sm:file:h-9"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = "";
-                if (!file) return;
-                setUploading(true);
-                const data = new FormData();
-                data.set("file", file);
-                data.set("kind", "journal");
-                void uploadPublicMedia(data).then((uploaded) => {
-                  setUploading(false);
-                  if (!uploaded.ok) setError(uploaded.error);
-                  else setCover(uploaded.id ?? "");
-                });
-              }}
-            />
-            <p className="text-xs text-muted-foreground" aria-live="polite">
-              {uploading ? "Uploading photo…" : ""}
-            </p>
-          </div>
+          <JournalCoverPicker
+            id={id}
+            describedBy={describedBy}
+            value={cover}
+            onChange={setCover}
+            uploading={uploading}
+            status={uploading ? "Uploading photo…" : cover !== journal.coverMedia ? "Save details to keep this change." : ""}
+            onFile={(file) => {
+              setUploading(true);
+              const data = new FormData();
+              data.set("file", file);
+              data.set("kind", "journal");
+              void uploadPublicMedia(data).then((uploaded) => {
+                setUploading(false);
+                if (!uploaded.ok) setError(uploaded.error);
+                else setCover(uploaded.id ?? "");
+              });
+            }}
+          />
         )}
       </LabeledInput>
-      <LabeledInput label="What this diary tracks" optional className="md:col-span-2">
+      <LabeledInput label="What this journal tracks" optional className="md:col-span-2">
         {({ id }) => (
           <Textarea id={id} name="description" maxLength={10000} defaultValue={journal.description} className="min-h-28" />
         )}
@@ -582,7 +569,7 @@ export function JournalPeoplePanel({ journal }: Readonly<{ journal: SiteJournalP
             />
           </div>
           <div className="min-w-0">
-            <label htmlFor={roleId} className="flex items-baseline justify-between gap-2 text-sm font-medium text-foreground">
+            <label htmlFor={roleId} className="flex items-baseline gap-1.5 text-sm font-medium text-foreground">
               <span>Role on site</span>
               <span className="text-xs font-normal text-muted-foreground">Optional</span>
             </label>

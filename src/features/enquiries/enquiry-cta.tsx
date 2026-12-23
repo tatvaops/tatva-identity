@@ -134,8 +134,15 @@ export function EnquiryCta({
 
   if (demo || state?.noRecipient) {
     const note = demo ? DEMO_REQUESTS_NOTE : noRecipientMessage(target.name);
+    // On a Demo page the disabled request reads as a faint outline, not a grey filled main action.
     const button = (
-      <Button type="button" variant={variant} disabled aria-describedby={noteId} className={cn(BUTTON, width, showNotes ? undefined : className)}>
+      <Button
+        type="button"
+        variant={demo ? "outline" : variant}
+        disabled
+        aria-describedby={noteId}
+        className={cn(BUTTON, width, showNotes ? undefined : className)}
+      >
         <Icon aria-hidden />
         {label}
       </Button>

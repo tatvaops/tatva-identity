@@ -54,7 +54,7 @@ describe("brand review pulse", () => {
       settings,
       "vantage_forum",
     );
-    assert.deepEqual(pulse, { state: "operator_note", sourceLabel: "TatvaOps operations", summary: "Typed summary", writtenOn: "1 Dec 2026" });
+    assert.deepEqual(pulse, { state: "operator_note", sourceLabel: "The Tatva team", summary: "Typed summary", writtenOn: "1 Dec 2026" });
     assert.equal("sourceCount" in pulse, false);
   });
 
@@ -107,19 +107,20 @@ describe("brand performance", () => {
   it("labels who stands behind the numbers and drops impossible values", () => {
     const entered = presentBrandPerformance({
       on_time_pct: "92",
-      quality_rating: "9.99",
       completed_projects: 14,
       ongoing_projects: null,
       verification_state: "operator_entered",
     });
     assert.deepEqual(entered, {
       onTimePct: 92,
-      qualityRating: null,
       completedProjects: 14,
       ongoingProjects: null,
       provenance: "operator_entered",
-      provenanceLabel: "Recorded by TatvaOps operations, not independently verified",
+      provenanceLabel: "Recorded by the Tatva team, not independently verified",
     });
+    const verified = presentBrandPerformance({ on_time_pct: "140", verification_state: "verified" });
+    assert.equal(verified?.onTimePct, null);
+    assert.equal(verified?.provenanceLabel, "Verified by the Tatva team");
     assert.equal(presentBrandPerformance({ verification_state: "self_declared" })?.provenance, "self_declared");
     assert.equal(presentBrandPerformance({ verification_state: "anything" })?.provenance, "self_declared");
     assert.equal(presentBrandPerformance(null), null);

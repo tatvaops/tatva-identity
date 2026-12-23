@@ -21,6 +21,7 @@ import {
   type OrganisationCheck,
   type ProfileCheck,
 } from "@/features/admin/admin-trust";
+import { OPERATOR_NAME_START } from "@/lib/trust/content";
 import { revalidatePath, updateTag } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -177,8 +178,8 @@ export async function adminSetProfileVerification(
     "verification",
     value ? `${label} check recorded` : `${label} verified mark removed`,
     value
-      ? `TatvaOps operations checked your ${label.toLowerCase()} details. The ${label} verified mark now shows on your passport.`
-      : `TatvaOps operations removed the ${label} verified mark from your passport.`,
+      ? `${OPERATOR_NAME_START} checked your ${label.toLowerCase()} details. The ${label} verified mark now shows on your passport.`
+      : `${OPERATOR_NAME_START} removed the ${label} verified mark from your passport.`,
     "/passport",
   );
   revalidateAdmin();
@@ -740,9 +741,9 @@ export async function adminSaveBrandProduct(input: {
 /**
  * Operator note on a brand page (admin-console-security-07, rls-organisations-17).
  * Operators can no longer type an "AI review" or a source count: what they write
- * is stored as an operator row and shown publicly as "Operator note, written by
- * TatvaOps operations, not AI-generated". Only a model-generated row with linked
- * source records is ever shown as AI, and the console never writes one.
+ * is stored as an operator row and shown publicly as "A note from the Tatva
+ * team", typed in by the team and not AI-generated. Only a model-generated row
+ * with linked source records is ever shown as AI, and the console never writes one.
  */
 export async function adminSaveOperatorNote(organisationId: string, summary: string, evidenceNote?: string): Promise<ActionResult> {
   const gate = await gated();
@@ -822,19 +823,19 @@ export async function adminSetPassportKind(
 /**
  * Delivery figures typed in the console are stored as operator-entered (not
  * self-declared, which the brand never did, and not verified). Public pages show
- * that label and leave them out of the trust evidence checks.
+ * that label and leave them out of the trust evidence checks. There is no typed
+ * quality rating: a brand's rating comes only from verified reviews, and the
+ * upsert leaves any stored quality_rating as it is.
  */
 export async function adminSavePerformance(
   organisationId: string,
-  input: { onTimePct: string; qualityRating: string; completedProjects: string; ongoingProjects: string; evidenceNote?: string },
+  input: { onTimePct: string; completedProjects: string; ongoingProjects: string; evidenceNote?: string },
 ): Promise<ActionResult> {
   const gate = await gated();
   if (!gate.ok) return gate.result;
   if (!isUuid(organisationId)) return fail(NOT_AVAILABLE);
   const onTime = parseBoundedNumber(input.onTimePct, { min: 0, max: 100, label: "On-time %" });
   if (!onTime.ok) return fail(onTime.error);
-  const quality = parseBoundedNumber(input.qualityRating, { min: 0, max: 5, label: "Quality rating" });
-  if (!quality.ok) return fail(quality.error);
   const completed = parseBoundedNumber(input.completedProjects, { min: 0, max: 100_000, integer: true, label: "Completed projects" });
   if (!completed.ok) return fail(completed.error);
   const ongoing = parseBoundedNumber(input.ongoingProjects, { min: 0, max: 100_000, integer: true, label: "Ongoing projects" });
@@ -844,7 +845,6 @@ export async function adminSavePerformance(
   const { error } = await gate.auth.admin.from("organisation_performance").upsert({
     organisation_id: organisationId,
     on_time_pct: onTime.value,
-    quality_rating: quality.value,
     completed_projects: completed.value,
     ongoing_projects: ongoing.value,
     verification_state: "operator_entered",
@@ -852,7 +852,7 @@ export async function adminSavePerformance(
   if (error) return fail("Could not save the performance figures. Try again.");
   const audited = await operatorAudit(gate.auth.admin, gate.actorId, "save_performance", "organisation", organisationId, {
     evidenceNote: note.value,
-    detail: { on_time_pct: onTime.value, quality_rating: quality.value, completed_projects: completed.value, ongoing_projects: ongoing.value },
+    detail: { on_time_pct: onTime.value, completed_projects: completed.value, ongoing_projects: ongoing.value },
   });
   revalidateAdmin();
   return audited ? { ok: true } : fail(AUDIT_FAILED);
@@ -942,7 +942,7 @@ export async function adminSavePortfolioItem(
 
 /**
  * A supervisor review typed by an operator is marked operator-entered (shown as
- * "Recorded by TatvaOps operations", never as a quote the reviewer wrote here).
+ * "Recorded by the Tatva team, not independently verified", never as a quote the reviewer wrote here).
  * "Verified relationship" is set only when the operator confirms it, and the
  * evidence note says how.
  */
@@ -953,7 +953,6 @@ export async function adminSaveSupervisorReview(
     designation: string;
     companyName: string;
     body: string;
-    rating: string;
     relationshipConfirmed?: boolean;
     evidenceNote?: string;
   },
@@ -970,8 +969,6 @@ export async function adminSaveSupervisorReview(
   if (!designation.ok) return fail(designation.error);
   const company = parseOptionalText(input.companyName, 160, "The company");
   if (!company.ok) return fail(company.error);
-  const rating = parseBoundedNumber(input.rating, { min: 0, max: 5, label: "Rating" });
-  if (!rating.ok) return fail(rating.error);
   const note = parseEvidenceNote(input.evidenceNote);
   if (!note.ok) return fail(note.error);
   const confirmed = input.relationshipConfirmed === true;
@@ -983,7 +980,6 @@ export async function adminSaveSupervisorReview(
       reviewer_designation: designation.value,
       company_name: company.value,
       body: body.value,
-      quality_rating: rating.value,
       verified_relationship: confirmed,
       operator_entered: true,
     })
@@ -1074,7 +1070,7 @@ export async function adminAddProjectContributor(projectId: string, profileId: s
     profileId,
     "organisation",
     "You were named on a project",
-    `TatvaOps operations named you as ${role.value ?? "a contributor"} on ${project.data.name}. It stays off your passport and the project page unless you accept.`,
+    `${OPERATOR_NAME_START} named you as ${role.value ?? "a contributor"} on ${project.data.name}. It stays off your passport and the project page unless you accept.`,
     `/projects/${project.data.slug}`,
   );
   revalidateAdmin();

@@ -6,7 +6,7 @@ import { AdminActionButton } from "@/features/admin/admin-action";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/states/empty-state";
 import { adminPatchSiteJournal, adminPublishSiteJournalWithAi } from "@/lib/admin/site-journal-actions";
-import type { SiteJournalRow } from "@/lib/domain/site-journal";
+import { journalHealthLabel, journalStatusLabel, type SiteJournalRow } from "@/lib/domain/site-journal";
 import { siteJournalPath } from "@/lib/domain/site-journal-routes";
 
 export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: SiteJournalRow[]; filtered?: boolean }>) {
@@ -44,9 +44,9 @@ export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: S
           </td>
           <td className="px-3 py-3 text-muted-foreground">{row.city ?? "—"}</td>
           <td className="px-3 py-3">
-            <Badge variant="outline">{row.status.replaceAll("_", " ")}</Badge>
+            <Badge variant="outline">{journalStatusLabel(row.status)}</Badge>
           </td>
-          <td className="px-3 py-3">{row.health_status.replaceAll("_", " ")}</td>
+          <td className="px-3 py-3">{journalHealthLabel(row.health_status) || "—"}</td>
           <td className="px-3 py-3 text-muted-foreground">{adminDate(row.updated_at ?? row.created_at)}</td>
           <td className="px-3 py-3">
             <div className="flex flex-wrap gap-1">
@@ -72,7 +72,6 @@ export function SiteJournalsTable({ rows, filtered = false }: Readonly<{ rows: S
               {row.status === "published" ? (
                 <AdminActionButton
                   label="Archive"
-                  variant="destructive"
                   confirm={`Archive "${row.title}"?`}
                   confirmBody="The journal is taken off the public directory. You can restore it to draft later."
                   successMessage="Journal archived"

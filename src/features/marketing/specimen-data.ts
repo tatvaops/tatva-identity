@@ -90,12 +90,14 @@ async function readEvidence(supabase: Client, ids: string[]) {
       .in("profile_id", ids)
       .order("created_at", { ascending: false })
       .limit(ROW_CAP),
+    // Peer endorsements, keyed by the person they are about. Row Level Security leaves hidden ones out.
+    supabase.from("recommendations").select("id, profile_id:to_profile_id").in("to_profile_id", ids).limit(ROW_CAP),
   ]);
   for (const read of reads) {
     if (read.error || (read.data?.length ?? 0) >= ROW_CAP) throw new DirectoryReadError();
   }
-  const [skills, facts, roles, credentials, projects, photos] = reads.map((read) => read.data ?? []);
-  return { skills, facts, roles, credentials, projects, photos };
+  const [skills, facts, roles, credentials, projects, photos, endorsements] = reads.map((read) => read.data ?? []);
+  return { skills, facts, roles, credentials, projects, photos, endorsements };
 }
 
 /** The QR code as an SVG document, hidden from assistive technology (the card's link says where it goes). */
@@ -137,7 +139,8 @@ async function readSpecimen(): Promise<PassportSpecimen | null> {
   }
 }
 
-const cachedSpecimen = unstable_cache(readSpecimen, ["home-passport-specimen", "v2"], {
+// v3: peer endorsements count, and a live member's demonstration projects do not.
+const cachedSpecimen = unstable_cache(readSpecimen, ["home-passport-specimen", "v3"], {
   revalidate: SPECIMEN_REVALIDATE,
   tags: ["home-passport-specimen", "people-directory-professionals", "people-directory-gig_workers"],
 });

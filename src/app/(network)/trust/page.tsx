@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Ban, EyeOff, FileLock2, Flag, FlaskConical } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { PeopleDirectoryCta } from "@/features/identiti/people-directory-toolbar";
+import { PeopleDirectoryCta, PeopleDirectoryStartLink } from "@/features/identiti/people-directory-toolbar";
 import { entityMetadata } from "@/lib/domain/seo";
 import { JsonLd } from "@/lib/seo/json-ld";
 import {
@@ -15,7 +15,6 @@ import {
   NEVER_DOES,
   OPERATOR_NAME,
   PASSPORT_CHECKS,
-  PASSPORT_HREF,
   PRIVACY_POINTS,
   REPORTING,
   SKILL_LADDER,
@@ -44,6 +43,8 @@ const RUNG_BAR = ["bg-border-strong", "bg-brand/45", "bg-brand", "bg-verify/70",
 const RUNG_BADGE = ["muted", "outline", "primary", "verify", "verify"] as const;
 
 const FOCUS = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+
+const STEP_LINK = "inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand underline-offset-4 hover:underline sm:min-h-9";
 
 function TrustSection({
   id,
@@ -92,7 +93,7 @@ export default async function TrustPage() {
           see in the product: what it means, what it does not mean, and who is able to grant it.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
-          {/* The shared primary button; its label follows the session ("Create your passport" when signed out). */}
+          {/* The shared primary button (passportStartLink): "Build your passport" until the viewer has one, then "Open your passport". */}
           <PeopleDirectoryCta className="px-5 font-semibold" />
           <a
             href="#get-verified"
@@ -181,7 +182,7 @@ export default async function TrustPage() {
           id="badges"
           eyebrow="Passport badges"
           title="What a badge on a passport says"
-          lead={`A badge states one checked fact. Checks are recorded by ${OPERATOR_NAME}, the operators of the network, and each one needs a written evidence note that says what was checked and against which record.`}
+          lead={`A badge states one checked fact. Checks are recorded by ${OPERATOR_NAME}, which runs the network, and each one needs a written evidence note that says what was checked and against which record.`}
         >
           <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4">
             {PASSPORT_CHECKS.map((check) => (
@@ -264,24 +265,28 @@ export default async function TrustPage() {
                 <p className="mt-2 text-sm leading-6 text-text-secondary">{step.body}</p>
                 {step.href && step.cta ? (
                   <p className="mt-auto pt-3.5">
-                    <Link
-                      href={step.href}
-                      className={cn("inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand underline-offset-4 hover:underline sm:min-h-9", FOCUS)}
-                    >
-                      {step.cta}
-                      <ArrowRight className="size-4" aria-hidden />
-                    </Link>
+                    {step.id === "build" ? (
+                      // The hero button's own link and label (passportStartLink): a visitor reads "Build your passport" here too.
+                      <PeopleDirectoryStartLink className={cn(STEP_LINK, FOCUS)}>
+                        <ArrowRight className="size-4" aria-hidden />
+                      </PeopleDirectoryStartLink>
+                    ) : (
+                      <Link href={step.href} className={cn(STEP_LINK, FOCUS)}>
+                        {step.cta}
+                        <ArrowRight className="size-4" aria-hidden />
+                      </Link>
+                    )}
                   </p>
                 ) : null}
               </li>
             ))}
           </ol>
           <p className="mt-4 max-w-2xl text-[13px] leading-6 text-muted-foreground">
-            Your passport and document vault need you to be signed in. Documents live at{" "}
+            Your passport and document vault need you to be signed in. Files in{" "}
             <Link href={DOCUMENTS_HREF} className={cn("font-medium text-brand underline underline-offset-2", FOCUS)}>
-              {DOCUMENTS_HREF}
+              your document vault
             </Link>{" "}
-            and are visible only to you.
+            are visible only to you.
           </p>
         </TrustSection>
 
@@ -289,13 +294,14 @@ export default async function TrustPage() {
           id="demonstration"
           eyebrow="Demonstration data"
           title="Sample records are labelled as samples"
-          lead={DEMONSTRATION.description}
+          lead={DEMONSTRATION.lead}
         >
           <div className="rounded-xl border border-border bg-white p-4 sm:p-6">
             <p className="flex items-center gap-2 text-sm font-medium text-ink">
-              <FlaskConical className="size-[18px] shrink-0 text-warning" aria-hidden />
-              The label looks like this: <Badge variant="warning">{DEMONSTRATION.label}</Badge>
+              <FlaskConical className="size-[18px] shrink-0 text-muted-foreground" aria-hidden />
+              The label looks like this: <Badge variant="demo">{DEMONSTRATION.label}</Badge>
             </p>
+            <p className="mt-2 text-sm leading-6 text-text-secondary">Its note reads: “{DEMONSTRATION.description}”</p>
             <ul className="mt-4 grid list-disc gap-x-8 gap-y-2 pl-5 text-sm leading-6 text-text-secondary marker:text-border-strong sm:grid-cols-2">
               {DEMONSTRATION.points.map((point) => (
                 <li key={point}>{point}</li>
@@ -331,7 +337,7 @@ export default async function TrustPage() {
           id="reporting"
           eyebrow="Reporting and moderation"
           title="When something looks wrong"
-          lead={`Reports go to ${OPERATOR_NAME}. A report needs a reason of ${REPORTING.reasonMin} to ${REPORTING.reasonMax} characters.`}
+          lead={`Reports go to ${OPERATOR_NAME}.`}
         >
           <ul className="space-y-3">
             {REPORTING.points.map((point) => (
@@ -385,9 +391,8 @@ export default async function TrustPage() {
           </div>
           <p className="mt-6 text-sm leading-6 text-text-secondary">
             Ready to start?{" "}
-            <Link href={PASSPORT_HREF} className={cn("font-semibold text-brand underline underline-offset-2", FOCUS)}>
-              Open your passport
-            </Link>{" "}
+            {/* The hero button's own link and label (passportStartLink), so the page names its main action once. */}
+            <PeopleDirectoryStartLink className={cn("font-semibold text-brand underline underline-offset-2", FOCUS)} />{" "}
             or add files to{" "}
             <Link href={DOCUMENTS_HREF} className={cn("font-semibold text-brand underline underline-offset-2", FOCUS)}>
               your document vault

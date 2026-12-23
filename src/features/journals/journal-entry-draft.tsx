@@ -1,15 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { formatDistanceToNow } from "date-fns";
 import { CloudOff, History } from "lucide-react";
 import {
   ENTRY_DRAFT_FIELDS,
-  countWords,
   entryDraftKey,
   isDraftMeaningful,
   parseEntryDraft,
-  readingMinutes,
   serializeEntryDraft,
   type EntryDraft,
   type EntryDraftMedia,
@@ -38,6 +36,40 @@ function fieldElement(form: HTMLFormElement, name: string): FieldElement | null 
     return element;
   }
   return null;
+}
+
+/** The value a field opened with, which a reset puts back. */
+function defaultFieldValue(element: FieldElement): string {
+  if (element instanceof HTMLSelectElement) {
+    return [...element.options].find((option) => option.defaultSelected)?.value ?? element.options[0]?.value ?? "";
+  }
+  return element.defaultValue;
+}
+
+function subscribeToStorage(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  return () => window.removeEventListener("storage", onChange);
+}
+
+/**
+ * Whether this browser keeps an unpublished entry for the journal, read without
+ * mounting the form, so a folded composer can open itself instead of hiding the
+ * draft. False on the server, without a member id, and with drafts off (no slug).
+ */
+export function useStoredEntryDraft(slug: string | undefined, userId?: string | null): boolean {
+  const key = slug && userId ? entryDraftKey(slug, userId) : null;
+  return useSyncExternalStore(
+    subscribeToStorage,
+    () => {
+      if (!key) return false;
+      try {
+        return parseEntryDraft(storage()?.getItem(key)) !== null;
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
 }
 
 /**
@@ -118,13 +150,18 @@ export function useEntryDraft({
       const store = storage();
       if (!key || !form || !store) return;
       const fields: EntryDraft["fields"] = {};
+      // Only what the member changed makes a draft: a field still holding the value the
+      // form opened with (the journal's city, this week's number) is not their writing.
+      const changed: EntryDraft["fields"] = {};
       for (const field of ENTRY_DRAFT_FIELDS) {
         const element = fieldElement(form, field);
-        if (element) fields[field] = element.value;
+        if (!element) continue;
+        fields[field] = element.value;
+        if (element.value !== defaultFieldValue(element)) changed[field] = element.value;
       }
       const draft: EntryDraft = { fields, media, savedAt: Date.now() };
       try {
-        if (isDraftMeaningful(draft)) {
+        if (isDraftMeaningful({ fields: changed, media })) {
           store.setItem(key, serializeEntryDraft(draft));
           setStatus({ kind: "saved", at: draft.savedAt });
         } else {
@@ -201,20 +238,12 @@ export function EntryDraftStatus({
   );
 }
 
-/** Live word and character count for the entry detail. Not a live region: it would speak on every key. */
+/** Live character count against the limit for the entry detail. Not a live region: it would speak on every key. */
 export function EntryWordCount({ id, text, max }: Readonly<{ id: string; text: string; max: number }>) {
-  const words = countWords(text);
-  const minutes = readingMinutes(words);
   const near = text.length > max * 0.9;
   return (
-    <p id={id} className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-      <span className="tabular-nums">
-        {words.toLocaleString("en-IN")} {words === 1 ? "word" : "words"}
-        {minutes > 0 ? ` · about ${minutes} min read` : ""}
-      </span>
-      <span className={cn("tabular-nums", near && "font-medium text-warning")}>
-        {text.length.toLocaleString("en-IN")} / {max.toLocaleString("en-IN")} characters
-      </span>
+    <p id={id} className={cn("mt-1.5 text-right text-xs tabular-nums text-muted-foreground", near && "font-medium text-warning")}>
+      {text.length.toLocaleString("en-IN")} / {max.toLocaleString("en-IN")} characters
     </p>
   );
 }

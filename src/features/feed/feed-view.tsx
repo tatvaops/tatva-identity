@@ -29,6 +29,7 @@ import { PostCard, PostComposer } from "@/features/feed/feed-ui";
 import { listFollowingPosts } from "@/features/feed/following-feed";
 import { cn } from "@/lib/utils";
 import { getAuthContext, hardDirectoryError } from "@/lib/data/query";
+import { isDemoRecordId } from "@/lib/domain/demo";
 import { brandPublicHref, personPublicHref } from "@/lib/domain/identiti-routes";
 import { gigFacts, jobFacts, placeBesideName } from "@/lib/domain/opening-facts";
 import { hueFromId, initialsFromName } from "@/lib/domain/passport-strength";
@@ -52,13 +53,26 @@ const PAGE_SIZE = 20;
 const RAIL_SHOWN = 3;
 /** Rows read for a rail while sample listings fold away, so live and curated rows can lead it. */
 const RAIL_POOL = 8;
+/** People the People rail shows. */
+const PEOPLE_RAIL_SHOWN = 4;
+/** People read for that rail, so live members can lead it ahead of demonstration profiles. */
+const PEOPLE_RAIL_POOL = 12;
 
 const SHORTCUT =
   "flex min-h-11 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:min-h-10";
 const RAIL_ROW =
   "group flex min-h-14 items-center gap-3 px-3.5 py-2.5 transition-colors duration-150 hover:bg-surface-muted/50 focus-visible:bg-surface-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none";
 const RAIL_TITLE = "truncate text-sm font-semibold text-foreground group-hover:text-brand";
+/**
+ * A side-rail row's title: a second line rather than a cut mid-word. Its row is `items-start`, so the
+ * 20px Demo chip sits beside the first line.
+ */
+const RAIL_TITLE_WRAP = "line-clamp-2 min-w-0 break-words text-sm font-semibold leading-5 text-foreground group-hover:text-brand";
 const RAIL_META = "truncate text-[13px] leading-5 text-muted-foreground";
+/** A person's headline in the People rail: a sentence, so two lines before it is cut. */
+const RAIL_HEADLINE = "line-clamp-2 break-words text-[13px] leading-5 text-muted-foreground";
+/** Pay on its own line under a rail row's meta: never cut, so a long label wraps. */
+const RAIL_PAY = "block text-[13px] font-semibold leading-5 tabular-nums text-foreground [overflow-wrap:anywhere]";
 const RAIL_DOWN = "This list could not be loaded just now.";
 const TEXT_LINK =
   "inline-flex min-h-11 items-center text-sm font-medium text-brand underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none sm:min-h-0";
@@ -166,7 +180,7 @@ export async function FeedView({
     loadPostCardContexts(feed.posts, session.userId),
     listPublicProfiles(
       { excludeIds: session.userId ? [session.userId] : [] },
-      { pageSize: 4, order: "recent", withCount: false },
+      { pageSize: PEOPLE_RAIL_POOL, order: "recent", withCount: false },
     ),
     listOrganisations(undefined, undefined, { pageSize: railPool }),
     loadRailOpenings(railPool),
@@ -178,6 +192,11 @@ export async function FeedView({
   const railOrganisations = railRows(companies.data, RAIL_SHOWN, foldSamples);
   const railJobs = railRows(jobs.data, RAIL_SHOWN, foldSamples);
   const railGigs = railRows(gigs.data, RAIL_SHOWN, foldSamples);
+  // Live members lead the People rail; demonstration profiles only fill the places left.
+  const railPeople = [
+    ...people.data.filter((person) => !isDemoRecordId(person.id)),
+    ...people.data.filter((person) => isDemoRecordId(person.id)),
+  ].slice(0, PEOPLE_RAIL_SHOWN);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6 xl:grid-cols-[220px_minmax(0,640px)_300px] xl:justify-center">
@@ -228,7 +247,7 @@ export async function FeedView({
             linkLabel="All people"
             empty={people.meta.error ? RAIL_DOWN : "No public passports yet."}
           >
-            {people.data.slice(0, 4).map((person) => {
+            {railPeople.map((person) => {
               const facts = publicCardFacts(person);
               return (
                 <Link
@@ -243,11 +262,11 @@ export async function FeedView({
                     src={person.avatarPath}
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className={RAIL_TITLE}>{person.fullName}</span>
+                    <span className="flex min-w-0 items-start gap-1.5">
+                      <span className={RAIL_TITLE_WRAP}>{person.fullName}</span>
                       <DemoBadge id={person.id} />
                     </span>
-                    <span className={cn(RAIL_META, "block")}>
+                    <span className={RAIL_HEADLINE}>
                       {person.headline || [facts.trade, facts.city].filter(Boolean).join(" · ") || "Public passport"}
                     </span>
                   </span>
@@ -272,8 +291,8 @@ export async function FeedView({
                   className="rounded-lg"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span className={RAIL_TITLE}>{org.name}</span>
+                  <span className="flex min-w-0 items-start gap-1.5">
+                    <span className={RAIL_TITLE_WRAP}>{org.name}</span>
                     <DemoBadge id={org.id} />
                   </span>
                   <span className={cn(RAIL_META, "block")}>
@@ -294,19 +313,15 @@ export async function FeedView({
               const facts = jobFacts(job);
               const organisation = orgById.get(job.organisationId)?.name;
               return (
-                <Link key={job.id} href={`/careers/${job.id}`} className={RAIL_ROW}>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className={RAIL_TITLE}>{job.title}</span>
-                      <DemoBadge id={job.id} />
-                    </span>
-                    <span className={cn(RAIL_META, "block")}>
-                      {[organisation, placeBesideName(organisation, facts.city), facts.pay].filter(Boolean).join(" · ") ||
-                        "Open role"}
-                    </span>
-                  </span>
-                  <ChevronRight className={RAIL_CHEVRON} aria-hidden />
-                </Link>
+                <RailOpeningRow
+                  key={job.id}
+                  id={job.id}
+                  href={`/careers/${job.id}`}
+                  title={job.title}
+                  meta={[organisation, placeBesideName(organisation, facts.city)].filter(Boolean).join(" · ")}
+                  pay={facts.pay}
+                  fallback="Open role"
+                />
               );
             })}
           </Rail>
@@ -319,18 +334,15 @@ export async function FeedView({
             {railGigs.map((gig) => {
               const facts = gigFacts(gig);
               return (
-                <Link key={gig.id} href={`/gigs/${gig.id}`} className={RAIL_ROW}>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className={RAIL_TITLE}>{gig.title}</span>
-                      <DemoBadge id={gig.id} />
-                    </span>
-                    <span className={cn(RAIL_META, "block")}>
-                      {[facts.trade, facts.shift, facts.pay].filter(Boolean).join(" · ") || "Open gig"}
-                    </span>
-                  </span>
-                  <ChevronRight className={RAIL_CHEVRON} aria-hidden />
-                </Link>
+                <RailOpeningRow
+                  key={gig.id}
+                  id={gig.id}
+                  href={`/gigs/${gig.id}`}
+                  title={gig.title}
+                  meta={[facts.trade, facts.shift].filter(Boolean).join(" · ")}
+                  pay={facts.pay}
+                  fallback="Open gig"
+                />
               );
             })}
           </Rail>
@@ -342,6 +354,35 @@ export async function FeedView({
 
 const RAIL_CHEVRON =
   "size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-brand motion-reduce:transition-none";
+
+/**
+ * One job or gig in a side rail: the title (up to two lines) and its Demo label, a one-line meta (who and where,
+ * or trade and shift), then the pay on its own line so it is never cut. The fallback ("Open role")
+ * shows only when the row has nothing else to say.
+ */
+function RailOpeningRow({
+  id,
+  href,
+  title,
+  meta,
+  pay,
+  fallback,
+}: Readonly<{ id: string; href: string; title: string; meta: string; pay: string | null; fallback: string }>) {
+  const line = meta || (pay ? null : fallback);
+  return (
+    <Link href={href} className={RAIL_ROW}>
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-start gap-1.5">
+          <span className={RAIL_TITLE_WRAP}>{title}</span>
+          <DemoBadge id={id} />
+        </span>
+        {line ? <span className={cn(RAIL_META, "block")}>{line}</span> : null}
+        {pay ? <span className={RAIL_PAY}>{pay}</span> : null}
+      </span>
+      <ChevronRight className={RAIL_CHEVRON} aria-hidden />
+    </Link>
+  );
+}
 
 /** One opening as the feed prints it: title, who and where, and the member's own words that matched. */
 type FeedOpeningLine = {
@@ -409,7 +450,11 @@ function OpeningsForYouStrip({ openings }: Readonly<{ openings: FeedOpenings }>)
         {openings.items.map((opening) => {
           const line = feedOpeningLine(opening);
           return (
-            <li key={line.key} className="flex w-[16.5rem] max-w-[18rem] shrink-0 snap-start">
+            <li
+              key={line.key}
+              // One opening fills the row (and shows its whole meta line); two or more keep the peeking scroller.
+              className={cn("flex shrink-0 snap-start", openings.items.length === 1 ? "w-full" : "w-[16.5rem] max-w-[18rem]")}
+            >
               <Link
                 href={line.href}
                 className="surface-card group flex min-h-11 w-full items-start gap-3 p-3 transition-[border-color] duration-150 hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
@@ -445,8 +490,8 @@ function OpeningsForYouRail({ openings }: Readonly<{ openings: FeedOpenings }>) 
           <Link key={line.key} href={line.href} className={RAIL_ROW}>
             <OrgMonogram name={line.orgName} src={line.logoPath} size={40} loading="lazy" />
             <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className={RAIL_TITLE}>{line.title}</span>
+              <span className="flex min-w-0 items-start gap-1.5">
+                <span className={RAIL_TITLE_WRAP}>{line.title}</span>
                 <DemoBadge id={line.id} />
               </span>
               {line.meta ? <span className={cn(RAIL_META, "block")}>{line.meta}</span> : null}

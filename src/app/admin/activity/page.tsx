@@ -29,7 +29,7 @@ export default async function AdminActivityPage({
     <div>
       <AdminHeader
         title="Activity"
-        body="First-party product events from the last 7 days. Events are recorded automatically when people use the network — operators do not invent rows here."
+        body="Product events from the last 7 days, recorded as people use the network."
       />
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
         <AdminStat label="Profile views" value={views.profileViews} />
@@ -65,7 +65,13 @@ export default async function AdminActivityPage({
           }
         />
       ) : (
-        <AdminTable caption="Product events in the last 7 days" headers={["Event", "Count"]} minWidthClassName="min-w-[320px]">
+        <AdminTable
+          caption="Product events in the last 7 days"
+          headers={["Event", "Count"]}
+          minWidthClassName="min-w-[320px]"
+          stickyActions={false}
+          scrollHint={false}
+        >
           {rows.map((row) => (
             <tr key={row.name}>
               <td className="px-3 py-2">

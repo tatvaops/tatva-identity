@@ -2,13 +2,19 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { ChevronDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { LOCALES, localeLabels, type AppLocale } from "@/lib/i18n";
 import { saveLocalePreference } from "@/lib/i18n/actions";
+import { useFeature } from "@/components/providers/feature-flags-provider";
 import { useDictionary } from "@/components/providers/locale-provider";
 
 export function LanguageForm({ current }: Readonly<{ current: AppLocale }>) {
   const router = useRouter();
   const copy = useDictionary();
+  // The same rule as the other settings forms: with the unsaved-changes guard on, Save waits for a change.
+  const guard = useFeature("settings-unsaved-guard");
+  const [value, setValue] = useState<string>(current);
   const [pending, start] = useTransition();
   const [status, setStatus] = useState<"idle" | "saved" | "failed">("idle");
   return (
@@ -31,31 +37,38 @@ export function LanguageForm({ current }: Readonly<{ current: AppLocale }>) {
     >
       <label className="block text-sm">
         <span className="font-medium">{copy.language}</span>
-        <select
-          name="locale"
-          defaultValue={current}
-          className="mt-1 h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"
-        >
-          {LOCALES.map((locale) => (
-            <option key={locale} value={locale} lang={locale}>
-              {localeLabels[locale]}
-            </option>
-          ))}
-        </select>
+        {/* The settings select: 16px text on phones, so iOS does not zoom in on focus, and one quiet chevron. */}
+        <span className="relative mt-1 block w-full sm:w-56">
+          <select
+            name="locale"
+            value={value}
+            onChange={(event) => {
+              setValue(event.target.value);
+              setStatus("idle");
+            }}
+            className="block h-11 w-full cursor-pointer appearance-none truncate rounded-md border border-input bg-white pl-3 pr-8 text-base text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-10 sm:text-sm"
+          >
+            {LOCALES.map((locale) => (
+              <option key={locale} value={locale} lang={locale}>
+                {localeLabels[locale]}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            aria-hidden
+            className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+        </span>
       </label>
-      <button
-        type="submit"
-        disabled={pending}
-        aria-disabled={pending}
-        className="mt-3 h-10 rounded-lg bg-primary px-4 text-sm font-medium text-white disabled:opacity-60"
-      >
+      <Button type="submit" className="mt-3 h-11 sm:h-9" disabled={pending || (guard && value === current)} aria-busy={pending}>
         {pending ? copy.actions.saving : copy.settings.saveLanguage}
-      </button>
-      <p className="mt-2 min-h-5 text-sm" role="status" aria-live="polite">
+      </Button>
+      {/* Always mounted so "saved" is announced, but empty it takes no room under the button. */}
+      <p className={status === "saved" ? "mt-2 text-sm" : "text-sm"} role="status" aria-live="polite">
         {status === "saved" ? <span className="text-muted-foreground">{copy.settings.languageSaved}</span> : null}
       </p>
       {status === "failed" ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className="mt-2 text-sm text-destructive" role="alert">
           {copy.settings.languageFailed}
         </p>
       ) : null}

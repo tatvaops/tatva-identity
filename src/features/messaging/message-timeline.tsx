@@ -16,6 +16,7 @@ import {
   type UnreadBoundary,
 } from "@/lib/domain/messaging-ui-timeline";
 import { useHydrated } from "@/features/messaging/use-hydrated";
+import { enquiryDisplayBody } from "@/lib/domain/enquiry";
 import type { MessageRow } from "@/lib/types/identity";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +25,7 @@ export function MessageTimeline({
   selfId,
   peerName,
   unread,
+  kind,
 }: Readonly<{
   messages: MessageRow[];
   selfId: string;
@@ -34,6 +36,8 @@ export function MessageTimeline({
    * derive it from the rows as given.
    */
   unread?: UnreadBoundary | null;
+  /** The conversation's kind: an enquiry thread leaves off the contact form's stored label (enquiryDisplayBody). */
+  kind?: string | null;
 }>) {
   const hydrated = useHydrated();
   const items = useMemo(
@@ -56,6 +60,7 @@ export function MessageTimeline({
             lastInGroup={item.lastInGroup}
             sender={item.mine ? "You" : them}
             hydrated={hydrated}
+            kind={kind}
           />
         );
       })}
@@ -64,15 +69,16 @@ export function MessageTimeline({
 }
 
 /**
- * The day pill sticks to the top while its day scrolls by. It sits on a frosted strip as wide
- * as the thread, so a bubble passing underneath fades out instead of colliding with the pill.
- * The strip's side margins match the scroller's padding (px-3 / sm:px-5). The scroller has no
- * top padding (browsers stop sticky items short of it); the list's pt-4 stands in, and the
- * first pill cancels it so the strip starts flush with the top.
+ * The day pill sticks to the top while its day scrolls by. It sits on an opaque strip as wide
+ * as the thread, and only the strip's lower edge fades (the ::after gradient, which covers the
+ * gap above the next bubble), so a bubble passing underneath disappears cleanly instead of
+ * showing through half-blurred. The strip's side margins match the scroller's padding
+ * (px-3 / sm:px-5). The scroller has no top padding (browsers stop sticky items short of it);
+ * the list's pt-4 stands in, and the first pill cancels it so the strip starts flush with the top.
  */
 function DayPill({ label }: Readonly<{ label: string }>) {
   return (
-    <li className="sticky top-0 z-10 -mx-3 flex justify-center bg-background/85 px-3 pb-2 pt-3 backdrop-blur-sm first:-mt-4 supports-[backdrop-filter]:bg-background/70 sm:-mx-5 sm:px-5">
+    <li className="sticky top-0 z-10 -mx-3 flex justify-center bg-background px-3 pb-2 pt-3 first:-mt-4 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-gradient-to-b after:from-background after:to-transparent sm:-mx-5 sm:px-5">
       <span className="rounded-full border border-border bg-white px-3 py-1 text-[11px] font-semibold tracking-[0.02em] text-text-secondary shadow-[var(--shadow-xs)]">
         <span className="sr-only">Messages from </span>
         {label}
@@ -106,6 +112,7 @@ function Bubble({
   lastInGroup,
   sender,
   hydrated,
+  kind,
 }: Readonly<{
   message: MessageRow;
   mine: boolean;
@@ -113,6 +120,7 @@ function Bubble({
   lastInGroup: boolean;
   sender: string;
   hydrated: boolean;
+  kind?: string | null;
 }>) {
   // Times depend on the viewer's zone: they appear once it is known, never from the server's.
   const exact = hydrated ? exactTimestamp(message.createdAt) : "";
@@ -131,7 +139,7 @@ function Bubble({
           {exact ? `, ${exact}` : ""}:{" "}
         </span>
         <p className="whitespace-pre-line break-words [overflow-wrap:anywhere]">
-          <MessageBody body={message.body} mine={mine} />
+          <MessageBody body={message.body} mine={mine} kind={kind} />
         </p>
         {lastInGroup ? (
           <p className={cn("mt-0.5 text-right text-[11px] tabular-nums", mine ? "text-white/75" : "text-muted-foreground")} aria-hidden>
@@ -143,8 +151,8 @@ function Bubble({
   );
 }
 
-function MessageBody({ body, mine }: Readonly<{ body: string; mine: boolean }>) {
-  const parts = useMemo(() => linkifyParts(body), [body]);
+function MessageBody({ body, mine, kind }: Readonly<{ body: string; mine: boolean; kind?: string | null }>) {
+  const parts = useMemo(() => linkifyParts(enquiryDisplayBody(body, kind)), [body, kind]);
   return (
     <>
       {parts.map((part, index) =>

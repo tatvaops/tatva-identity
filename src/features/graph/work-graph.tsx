@@ -29,10 +29,6 @@ export function WorkGraphView({
   }
   return (
     <div className="space-y-4 sm:space-y-5">
-      <p className="text-sm leading-6 text-text-secondary">
-        This graph is built from opted-in project contributors and public organisation membership. It is not a popularity
-        score.
-      </p>
       {self ? (
         <WorkGraphCanvas
           self={self}
@@ -91,7 +87,7 @@ export function WorkGraphView({
         </section>
       )}
       <p className="rounded-lg border border-border bg-white px-3.5 py-3 text-sm text-muted-foreground sm:px-4 sm:py-3.5">
-        Relationship map: person ↔ project ↔ organisation. Open any row for the public record.{" "}
+        Open any row for the public record.{" "}
         <Link className="font-medium text-brand underline-offset-4 hover:underline" href="/network">
           Back to network
         </Link>

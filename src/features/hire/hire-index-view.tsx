@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 /** Demonstration pairs shown before the rest is folded behind "Show all" (when the sample fold is off). */
 export const HIRE_DEMO_PAIR_LIMIT = 8;
 
-/** Trade tiles shown before the rest move into the "more trades" rows. */
+/** Trade tiles shown before the rest of the live trades move into plain rows. */
 const TILE_LIMIT = 12;
 /** City chips shown before the rest move into "All cities". */
 const CITY_LIMIT = 24;
@@ -112,10 +112,13 @@ function TradeTile({ entry }: Readonly<{ entry: TradeEntry }>) {
   );
 }
 
-/** Trades without a tile, as plain rows. Only a live trade shows a number. */
+/**
+ * Trades without a tile, as rows that end in a chevron like the tiles do. Only a live trade shows a
+ * number. The columns follow the tile grid above (same gap and breakpoints), so rows sit under tiles.
+ */
 function TradeList({ entries }: Readonly<{ entries: readonly TradeEntry[] }>) {
   return (
-    <ul className="grid min-w-0 gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid min-w-0 gap-x-3 sm:grid-cols-2 xl:grid-cols-3">
       {entries.map(({ trade, group }) => (
         <li key={trade.slug} id={`trade-${trade.slug}`} className="min-w-0 scroll-mt-24 border-b border-border">
           <Link
@@ -123,12 +126,15 @@ function TradeList({ entries }: Readonly<{ entries: readonly TradeEntry[] }>) {
             className="flex min-h-11 min-w-0 items-center justify-between gap-3 text-sm text-foreground hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="truncate font-medium">{tradeHeading(trade)}</span>
-            {group ? (
-              <span className="type-meta shrink-0 tabular-nums">
-                {formatCount(group.total)}
-                <span className="sr-only"> live</span>
-              </span>
-            ) : null}
+            <span className="flex shrink-0 items-center gap-1.5">
+              {group ? (
+                <span className="type-meta tabular-nums">
+                  {formatCount(group.total)}
+                  <span className="sr-only"> live</span>
+                </span>
+              ) : null}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden />
+            </span>
           </Link>
         </li>
       ))}
@@ -137,11 +143,12 @@ function TradeList({ entries }: Readonly<{ entries: readonly TradeEntry[] }>) {
 }
 
 /**
- * Trades to browse. Only curated trades (a catalogue skill or a professional
- * title) get a tile, so member-written labels are never promoted: live ones
- * first, most people first, then curated trades no live member lists yet,
- * without a number. Everything else live, and tiles past the first twelve, are
- * plain rows below, so no live trade is left out.
+ * Trades to browse, trades with people first. Only curated trades (a catalogue
+ * skill or a professional title) get a tile, so member-written labels are never
+ * promoted: live ones, most people first. Every other live trade, and tiles past
+ * the first twelve, follow as plain rows with their number, never folded away.
+ * Curated trades no live member lists yet come last, without a number, in a
+ * disclosure that is open only when no trade has a live passport.
  */
 function TradeTiles({
   groups,
@@ -150,11 +157,14 @@ function TradeTiles({
   incomplete,
 }: Readonly<{ groups: HireGroup[]; quiet: readonly HireTrade[]; truncated: boolean; incomplete: boolean }>) {
   const live: TradeEntry[] = groups.map((group) => ({ trade: group.trade, group }));
-  const waiting: TradeEntry[] = quiet.map((trade) => ({ trade, group: null }));
-  const tiles = [...live.filter((entry) => entry.trade.curated), ...waiting].slice(0, TILE_LIMIT);
+  const tiles = live.filter((entry) => entry.trade.curated).slice(0, TILE_LIMIT);
   const tiled = new Set(tiles.map((entry) => entry.trade.slug));
-  const rest = [...live, ...waiting].filter((entry) => !tiled.has(entry.trade.slug));
+  const liveRows = live.filter((entry) => !tiled.has(entry.trade.slug));
+  const waiting: TradeEntry[] = quiet.map((trade) => ({ trade, group: null }));
   const lowerBound = truncated || incomplete;
+  // Quiet trades are passed only after a complete read, so with no live trade "none yet" is known.
+  const hasLive = groups.length > 0;
+  const numbers = lowerBound ? " Numbers count live members only, and are lower bounds." : " Numbers count live members only.";
   return (
     <section aria-labelledby="hire-trades" className="min-w-0">
       <HireSectionHead
@@ -162,9 +172,11 @@ function TradeTiles({
         title="Browse by trade"
         meta={formatCountLine(groups.length, { one: "trade with live passports", other: "trades with live passports" })}
       >
+        {hasLive ? "" : "No live passport gives both a trade and a city yet. "}
         A trade is a professional title, preferred role or skill on a public passport; the city is the one the member
-        gives. Numbers count live members only{lowerBound ? ", and are lower bounds" : ""}.
-        {quiet.length > 0 ? " A trade without a number has no live passport yet." : ""}
+        gives.
+        {hasLive ? numbers : ""}
+        {hasLive && waiting.length > 0 ? " Trades with no live passport yet are listed at the end." : ""}
       </HireSectionHead>
       {tiles.length > 0 ? (
         <ul className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -173,20 +185,22 @@ function TradeTiles({
           ))}
         </ul>
       ) : null}
-      {rest.length > 0 && tiles.length === 0 ? (
+      {liveRows.length > 0 ? (
         <div className="mt-3 min-w-0">
-          <TradeList entries={rest} />
+          <TradeList entries={liveRows} />
         </div>
       ) : null}
-      {rest.length > 0 && tiles.length > 0 ? (
-        <details className="group/all mt-3 min-w-0">
+      {waiting.length > 0 ? (
+        <details className="group/quiet mt-3 min-w-0" open={!hasLive}>
           <summary className={DISCLOSURE}>
-            <span className="group-open/all:hidden">{formatCountLine(rest.length, { one: "more trade", other: "more trades" })}</span>
-            <span className="hidden group-open/all:inline">Fewer trades</span>
-            <ChevronDown className="size-4 transition-transform group-open/all:rotate-180 motion-reduce:transition-none" aria-hidden />
+            {formatCountLine(waiting.length, {
+              one: "trade with no live passport yet",
+              other: "trades with no live passport yet",
+            })}
+            <ChevronDown className="size-4 transition-transform group-open/quiet:rotate-180 motion-reduce:transition-none" aria-hidden />
           </summary>
           <div className="mt-2 min-w-0">
-            <TradeList entries={rest} />
+            <TradeList entries={waiting} />
           </div>
         </details>
       ) : null}
@@ -321,15 +335,19 @@ function FullDirectories({ counts }: Readonly<{ counts: DirectoryCounts }>) {
       <ul className="mt-3 grid min-w-0 grid-cols-2 gap-2.5 md:grid-cols-4">
         {items.map(([href, label, detail]) => (
           <li key={href} className="min-w-0">
+            {/*
+              The detail wraps rather than being cut (a phone tile is half the screen); h-full keeps a row's tiles
+              one height. Content sits at the top so titles in a row line up, and the chevron stays centred.
+            */}
             <Link
               href={href}
-              className="surface-card lift group flex min-h-16 min-w-0 items-center justify-between gap-2 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+              className="surface-card lift group flex h-full min-h-16 min-w-0 items-start justify-between gap-2 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
             >
               <span className="min-w-0">
                 <span className="type-card block truncate text-foreground group-hover:text-brand">{label}</span>
-                <span className="type-meta mt-0.5 block truncate tabular-nums">{detail}</span>
+                <span className="type-meta mt-0.5 block tabular-nums">{detail}</span>
               </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground/60" aria-hidden />
+              <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground/60" aria-hidden />
             </Link>
           </li>
         ))}

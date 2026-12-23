@@ -104,8 +104,9 @@ export function InboxFilterBar({
         {action}
       </div>
 
+      {/* Phones scroll the chips sideways; the narrow list pane of the lg two-pane layout wraps them so every filter shows. */}
       <div
-        className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-3 flex gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0"
         role="group"
         aria-label="Filter conversations"
       >

@@ -14,7 +14,7 @@ import { ServiceRow } from "@/features/search/service-row";
 import { FOCUS_RING, PillNav, SURFACE, SectionHead, plural } from "@/features/search/utility-kit";
 import { searchNetwork } from "@/lib/data/discovery";
 import { getAuthContext } from "@/lib/data/query";
-import { getConnectionStates } from "@/lib/data/network";
+import { getConnectionStates, getOrganisationsByIds } from "@/lib/data/network";
 import { loadPostCardContexts } from "@/lib/data/post-cards";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { searchAppearanceProfileIds } from "@/lib/domain/search-appearances";
@@ -121,13 +121,20 @@ export async function SearchView({
   // Only the posts this view will print: a preview on the combined view, none on another kind's view.
   const shownPosts =
     entity === "all" ? results.posts.slice(0, PREVIEW.posts) : entity === "posts" ? results.posts : [];
-  const [peopleStates, postContexts] = await Promise.all([
+  // Who is hiring, for the jobs and gigs this view prints, read the same way /jobs and /gigs read it.
+  const shownOpenings = [
+    ...(entity === "all" ? results.jobs.slice(0, PREVIEW.jobs) : entity === "jobs" ? results.jobs : []),
+    ...(entity === "all" ? results.gigs.slice(0, PREVIEW.gigs) : entity === "gigs" ? results.gigs : []),
+  ];
+  const [peopleStates, postContexts, openingOrganisations] = await Promise.all([
     getConnectionStates(
       session.userId,
       results.people.map((person) => person.id),
     ),
     loadPostCardContexts(shownPosts, session.userId),
+    getOrganisationsByIds(shownOpenings.map((opening) => opening.organisationId)),
   ]);
+  const orgById = new Map(openingOrganisations.map((org) => [org.id, org]));
   if (firstPartyAnalyticsEnabled() && query && results.people.length > 0) {
     const supabase = await createServerSupabase();
     const ids = searchAppearanceProfileIds(
@@ -308,7 +315,7 @@ export async function SearchView({
                 <DirectoryList>
                   {take("jobs", results.jobs).map((j) => (
                     <DirectoryListItem key={j.id}>
-                      <JobResult job={j} />
+                      <JobResult job={j} organisation={orgById.get(j.organisationId) ?? null} />
                     </DirectoryListItem>
                   ))}
                 </DirectoryList>,
@@ -319,7 +326,7 @@ export async function SearchView({
                 <DirectoryList>
                   {take("gigs", results.gigs).map((g) => (
                     <DirectoryListItem key={g.id}>
-                      <GigResult gig={g} />
+                      <GigResult gig={g} organisation={orgById.get(g.organisationId) ?? null} />
                     </DirectoryListItem>
                   ))}
                 </DirectoryList>,
@@ -342,7 +349,8 @@ export async function SearchView({
                   {take("skills", results.skills).map((s) => (
                     <li key={s.id}>
                       <Link
-                        href={`/search?q=${encodeURIComponent(s.name)}`}
+                        // Searched without a seeded skill's closing "(demo)": the search turns brackets into spaces, so the label would match nothing.
+                        href={`/search?q=${encodeURIComponent(s.name.replace(/\s*\(demo\)\s*$/i, ""))}`}
                         className={cn(
                           "inline-flex min-h-11 items-center rounded-full border border-border bg-white px-3.5 text-sm text-foreground transition-colors duration-150 ease-out hover:border-border-strong hover:text-brand motion-reduce:transition-none sm:min-h-9",
                           FOCUS_RING,

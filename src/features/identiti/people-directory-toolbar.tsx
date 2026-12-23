@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { MapPin, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/components/providers/session-provider";
 import { DirectoryToolbar } from "@/features/identiti/directory-kit";
+import { passportStartLink } from "@/features/identiti/directory-shared";
 import { PEOPLE_AVAILABILITY_OPTIONS } from "@/features/identiti/people-directory-options";
 import { cn } from "@/lib/utils";
 
@@ -56,12 +58,36 @@ export function PeopleDirectoryToolbar({
   );
 }
 
-/** The one primary action of a people directory. Signed-in members go to their own passport. */
+/**
+ * Where this viewer starts or opens a passport, by the rule the header and the jobs boards share
+ * (passportStartLink): "Build your passport" through sign-in to onboarding for a visitor, onboarding
+ * for a member with no passport yet, and "Open your passport" for a member who has one.
+ */
+function usePassportStart() {
+  const { userId, profile } = useSession();
+  return passportStartLink({ signedIn: Boolean(userId), hasProfile: Boolean(profile) });
+}
+
+/** The one primary action of a people directory (and of the trust page). */
 export function PeopleDirectoryCta({ className }: Readonly<{ className?: string }>) {
-  const { userId } = useSession();
+  const start = usePassportStart();
   return (
     <Button className={cn("h-11 sm:h-10", className)} asChild>
-      <Link href={userId ? "/passport" : "/auth/sign-in"}>{userId ? "Open your passport" : "Create your passport"}</Link>
+      <Link href={start.href}>{start.label}</Link>
     </Button>
+  );
+}
+
+/**
+ * The same action as a text link, for an empty directory: never a second name for the button above it.
+ * `children` follow the label, such as an arrow icon.
+ */
+export function PeopleDirectoryStartLink({ className, children }: Readonly<{ className?: string; children?: ReactNode }>) {
+  const start = usePassportStart();
+  return (
+    <Link href={start.href} className={className}>
+      {start.label}
+      {children}
+    </Link>
   );
 }

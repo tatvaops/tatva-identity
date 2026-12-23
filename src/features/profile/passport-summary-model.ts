@@ -52,7 +52,7 @@ const CLAIMED_CREDENTIAL_STATES: ReadonlySet<VerificationState> = new Set(["self
 export type SummaryItem = Readonly<{
   /** Stable key, e.g. "identity" or "credentials". */
   key: string;
-  /** "identity", "2 credentials". */
+  /** "Identity check", "2 credentials". */
   text: string;
   /** How many records (or checks) the item stands for. */
   count: number;
@@ -67,7 +67,7 @@ export type SummaryRow = Readonly<{
   /** Total of the items, or null when a source the row draws on could not be read. */
   count: number | null;
   items: readonly SummaryItem[];
-  /** Who stands behind the row ("Checked by TatvaOps operations and employers."). Null when the row is empty. */
+  /** Who stands behind the row ("Checked by the Tatva team and employers."). Null when the row is empty. */
   source: string | null;
   /** Shown in place of the items when there are none. Null when there are items. */
   empty: string | null;
@@ -99,7 +99,8 @@ export type PassportSummaryInput = Readonly<{
   roles?: Known<readonly Pick<Experience, "source">[]>;
   skills?: Known<readonly Pick<ProfileSkill, "verificationLevel">[]>;
   credentials?: Known<readonly Pick<ProfileCertification, "verificationState" | "expiryDate">[]>;
-  projects?: Known<readonly Readonly<{ verified: boolean }>[]>;
+  /** A demonstration project (by id) never counts on a live member's passport. */
+  projects?: Known<readonly Readonly<{ id?: string; verified: boolean }>[]>;
   photos?: Known<readonly Readonly<{ supervisor_verified: boolean; brand_verified: boolean }>[]>;
   /** Peer endorsements (references on the passport page). */
   endorsements?: Known<number>;
@@ -207,7 +208,8 @@ export function buildPassportSummary(input: PassportSummaryInput): PassportSumma
   const roles = input.roles ?? [];
   const skills = input.skills ?? [];
   const credentials = (input.credentials ?? []).map((credential) => credentialStateAt(credential, now));
-  const projects = input.projects ?? [];
+  // A demonstration project is not evidence for a live member, even when they are named on it.
+  const projects = (input.projects ?? []).filter((project) => demo || !isDemoRecordId(project.id));
   const photos = input.photos ?? [];
 
   // Demonstration records never show a completed check (the mappers already force these to
@@ -235,9 +237,9 @@ export function buildPassportSummary(input: PassportSummaryInput): PassportSumma
   const confirmations = wholeCount(input.confirmations);
 
   const verifiedItems: SummaryItem[] = [];
-  if (identity) verifiedItems.push(item("identity", "identity", 1, "checks"));
-  if (employment) verifiedItems.push(item("employment", "employment check", 1, "checks"));
-  if (trade) verifiedItems.push(item("trade", "trade", 1, "checks"));
+  if (identity) verifiedItems.push(item("identity", "Identity check", 1, "checks"));
+  if (employment) verifiedItems.push(item("employment", "Employment check", 1, "checks"));
+  if (trade) verifiedItems.push(item("trade", "Trade check", 1, "checks"));
   if (confirmedRoles) verifiedItems.push(item("roles", counted(confirmedRoles, "employer-confirmed role"), confirmedRoles, "roles"));
   if (verifiedCredentials) verifiedItems.push(item("credentials", counted(verifiedCredentials, "credential"), verifiedCredentials, "credentials"));
   if (verifiedProjects) verifiedItems.push(item("projects", counted(verifiedProjects, "project"), verifiedProjects, "projects"));

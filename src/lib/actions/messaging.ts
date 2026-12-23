@@ -355,7 +355,8 @@ export async function submitVendorContact(input: {
   if (!thread.ok) return thread;
   if (!thread.id) return fail("Could not open that conversation.");
   const conversationId = thread.id;
-  // These first-line prefixes are what Admin → Contacts lists (ENQUIRY_MESSAGE_PREFIXES).
+  // These first-line prefixes are what Admin → Contacts lists (ENQUIRY_MESSAGE_PREFIXES). The
+  // thread and the inbox show the note without them (enquiryDisplayBody).
   const prefix = input.intent === "request" ? "Vendor request: " : "Contact: ";
   const sent = await auth.supabase.from("messages").insert({
     conversation_id: conversationId,

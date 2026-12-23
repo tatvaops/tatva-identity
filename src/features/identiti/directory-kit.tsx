@@ -66,11 +66,14 @@ export function DirectoryHead({
  * Publisher action of a directory masthead ("Create organisation", "List your
  * services"). Filled for a signed-in member, who can act on it; an outline for
  * a signed-out visitor, so the directory's search stays the one primary action.
+ * `tone="quiet"` keeps the outline for everyone, for an action most readers
+ * cannot take: posting a job or gig needs an organisation, and the boards are
+ * read mostly by workers.
  */
-export function DirectoryAction({ href, children }: Readonly<{ href: string; children: ReactNode }>) {
+export function DirectoryAction({ href, children, tone }: Readonly<{ href: string; children: ReactNode; tone?: "quiet" }>) {
   const { userId } = useSession();
   return (
-    <Link href={href} className={userId ? DIRECTORY_CTA : DIRECTORY_CTA_QUIET}>
+    <Link href={href} className={tone === "quiet" || !userId ? DIRECTORY_CTA_QUIET : DIRECTORY_CTA}>
       {children}
     </Link>
   );
@@ -82,7 +85,11 @@ export function DirectoryTabs({
   label,
   current,
 }: Readonly<{
-  tabs: ReadonlyArray<{ href: string; label: string; count?: number | null }>;
+  /**
+   * `shortLabel` is shown instead of `label` below 390px, where the three organisation tabs would
+   * otherwise scroll. Screen readers hear the full label at every width.
+   */
+  tabs: ReadonlyArray<{ href: string; label: string; shortLabel?: string; count?: number | null }>;
   label: string;
   /** The tab to mark as the current page. Defaults to the tab whose address is the current path. */
   current?: string;
@@ -99,14 +106,25 @@ export function DirectoryTabs({
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
+                // px-2 on phones: the three organisation tabs then fit a 390px screen, so the strip does not scroll to a different offset on each sibling page.
+                // Narrower phones (down to 320px) fit them with the first tab's short label; min-w-11 keeps that short tab a 44px touch target.
                 className={cn(
-                  "relative -mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 px-3 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none",
+                  "relative -mb-px inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border-b-2 px-2 text-sm font-medium transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none sm:px-3",
                   active
                     ? "border-brand text-foreground"
                     : "border-transparent text-muted-foreground hover:border-border-strong hover:text-foreground",
                 )}
               >
-                {tab.label}
+                {tab.shortLabel ? (
+                  <>
+                    <span aria-hidden className="min-[390px]:hidden">
+                      {tab.shortLabel}
+                    </span>
+                    <span className="sr-only min-[390px]:not-sr-only">{tab.label}</span>
+                  </>
+                ) : (
+                  tab.label
+                )}
                 {typeof tab.count === "number" ? (
                   <span className="text-xs font-normal tabular-nums text-muted-foreground">{tab.count.toLocaleString("en-IN")}</span>
                 ) : null}

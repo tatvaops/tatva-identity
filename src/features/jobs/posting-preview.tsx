@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Briefcase, CalendarClock, Clock, Eye, FolderKanban, HardHat, IndianRupee, MapPin, Users } from "lucide-react";
+import { Briefcase, CalendarClock, Clock, Eye, FolderKanban, Hammer, IndianRupee, MapPin, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { InitialsAvatar, orgInitials } from "@/components/identity/visuals";
+import { seatsLeftText } from "@/lib/domain/opening-facts";
 import { hueFromId } from "@/lib/domain/passport-strength";
 import { cn } from "@/lib/utils";
 import {
@@ -128,6 +129,8 @@ function GigPreviewCard({
   projectName?: string | null;
 }) {
   const seats = /^\d{1,4}$/.test(values.seats.trim()) ? Number.parseInt(values.seats.trim(), 10) : null;
+  // Worded as the published gig page and board rows word it ("2 seats left"). A full gig says so in its badge.
+  const seatsText = seats != null && seats > 0 ? seatsLeftText(seats) : null;
   const duration = gigDurationLabel(values.duration);
   const distance = values.distanceKm.trim();
   return (
@@ -136,7 +139,7 @@ function GigPreviewCard({
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         {values.trade.trim() ? (
           <Badge variant="outline" className="gap-1">
-            <HardHat className="size-3" aria-hidden />
+            <Hammer className="size-3" aria-hidden />
             {values.trade.trim()}
           </Badge>
         ) : null}
@@ -146,17 +149,18 @@ function GigPreviewCard({
       <h3 className="mt-2 font-display text-xl leading-tight break-words text-foreground">
         {values.title.trim() || <Placeholder>Gig title</Placeholder>}
       </h3>
+      {/* Pay first, then When, in the order the published gig page lists its facts. */}
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <div className="rounded-md bg-surface-muted px-3 py-2">
-          <dt className="type-micro">When</dt>
-          <dd className="mt-0.5 font-medium break-words text-foreground">
-            {values.startLabel.trim() || <Placeholder>Not set</Placeholder>}
-          </dd>
-        </div>
         <div className="rounded-md bg-surface-muted px-3 py-2">
           <dt className="type-micro">Pay</dt>
           <dd className="mt-0.5 font-medium break-words text-foreground">
             {values.payLabel.trim() || <Placeholder>Not set</Placeholder>}
+          </dd>
+        </div>
+        <div className="rounded-md bg-surface-muted px-3 py-2">
+          <dt className="type-micro">When</dt>
+          <dd className="mt-0.5 font-medium break-words text-foreground">
+            {values.startLabel.trim() || <Placeholder>Not set</Placeholder>}
           </dd>
         </div>
       </dl>
@@ -166,11 +170,7 @@ function GigPreviewCard({
           {distance && /^\d/.test(distance) ? ` · ${distance} km` : ""}
         </MetaItem>
         {values.shiftLabel.trim() ? <MetaItem icon={<CalendarClock />}>{values.shiftLabel.trim()}</MetaItem> : null}
-        {seats != null && seats > 0 ? (
-          <MetaItem icon={<Users />}>
-            {seats} {seats === 1 ? "seat" : "seats"} open
-          </MetaItem>
-        ) : null}
+        {seatsText ? <MetaItem icon={<Users />}>{seatsText}</MetaItem> : null}
       </ul>
       {projectName ? (
         // Neutral on purpose: linking a project says nothing about verification, and the gig page shows no mark.
@@ -205,6 +205,8 @@ function PreviewBody(props: PreviewProps) {
 export function PostingPreview(props: PreviewProps & { className?: string }) {
   const [open, setOpen] = useState(false);
   const noun = props.kind === "job" ? "job" : "gig";
+  // The gig form speaks of workers; a job listing is read by candidates.
+  const audience = props.kind === "gig" ? "workers" : "candidates";
   return (
     <div className={cn("min-w-0", props.className)}>
       <section aria-labelledby="posting-preview-heading" className="hidden lg:block">
@@ -213,7 +215,7 @@ export function PostingPreview(props: PreviewProps & { className?: string }) {
             <Eye className="size-3.5" aria-hidden />
             Live preview
           </h2>
-          <span className="text-xs text-muted-foreground">As candidates see it</span>
+          <span className="text-xs text-muted-foreground">As {audience} see it</span>
         </div>
         <div className="motion-safe:transition-opacity">
           <PreviewBody {...props} />
@@ -233,7 +235,7 @@ export function PostingPreview(props: PreviewProps & { className?: string }) {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="bg-surface-muted">
           <DialogTitle>Listing preview</DialogTitle>
-          <DialogDescription className="mt-1">How candidates will see this {noun} once it is published.</DialogDescription>
+          <DialogDescription className="mt-1">How {audience} will see this {noun} once it is published.</DialogDescription>
           <div className="mt-3">
             <PreviewBody {...props} />
           </div>

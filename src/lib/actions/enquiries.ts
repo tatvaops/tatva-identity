@@ -25,6 +25,7 @@ import {
   REQUESTS_RATE_LIMITED,
   REQUESTS_TARGET_LIMITED,
 } from "@/lib/domain/enquiry";
+import { REQUEST_CLOSED_TITLE } from "@/lib/domain/notification-inbox";
 import { errorFields, logEvent } from "@/lib/observability/log";
 
 /**
@@ -252,7 +253,8 @@ export async function closeEnquiry(enquiryId: unknown): Promise<EnquiryCloseResu
     supabase,
     other,
     "enquiry",
-    "Request closed",
+    // The inbox reads this title to offer View instead of Reply.
+    REQUEST_CLOSED_TITLE,
     `${name} closed the request about ${enquiryNeedLine(row.need)}.`,
     `/messages?c=${row.conversation_id}`,
   );

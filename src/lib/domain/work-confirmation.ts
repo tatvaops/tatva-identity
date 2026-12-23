@@ -31,7 +31,7 @@ export const ORGANISATION_TEXT_MAX = 120;
 export const NOTE_MAX = 280;
 
 /** Who records checks; pinned to OPERATOR_NAME in src/lib/trust/content.ts by the unit test. */
-export const CHECKS_RECORDED_BY = "TatvaOps operations";
+export const CHECKS_RECORDED_BY = "the Tatva team";
 
 /** 32 random bytes, base64url without padding. */
 export const CONFIRMATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
@@ -350,15 +350,13 @@ export function photoTarget(photo: {
 
 /**
  * /passport wording while work confirmations are live. The usual evidence copy
- * says photos stay claimed "until a supervisor or operator confirms them"; with
+ * says photos stay claimed "until a supervisor or the Tatva team confirms them"; with
  * links a supervisor can confirm a photo without changing its label, so these
  * say both things plainly.
  */
 export const PASSPORT_CONFIRMATION_COPY = {
-  evidence:
-    "Work photos and site skills stay claimed until an operator checks them. Someone who saw the work can confirm a photo by link: their name shows and the photo stays claimed.",
-  evidenceEmpty:
-    "Photos and site skills stay claimed until an operator checks them. After you add a photo, you can ask someone who saw the work to confirm it by link.",
+  evidence: `Work photos and site skills stay claimed until ${CHECKS_RECORDED_BY} checks them. Someone who saw the work can confirm a photo by link: their name shows and the photo stays claimed.`,
+  evidenceEmpty: `Photos and site skills stay claimed until ${CHECKS_RECORDED_BY} checks them. After you add a photo, you can ask someone who saw the work to confirm it by link.`,
 } as const;
 
 export function firstName(name: string): string {

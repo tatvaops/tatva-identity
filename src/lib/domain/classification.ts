@@ -25,7 +25,11 @@ export function occupationLabel(value: string | null | undefined): string | null
   return OCCUPATION[raw.toLowerCase()] ?? raw.replaceAll("_", " ");
 }
 
-/** Public card copy. Snake-case workforce enums never reach the page as stored. */
+/**
+ * Label for profiles.classification. Snake-case workforce enums never reach the page as stored.
+ * It names how someone is engaged (Employee, Contract, Gig worker), not what they do, so it is
+ * never shown as a person's trade or title.
+ */
 export function classificationLabel(value: string | null | undefined): string | null {
   const raw = value?.trim();
   if (!raw) return null;

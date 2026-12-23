@@ -16,6 +16,7 @@ import {
   journalPhotoAlt,
   journalPhotos,
   journalPulseLine,
+  journalWeekAt,
   journalWeekStrip,
   journalWeekStripCaption,
   journalWeekStripSummary,
@@ -462,6 +463,18 @@ describe("journal dates", () => {
     assert.equal(journalAgo("2026-12-19T12:00:00Z", now), "3 days ago");
     assert.equal(journalAgo("garbage", now), null);
     assert.equal(journalAgo(null, now), null);
+  });
+
+  it("works out the site week a new entry is about, in India time", () => {
+    // 23 Dec 2026, 10:00 India time.
+    const now = Date.parse("2026-12-23T10:00:00+05:30");
+    assert.equal(journalWeekAt("2026-12-01", now), 4);
+    assert.equal(journalWeekAt("2026-12-23", now), 1);
+    assert.equal(journalWeekAt("2027-01-15", now), 1);
+    assert.equal(journalWeekAt("not a date", now), null);
+    assert.equal(journalWeekAt("  ", now), null);
+    assert.equal(journalWeekAt(null, now), null);
+    assert.equal(journalWeekAt("1990-01-01", now), null);
   });
 });
 

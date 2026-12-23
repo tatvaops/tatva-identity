@@ -51,9 +51,9 @@ const QUICK_PUBLISH: ReadonlyArray<{ href: string; label: string; keywords: read
 const QUEUE_JUMPS: ReadonlyArray<{ href: string; label: string; keywords: readonly string[] }> = [
   { href: "/admin/verifications", label: "Pending verifications", keywords: ["queue", "approve", "decline"] },
   {
-    href: "/admin/site-journals?status=pending_review",
-    label: "Journals pending review",
-    keywords: ["queue", "diary", "publish"],
+    href: "/admin/site-journals?status=to_publish",
+    label: "Journals to publish",
+    keywords: ["queue", "diary", "publish", "draft", "pending", "review"],
   },
   { href: "/admin/moderation", label: "Open moderation reports", keywords: ["queue", "reports", "takedown"] },
   { href: "/admin/contacts", label: "Contacts inbox", keywords: ["queue", "inbox", "messages"] },

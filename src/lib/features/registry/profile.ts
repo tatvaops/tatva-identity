@@ -58,7 +58,7 @@ export const PROFILE_FEATURES: readonly FeatureDef[] = [
     area: "profile",
     label: "Member home (Today)",
     description:
-      "A Today panel at the top of /feed for signed-in members: passport strength, the next three steps, and only real items waiting for them (connection requests, unread conversations, recommendation requests, projects to confirm, team invites, new applicants, application updates and check results), plus quick actions. A brand-new member sees a three-step Build your passport card. Off: the feed looks as before.",
+      "A Today panel at the top of /feed for signed-in members: passport progress, the next three steps, and only real items waiting for them (connection requests, unread conversations, recommendation requests, projects to confirm, team invites, new applicants, application updates and check results), plus quick actions. A brand-new member sees a three-step Build your passport card. Off: the feed looks as before.",
     surface: "/feed",
   },
   {
@@ -66,7 +66,7 @@ export const PROFILE_FEATURES: readonly FeatureDef[] = [
     area: "profile",
     label: "Passport summary on person pages",
     description:
-      "Professional, gig worker and /passport/[handle] pages lead with a slim header (photo, name, role or trade, experience from listed roles, city, availability), Message / Connect / Share actions with a More menu, and a Verified / Evidence-backed / Claimed summary counted from the records on the page, saying who checked what. On desktop a sticky rail carries the summary, in-page links and At a glance. Off: the earlier header with trust chips, evidence strip and action row.",
+      "Professional, gig worker and /passport/[handle] pages lead with a slim header (photo, name, role or trade, experience from listed roles, city, availability), Message / Connect / Share actions with a More menu, and a Verified / Evidence-backed / Claimed summary counted from the member's public records, the same on the profile and the passport, saying who checked what. On desktop a right-hand rail carries the summary, in-page links and At a glance. Off: the earlier header with trust chips, evidence strip and action row.",
     surface: "/profile",
     defaultEnabled: true,
   },

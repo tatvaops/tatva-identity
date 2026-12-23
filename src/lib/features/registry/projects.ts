@@ -49,9 +49,9 @@ export const PROJECTS_FEATURES: readonly FeatureDef[] = [
   {
     key: PROJECT_FLAGS.journalEntryDraft,
     area: "projects",
-    label: "Journal entry autosave and word count",
+    label: "Journal entry autosave and character count",
     description:
-      "Unpublished weekly entries are kept on the member's device and restored when they return; the detail field shows words, read time and characters.",
+      "Unpublished weekly entries are kept on the member's device and restored when they return (a kept draft opens the folded composer); the detail field shows characters against the limit.",
     surface: "/journals",
   },
   {
