@@ -81,6 +81,18 @@ describe("locale dictionaries", () => {
     }
   });
 
+  it("translates the panel for a site that cannot sign anyone in yet in every locale", () => {
+    for (const locale of LOCALES) {
+      const d = getDictionary(locale);
+      // Shown instead of on-screen codes too, and, like the paused panel, it never names a channel the
+      // page does not offer (e2e/public/new-surfaces.spec.ts checks the page for "WhatsApp").
+      assert.doesNotMatch(`${d.signIn.notConfigured.title} ${d.signIn.notConfigured.body}`, /whatsapp/i, locale);
+      if (locale === "en") continue;
+      assert.notEqual(d.signIn.notConfigured.title, en.signIn.notConfigured.title, locale);
+      assert.notEqual(d.signIn.notConfigured.body, en.signIn.notConfigured.body, locale);
+    }
+  });
+
   it("keeps the English sign-in explainer in step with the /trust wording", () => {
     assert.ok(en.signIn.proof.body.endsWith(GET_VERIFIED_LEAD));
   });

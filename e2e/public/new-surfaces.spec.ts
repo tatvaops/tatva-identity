@@ -125,22 +125,25 @@ async function openShareDialog(page: Page) {
 }
 
 test.describe("sign-in", () => {
-  // A server is in one of three states (docs/whatsapp-sign-in.md). With WhatsApp sign-in
+  // A server is in one of four states (docs/whatsapp-sign-in.md). With WhatsApp sign-in
   // switched off it either offers on-screen codes (a developer's machine with
   // IDENTITI_LOCAL_OTP=on, reached on loopback) or says mobile sign-in is paused, and in
   // both cases it never promises a WhatsApp code. With the switch on it offers WhatsApp codes.
+  // A deployment that cannot start sessions says sign-in isn't set up yet, whatever the switch says.
   test("offers the sign-in channel this server really has", async ({ page }, testInfo) => {
     await openPublicPage(page, "/auth/sign-in");
     const main = page.locator("main, body").first();
     const localCodes = page.getByRole("button", { name: "Get sign-in code" });
     const paused = page.getByText("Mobile sign-in is paused");
+    const notSetUp = page.getByText("Sign-in isn't set up on this site yet");
     const whatsapp = page.getByRole("button", { name: "Send WhatsApp code" });
-    await expect(localCodes.or(paused).or(whatsapp).first()).toBeVisible();
+    await expect(localCodes.or(paused).or(notSetUp).or(whatsapp).first()).toBeVisible();
     if (await whatsapp.isVisible()) {
       // WhatsApp sign-in is on: the form names the channel and never the development wording.
       await expect(main).toContainText(/whatsapp/i);
       await expect(main).not.toContainText("This development server shows the 6-digit code on screen");
       await expect(paused).toHaveCount(0);
+      await expect(notSetUp).toHaveCount(0);
     } else {
       if (await localCodes.isVisible()) {
         await expect(main).toContainText("This development server shows the 6-digit code on screen");
@@ -159,8 +162,9 @@ test.describe("sign-in", () => {
     const main = page.locator("main, body").first();
     const localCodes = page.getByRole("button", { name: "Get sign-in code" });
     const paused = page.getByText("Mobile sign-in is paused");
+    const notSetUp = page.getByText("Sign-in isn't set up on this site yet");
     const whatsapp = page.getByRole("button", { name: "Send WhatsApp code" });
-    await expect(localCodes.or(paused).or(whatsapp).first()).toBeVisible();
+    await expect(localCodes.or(paused).or(notSetUp).or(whatsapp).first()).toBeVisible();
     if (await whatsapp.isVisible()) {
       await expect(main).toContainText(
         "That sign-in link is invalid or expired. Request a WhatsApp code instead.",

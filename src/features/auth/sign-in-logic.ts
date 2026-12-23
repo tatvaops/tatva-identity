@@ -3,6 +3,7 @@
  * mapping API status codes to dictionary error keys. No React or Next imports.
  */
 import { normalizeIndianMobile } from "@/lib/auth/phone";
+import type { SignInChannel, SignInPauseReason } from "@/lib/auth/whatsapp-switch";
 import type { Dictionary } from "@/lib/i18n";
 
 /**
@@ -61,6 +62,40 @@ export function extractOtp(raw: string): string {
 
 /** Response code the OTP routes send with a 503 when mobile sign-in is switched off. */
 export const SIGN_IN_PAUSED_CODE = "signin_paused";
+
+/**
+ * Response code the OTP routes send with a 503 when this deployment cannot start
+ * sessions (sessionsConfigured() in lib/supabase/env.ts), before any code is sent.
+ */
+export const SIGN_IN_NOT_CONFIGURED_CODE = "SIGN_IN_NOT_CONFIGURED";
+
+/** Why an OTP route refused while sign-in is paused, from its 503 and code; null for any other answer. */
+export function responsePauseReason(status: number, code?: string | null): SignInPauseReason | null {
+  if (status !== 503) return null;
+  if (code === SIGN_IN_PAUSED_CODE) return "switched_off";
+  if (code === SIGN_IN_NOT_CONFIGURED_CODE) return "not_configured";
+  return null;
+}
+
+/**
+ * The paused panel's title and body, or null while the form is offered. `pausedNow`
+ * is a route's paused answer since the page loaded (responsePauseReason) and wins;
+ * otherwise the server page's `channel` and `pauseReason` (signInPauseReason) decide.
+ * A site that cannot start sessions gets its own title and body, whenever it is found;
+ * a switch turned off after the page loaded says so with errors.paused.
+ */
+export function pausedPanel(input: {
+  pausedNow: SignInPauseReason | null;
+  channel: SignInChannel;
+  pauseReason?: SignInPauseReason | null;
+  copy: Pick<Dictionary["signIn"], "paused" | "notConfigured" | "errors">;
+}): { title: string; body: string } | null {
+  const { pausedNow, copy } = input;
+  const pause = pausedNow ?? (input.channel === "off" ? (input.pauseReason ?? "switched_off") : null);
+  if (!pause) return null;
+  if (pause === "not_configured") return { title: copy.notConfigured.title, body: copy.notConfigured.body };
+  return { title: copy.paused.title, body: pausedNow ? copy.errors.paused : copy.paused.body };
+}
 
 /**
  * Response code the OTP routes send with a 403 on a development server when the

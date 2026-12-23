@@ -7,8 +7,9 @@ import { sendPhoneOtp } from "@/lib/auth/phone-otp";
 import { clientIp } from "@/lib/auth/rate-limit";
 import { rejectUnsafeJsonPost } from "@/lib/auth/request-guard";
 import { localCodePhoneAllowed, signInChannel } from "@/lib/auth/whatsapp-switch";
-import { LOCAL_PHONE_NOT_LISTED_CODE, SIGN_IN_PAUSED_CODE } from "@/features/auth/sign-in-logic";
+import { LOCAL_PHONE_NOT_LISTED_CODE, SIGN_IN_NOT_CONFIGURED_CODE, SIGN_IN_PAUSED_CODE } from "@/features/auth/sign-in-logic";
 import { errorFields, logEvent } from "@/lib/observability/log";
+import { sessionsConfigured } from "@/lib/supabase/env";
 
 const bodySchema = z.object({
   phone: z.string().min(10).max(20),
@@ -19,6 +20,14 @@ export async function POST(request: NextRequest) {
   if (rejected) {
     logEvent("warn", "otp.send_blocked", { reason: rejected.status === 403 ? "cross_site" : "content_type" });
     return NextResponse.json({ error: rejected.error }, { status: rejected.status });
+  }
+
+  // Right after the guard, before the body, the rate limits, the switch or TatvaOps: a deployment that cannot
+  // start sessions sends no code and keeps nothing, so it costs nothing to answer, and a visitor who tries
+  // during the pause has not used up their codes for when it lifts.
+  if (!sessionsConfigured()) {
+    logEvent("warn", "otp.send_paused", { reason: "sessions_not_configured" });
+    return NextResponse.json({ error: "Sign-in isn't set up on this site yet.", code: SIGN_IN_NOT_CONFIGURED_CODE }, { status: 503 });
   }
 
   let json: unknown;

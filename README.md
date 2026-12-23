@@ -352,7 +352,7 @@ Copy `.env.example` → `.env.local`. **Never commit `.env.local`** (it is git-i
 | --- | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | public | Project URL |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | public | Browser + RLS client |
-| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Admin console, OTP user create, storage as operator, forum links. Also fallback HMAC secret for local OTP. Never `NEXT_PUBLIC_` |
+| `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Admin console, OTP user create, storage as operator, forum links. Also fallback HMAC secret for local OTP. Never `NEXT_PUBLIC_`. For a hosted project (`https://<ref>.supabase.co`) only the legacy `service_role` JWT for that same project is accepted: not an `sb_secret_` key, the project's `anon` key or another project's key. Without a usable key, sign-in pauses itself: the sign-in page says sign-in isn't set up on this site yet, no code is sent or shown (WhatsApp or on-screen), and both OTP routes answer `503` with `code: "SIGN_IN_NOT_CONFIGURED"`. It comes back by itself on the first deploy with a usable key. `GET /api/health` reports `sessionConfigured` and `sessionKey` (`ok`, `missing`, `not_a_jwt`, `other_project` or `not_service_role`, never the value), and opening the sign-in page logs an `auth.session_not_configured` error, at most every 10 minutes per server instance |
 | `TATVA_STACK` | server | Optional kill switch. `dev` forces devopsapi even on production Identiti. Cannot force opsapi from a non-prod deployment |
 | `TATVA_USERS_API_BASE_URL` | server | **Ignored for host selection** (Drawn2 rule). Host is `devopsapi.withtatva.ai` unless production Supabase (`ridivwybxpmryutaublg`) + `NODE_ENV`/`VERCEL_ENV=production` and `TATVA_STACK` is not `dev`, then `opsapi.withtatva.ai`. Both hosts are in CSP `connect-src` |
 | `TATVA_SERVICE_TOKEN` | server | Vendor list, vendor detail, and service catalog (`Authorization: Bearer`) |
@@ -587,7 +587,7 @@ IDENTITI exposes the route handlers below (plus the two operations routes). Most
 | 12 | DELETE | `/api/site-journals/[slug]/entries/[entryId]/field-notes/[commentId]` | session (author) | Soft-delete own note |
 | 13 | GET | `/api/admin/site-journals` | operator | List journals for review |
 | 14 | PATCH | `/api/admin/site-journals/[id]` and `/api/admin/site-journals/entries/[entryId]` | operator | Moderate a journal / entry |
-| 15 | GET | `/api/health` | none | Uptime probe. 200 when the database answers, 503 otherwise. Booleans, latency, region and a 7-character commit SHA only |
+| 15 | GET | `/api/health` | none | Uptime probe. 200 when the database answers, 503 otherwise. Booleans, latency, region, a 7-character commit SHA and `sessionKey` (which case holds for the service-role key, never the key) only |
 | 16 | GET | `/api/cron/keepalive` | `Bearer CRON_SECRET` | Daily real query so a free-plan Supabase project is not paused. 401 without the secret |
 
 ### 8.1 `POST /api/auth/whatsapp/send-otp`
@@ -609,6 +609,7 @@ Request:
 | 429 | `{ "error": "Too many codes requested. Wait a few minutes.", "code": "OTP_RATE_LIMITED", "retryAfterSeconds": n }` + `Retry-After` | More than 3 sends in 10 minutes or 10 a day per phone, or 20 an hour per IP |
 | 502 | `{ "error": "Could not send the WhatsApp code. Try again in a moment." }` | Provider failure |
 | 503 | `{ "error": "Mobile sign-in is paused on this site.", "code": "signin_paused" }` | WhatsApp sign-in paused (switch, `IDENTITI_WHATSAPP_SIGNIN=off` or `TATVA_VISION_OTP_ENABLED=false`) and no on-screen codes here |
+| 503 | `{ "error": "Sign-in isn't set up on this site yet.", "code": "SIGN_IN_NOT_CONFIGURED" }` | This deployment cannot start sessions (no usable `SUPABASE_SERVICE_ROLE_KEY`, section 5.2), whatever the switch says. Answered right after the cross-site and JSON checks, before the rate limits: no code is sent and nothing is stored |
 
 ### 8.2 `POST /api/auth/whatsapp/verify-otp`
 
@@ -633,6 +634,7 @@ Request:
 | 429 | `{ "error": "Too many attempts. Wait a few minutes." }` | Rate limited |
 | 500 | `{ "error": "Could not create your profile." \| "Could not start a session." \| "Sign-in is not configured." }` | Session creation failed |
 | 503 | as in 8.1 (`signin_paused`) | Mobile sign-in paused |
+| 503 | as in 8.1 (`SIGN_IN_NOT_CONFIGURED`) | This deployment cannot start sessions. Answered before the rate limits, TatvaOps, a remembered login or a continuation token, which all stay usable for when it can |
 
 See section 10 for the full flow.
 
@@ -1545,6 +1547,7 @@ git diff --check
 | "Supabase is not configured" / `QueryNotice` | `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` missing |
 | Sign-in: "Could not send the WhatsApp code" | TatvaOps unreachable for this stack (`devopsapi` / `opsapi`); for local work, use on-screen codes (section 4.4) |
 | Sign-in: "Mobile sign-in is paused on this site" | WhatsApp sign-in is paused: `settings-signin-whatsapp` off, `IDENTITI_WHATSAPP_SIGNIN=off`, or `TATVA_VISION_OTP_ENABLED=false`. See `docs/whatsapp-sign-in.md` |
+| Sign-in: "Sign-in isn't set up on this site yet" | This deployment cannot start sessions: `sessionKey` in `GET /api/health` says whether `SUPABASE_SERVICE_ROLE_KEY` is missing, not a JWT, for another project or not the `service_role` key. Add the project's legacy `service_role` key and redeploy (section 5.2) |
 | OTP works locally but fails on Vercel | In-memory KV is per instance — set `REDIS_URL` |
 | Redirect loop to `/onboarding` | Profile name is still "New professional"; complete the wizard |
 | `/admin` shows "operators only" | You are not in `platform_admins` and not listed for bootstrap (`PLATFORM_ADMIN_USER_IDS` / first-operator handle); or `SUPABASE_SERVICE_ROLE_KEY` is missing / for the wrong project |

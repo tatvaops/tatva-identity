@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { SignInForm, SignInFormSkeleton } from "@/features/auth/sign-in-form";
 import { SignInStage } from "@/features/auth/sign-in-stage";
 import { isFeatureEnabled } from "@/lib/features/flags";
-import { signInChannel } from "@/lib/auth/whatsapp-switch";
+import { signInChannel, signInPauseReason } from "@/lib/auth/whatsapp-switch";
 import { getRequestDictionary } from "@/lib/i18n/server";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -24,7 +24,7 @@ export default async function SignInPage() {
       proof={copy.signIn.proof}
     >
       <Suspense fallback={<SignInFormSkeleton label={copy.signIn.loading} />}>
-        <SignInForm otpBoxes={otpBoxes} channel={channel} />
+        <SignInForm otpBoxes={otpBoxes} channel={channel} pauseReason={signInPauseReason(channel)} />
       </Suspense>
     </SignInStage>
   );

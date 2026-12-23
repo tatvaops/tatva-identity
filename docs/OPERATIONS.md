@@ -93,8 +93,8 @@ The Node scripts remain the supported path when only the service-role key is ava
    - secret `BACKUP_PASSPHRASE` = a long random passphrase (also store it in your password manager);
    - variable `HEALTH_URL` = `https://<your-domain>/api/health`;
    - then Actions → "Database backup and keep-alive" → Run workflow once and check it is green.
-6. **Uptime monitor:** add `https://<your-domain>/api/health` to a free monitor (UptimeRobot or Better Stack), alerting by email/WhatsApp.
-7. **Verify:** open `/api/health` (expect `"status":"ok"`), sign in, open `/admin`.
+6. **Uptime monitor:** add `https://<your-domain>/api/health` to a free monitor (UptimeRobot or Better Stack), alerting by email/WhatsApp. On production, make it a keyword monitor for `"sessionConfigured":true`: without a usable `SUPABASE_SERVICE_ROLE_KEY` sign-in pauses itself while `/api/health` still answers 200 (`sessionKey` says why).
+7. **Verify:** open `/api/health` (expect `"status":"ok"` and `"sessionConfigured":true`), sign in, open `/admin`.
 
 ## Restore from a GitHub Actions artifact
 

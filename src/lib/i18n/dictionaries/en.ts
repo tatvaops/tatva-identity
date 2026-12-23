@@ -125,6 +125,11 @@ export const en = {
       body: "Sign-in codes are not being sent on this site right now. Public passports, companies, projects and jobs stay open to browse without an account.",
       browse: "Browse public passports",
     },
+    /** The paused panel (with paused.browse below it) while this deployment cannot start sessions. */
+    notConfigured: {
+      title: "Sign-in isn't set up on this site yet",
+      body: "This site can't sign anyone in yet, so no sign-in code is sent. Public passports, companies, projects and jobs stay open to browse without an account.",
+    },
     errors: {
       invalidPhone: "Enter a 10-digit Indian mobile number.",
       invalidCode: "Enter the 6-digit code from WhatsApp.",

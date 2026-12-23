@@ -18,6 +18,7 @@ import {
 import { forumEnvStatus } from "@/lib/domain/forum-env";
 import { visionEnvStatus } from "@/lib/auth/tatva-vision";
 import { whatsappSignInEnabled, whatsappSwitchOverride } from "@/lib/auth/whatsapp-switch";
+import { sessionsConfigured } from "@/lib/supabase/env";
 import { tatvaVendorListPath } from "@/lib/tatva-ops/paths";
 import { tatvaProjectsEnvStatus } from "@/lib/tatva-ops/projects";
 import { listTatvaVendors, tatvaVendorsEnvStatus } from "@/lib/tatva-ops/vendors";
@@ -96,9 +97,10 @@ export default async function AdminSettingsPage() {
   const vendors = tatvaVendorsEnvStatus();
   const vendorDirectory = vendorDirectoryRow(vendorDirectoryCheck, vendors.serviceTokenConfigured);
   const projects = tatvaProjectsEnvStatus();
-  // Codes go out only when both hold (chooseSignInChannel). Tatva Vision being configured is not enough
-  // on its own: the sign-in switch is on by default, but an operator can pause it, and then mobile sign-in is paused.
-  const whatsappSending = whatsappSwitchOn && vision.enabled;
+  // Codes go out only when the switch is on, Tatva Vision is configured and sessions can start (chooseSignInChannel).
+  // Tatva Vision being configured is not enough on its own: the sign-in switch is on by default, but an operator can
+  // pause it, and then mobile sign-in is paused. Without sessions it is paused whatever the switch says (see the note).
+  const whatsappSending = whatsappSwitchOn && vision.enabled && sessionsConfigured();
   const whatsappDetail =
     whatsappSwitchOverride() ??
     (whatsappSwitchOn
@@ -217,8 +219,8 @@ export default async function AdminSettingsPage() {
       <Card id="whatsapp-otp" className="mt-4 scroll-mt-24 p-5">
         <p className="text-sm font-semibold">WhatsApp sign-in (TatvaOps)</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          Sign-in codes go out on WhatsApp only while the WhatsApp sign-in codes switch is on and Tatva Vision is
-          configured.
+          Sign-in codes go out on WhatsApp only while the WhatsApp sign-in codes switch is on, Tatva Vision is
+          configured and this deployment can start sessions (a usable SUPABASE_SERVICE_ROLE_KEY).
         </p>
         <ul className="mt-4 divide-y divide-border">
           <AdminEnvRow

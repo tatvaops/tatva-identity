@@ -18,7 +18,7 @@ import {
 import { e164India } from "@/lib/auth/phone";
 import { attachTatvaOpsSessionCookies, clearTatvaOpsSessionCookies } from "@/lib/tatva-ops/session-cookies";
 import { tatvaIdentityIssuer } from "@/lib/tatva-ops/stack";
-import { supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
+import { sessionsConfigured, supabaseAnonKey, supabaseUrl } from "@/lib/supabase/env";
 import type { EmailOtpType } from "@supabase/supabase-js";
 
 /**
@@ -35,7 +35,8 @@ import type { EmailOtpType } from "@supabase/supabase-js";
  * to this phone (see lib/auth/session-adoption.ts); otherwise sign-in is refused.
  */
 export async function createWhatsAppSession(request: NextRequest, verified: VerifiedPhone) {
-  const admin = createAdminSupabase();
+  // The check that pauses sign-in up front (signInChannel), so this refusal and the paused page never disagree.
+  const admin = sessionsConfigured() ? createAdminSupabase() : null;
   const url = supabaseUrl();
   const anon = supabaseAnonKey();
   if (!admin || !url || !anon) {

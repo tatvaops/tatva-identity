@@ -1,14 +1,19 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  SIGN_IN_NOT_CONFIGURED_CODE,
+  SIGN_IN_PAUSED_CODE,
   extractOtp,
   formatIndianMobile,
   normalisePhoneInput,
+  pausedPanel,
+  responsePauseReason,
   sendOtpErrorKey,
   signInReason,
   toIndianMobile,
   verifyOtpErrorKey,
 } from "@/features/auth/sign-in-logic";
+import { getDictionary } from "@/lib/i18n";
 
 describe("normalisePhoneInput", () => {
   it("strips +91, 91, 0091 and 0 prefixes, spaces and punctuation", () => {
@@ -92,6 +97,62 @@ describe("OTP error keys", () => {
     assert.equal(verifyOtpErrorKey(500), "verifyFailed");
     assert.equal(verifyOtpErrorKey(503), "verifyFailed");
     assert.equal(verifyOtpErrorKey(503, "signin_paused"), "paused");
+  });
+});
+
+describe("responsePauseReason", () => {
+  it("tells the two paused answers apart, so the form shows the right panel", () => {
+    assert.equal(SIGN_IN_PAUSED_CODE, "signin_paused");
+    assert.equal(SIGN_IN_NOT_CONFIGURED_CODE, "SIGN_IN_NOT_CONFIGURED");
+    assert.equal(responsePauseReason(503, "signin_paused"), "switched_off");
+    assert.equal(responsePauseReason(503, "SIGN_IN_NOT_CONFIGURED"), "not_configured");
+  });
+
+  it("is null for every other answer", () => {
+    assert.equal(responsePauseReason(503), null);
+    assert.equal(responsePauseReason(503, "OTP_RATE_LIMITED"), null);
+    assert.equal(responsePauseReason(500, "SIGN_IN_NOT_CONFIGURED"), null);
+    assert.equal(responsePauseReason(429, "signin_paused"), null);
+    assert.equal(responsePauseReason(200, null), null);
+  });
+});
+
+describe("pausedPanel", () => {
+  const copy = getDictionary("en").signIn;
+  const notConfigured = { title: copy.notConfigured.title, body: copy.notConfigured.body };
+  const pageReasons = [null, undefined, "switched_off", "not_configured"] as const;
+
+  it("offers the form while the channel is open and no route has said it is paused", () => {
+    for (const channel of ["whatsapp", "local"] as const) {
+      for (const pauseReason of pageReasons) {
+        assert.equal(pausedPanel({ pausedNow: null, channel, pauseReason, copy }), null, `${channel} ${pauseReason}`);
+      }
+    }
+  });
+
+  it("on page load, gives a site that cannot start sessions its own title and body, and any other pause the paused copy", () => {
+    assert.deepEqual(pausedPanel({ pausedNow: null, channel: "off", pauseReason: "not_configured", copy }), notConfigured);
+    for (const pauseReason of [null, undefined, "switched_off"] as const) {
+      assert.deepEqual(
+        pausedPanel({ pausedNow: null, channel: "off", pauseReason, copy }),
+        { title: copy.paused.title, body: copy.paused.body },
+        String(pauseReason),
+      );
+    }
+  });
+
+  it("after a route answers paused mid-session, shows that answer's panel whatever the page loaded with", () => {
+    for (const channel of ["whatsapp", "local", "off"] as const) {
+      for (const pauseReason of pageReasons) {
+        const label = `${channel} ${pauseReason}`;
+        assert.deepEqual(pausedPanel({ pausedNow: "not_configured", channel, pauseReason, copy }), notConfigured, label);
+        assert.deepEqual(
+          pausedPanel({ pausedNow: "switched_off", channel, pauseReason, copy }),
+          { title: copy.paused.title, body: copy.errors.paused },
+          label,
+        );
+      }
+    }
   });
 });
 

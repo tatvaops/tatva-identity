@@ -7,7 +7,7 @@ import { useDictionary } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { safeNextPath } from "@/lib/auth/next-path";
-import type { SignInChannel } from "@/lib/auth/whatsapp-switch";
+import type { SignInChannel, SignInPauseReason } from "@/lib/auth/whatsapp-switch";
 import { OtpBoxes, type OtpBoxesHandle } from "@/features/auth/otp-boxes";
 import { MASTHEAD_EYEBROW, MASTHEAD_TITLE } from "@/features/identiti/directory-masthead";
 import { formatMessage } from "@/lib/i18n";
@@ -17,6 +17,8 @@ import {
   extractOtp,
   formatIndianMobile,
   normalisePhoneInput,
+  pausedPanel,
+  responsePauseReason,
   sendOtpErrorKey,
   signInReason,
   toIndianMobile,
@@ -76,14 +78,15 @@ const LOCAL_PHONE_NOT_LISTED =
   "This development server only gives on-screen codes to the numbers in IDENTITI_LOCAL_OTP_PHONES. Add this number to that list in .env.local, then try again.";
 
 /**
- * `otpBoxes` is the settings-signin-otp-boxes switch and `channel` the code delivery
- * (lib/auth/whatsapp-switch.ts), both resolved by the server page because sign-in
- * sits outside the flags provider.
+ * `otpBoxes` is the settings-signin-otp-boxes switch, `channel` the code delivery and
+ * `pauseReason` why that channel is off (lib/auth/whatsapp-switch.ts), all resolved by
+ * the server page because sign-in sits outside the flags provider.
  */
 export function SignInForm({
   otpBoxes = true,
   channel = "whatsapp",
-}: Readonly<{ otpBoxes?: boolean; channel?: SignInChannel }>) {
+  pauseReason = null,
+}: Readonly<{ otpBoxes?: boolean; channel?: SignInChannel; pauseReason?: SignInPauseReason | null }>) {
   const search = useSearchParams();
   const copy = useDictionary();
   const t =
@@ -107,8 +110,8 @@ export function SignInForm({
   /** The server's own words, for a rate limit or a failure on its side. */
   const [serverError, setServerError] = useState<string | null>(null);
   const [devOtp, setDevOtp] = useState<string | null>(null);
-  /** Sign-in was switched off after this page loaded: show the paused panel instead of "try again". */
-  const [pausedNow, setPausedNow] = useState(false);
+  /** Sign-in was paused after this page loaded, and why: show that paused panel instead of "try again". */
+  const [pausedNow, setPausedNow] = useState<SignInPauseReason | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [focusRequest, setFocusRequest] = useState(0);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -160,8 +163,13 @@ export function SignInForm({
     try {
       const { response, payload } = await postJson("/api/auth/whatsapp/send-otp", { phone: digits });
       if (!response.ok) {
+        // Paused after this page loaded (switched off, or this site cannot start sessions): the panel replaces the form.
+        const paused = responsePauseReason(response.status, payload?.code);
+        if (paused) {
+          setPausedNow(paused);
+          return;
+        }
         const key = sendOtpErrorKey(response.status, payload?.code);
-        if (key === "paused") setPausedNow(true);
         if (response.status === 429 && payload?.error) setServerError(payload.error);
         else setErrorKey(key);
         return;
@@ -217,9 +225,13 @@ export function SignInForm({
         return;
       }
       if (!response.ok) {
+        const paused = responsePauseReason(response.status, payload?.code);
+        if (paused) {
+          setPausedNow(paused);
+          return;
+        }
         const key = verifyOtpErrorKey(response.status, payload?.code);
-        if (key === "paused") setPausedNow(true);
-        if (key !== "paused" && payload?.error && (response.status === 429 || response.status >= 500)) {
+        if (payload?.error && (response.status === 429 || response.status >= 500)) {
           setServerError(payload.error);
         } else {
           setErrorKey(key);
@@ -273,7 +285,9 @@ export function SignInForm({
   const errorText = serverError ?? (errorKey ? t.errors[errorKey] : null);
   const describedBy = errorText ? "sign-in-help sign-in-error" : "sign-in-help";
 
-  if (channel === "off" || pausedNow) {
+  // The panel replaces the form while sign-in is paused: a route's answer since the page loaded, else the server page's reason.
+  const panel = pausedPanel({ pausedNow, channel, pauseReason, copy: copy.signIn });
+  if (panel) {
     return (
       <div className="w-full">
         <p className={EYEBROW}>{copy.signIn.eyebrow}</p>
@@ -285,8 +299,8 @@ export function SignInForm({
           role="status"
           className="mt-4 rounded-lg border border-border bg-background p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-white"
         >
-          <p className="type-card text-foreground">{copy.signIn.paused.title}</p>
-          <p className="mt-1.5 text-sm leading-6 text-text-secondary">{pausedNow ? copy.signIn.errors.paused : copy.signIn.paused.body}</p>
+          <p className="type-card text-foreground">{panel.title}</p>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary">{panel.body}</p>
         </div>
         <Button asChild className="mt-4 h-11 w-full text-sm font-semibold focus-visible:ring-offset-white sm:h-11">
           <Link href="/professionals">{copy.signIn.paused.browse}</Link>

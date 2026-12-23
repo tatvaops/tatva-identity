@@ -39,7 +39,9 @@ describe("ADMIN-FLAGS-1: settings reports whether WhatsApp codes really go out",
   it("reads the same sign-in switch that sign-in uses, not only the Tatva Vision env", () => {
     assert.match(settingsPage, /import \{[^}]*\bwhatsappSignInEnabled\b[^}]*\} from "@\/lib\/auth\/whatsapp-switch"/);
     assert.match(settingsPage, /whatsappSignInEnabled\(\)/);
-    assert.match(settingsPage, /const whatsappSending = whatsappSwitchOn && vision\.enabled;/);
+    // A deployment that cannot start sessions pauses sign-in whatever the switch says, so the row says Paused there too.
+    assert.match(settingsPage, /const whatsappSending = whatsappSwitchOn && vision\.enabled && sessionsConfigured\(\);/);
+    assert.match(settingsPage, /import \{ sessionsConfigured \} from "@\/lib\/supabase\/env"/);
     assert.match(settingsPage, /label="WhatsApp sign-in codes"\s+ok=\{whatsappSending\}/);
     assert.match(settingsPage, /href="\/admin\/features#area-settings"/);
   });
